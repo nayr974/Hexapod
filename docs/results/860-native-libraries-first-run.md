@@ -43,7 +43,7 @@ to the local MPS socket `/tmp/nvidia-mps/control` (ENOENT; a unix socket, not a 
 | llama.cpp b11577 (llama-server, libllama, -common, mtmd, ggml 0.26.0, cublas 13) | d3 `decision-d3-flash` | `/proc/meminfo` x14; CUDA set | nothing | nothing | `LLAMA_ARG_OFFLINE=1` (live since 844); `-hf`/`-dr` download code is present, unused |
 | TTS image `85d459f30d60`: torch 2.14.0+cu130, triton 3.8.0, numba 0.67.0 / llvmlite 0.49.0, scipy 1.18.1 (+ sklearn 1.9.0, pandas 3.0.5, torchaudio 2.11.0, transformers 4.57.6, tokenizers 0.22.2, onnxruntime 1.29.0, soundfile, sox) | `tts-qwen3-vc` container | `/etc/passwd`+`nsswitch.conf` (uid lookup; 4 `connect`s to `/var/run/nscd/socket`, ENOENT), `/etc/os-release`, `/proc/sys/kernel/random/boot_id` (filelock), `/proc/mounts`, `/proc/stat`, `/sys/class/drm` | at start only (last exec 22:07:50, 1 s after the first request): `sh -c "sox -h"` (pysox import probe), triton builds its driver (`gcc`, `cc1`, `as`, `collect2`, `ld`), `ptxas-blackwell` 96 runs (18 `--version`), `nvidia-smi --query-gpu=clocks.max.sm` (inductor), `ldconfig -p` x3, `file -b` (not installed), one inductor compile worker | nothing (one `bind` of `::1` port 0, an IPv6 probe; no `connect`) | the unit's `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `HF_HUB_DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `ORT_DISABLE_TELEMETRY` (set in the bench as live) |
 | Tier B image `fc120ece0a38` (vLLM), copy 22:27:52-22:48:31Z, served 22:32:53Z, 86 completions all 200 | `tier-b-qwen36-a3b` | nscd socket x6 (ENOENT), `/etc/passwd`; caches under /root/.cache (raw `tierb/tally.txt`) | at start only: `ptxas` 150, `nvcc` 4, `which nvcc` 5, `ldconfig -p` 6, `uname` 2, `as` 1, python workers 5 | **14 DNS** to the resolver `10.0.0.1:53` (ENETUNREACH), all 22:28:35-36Z: torch.distributed Gloo's "Unable to resolve hostname" (as 844); `OutNoRoutes` 14 then flat through 15 min of serve; usage file absent | `VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK` (844) govern the reporter; the Gloo lookup's switch is `GLOO_SOCKET_IFNAME=lo`, NOT set (see below) |
-| Tier A image `d464f3b466fa` (vLLM) | gx10-1 `qwen38-flash` | **not read**: gx10-1 window (plan below) | | 844: usage file absent 35 min | same, plus `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE` |
+| Tier A image `d464f3b466fa` (vLLM), copy 22:55:22-23:43:10Z, **startup read only (never served; host OOM)** | gx10-1 `qwen38-flash` | nscd socket x8, nvidia-mps socket x3 (ENOENT); `/proc/sys/crypto/fips_enabled`; CUDA libs; caches under /root/.cache (raw `tiera/tally.txt`) | at start only (22:55:23-22:56:12Z): triton builds `cuda_utils.c` (`gcc`, `cc1`, `as`, `collect2`, `ld`), `nvcc --version`/`-V`, `ptxas --version`, `ldconfig -p`, `uname -p`, `which nvcc`, `file -b` (not installed), `humming` launcher/nvrtc python workers, multiprocessing spawn | **14 DNS** to `10.0.0.1:53` (ENETUNREACH) at 22:56:12Z, the Gloo hostname lookup as Tier B; 1 UDP `connect` each to `8.8.8.8:80` and `[2001:4860:4860::8888]:80` at 22:56:01Z (ENETUNREACH; vLLM's local-IP probe, a UDP `connect` sends nothing: `UdpOut` 0); one AF_UNIX `/tmp/<uuid>` (ZMQ IPC); `OutNoRoutes` 15 total; request path UNREAD | as Tier B; `GLOO_SOCKET_IFNAME=lo` not set |
 
 Nothing in the four library arms tried to connect. The Tier B copy's one attempt is Gloo resolving the
 container's own hostname at start (a DNS query naming the host, to the box's resolver; not a vendor report).
@@ -60,22 +60,27 @@ armed first. `BENCH_OUT=... bench/860/run_vllm_copy.sh tierb 900`: raw `bench/86
 15-s `OutNoRoutes`/`UdpOut`/MemAvailable, `tally.txt`, `server.log`, `strace.log.gz`). Copy stopped by name
 22:48:31Z and gone; live restart and timer disarm are the coordinator's.
 
-## Tier A (gx10-1 window, the coordinator's to run; not read)
+## Tier A (run; startup only)
 
-Known: 844 proved the usage file absent on the recreated container over 35 min; its env, one name per read
-(read 2026-12-06 in this brief): `VLLM_NO_USAGE_STATS=1`, `DO_NOT_TRACK=1`, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`
-present, `HF_HUB_DISABLE_TELEMETRY` absent.
-Its image is Ubuntu 24.04.3 (`docker create`/`cp`/`rm`), gx10-1 has strace 6.8: strace inside the copy works
-there as it does here. The copy's config, read field by field from `docker inspect qwen38-flash`: image
-`sha256:d464f3b4...`, entrypoint `vllm serve`, `--ipc host`, shm 64 MiB, memory 96 GiB, caps SYS_NICE+SYS_PTRACE,
-memlock/stack ulimits, all GPUs, the ten `qwen38-mia-runtime` patch binds ro, the HF and vLLM caches, the
-argv exactly (port 18300, 127.0.0.1); all in `run_vllm_copy.sh` arm `tiera`, network `none` in place of `host`.
-Window: stop the live container by `live_plan.py`'s route (restore timer first, the line to planning at the
-stop), then from the gx10-1 checkout once 860 is pulled: `BENCH_OUT=/home/ryan/build/bench860
-bench/860/run_vllm_copy.sh tiera 900` (the copy, its 15-s counter, the load, the usage-file read, its stop),
-then the live start by the same route. Length: 844's Tier A recreate took 10 min to serve, so ~10 + 15 + ~10.
-Read after: `python3 -I bench/860/tally.py $BENCH_OUT/tiera/strace.log /usr /root/.cache /proc/self /out`.
-The script runs `docker run` on gx10-1 (two containers: the copy and its load): that is the coordinator's run.
+Run by the coordinator on gx10-1 from a detached worktree of this branch: restore timer
+`hexapod-860-tiera-restore` armed 22:54:51Z, live `qwen38-flash` stopped 22:55:22Z (`docker stop -t 30`),
+`BENCH_OUT=/home/ryan/build/bench860 bench/860/run_vllm_copy.sh tiera 900`, live started 23:43:10Z,
+serving 23:52:50Z, timer disarmed. Raw `bench/860/raw/tiera/` (`watch.log`, `tally.txt`, `strace.log.gz`,
+`oom-2305.txt` = `journalctl -k --since "2026-12-06 23:05:00" --until "2026-12-06 23:05:30"`).
+
+The copy never served. Its flags equal the live argv's (`--memory 103079215104`, `--gpu-memory-utilization 0.700`,
+`--max-num-seqs 4`, `--max-model-len 262144`; read from `docker inspect qwen38-flash`, one field per read),
+yet MemAvailable fell from 118.7 GB (22:56:07Z) to 0 (22:56:38Z) and stayed there to 23:41Z; NVRM
+`NV_ERR_NO_MEMORY` from 22:56:24Z; the global OOM killer from 23:05:08Z took pipewire, wireplumber, dbus,
+gpg-agent and at 23:10:13Z the live brain (down to 23:52:50Z; an incident, `docs/rules/incidents.md`).
+The 23:05:08Z report's Mem-Info: anon 3.8 GB (copy's `vllm` 1.7 GB, `EngineCore` 0.7 GB, `Worker` 1.1 GB RSS),
+shmem 0.26 GB, slab 0.8 GB, pagecache 0.27 GB, free 0.6 GB of 127 GB managed: about 121 GB was held
+outside every process, by the driver (GPU allocations on the shared memory are not in RSS and, by this,
+not under the container's `--memory`). Nothing in the script (no `--tmpfs`; shm 64 MiB as live) names a
+removable cause, so no rerun: **the request path of Tier A is unread** and the row above is the finding.
+For any future engine copy on gx10-1 the window script carries `--oom-score-adj=1000` on the copy and a
+host-side watcher that stops the copy by its container name and starts live Tier A when MemAvailable is
+under 16 GB on two reads 10 s apart, or when the copy is not serving 15 min after its start.
 
 ## The Pi (listed, nothing run)
 

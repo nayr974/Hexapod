@@ -1,0 +1,228 @@
+2026-12-06T23:05:08+00:00 gx10-1 kernel: INFO: task perception-tick:2526600 blocked for more than 245 seconds.
+2026-12-06T23:05:08+00:00 gx10-1 kernel:       Tainted: G           O        6.17.0-1032-nvidia #32-Ubuntu
+2026-12-06T23:05:08+00:00 gx10-1 kernel: "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+2026-12-06T23:05:08+00:00 gx10-1 kernel: task:perception-tick state:D stack:0     pid:2526600 tgid:2526600 ppid:2526572 task_flags:0x400000 flags:0x00800008
+2026-12-06T23:05:08+00:00 gx10-1 kernel: Call trace:
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __switch_to+0x16c/0x270 (T)
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __schedule+0x2ec/0x8c0
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  schedule+0x40/0xd8
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  schedule_preempt_disabled+0x30/0x68
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  rwsem_down_read_slowpath+0x24c/0x5e8
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  down_read+0xd4/0xe8
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  os_acquire_rwlock_read+0x50/0xe8 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  portSyncRwLockAcquireRead+0x10/0x30 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  rmapiLockAcquire+0x26c/0x2f0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  serverTopLock_Prologue+0x60/0x100 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  serverControl+0x78/0x4a0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  _rmapiRmControl+0x470/0x6a0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  rmapiControlWithSecInfo+0xa8/0x150 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  rmapiControlWithSecInfoTls+0x74/0xe0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  _nv04ControlWithSecInfo.constprop.0+0x80/0xa0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  Nv04ControlWithSecInfo+0x34/0x40 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  RmIoctl+0x870/0xbd0 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  rm_ioctl+0x64/0x430 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  nvidia_unlocked_ioctl+0x5d4/0x820 [nvidia]
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __arm64_sys_ioctl+0xd0/0x160
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  invoke_syscall+0x74/0x128
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  el0_svc_common.constprop.0+0x4c/0x140
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  do_el0_svc+0x28/0x58
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  el0_svc+0x40/0x198
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  el0t_64_sync_handler+0xc0/0x108
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  el0t_64_sync+0x1b8/0x1c0
+2026-12-06T23:05:08+00:00 gx10-1 kernel: INFO: task perception-tick:2526600 <reader> blocked on an rw-semaphore likely owned by task VLLM::Worker:2635006 <writer>
+2026-12-06T23:05:08+00:00 gx10-1 kernel: task:VLLM::Worker    state:R  running task     stack:0     pid:2635006 tgid:2635006 ppid:2634906 task_flags:0x400900 flags:0x00800818
+2026-12-06T23:05:08+00:00 gx10-1 kernel: Call trace:
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __switch_to+0x16c/0x270 (T)
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  memcg_rstat_updated.part.0+0x28/0x170
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  mod_memcg_lruvec_state+0x1d8/0x370
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  count_memcg_events+0xd8/0x2a0
+2026-12-06T23:05:08+00:00 gx10-1 kernel: run_vllm_copy.s invoked oom-killer: gfp_mask=0x440dc0(GFP_KERNEL_ACCOUNT|__GFP_ZERO|__GFP_COMP), order=0, oom_score_adj=0
+2026-12-06T23:05:08+00:00 gx10-1 kernel: CPU: 9 UID: 1000 PID: 2635852 Comm: run_vllm_copy.s Tainted: G           O        6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+2026-12-06T23:05:08+00:00 gx10-1 kernel: Tainted: [O]=OOT_MODULE
+2026-12-06T23:05:08+00:00 gx10-1 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+2026-12-06T23:05:08+00:00 gx10-1 kernel: Call trace:
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  show_stack+0x24/0x50 (C)
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  dump_stack_lvl+0x80/0x140
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  dump_stack+0x1c/0x38
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  dump_header+0x48/0x220
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  oom_kill_process+0x1f8/0x3f0
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  out_of_memory+0xe8/0x398
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __alloc_pages_may_oom+0x144/0x218
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __alloc_pages_slowpath.constprop.0+0x4ac/0x950
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  __alloc_frozen_pages_noprof+0x2c4/0x380
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  alloc_pages_mpol+0xc4/0x208
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  alloc_frozen_pages_noprof+0x6c/0x118
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  alloc_pages_noprof+0x1c/0x50
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  do_read_fault+0xd8/0x340
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  do_fault+0x144/0x358
+2026-12-06T23:05:08+00:00 gx10-1 kernel:  handle_pte_fault+0x1cc/0x248
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  __handle_mm_fault+0x258/0x430
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  handle_mm_fault+0xf8/0x260
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  do_page_fault+0x118/0x788
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  do_translation_fault+0x7c/0xd8
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  do_mem_abort+0x50/0xd0
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  el0_ia+0x70/0x1d8
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  el0t_64_sync_handler+0x100/0x108
+2026-12-06T23:05:09+00:00 gx10-1 kernel:  el0t_64_sync+0x1b8/0x1c0
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Mem-Info:
+2026-12-06T23:05:09+00:00 gx10-1 kernel: active_anon:584948 inactive_anon:363065 isolated_anon:0
+                                          active_file:114 inactive_file:640 isolated_file:0
+                                          unevictable:7168 dirty:0 writeback:0
+                                          slab_reclaimable:34486 slab_unreclaimable:161069
+                                          mapped:31200 shmem:65150 pagetables:10994
+                                          sec_pagetables:60898 bounce:0
+                                          kernel_misc_reclaimable:0
+                                          free:151205 free_pcp:136 free_cma:17330
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 active_anon:2339792kB inactive_anon:1452260kB active_file:456kB inactive_file:2560kB unevictable:28672kB isolated(anon):0kB isolated(file):0kB mapped:124800kB dirty:0kB writeback:0kB shmem:260600kB shmem_thp:0kB shmem_pmdmapped:0kB anon_thp:6144kB kernel_stack:17648kB shadow_call_stack:4492kB pagetables:43976kB sec_pagetables:243592kB all_unreclaimable? no Balloon:0kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 DMA free:563036kB boost:0kB min:224kB low:856kB high:1488kB reserved_highatomic:0KB free_highatomic:0KB active_anon:40kB inactive_anon:468kB active_file:420kB inactive_file:1152kB unevictable:0kB writepending:0kB present:1707908kB managed:633528kB mlocked:0kB bounce:0kB free_pcp:544kB local_pcp:0kB free_cma:69320kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: lowmem_reserve[]: 0 0 123927 123927 123927
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 Normal free:41784kB boost:0kB min:44924kB low:171728kB high:298532kB reserved_highatomic:0KB free_highatomic:0KB active_anon:2340716kB inactive_anon:1450824kB active_file:0kB inactive_file:1352kB unevictable:28672kB writepending:0kB present:132120576kB managed:126901676kB mlocked:24900kB bounce:0kB free_pcp:0kB local_pcp:0kB free_cma:0kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: lowmem_reserve[]: 0 0 0 0 0
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 DMA: 1*4kB (E) 3*8kB (UC) 8*16kB (UME) 15*32kB (UM) 6*64kB (UMEC) 29*128kB (MEC) 29*256kB (UME) 24*512kB (MEC) 16*1024kB (MEC) 15*2048kB (UMEC) 8*4096kB (ME) 6*8192kB (UME) 5*16384kB (UME) 10*32768kB (MC) = 563068kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 Normal: 245*4kB (UME) 184*8kB (UME) 160*16kB (UME) 127*32kB (UME) 50*64kB (UME) 138*128kB (UME) 33*256kB (UME) 9*512kB (E) 0*1024kB 0*2048kB 0*4096kB 0*8192kB 0*16384kB 0*32768kB = 42996kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=1048576kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=32768kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=2048kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=64kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 68979 total pagecache pages
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 804 pages in swap cache
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Free swap  = 14606408kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Total swap = 16777212kB
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 33457121 pages RAM
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 0 pages HighMem/MovableOnly
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 1573320 pages reserved
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 32768 pages cma reserved
+2026-12-06T23:05:09+00:00 gx10-1 kernel: 0 pages hwpoisoned
+2026-12-06T23:05:09+00:00 gx10-1 kernel: Tasks state (memory values in pages):
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [  pid  ]   uid  tgid total_vm      rss rss_anon rss_file rss_shmem pgtables_bytes swapents oom_score_adj name
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [    513]     0   513    24583     1115      360      755         0   102400      240             0 plymouthd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [    640]     0   640    27095      928      120      808         0   212992      320          -250 systemd-journal
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [    678]     0   678    72539     6198     4600     1598         0   122880        0         -1000 multipathd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [    684]     0   684     7974      844      200      644         0    81920      498         -1000 systemd-udevd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1441]   998  1441     4726      697       80      617         0    81920      200             0 systemd-network
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1703]   997  1703    22722      836      160      676         0    86016       80             0 systemd-timesyn
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1715]     0  1715    81276      745      120      625         0   126976       80             0 accounts-daemon
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1717]   116  1717     2167      696      120      576         0    69632        0             0 avahi-daemon
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1718]     0  1718     4697      527        0      527         0    81920     1280             0 bluetoothd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1719]   101  1719     3073      979      307      672         0    69632      320          -900 dbus-daemon
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1720]     0  1720   511716      882      281      601         0   212992      536             0 dashboard-admin
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1721]   127  1721   441327      653      200      453         0   192512      400             0 dashboard-servi
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1724]   986  1724   110985      608        0      608         0   188416      560             0 gnome-remote-de
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1739]   991  1739    97635      702       45      657         0   131072     2760             0 polkitd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1744]     0  1744     2776      406      120      286         0    69632     1040             0 rasdaemon
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1745]     0  1745      827      313        0      313         0    49152        0             0 nvidia-persiste
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1779]     0  1779     2909      613        0      613         0    69632      200             0 smartd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1791]     0  1791    80414      608       40      568         0   110592       40             0 switcheroo-cont
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1798]     0  1798     4671      824      226      598         0    86016       26             0 systemd-logind
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1802]     0  1802   118221      963      160      803         0   163840      440             0 udisksd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1858]   116  1858     2098      295       87      208         0    61440        0             0 avahi-daemon
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1876]   103  1876    55739      831      120      711         0    90112      240             0 rsyslogd
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1906]     0  1906    87933     1252      360      892         0   172032      480             0 NetworkManager
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1913]     0  1913     4482      515      120      395         0    81920      320             0 wpa_supplicant
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1960]   992  1960     5408      872      200      672         0    86016      480             0 systemd-resolve
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   1995]     0  1995    99718      564        0      564         0   151552      520             0 ModemManager
+2026-12-06T23:05:09+00:00 gx10-1 kernel: [   2281]     0  2281    13911      785      200      585         0   126976      480             0 cupsd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2282]   117  2282     4739      410       80      330         0    81920      160             0 lldpd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2312]     0  2312     5104      312       40      272         0    57344        0             0 cron
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2317]     0  2317   577348      946      305      641         0   344064     3659          -999 containerd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2324]   119  2324    83305      765        0      765         0   135168     1200             0 colord
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2329]     0  2329      787      229        0      229         0    49152        0             0 plymouth
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2330]  1000  2330     5314     1019      400      619         0    86016      344           100 systemd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2340]   117  2340     4684      643      194      449         0    77824        0             0 lldpd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2352]  1000  2352     5601      334      137      197         0    86016      240           100 (sd-pam)
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2375]     0  2375    81841      934      120      814         0   126976      120             0 gdm3
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2421]     0  2421    63818      701       80      621         0   126976      160             0 gdm-session-wor
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2466]     0  2466   811543     1014      365      649         0   602112     8266          -500 dockerd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2474]   126  2474     5242      575      120      455         0    90112      520           100 systemd
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2489]   126  2489     5601      254       17      237         0    90112      320           100 (sd-pam)
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2491]     7  2491     4493      751      200      551         0    81920        0             0 dbus
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2492]   123  2492    88728      842      160      682         0   184320     1120             0 cups-browsed
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2521]  1000  2521    31363      697       40      657         0   106496      800           200 pipewire
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2522]  1000  2522    27277      674       80      594         0    86016      120           200 pipewire
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2523]  1000  2523    41788       43       28       15         0    77824       80           200 user-session-he
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2524]  1000  2524   105483      897      114      783         0   159744      880           200 wireplumber
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2525]  1000  2525    30910      860      200      660         0   118784      120           200 pipewire-pulse
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2542]  1000  2542     2375      580       40      540         0    57344       40           200 dbus-daemon
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2556]   109  2556     5716      789      160      629         0    61440        0             0 rtkit-daemon
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2617]  1000  2617   137136      544       80      464         0   155648       80           200 xdg-document-po
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2633]  1000  2633    80238      435        0      435         0   110592       80           200 xdg-permission-
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2635]   126  2635    31350     1046      320      726         0   114688      480           200 pipewire
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2636]   126  2636    27277      717      120      597         0    90112       80           200 pipewire
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2642]   126  2642   105484      873      160      713         0   172032      800           200 wireplumber
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2643]   126  2643    31013      790       80      710         0   122880      320           200 pipewire-pulse
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2646]   126  2646    61851      449        0      449         0    98304       80             0 gdm-x-session
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2647]  1000  2647      572      248        0      248         0    45056        0           200 fusermount3
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2658]   126  2658  6347538     3088       73     3015         0   307200     4480             0 Xorg
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2662]   126  2662     2382      620       40      580         0    61440       40           200 dbus-daemon
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2727]   126  2727   137136      688       80      608         0   147456       80           200 xdg-document-po
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2739]   126  2739    80238      529       80      449         0   106496        0           200 xdg-permission-
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2747]   126  2747      572      248        0      248         0    49152        0           200 fusermount3
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2828]   126  2828     1577      367        0      367         0    53248       40             0 dbus-run-sessio
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2829]   126  2829     2455      580        0      580         0    65536      160             0 dbus-daemon
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2830]   126  2830   134684      880       40      840         0   217088      640             0 gnome-session-b
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2860]   126  2860    96161      624        0      624         0   114688      160             0 at-spi-bus-laun
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2872]   126  2872     2375      580        0      580         0    61440       80             0 dbus-daemon
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   2969]   126  2969   962376     2266      344     1922         0  1265664    19739             0 gnome-shell
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   3216]   126  3216   208613      808      120      688         0   634880     5480             0 mutter-x11-fram
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   3219]   126  3219    59433      615        0      615         0    98304      160             0 at-spi2-registr
+2026-12-06T23:05:12+00:00 gx10-1 kernel: [   3276]   126  3276    80238      411        0      411         0   106496       80             0 xdg-permission-
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3301]   126  3301   637908      560       17      543         0   249856     1200             0 gjs
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3312]     0  3312    82154      630       40      590         0   126976      320             0 upowerd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3315]   126  3315   139160      710       80      630         0   167936      360             0 gsd-sharing
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3319]   126  3319   106256      691        0      691         0   180224      520             0 gsd-wacom
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3323]   126  3323   100596      467       70      397         0   135168     1680             0 ibus-daemon
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3328]   126  3328   106796      751      120      631         0   188416      520             0 gsd-color
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3330]   126  3330   106114      657        0      657         0   184320      400             0 gsd-keyboard
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3336]   126  3336    84361      588       40      548         0   151552      240             0 gsd-print-notif
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3341]   126  3341   135838      474        0      474         0   139264      160             0 gsd-rfkill
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3343]   126  3343    99631      437        0      437         0   135168      200             0 gsd-smartcard
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3349]   126  3349   111543      631        0      631         0   176128      320             0 gsd-datetime
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3354]   126  3354   189304      694        0      694         0   245760      760             0 gsd-media-keys
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3365]   126  3365    80343      484        0      484         0   106496      120             0 gsd-screensaver
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3368]   126  3368   101907      587        0      587         0   147456      240             0 gsd-sound
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3380]   126  3380    98945      377        0      377         0   122880      120             0 gsd-a11y-settin
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3384]   126  3384   117914      872      240      632         0   131072       40             0 gsd-housekeepin
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3389]   126  3389   134577      959      160      799         0   217088      480             0 gsd-power
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3413]   126  3413    80620      466        0      466         0   114688      120             0 ibus-dconf
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3421]   126  3421    69355      733        0      733         0   159744      400             0 ibus-x11
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3433]   126  3433    80593      439        0      439         0   114688      120             0 ibus-portal
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3466]   126  3466   108515      712       40      672         0   188416      440             0 gsd-printer
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3509]   126  3509    62131      409        0      409         0   102400      120             0 ibus-engine-sim
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3514]   126  3514   670673      518        0      518         0   266240     1200             0 gjs
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3870]     7  3870     4493      672      120      552         0    86016       80             0 dbus
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   3935]     0  3935     3031      501       40      461         0    73728      200         -1000 sshd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [   4881]     7  4881     4493      752      200      552         0    77824        0             0 dbus
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [  70109]  1000 70109    42133      505       40      465         0    90112       80           200 gpg-agent
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [ 609074]     0 609074   104725      794      205      589         0   249856     1480             0 fwupd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2526526]  1000 2526526    54994      563      160      403         0   208896     1800           100 uv
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2526529]  1000 2526529  1517942     1197      471      726         0  4108288   357737           100 brain
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2526571]  1000 2526571   224260      590      192      398         0   397312     3520           100 uv
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2526600]  1000 2526600 37259670     7333      441     6852        40  2965504    72040           100 perception-tick
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2633224]     0 2633224     4127      441       40      401         0    73728      320             0 sshd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2633392]  1000 2633392     4160      469      109      360         0    73728      320             0 sshd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2633393]  1000 2633393     5179      345        0      345         0    61440       40             0 bash
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634504]  1000 2634504     5210      538       80      458         0    61440        0             0 run_vllm_copy.s
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634526]     0 2634526   308375      658      320      338         0   102400      592          -998 containerd-shim
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634550]     0 2634550     1061      166       80       86         0    49152        0             0 strace
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634618]     0 2634618  6429636   438077   437706      371         0  6983680        0             0 vllm
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634905]     0 2634905     4145     1561     1400      161         0    73728        0             0 python3
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2634906]     0 2634906  6210520   172425   172241      184         0  4796416        0             0 VLLM::EngineCor
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635006]     0 2635006 38182349   289249   270301     5548     13400  6189056        0             0 VLLM::Worker
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635723]     0 2635723     4094      563       80      483         0    73728      280             0 sshd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635726]     0 2635726      598      310       40      270         0    45056        0             0 sh
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635734]     0 2635734      569      326        0      326         0    49152        0             0 run-parts
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635736]     0 2635736     4094      398       80      318         0    77824      320             0 sshd
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635751]     0 2635751      598      352        0      352         0    45056        0             0 sh
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635758]     0 2635758      569      320        0      320         0    49152       40             0 run-parts
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635759]     0 2635759      598      344        0      344         0    49152       40             0 50-landscape-sy
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635782]     0 2635782      598      378       80      298         0    45056        0             0 50-landscape-sy
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635783]     0 2635783      598      145        0      145         0    45056        0             0 50-landscape-sy
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635789]     0 2635789    16135     1033      280      753         0   147456     6400             0 landscape-sysin
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635797]     0 2635797      598       91        0       91         0    40960        0             0 50-landscape-sy
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635799]     0 2635799    14838     1007      320      687         0   135168     4920             0 landscape-sysin
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635849]  1000 2635849      115       40        0       40         0    36864        0           100 9
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635851]  1000 2635851     5210      380       40      340         0    53248       24             0 run_vllm_copy.s
+2026-12-06T23:05:24+00:00 gx10-1 kernel: [2635852]  1000 2635852     5210        0        0        0         0    40960       64             0 run_vllm_copy.s
+2026-12-06T23:05:24+00:00 gx10-1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=user.slice,mems_allowed=0,global_oom,task_memcg=/user.slice/user-1000.slice/user@1000.service/session.slice/wireplumber.service,task=wireplumber,pid=2524,uid=1000
+2026-12-06T23:05:24+00:00 gx10-1 kernel: Out of memory: Killed process 2524 (wireplumber) total-vm:421932kB, anon-rss:456kB, file-rss:3132kB, shmem-rss:0kB, UID:1000 pgtables:156kB oom_score_adj:200
+2026-12-06T23:05:24+00:00 gx10-1 systemd-journald[640]: Under memory pressure, flushing caches.

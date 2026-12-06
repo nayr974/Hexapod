@@ -1,0 +1,559 @@
+## connect (mark, destination, result): count first
+  ('start', '/tmp/9a28a7ab-14af-4c8c-8cba-9fe7424f0f67', '0') 1 22:56:01.320471
+  ('start', '/tmp/nvidia-mps/control', '-1 ENOENT (No such file or directory)') 3 22:55:41.245149
+  ('start', '/var/run/nscd/socket', '-1 ENOENT (No such file or directory)') 8 22:55:28.351066
+  ('start', '10.0.0.1:53', '-1 ENETUNREACH (Network is unreachable)') 14 22:56:12.441252
+  ('start', '2001:4860:4860::8888:80', '-1 ENETUNREACH (Network is unreachable)') 1 22:56:01.343246
+  ('start', '8.8.8.8:80', '-1 ENETUNREACH (Network is unreachable)') 1 22:56:01.342880
+## send* (mark, fd): {('start', '49<UNIX-STREAM:[15277786]>'): 1, ('start', '72<UNIX-STREAM:[15279769->15277786'): 4, ('start', '49<UNIX-STREAM:[15277786->15279769]>'): 3, ('start', '49<NETLINK:[ROUTE:265]>'): 2, ('start', '53<NETLINK:[ROUTE:265]>'): 2, ('start', '57<NETLINK:[ROUTE:265]>'): 2, ('start', '61<NETLINK:[ROUTE:265]>'): 2, ('start', '68<NETLINK:[ROUTE:265]>'): 2, ('start', '73<NETLINK:[ROUTE:265]>'): 2, ('start', '77<NETLINK:[ROUTE:265]>'): 2}
+## socket (mark, family): {('start', 'AF_UNIX'): 20, ('start', 'AF_INET6'): 4, ('start', 'AF_INET'): 44, ('start', 'AF_NETLINK'): 7}
+## execve (mark, path, argv, result): count first
+  ('start', '/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:55:38.253455
+  ('start', '/bin/file', '"file", "-b", "/usr/bin/python3.12"', '155   22:55:44.577397 execve("') 1 22:55:44.577397
+  ('start', '/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 3 22:55:38.253379
+  ('start', '/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '155   22:55:44.576990 execve("') 1 22:55:44.576990
+  ('start', '/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '400   22:56:11.705879 execve("') 1 22:56:11.705879
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '0') 5 22:55:23.544880
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '134   22:55:44.520864 execve("') 1 22:55:44.520864
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '154   22:55:44.566928 execve("') 1 22:55:44.566928
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '158   22:55:44.639997 execve("') 1 22:55:44.639997
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '304   22:56:01.626525 execve("') 1 22:56:01.626525
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '325   22:56:01.762385 execve("') 1 22:56:01.762385
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '397   22:56:11.288067 execve("') 1 22:56:11.288067
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '0') 3 22:55:23.546649
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '134   22:55:44.522131 execve("') 1 22:55:44.522131
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '154   22:55:44.570373 execve("') 1 22:55:44.570373
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '158   22:55:44.641419 execve("') 1 22:55:44.641419
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '304   22:56:01.627526 execve("') 1 22:56:01.627526
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '324   22:56:01.694308 execve("') 1 22:56:01.694308
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '325   22:56:01.763325 execve("') 1 22:56:01.763325
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '397   22:56:11.289054 execve("') 1 22:56:11.289054
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '398   22:56:11.292859 execve("') 1 22:56:11.292859
+  ('start', '/usr/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', 'lp64", "-o", "/tmp/ccgL05EA.o"') 1 22:55:44.982411
+  ('start', '/usr/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 5 22:55:38.253186
+  ('start', '/usr/bin/gcc', '"/usr/bin/gcc", "/tmp/tmpdz9pj5e1/cuda_utils.c", "-O3", "-shared", "-fPIC", "-Wno-psabi", "-o", "/tmp/tmpdz9pj5e1/cuda_u', '156   22:55:44.583952 execve("') 1 22:55:44.583952
+  ('start', '/usr/bin/ld', '"/usr/bin/ld", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "-plugin-opt=/usr/libexec/gcc/aarch6', '0') 1 22:55:45.003441
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "from multiprocessing.resource_tracker import main;main(70)"', '0') 1 22:55:53.410056
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=71, pipe_handle=67)", "--', '67)", "--multiprocessing-fork"') 1 22:56:01.346846
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=71, pipe_handle=73)", "--', '73)", "--multiprocessing-fork"') 1 22:55:53.416735
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.ops.utils; humming.ops.utils.init_humming_launcher()"', '0') 1 22:55:44.223799
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.ops.utils; humming.ops.utils.init_humming_launcher()"', '240   22:56:01.227299 execve("') 1 22:56:01.227299
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.ops.utils; humming.ops.utils.init_humming_launcher()"', '357   22:56:10.903355 execve("') 1 22:56:10.903355
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.utils.nvrtc; humming.utils.nvrtc.may_build_nvrtc_compile_binary()"', '0') 3 22:55:44.142240
+  ('start', '/usr/bin/uname', '"uname", "-p"', '0') 3 22:55:25.575433
+  ('start', '/usr/bin/which', '"which", "nvcc"', '0') 6 22:55:40.685778
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/cc1', '"/usr/libexec/gcc/aarch64-linux-gnu/13/cc1", "-quiet", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nv', '0') 1 22:55:44.591244
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/collect2', '"/usr/libexec/gcc/aarch64-linux-gnu/13/collect2", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "', '0') 1 22:55:45.000421
+  ('start', '/usr/local/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:55:44.981984
+  ('start', '/usr/local/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 5 22:55:38.253091
+  ('start', '/usr/local/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 3 22:55:25.575049
+  ('start', '/usr/local/bin/vllm', '"vllm", "serve", "/root/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a', '0') 1 22:55:22.606158
+  ('start', '/usr/local/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 6 22:55:40.685698
+  ('start', '/usr/local/cuda/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', 'lp64", "-o", "/tmp/ccgL05EA.o"') 1 22:55:44.981511
+  ('start', '/usr/local/cuda/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:55:38.252816
+  ('start', '/usr/local/cuda/bin/file', '"file", "-b", "/usr/bin/python3.12"', '400   22:56:11.705608 execve("') 1 22:56:11.705608
+  ('start', '/usr/local/cuda/bin/nvcc', '"/usr/local/cuda/bin/nvcc", "--version"', '0') 3 22:55:41.271957
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "-V"', '0') 1 22:56:12.116859
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "-V"', '163   22:55:45.372332 execve("') 1 22:55:45.372332
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "-V"', '330   22:56:02.609141 execve("') 1 22:56:02.609141
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "--version"', '0') 1 22:55:43.865559
+  ('start', '/usr/local/cuda/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 3 22:55:25.574967
+  ('start', '/usr/local/cuda/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 6 22:55:40.685597
+  ('start', '/usr/local/nvidia/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:55:44.981157
+  ('start', '/usr/local/nvidia/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 5 22:55:38.252689
+  ('start', '/usr/local/nvidia/bin/nvcc', '"nvcc", "-V"', '-1 ENOENT (No such file or dir') 2 22:56:02.609039
+  ('start', '/usr/local/nvidia/bin/nvcc', '"nvcc", "-V"', '163   22:55:45.372230 execve("') 1 22:55:45.372230
+  ('start', '/usr/local/nvidia/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:55:25.574868
+  ('start', '/usr/local/nvidia/bin/uname', '"uname", "-p"', '329   22:56:02.589994 execve("') 1 22:56:02.589994
+  ('start', '/usr/local/nvidia/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 6 22:55:40.685446
+  ('start', '/usr/local/sbin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:55:44.981802
+  ('start', '/usr/local/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 5 22:55:38.253003
+  ('start', '/usr/local/sbin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 3 22:55:25.575019
+  ('start', '/usr/local/sbin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 6 22:55:40.685661
+  ('start', '/usr/sbin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpdz9pj5e1", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:55:44.982185
+  ('start', '/usr/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 5 22:55:38.253144
+  ('start', '/usr/sbin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 3 22:55:25.575107
+  ('start', '/usr/sbin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 6 22:55:40.685740
+## opened outside the given trees (mark, path): count
+  ('start', '.') 26
+  ('start', '/dev/null') 82
+  ('start', '/dev/nvidia-uvm') 48
+  ('start', '/dev/nvidia0') 78
+  ('start', '/dev/nvidiactl') 47
+  ('start', '/dev/shm/psm_896cc459') 1
+  ('start', '/dev/shm/sem.aAESGt') 1
+  ('start', '/dev/urandom') 5
+  ('start', '/etc/gnutls/config') 3
+  ('start', '/etc/host.conf') 1
+  ('start', '/etc/hosts') 6
+  ('start', '/etc/ld.so.cache') 162
+  ('start', '/etc/localtime') 15
+  ('start', '/etc/nsswitch.conf') 3
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d/') 6
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d//10-container.conf') 3
+  ('start', '/etc/passwd') 7
+  ('start', '/etc/resolv.conf') 1
+  ('start', '/lib/aarch64-linux-gnu/libFLAC.so.12') 3
+  ('start', '/lib/aarch64-linux-gnu/libGL.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libGLX.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libGLdispatch.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libOpenCL.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libSDL2-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libSvtAv1Enc.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libX11-xcb.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libX11.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libXau.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libXcursor.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libXdmcp.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libXext.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libXfixes.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libXi.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libXrandr.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libXrender.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libXss.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libXv.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libaom.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libapparmor.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libasound.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libass.so.9') 3
+  ('start', '/lib/aarch64-linux-gnu/libasyncns.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libavc1394.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libavcodec.so.60') 3
+  ('start', '/lib/aarch64-linux-gnu/libavdevice.so.60') 3
+  ('start', '/lib/aarch64-linux-gnu/libavfilter.so.9') 3
+  ('start', '/lib/aarch64-linux-gnu/libavformat.so.60') 3
+  ('start', '/lib/aarch64-linux-gnu/libavutil.so.58') 3
+  ('start', '/lib/aarch64-linux-gnu/libbfd-2.42-system.so') 2
+  ('start', '/lib/aarch64-linux-gnu/libblas.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libblkid.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libbluray.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libbrotlicommon.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libbrotlidec.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libbrotlienc.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libbs2b.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libbsd.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libbz2.so.1.0') 7
+  ('start', '/lib/aarch64-linux-gnu/libc.so') 4
+  ('start', '/lib/aarch64-linux-gnu/libc.so.6') 37
+  ('start', '/lib/aarch64-linux-gnu/libcaca.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libcairo-gobject.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcairo.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcap.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcdio.so.19') 3
+  ('start', '/lib/aarch64-linux-gnu/libcdio_cdda.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcdio_paranoia.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libchromaprint.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libcjson.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libcodec2.so.1.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcom_err.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libcrypto.so.3') 7
+  ('start', '/lib/aarch64-linux-gnu/libctf.so.0') 1
+  ('start', '/lib/aarch64-linux-gnu/libcuda.so') 3
+  ('start', '/lib/aarch64-linux-gnu/libcuda.so.1') 9
+  ('start', '/lib/aarch64-linux-gnu/libdatrie.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libdav1d.so.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libdb-5.3.so') 3
+  ('start', '/lib/aarch64-linux-gnu/libdbus-1.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libdc1394.so.25') 3
+  ('start', '/lib/aarch64-linux-gnu/libdecor-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libdl.so.2') 7
+  ('start', '/lib/aarch64-linux-gnu/libdrm.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libexpat.so.1') 10
+  ('start', '/lib/aarch64-linux-gnu/libffi.so.8') 7
+  ('start', '/lib/aarch64-linux-gnu/libfftw3.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmu_us_awb.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmu_us_kal.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmu_us_kal16.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmu_us_rms.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmu_us_slt.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_cmulex.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libflite_usenglish.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libfontconfig.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libfreetype.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libfribidi.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgbm.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libgcc_s.so.1') 20
+  ('start', '/lib/aarch64-linux-gnu/libgcrypt.so.20') 3
+  ('start', '/lib/aarch64-linux-gnu/libgdk_pixbuf-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgfortran.so.5') 3
+  ('start', '/lib/aarch64-linux-gnu/libgio-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libglib-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgme.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgmodule-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgmp.so.10') 4
+  ('start', '/lib/aarch64-linux-gnu/libgnutls.so.30') 3
+  ('start', '/lib/aarch64-linux-gnu/libgobject-2.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgpg-error.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libgraphite2.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libgsm.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libgssapi_krb5.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libharfbuzz.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libhogweed.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libhwy.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libicudata.so.74') 3
+  ('start', '/lib/aarch64-linux-gnu/libicuuc.so.74') 3
+  ('start', '/lib/aarch64-linux-gnu/libidn2.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libiec61883.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libisl.so.23') 1
+  ('start', '/lib/aarch64-linux-gnu/libjack.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libjansson.so.4') 1
+  ('start', '/lib/aarch64-linux-gnu/libjxl.so.0.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libjxl_threads.so.0.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libk5crypto.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libkeyutils.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libkrb5.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libkrb5support.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/liblapack.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/liblcms2.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/liblilv-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/liblz4.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/liblzma.so.5') 7
+  ('start', '/lib/aarch64-linux-gnu/libm.so.6') 17
+  ('start', '/lib/aarch64-linux-gnu/libmbedcrypto.so.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libmd.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libmount.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libmp3lame.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libmpc.so.3') 1
+  ('start', '/lib/aarch64-linux-gnu/libmpfr.so.6') 1
+  ('start', '/lib/aarch64-linux-gnu/libmpg123.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libmysofa.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libncursesw.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libnettle.so.8') 3
+  ('start', '/lib/aarch64-linux-gnu/libnorm.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libnuma.so') 3
+  ('start', '/lib/aarch64-linux-gnu/libnvidia-ml.so.1') 7
+  ('start', '/lib/aarch64-linux-gnu/libogg.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libopcodes-2.42-system.so') 1
+  ('start', '/lib/aarch64-linux-gnu/libopenal.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libopenjp2.so.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libopenmpt.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libopus.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libp11-kit.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpango-1.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpangocairo-1.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpangoft2-1.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpcre2-8.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpgm-5.3.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libpixman-1.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libplacebo.so.338') 3
+  ('start', '/lib/aarch64-linux-gnu/libpocketsphinx.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libpostproc.so.57') 3
+  ('start', '/lib/aarch64-linux-gnu/libpthread.so.0') 13
+  ('start', '/lib/aarch64-linux-gnu/libpulse.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/librabbitmq.so.4') 3
+  ('start', '/lib/aarch64-linux-gnu/librav1e.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libraw1394.so.11') 3
+  ('start', '/lib/aarch64-linux-gnu/libresolv.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/librist.so.4') 3
+  ('start', '/lib/aarch64-linux-gnu/librom1394.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/librsvg-2.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/librt.so.1') 7
+  ('start', '/lib/aarch64-linux-gnu/librubberband.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libsamplerate.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libselinux.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libserd-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libsframe.so.1') 2
+  ('start', '/lib/aarch64-linux-gnu/libshine.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libslang.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libsnappy.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libsndfile.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libsndio.so.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libsodium.so.23') 3
+  ('start', '/lib/aarch64-linux-gnu/libsord-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libsoxr.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libspeex.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libsphinxbase.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libsqlite3.so.0') 8
+  ('start', '/lib/aarch64-linux-gnu/libsratom-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libsrt-gnutls.so.1.5') 3
+  ('start', '/lib/aarch64-linux-gnu/libssh-gcrypt.so.4') 3
+  ('start', '/lib/aarch64-linux-gnu/libssl.so.3') 6
+  ('start', '/lib/aarch64-linux-gnu/libstdc++.so.6') 6
+  ('start', '/lib/aarch64-linux-gnu/libswresample.so.4') 3
+  ('start', '/lib/aarch64-linux-gnu/libswscale.so.7') 3
+  ('start', '/lib/aarch64-linux-gnu/libsystemd.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libtasn1.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libthai.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libtheoradec.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libtheoraenc.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libtinfo.so.6') 3
+  ('start', '/lib/aarch64-linux-gnu/libtwolame.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libudev.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libudfread.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libunibreak.so.5') 3
+  ('start', '/lib/aarch64-linux-gnu/libunistring.so.5') 3
+  ('start', '/lib/aarch64-linux-gnu/libusb-1.0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libva-drm.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libva-x11.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libva.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libvdpau.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libvidstab.so.1.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libvorbis.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libvorbisenc.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libvorbisfile.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libvpx.so.9') 3
+  ('start', '/lib/aarch64-linux-gnu/libvulkan.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libwayland-client.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libwayland-cursor.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libwayland-egl.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libwebpmux.so.3') 3
+  ('start', '/lib/aarch64-linux-gnu/libx264.so.164') 3
+  ('start', '/lib/aarch64-linux-gnu/libx265.so.199') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb-dri3.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb-render.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb-shape.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb-shm.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb-xfixes.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxcb.so.1') 3
+  ('start', '/lib/aarch64-linux-gnu/libxkbcommon.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libxml2.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libxvidcore.so.4') 3
+  ('start', '/lib/aarch64-linux-gnu/libz.so.1') 11
+  ('start', '/lib/aarch64-linux-gnu/libzimg.so.2') 3
+  ('start', '/lib/aarch64-linux-gnu/libzix-0.so.0') 3
+  ('start', '/lib/aarch64-linux-gnu/libzmq.so.5') 3
+  ('start', '/lib/aarch64-linux-gnu/libzstd.so.1') 6
+  ('start', '/lib/aarch64-linux-gnu/libzvbi.so.0') 3
+  ('start', '/lib/ld-linux-aarch64.so.1') 2
+  ('start', '/proc/cpuinfo') 50
+  ('start', '/proc/devices') 97
+  ('start', '/proc/driver/nvidia/capabilities/mig/config') 72
+  ('start', '/proc/driver/nvidia/capabilities/mig/monitor') 76
+  ('start', '/proc/driver/nvidia/params') 174
+  ('start', '/proc/filesystems') 3
+  ('start', '/proc/meminfo') 5
+  ('start', '/proc/mounts') 3
+  ('start', '/proc/stat') 12
+  ('start', '/proc/sys/kernel/random/boot_id') 7
+  ('start', '/proc/sys/vm/mmap_min_addr') 23
+  ('start', '/proc/sys/vm/overcommit_memory') 7
+  ('start', '/proc/version_signature') 1
+  ('start', '/root/.humming/tmp/lock/launcher.lock') 2
+  ('start', '/root/.triton/cache/ZUTMPTWYPTVDRKRHMR4T65HTCKNM4ONG2RWJAJT3QJI2I6LACKPA/tmp.pid_62_2fa2df38-8dd4-42c2-8c66-3b4fdb800c49/cuda_utils.cpython-312-aarch64-linux-gnu.so') 1
+  ('start', '/sbin/ldconfig') 6
+  ('start', '/sys/bus/pci/devices/') 1
+  ('start', '/sys/bus/pci/devices/0000:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0002:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0004:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0004:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:01:00.0/net') 1
+  ('start', '/sys/bus/pci/devices/0009:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0009:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0009:01:00.0/net') 1
+  ('start', '/sys/bus/pci/devices/000f:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/000f:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/000f:01:00.0/numa_node') 3
+  ('start', '/sys/devices/system/cpu/cpu0/cache') 8
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index0/level') 5
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list') 7
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index0/size') 6
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index0/type') 6
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index1/level') 7
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index1/shared_cpu_list') 8
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index1/size') 8
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index1/type') 8
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index2/level') 19
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list') 21
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index2/size') 17
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index2/type') 6
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index3/level') 7
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index3/shared_cpu_list') 7
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index3/size') 4
+  ('start', '/sys/devices/system/cpu/cpu0/cache/index3/type') 7
+  ('start', '/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu0/regs/identification/midr_el1') 14
+  ('start', '/sys/devices/system/cpu/cpu0/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu0/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu1/cache/index2/level') 13
+  ('start', '/sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list') 14
+  ('start', '/sys/devices/system/cpu/cpu1/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu1/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu1/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu1/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu10/cache/index2/level') 13
+  ('start', '/sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list') 12
+  ('start', '/sys/devices/system/cpu/cpu10/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu10/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu10/topology/cluster_cpus_list') 7
+  ('start', '/sys/devices/system/cpu/cpu10/topology/physical_package_id') 7
+  ('start', '/sys/devices/system/cpu/cpu11/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list') 13
+  ('start', '/sys/devices/system/cpu/cpu11/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_min_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu11/regs/identification/midr_el1') 7
+  ('start', '/sys/devices/system/cpu/cpu11/topology/cluster_cpus_list') 7
+  ('start', '/sys/devices/system/cpu/cpu11/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu12/cache/index2/level') 11
+  ('start', '/sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu12/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu12/regs/identification/midr_el1') 7
+  ('start', '/sys/devices/system/cpu/cpu12/topology/cluster_cpus_list') 7
+  ('start', '/sys/devices/system/cpu/cpu12/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu13/cache/index2/level') 10
+  ('start', '/sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu13/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_min_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu13/regs/identification/midr_el1') 8
+  ('start', '/sys/devices/system/cpu/cpu13/topology/cluster_cpus_list') 7
+  ('start', '/sys/devices/system/cpu/cpu13/topology/physical_package_id') 7
+  ('start', '/sys/devices/system/cpu/cpu14/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list') 12
+  ('start', '/sys/devices/system/cpu/cpu14/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_min_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu14/regs/identification/midr_el1') 5
+  ('start', '/sys/devices/system/cpu/cpu14/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu14/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu15/cache/index2/level') 10
+  ('start', '/sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list') 12
+  ('start', '/sys/devices/system/cpu/cpu15/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_max_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu15/regs/identification/midr_el1') 7
+  ('start', '/sys/devices/system/cpu/cpu15/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu15/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu16/cache/index2/level') 10
+  ('start', '/sys/devices/system/cpu/cpu16/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu16/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu16/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu16/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu16/regs/identification/midr_el1') 8
+  ('start', '/sys/devices/system/cpu/cpu16/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu16/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu17/cache/index2/level') 13
+  ('start', '/sys/devices/system/cpu/cpu17/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu17/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu17/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu17/cpufreq/cpuinfo_min_freq') 4
+  ('start', '/sys/devices/system/cpu/cpu17/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu17/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu17/topology/physical_package_id') 5
+  ('start', '/sys/devices/system/cpu/cpu18/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu18/cache/index2/shared_cpu_list') 12
+  ('start', '/sys/devices/system/cpu/cpu18/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu18/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu18/cpufreq/cpuinfo_min_freq') 4
+  ('start', '/sys/devices/system/cpu/cpu18/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu18/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu18/topology/physical_package_id') 4
+  ('start', '/sys/devices/system/cpu/cpu19/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu19/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu19/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu19/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu19/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu19/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu19/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu19/topology/physical_package_id') 5
+  ('start', '/sys/devices/system/cpu/cpu2/cache/index2/level') 13
+  ('start', '/sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list') 13
+  ('start', '/sys/devices/system/cpu/cpu2/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_min_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu2/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu2/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu2/topology/physical_package_id') 5
+  ('start', '/sys/devices/system/cpu/cpu3/cache/index2/level') 11
+  ('start', '/sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list') 12
+  ('start', '/sys/devices/system/cpu/cpu3/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_min_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu3/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu3/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu3/topology/physical_package_id') 5
+  ('start', '/sys/devices/system/cpu/cpu4/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list') 10
+  ('start', '/sys/devices/system/cpu/cpu4/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu4/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu4/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu4/topology/physical_package_id') 4
+  ('start', '/sys/devices/system/cpu/cpu5/cache/index2/level') 12
+  ('start', '/sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu5/cache/index2/size') 10
+  ('start', '/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu5/regs/identification/midr_el1') 5
+  ('start', '/sys/devices/system/cpu/cpu5/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu5/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu6/cache/index2/level') 11
+  ('start', '/sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list') 11
+  ('start', '/sys/devices/system/cpu/cpu6/cache/index2/size') 10
+  ('start', '/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_min_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu6/regs/identification/midr_el1') 7
+  ('start', '/sys/devices/system/cpu/cpu6/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu6/topology/physical_package_id') 5
+  ('start', '/sys/devices/system/cpu/cpu7/cache/index2/level') 11
+  ('start', '/sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list') 10
+  ('start', '/sys/devices/system/cpu/cpu7/cache/index2/size') 11
+  ('start', '/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_max_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_min_freq') 7
+  ('start', '/sys/devices/system/cpu/cpu7/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu7/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu7/topology/physical_package_id') 6
+  ('start', '/sys/devices/system/cpu/cpu8/cache/index2/level') 11
+  ('start', '/sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list') 13
+  ('start', '/sys/devices/system/cpu/cpu8/cache/index2/size') 13
+  ('start', '/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu8/regs/identification/midr_el1') 7
+  ('start', '/sys/devices/system/cpu/cpu8/topology/cluster_cpus_list') 5
+  ('start', '/sys/devices/system/cpu/cpu8/topology/physical_package_id') 7
+  ('start', '/sys/devices/system/cpu/cpu9/cache/index2/level') 13
+  ('start', '/sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list') 13
+  ('start', '/sys/devices/system/cpu/cpu9/cache/index2/size') 12
+  ('start', '/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_max_freq') 5
+  ('start', '/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_min_freq') 6
+  ('start', '/sys/devices/system/cpu/cpu9/regs/identification/midr_el1') 6
+  ('start', '/sys/devices/system/cpu/cpu9/topology/cluster_cpus_list') 6
+  ('start', '/sys/devices/system/cpu/cpu9/topology/physical_package_id') 7
+  ('start', '/sys/devices/system/cpu/kernel_max') 5
+  ('start', '/sys/devices/system/cpu/online') 88
+  ('start', '/sys/devices/system/cpu/possible') 36
+  ('start', '/sys/devices/system/cpu/present') 16
+  ('start', '/sys/devices/system/memory/block_size_bytes') 24
+  ('start', '/sys/devices/system/node') 15
+  ('start', '/sys/devices/system/node/node0/cpumap') 10
+  ('start', '/sys/devices/virtual/dmi/id/product_name') 3
+  ('start', '/sys/devices/virtual/dmi/id/sys_vendor') 3
+  ('start', '/sys/fs/cgroup/cpu.max') 2
+  ('start', '/vllm-workspace') 5
+## failed opens outside the trees: distinct paths 68
+  ('start', 'nvidia/cu13/lib') 66
+  ('start', '/lib/aarch64-linux-gnu/libcutensor.so.2') 12
+  ('start', '/lib/libcutensor.so.2') 12
+  ('start', '/lib/aarch64-linux-gnu/libcutensor.so') 12
+  ('start', '/lib/libcutensor.so') 12
+  ('start', '/proc/sys/crypto/fips_enabled') 10
+  ('start', 'nvidia/cuda_nvrtc/lib') 8
+  ('start', 'cuda_nvrtc/lib') 8
+  ('start', 'cublas/lib') 7
+  ('start', 'nvidia/cublas/lib') 7
+  ('start', 'cudnn/lib') 6
+  ('start', 'cusparselt/lib') 6
+  ('start', 'nvidia/nccl/lib') 6
+  ('start', 'cufile/lib') 6
+  ('start', 'cufft/lib') 5
+  ('start', 'curand/lib') 5
+  ('start', 'nvidia/nvjitlink/lib') 5
+  ('start', 'cusparse/lib') 5
+  ('start', 'cusolver/lib') 5
+  ('start', 'nvshmem/lib') 5
+  ('start', 'nvidia/cufile/lib') 5
+  ('start', 'nvidia/nvtx/lib') 5
+  ('start', 'nvidia/cuda_runtime/lib') 4
+  ('start', 'cuda_cupti/lib') 4
+  ('start', 'nvidia/cufft/lib') 4

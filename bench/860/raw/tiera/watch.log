@@ -1,0 +1,26 @@
+22:55:22Z started hexapod-860-tiera
+22:55:22Z OutNoRoutes 0 UdpOut 0 MemAvailable 121793484
+22:55:37Z OutNoRoutes 0 UdpOut 0 MemAvailable 121238508
+22:55:52Z OutNoRoutes 0 UdpOut 0 MemAvailable 120008408
+22:56:07Z OutNoRoutes 1 UdpOut 0 MemAvailable 118684368
+22:56:22Z OutNoRoutes 15 UdpOut 0 MemAvailable 13468312
+22:56:38Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+22:59:04Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:13:00Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:13:43Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:14:34Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:19:29Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:20:16Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:21:07Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:22:15Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:28:18Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:29:06Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:29:57Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:36:44Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:37:36Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:38:29Z OutNoRoutes 15 UdpOut 0 MemAvailable 0
+23:41:10Z OutNoRoutes 15 UdpOut 0 MemAvailable 367744
+23:43:09Z  MemAvailable 123383344
+BENCH GONE
+usage file ABSENT
+23:43:10Z stopped hexapod-860-tiera
