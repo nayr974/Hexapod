@@ -4421,7 +4421,18 @@ carry his username and the repo name through the executable path (incidents.md).
 `deviceid` files and `/tmp/mat-debug-*` logs on both boxes. NOT YET READ: numpy/OpenBLAS, tokenizers, sqlite_vec,
 TensorRT, OpenCV, the nemo-speech / ggml / llama libraries, llama.cpp; in TTS torch, triton, numba, scipy; Tier A's and
 Tier B's images: brief 860. Recorded 2026-12-06 20:35Z.
-Next: 859 (think it over, first class) -> 860 (one pass over the unread native libraries) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 859 e77baa35c (GREEN 21:14:03Z), LIVE 21:14:17Z (first minute WARNING 0, ERROR 0), decision 369:
+`mind/asked.py` (`state.mind.asked`: open, has_something, told, dropped); the tool `think_over` (what, why, drop; "say
+you will only after it returned ok"); `asked.backstop` in `tick_residents` after utterance mining (a deterministic
+`is_ask`, waits for the run's reply); the inner life's `choose_work` takes an asked item at twice its standing; a mull's
+REFLECT / THOUGHT and a reading pass's DETAIL / RESOLVE are kept on the item; `asked.agenda_items` (origin asked, value
+10, kept until told, told once); the item's state rides the first request (WarmMemory kind ASKED); the console's "Asked
+of it" beside Goals. HIS ASK OF 19:29Z IS SEEDED by the backstop's own route (`tools/catch_up_859_asks.py --apply
+--expect 1`, 21:15:35Z): item t55029, turns 55029 and 55038, open, standing 0.9, passes 0. OPEN, 859b: its `what` is
+his turn verbatim ("...I was wondering if you might think about it."; "a new name" is only in its kept context); an
+open ask wins the pick once a mull runs but does not cause one; "never mind" has no backstop. UNPROVEN until its first
+pass and its telling. Recorded 2026-12-06 21:16Z.
+Next: 859b (an open ask causes its own pass, reads as its subject, and can be dropped by his word) -> 860 (one pass over the unread native libraries) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
