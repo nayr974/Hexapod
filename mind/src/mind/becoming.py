@@ -150,11 +150,37 @@ FACULTY_NAMES = {
 #: (2026-06-10).
 REF_HOUR = 12
 
-#: s4.2 caps. The day's log whole at 200,000 chars -- raised from 3,500 on
-#: 2026-06-14, "the old cap silently dropped ~half a busy day (2026-06-13 ran
-#: 6.2k)" -- and yesterday's as context only at 8,000 (`becoming.py:83-102`).
-LOG_CAP = 200_000
+#: s4.2 caps. Yesterday's log as context only at 8,000 (`becoming.py:83-102`).
+#: BRIEF 853: THE DAY ITSELF HAS NO CAP. The 200,000-character cap that was
+#: here (raised from 3,500 on 2026-06-14) ended note day 12-05's log at turn
+#: 53300, about 23:05Z, half the day: ~290k of its characters were the inner
+#: life's own session. The day is read whole now, in as many parts as its size
+#: needs (`PART_CHARS`, `plan_parts`), his conversation as its spine.
 PREV_LOG_CAP = 8_000
+#: BRIEF 853: the characters of day text one comprehension call is given
+#: (~32,000 tokens at the ~3.8 characters a token 12-05's request measured).
+#: A day over it is asked in parts by its own spans, as many as its size needs.
+PART_CHARS = 120_000
+#: BRIEF 853: the live session (his conversation) and the inner life's own.
+#: The owners are `recount.LIVE_SESSION` and `selfhood.THINKING_SESSION`
+#: (held equal by `tests/rules/test_853_*`); repeated here to keep the corpus
+#: free of those imports.
+LIVE_SESSION = "reachy"
+THINKING_SESSION = "reachy-iv"
+#: The inner life's kept line: one `mind.inner_life.mull` row (the brain's
+#: `inner_life.MULL_EVENT`, ledger source `route`) with what the pass `left`
+#: (a step, a finding, a question, a note) and its words in `detail`.
+MULL_EVENT = "mind.inner_life.mull"
+MULL_SOURCE = "route"
+#: BRIEF 853 (3): the turn sources that are his words to it (the rule's own
+#: population, CLAUDE.md "a population about Ryan's turns").
+HIS_SOURCES = ("voice", "web")
+#: The gate rows (`turn.gates`, ledger source `gateway`, `kind` `gate`) whose
+#: addressing verdicts replay 843's rule for a day before 843.
+GATE_SOURCE = "gateway"
+#: How far a gate row's stamp may lie from its turn's (they are written in the
+#: same decision; 12-06's are 2 to 25 ms apart).
+GATE_MATCH_S = 1.5
 #: s4.2 §2, `becoming.py:106-116`: "only TODAY's nudges, the last-N window
 #: otherwise drags yesterday's events into today".
 MOOD_NUDGES = 8
@@ -174,10 +200,6 @@ THREAD_TITLES = 6
 CHRONIC_DAYS = 7
 CHRONIC_FLOOR = 0.45
 
-#: How many `turns` rows the day's log is built from. RRRobot read a markdown
-#: file; the port reads the day's turns, and this is the ceiling on that read
-#: before the 200,000-character cap applies.
-TURN_ROWS = 4_000
 
 #: s4, "Model: `call_model_json(...timeout=90)` for comprehend and each
 #: integration prompt" (`becoming.py:51-52,277`). Still the deadline for the
@@ -731,8 +753,13 @@ def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, 
     from . import daynotes
 
     start, end = daynotes.note_day_bounds(target_date, tz)
+    #: BRIEF 853: the note day's rows by their stamp, every one of them (the
+    #: 4,000 newest rows were read before, and a day read late lost its
+    #: start); an hour's margin each side, the bounds applied by epoch below.
     try:
-        rows = store.query("turns", order="id desc", limit=TURN_ROWS)
+        rows = store.query("turns", where={"ts": {">=": iso(start - 3600.0),
+                                                  "<": iso(end + 3600.0)}},
+                           order="id")
     except Exception:  # noqa: BLE001
         return []
     out = []
@@ -745,7 +772,6 @@ def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, 
         if common.is_superseded(row):
             continue
         out.append(row)
-    out.reverse()
     return out
 
 
@@ -785,25 +811,64 @@ def speech_mark(row: Mapping[str, Any]) -> str:
     return ""  # an outcome this build does not know: say nothing rather than guess
 
 
-def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
-    return "\n".join(line for _, line in _turn_lines(rows, tz, cap))
+def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int,
+                  overheard: frozenset[int] = frozenset()) -> str:
+    return "\n".join(line for _, line in _turn_lines(rows, tz, cap, overheard))
 
 
-def _turn_lines(rows: Sequence[Mapping[str, Any]], tz: str,
-                cap: int) -> list[tuple[float | None, str]]:
+#: BRIEF 853 (3): the marks that keep what was not said to it, and what it did
+#: not say, from reading as the conversation.
+OVERHEARD_MARK = "(overheard in the room, not said to it)"
+CANNED_MARK = "(its fixed fault line, not its words to him)"
+#: The engine's fixed lines (`brain/context/canned.py`, `CANNED_LINES`):
+#: repeated because mind imports no part of brain; held equal by test 853.
+CANNED_LINES = frozenset({
+    "Sorry, I lost that. Could you say it again?",
+    "My thinking is offline for a few minutes, so I can't answer yet.",
+    "[glanced at him; my thinking was offline]",
+})
+
+
+def is_canned(text: Any) -> bool:
+    """A turn's text is one of the engine's fixed lines (whitespace folded)."""
+    return isinstance(text, str) and " ".join(text.split()) in CANNED_LINES
+
+
+def turn_line(row: Mapping[str, Any], tz: str, *, overheard: bool = False) -> str:
+    """BRIEF 853 (3): one turn as the corpus renders it. A line the room said
+    that was not to it (`source` overheard, or a line 843's rule refuses) is
+    marked overheard and never his words to it; a canned fault line or an
+    engine-down ack is marked as the fixed line it is, not its talk to him.
+    "" for a row with no words."""
+    at = epoch(row.get("ts"))
+    stamp = _dt.datetime.fromtimestamp(at, _tz(tz)).strftime("%H:%M") if at else "--:--"
+    who = str(row.get("speaker") or row.get("role") or "?")
+    text = " ".join(str(row.get("text") or "").split())
+    if not text:
+        return ""
+    if row.get("role") == "assistant" and is_canned(text):
+        return f"{stamp} {CANNED_MARK}"
+    if row.get("role") == "user" and (overheard or row.get("source") == "overheard"):
+        return f"{stamp} {OVERHEARD_MARK} {who}: {text}"
+    return f"{stamp} {who}: {text}{speech_mark(row)}"
+
+
+def _turn_lines(rows: Sequence[Mapping[str, Any]], tz: str, cap: int | None = None,
+                overheard: frozenset[int] = frozenset()) -> list[tuple[float | None, str]]:
     """BRIEF 850: the day's log as `(epoch, line)` pairs, cut at `cap` exactly
-    where the joined text is (`_render_turns` is their join), so a digest asked
-    in parts is asked about the same text the whole one was."""
+    where the joined text is (`_render_turns` is their join). BRIEF 853: the
+    day itself is read with no cap (None); `overheard` holds the ids of turns
+    843's rule refuses, rendered as overheard."""
     out: list[tuple[float | None, str]] = []
     used = 0
     for row in rows:
         at = epoch(row.get("ts"))
-        stamp = _dt.datetime.fromtimestamp(at, _tz(tz)).strftime("%H:%M") if at else "--:--"
-        who = str(row.get("speaker") or row.get("role") or "?")
-        text = " ".join(str(row.get("text") or "").split())
-        if not text:
+        line = turn_line(row, tz, overheard=row.get("id") in overheard)
+        if not line:
             continue
-        line = f"{stamp} {who}: {text}{speech_mark(row)}"
+        if cap is None:
+            out.append((at, line))
+            continue
         room = cap - used - (1 if out else 0)
         if room <= 0:
             break
@@ -829,9 +894,22 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
     the model does not skip the grounded block as markup) have no analogue --
     the grounded block is the query, not a comment in a file.
     """
-    today = _turns_for(store, target_date, tz)
-    yesterday = _turns_for(store, target_date - _dt.timedelta(days=1), tz)
-    lines = _turn_lines(today, tz, LOG_CAP)
+    rows = _turns_for(store, target_date, tz)
+    #: BRIEF 853 (2): HIS CONVERSATION IS THE SPINE. The live session's turns,
+    #: whole; the inner life's session is read as what it kept (`_thought_lines`),
+    #: and any other session likewise by what it kept (its ledger rows, which
+    #: the corpus's other sections read), never as its transcript.
+    today = [r for r in rows if _session(r) == LIVE_SESSION]
+    others: dict[str, int] = {}
+    for row in rows:
+        if _session(row) != LIVE_SESSION:
+            others[_session(row)] = others.get(_session(row), 0) + 1
+    yesterday = [r for r in _turns_for(store, target_date - _dt.timedelta(days=1), tz)
+                 if _session(r) == LIVE_SESSION]
+    refused = refused_by_843(today, _gate_rows(store, target_date, tz))
+    lines = _turn_lines(today, tz, None, refused)
+    thoughts = _thought_lines(store, target_date, tz)
+    his = [r for r in today if r.get("role") == "user" and r.get("source") in HIS_SOURCES]
     return {
         "today": "\n".join(line for _, line in lines),
         "yesterday": _render_turns(yesterday, tz, PREV_LOG_CAP),
@@ -839,7 +917,156 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
         #: BRIEF 850: the same text, line by line with each line's time, what
         #: a digest asked in parts splits by the day's own spans.
         "lines": lines,
+        #: BRIEF 853: what the inner life kept, its own section (and part).
+        "thoughts": "\n".join(line for _, line in thoughts),
+        "thought_lines": thoughts,
+        #: His words to it that day, and those 843's rule reads as overheard.
+        "his_turns": len(his) - len(refused),
+        "refused_843": len(refused),
+        "overheard": sum(1 for r in today if r.get("source") == "overheard"),
+        "other_sessions": others,
     }
+
+
+def _session(row: Mapping[str, Any]) -> str:
+    return str(row.get("session_id") or LIVE_SESSION)
+
+
+def _thought_lines(store: StoreLike, target_date: _date,
+                   tz: str) -> list[tuple[float | None, str]]:
+    """BRIEF 853 (2): the inner life's day as what it KEPT: one line per mull
+    row that left something (a step, a finding, a question, a note), with what
+    it was about. Its full transcript (`reachy-iv`, ~290k characters on 12-05)
+    is never the day's log."""
+    from . import daynotes
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
+    try:
+        rows = store.query("ledger", where={"source": MULL_SOURCE,
+                                            "ts": {">=": iso(start - 3600.0),
+                                                   "<": iso(end + 3600.0)}}, order="id")
+    except Exception:  # noqa: BLE001 - a section is fail-soft
+        return []
+    zone = _tz(tz)
+    out: list[tuple[float | None, str]] = []
+    for row in rows:
+        data = _row_json(row)
+        if data.get("event") != MULL_EVENT:
+            continue
+        at = epoch(data.get("at") or data.get("ts") or row.get("ts"))
+        if at is None or at < start or at >= end:
+            continue
+        left = str(data.get("left") or "")
+        words = " ".join(str(data.get("detail") or "").split())
+        if not words or left in ("", "nothing"):
+            continue
+        about = str(data.get("about") or "")
+        stamp = _dt.datetime.fromtimestamp(at, zone).strftime("%H:%M")
+        out.append((at, f"{stamp} thought ({left}{', ' + about if about else ''}): {words}"))
+    return out
+
+
+def _row_json(row: Mapping[str, Any]) -> Mapping[str, Any]:
+    """A ledger row's `json`, decoded (the store decodes it; a double may not)."""
+    value = row.get("json")
+    if isinstance(value, str):
+        import json
+
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return {}
+    return value if isinstance(value, Mapping) else {}
+
+
+def _gate_rows(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    """The day's voice gate rows (`turn.gates`, `kind` `gate`), oldest first."""
+    from . import daynotes
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
+    try:
+        rows = store.query("ledger", where={"source": GATE_SOURCE,
+                                            "ts": {">=": iso(start - 60.0),
+                                                   "<": iso(end + 60.0)}}, order="id")
+    except Exception:  # noqa: BLE001 - no gate rows is no replay, never a lost day
+        return []
+    out = []
+    for row in rows:
+        data = _row_json(row)
+        if data.get("kind") == "gate":
+            out.append({"at": epoch(row.get("ts")), **dict(data)})
+    return out
+
+
+def refused_by_843(turns: Sequence[Mapping[str, Any]],
+                   gates: Sequence[Mapping[str, Any]]) -> frozenset[int]:
+    """BRIEF 853 (3): the ids of his turns that 843's rule would refuse, on a
+    day whose gate rows predate it (no `renewal` on their addressing detail).
+
+    What the rows let be replayed, and only that: a voice turn ADMITTED inside
+    an open conversation on the window alone (the gate's `why` is `open`: no
+    name, no question it answers, no opener of its own) is refused when the
+    robot's last line before it kept no window -- a canned fault line, or a
+    line that did not run to its end (`cut`, `cancelled`, `silent`) -- or when
+    a line before it in the same open stretch was refused and nothing with
+    evidence of its own has come since (843: `spent` holds until evidence).
+    The question floor's reading of a whole reply (`replied`) is not in the
+    rows, so such a line is admitted, as a floor that cannot tell admits it.
+    A turn whose gate row carries `renewal` was gated by 843 itself and is
+    never replayed (843's refusals are already `overheard` rows), so a note
+    day that 843 landed inside is replayed up to its landing only. PURE."""
+    if not gates:
+        return frozenset()
+    pool = [g for g in gates if g.get("at") is not None and g.get("trigger") == "voice"]
+    used: set[int] = set()
+    refused: set[int] = set()
+    last_robot: Mapping[str, Any] | None = None
+    spent = False
+    for row in turns:
+        if row.get("role") == "assistant":
+            last_robot = row
+            continue
+        if row.get("role") != "user" or row.get("source") != "voice":
+            continue
+        at = epoch(row.get("ts"))
+        gate = _nearest_gate(pool, at, used)
+        why = str(_addressing(gate).get("why") or "") if gate is not None else ""
+        if (gate is None or not gate.get("admit") or why != "open"
+                or "renewal" in _addressing(gate)):
+            #: Not a line on the window alone: its own evidence (or a closed
+            #: conversation) resets what the window holds.
+            spent = False
+            continue
+        kept_no_window = last_robot is not None and (
+            is_canned(last_robot.get("text"))
+            or last_robot.get("speech_outcome") in ("cut", "cancelled", "silent"))
+        if spent or kept_no_window:
+            refused.add(int(row["id"]))
+            spent = True
+    return frozenset(refused)
+
+
+def _addressing(gate: Mapping[str, Any] | None) -> Mapping[str, Any]:
+    detail = (gate or {}).get("detail")
+    value = detail.get("addressing") if isinstance(detail, Mapping) else None
+    return value if isinstance(value, Mapping) else {}
+
+
+def _nearest_gate(pool: Sequence[Mapping[str, Any]], at: float | None,
+                  used: set[int]) -> Mapping[str, Any] | None:
+    if at is None:
+        return None
+    best, gap = None, GATE_MATCH_S
+    for i, gate in enumerate(pool):
+        if i in used:
+            continue
+        d = abs(float(gate["at"]) - at)
+        if d <= gap:
+            best, gap = i, d
+    if best is None:
+        return None
+    used.add(best)
+    return pool[best]
 
 
 def _corpus_mood(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
@@ -1081,7 +1308,8 @@ def _corpus_needs(store: StoreLike, target_date: _date, tz: str) -> list[str]:
 def corpus_is_empty(sections: Mapping[str, Any]) -> bool:
     """s4.2: "If the corpus is empty the run prints 'thin day' and exits 0"."""
     log_section = sections.get("log") or {}
-    if isinstance(log_section, Mapping) and log_section.get("today"):
+    if isinstance(log_section, Mapping) and (log_section.get("today")
+                                             or log_section.get("thoughts")):
         return False
     for name in ("music", "needs"):
         if sections.get(name):
@@ -1104,6 +1332,10 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
     out = [f"# The record of {target_date.isoformat()}", ""]
     log_section = sections.get("log") or {}
     out += ["## Today, whole", "", str(log_section.get("today") or "(no exchanges)"), ""]
+    if log_section.get("thoughts"):
+        #: BRIEF 853 (2): the inner life's day, as what it kept.
+        out += ["## What it thought today (its inner life's kept lines, said to no one)", "",
+                str(log_section["thoughts"]), ""]
     if log_section.get("yesterday"):
         out += ["## Yesterday (context only, not today's events)", "",
                 str(log_section["yesterday"]), ""]
@@ -1404,6 +1636,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
         "persona": persona,
         "turns": (sections.get("log") or {}).get("turns"),
+        #: BRIEF 853: his words to it in the record, and the lines 843's rule
+        #: reads as overheard on a day before it.
+        "his_turns": (sections.get("log") or {}).get("his_turns"),
+        "refused_843": (sections.get("log") or {}).get("refused_843"),
         **_asked_fields(asked),
     })
     _publish(digest, built)
@@ -1492,15 +1728,88 @@ def part_label(lines: Sequence[tuple[float | None, str]], tz: str = DEFAULT_TZ) 
     return f"from {hhmm(times[0])} to {hhmm(times[-1])}"
 
 
-def _part_sections(sections: Mapping[str, Any], lines: Sequence[tuple[float | None, str]],
-                   *, first: bool) -> dict[str, Any]:
-    """The corpus with its log narrowed to one part. Yesterday's context is
-    carried by the day's first part only; every other section is whole."""
+def _part_sections(sections: Mapping[str, Any], kind: str,
+                   lines: Sequence[tuple[float | None, str]], *, first: bool) -> dict[str, Any]:
+    """The corpus narrowed to one part. `day` is the corpus whole; `talk`
+    carries one stretch of his conversation (yesterday's context in the
+    day's first stretch only); `thought` one stretch of what the inner life
+    kept. Every other section is whole in every part."""
+    if kind == PART_DAY:
+        return dict(sections)
     log_section = dict(sections.get("log") or {})
-    log_section["today"] = "\n".join(line for _, line in lines)
-    if not first:
+    text = "\n".join(line for _, line in lines)
+    if kind == PART_THOUGHT:
+        log_section["today"] = ("(this part is what it thought; his conversation is "
+                                "written in its own parts)")
+        log_section["thoughts"] = text
         log_section["yesterday"] = ""
+    else:
+        log_section["today"] = text
+        log_section["thoughts"] = ""
+        if not first:
+            log_section["yesterday"] = ""
     return {**dict(sections), "log": log_section}
+
+
+#: BRIEF 853: what a part of the day holds.
+PART_DAY = "day"
+PART_TALK = "talk"
+PART_THOUGHT = "thought"
+
+
+def _chars(lines: Sequence[tuple[float | None, str]]) -> int:
+    return sum(len(line) + 1 for _, line in lines)
+
+
+def plan_chunks(lines: Sequence[tuple[float | None, str]], *,
+                limit: int = PART_CHARS) -> list[list[tuple[float | None, str]]]:
+    """BRIEF 853 (1): `lines` in as many stretches as their size needs, each
+    within `limit` characters where a line allows, split at the day's own
+    spans (`split_part`). The number of parts follows the day's size."""
+    if not lines:
+        return []
+    if _chars(lines) <= limit:
+        return [list(lines)]
+    halves = split_part(lines)
+    if halves is None:
+        return [list(lines)]
+    return plan_chunks(halves[0], limit=limit) + plan_chunks(halves[1], limit=limit)
+
+
+def plan_parts(sections: Mapping[str, Any], *,
+               limit: int = PART_CHARS) -> list[tuple[str, list]]:
+    """BRIEF 853: the parts the day is asked in, `(kind, lines)`. A day whose
+    conversation and kept thoughts fit one call is one `day` part. A longer
+    day is his conversation in as many `talk` parts as its size needs (the
+    spine: nothing in it is ever dropped for room), then what the inner life
+    kept in its own `thought` part(s)."""
+    log_section = sections.get("log") or {}
+    spine = list(log_section.get("lines") or ())
+    thoughts = list(log_section.get("thought_lines") or ())
+    if _chars(spine) + _chars(thoughts) <= limit:
+        return [(PART_DAY, spine)]
+    return ([(PART_TALK, c) for c in plan_chunks(spine, limit=limit)]
+            + [(PART_THOUGHT, c) for c in plan_chunks(thoughts, limit=limit)])
+
+
+def _split(kind: str, lines: list, sections: Mapping[str, Any]) -> list[tuple[str, list]]:
+    """A cut part, in two. The whole day splits into his conversation and its
+    thoughts first, when it has both."""
+    if kind == PART_DAY:
+        thoughts = list((sections.get("log") or {}).get("thought_lines") or ())
+        if thoughts and lines:
+            return [(PART_TALK, lines), (PART_THOUGHT, thoughts)]
+        kind = PART_TALK if lines else PART_THOUGHT
+        lines = lines or thoughts
+    halves = split_part(lines)
+    return [] if halves is None else [(kind, halves[0]), (kind, halves[1])]
+
+
+def _label(kind: str, lines: Sequence[tuple[float | None, str]], tz: str) -> str:
+    if kind == PART_DAY:
+        return ""
+    what = "what it thought" if kind == PART_THOUGHT else "his conversation"
+    return f"{what} {part_label(lines, tz)}"
 
 
 def _ask(ctx: Any, messages: list[dict[str, str]], *, about: str = "",
@@ -1534,59 +1843,66 @@ def _ask(ctx: Any, messages: list[dict[str, str]], *, about: str = "",
 def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
                persona: str = "", *, tz: str = DEFAULT_TZ,
                wall_s: float = FACULTY_TIMEOUT_S - COMPREHEND_CAP_MARGIN_S,
+               limit: int = PART_CHARS,
                ) -> tuple[dict[str, Any] | None, str, dict[str, Any]]:
-    """BRIEF 850: the day's digest, whole if it fits, else in parts.
+    """BRIEF 850 and 853: the day's digest, in as many parts as it needs.
 
-    `(payload, why, asked)`. The whole day is asked first. A reply CUT AT THE
-    LENGTH LIMIT (`is_cut`) is never parsed as a whole: the day's log is
-    split at its own spans (`split_part`), each part asked on its own (the
-    rest of the corpus whole), a part still cut split again up to
-    `MAX_SPLIT_DEPTH`, and the parts' digests joined in the day's order
-    (`join_digests`). Any other failure, a part that cannot split further, or
-    the leg's wall (`wall_s`, under the faculty's own kill) running out is
-    the leg's failure, and `why` says which, with the part's times."""
+    `(payload, why, asked)`. 853: the parts are planned from the day's size
+    (`plan_parts`): one call for a day that fits `limit`, else his
+    conversation in stretches split at its own spans and the inner life's
+    kept thoughts in their own part. 850: a reply CUT AT THE LENGTH LIMIT
+    (`is_cut`) is never parsed as a whole; that part is split again
+    (`_split`), up to `MAX_SPLIT_DEPTH`, and every part's digest is joined in
+    the day's order (`join_digests`). Any other failure, a part that cannot
+    split further, or the leg's wall (`wall_s`, under the faculty's own kill)
+    running out is the leg's failure, and `why` says which, with the part."""
     started = time.monotonic()
-    messages = comprehend_messages(sections, target_date, persona)
-    payload, why, detail, deadline, budget = _ask(ctx, messages)
-    asked: dict[str, Any] = {"deadline_s": deadline, "max_tokens": budget, "parts": 1,
-                             "cut": False, "calls": 1}
-    if payload is not None or not is_cut(detail):
-        return payload, why, asked
-    asked["cut"] = True
-    lines = list((sections.get("log") or {}).get("lines") or ())
-    first = lines[0] if lines else None
-    halves = split_part(lines)
-    if halves is None:
-        return None, (f"{CUT_PREFIX} ({budget} tokens) and the day's log cannot be split: "
-                      f"{why}"), asked
-    log.info("becoming: the digest of %s was cut at %d tokens; asking it in parts",
-             target_date, budget)
-    queue: list[tuple[list, int]] = [(halves[0], 1), (halves[1], 1)]
+    spine = list((sections.get("log") or {}).get("lines") or ())
+    first = spine[0] if spine else None
+    queue: list[tuple[str, list, int]] = [(k, ls, 0) for k, ls in plan_parts(sections,
+                                                                         limit=limit)]
+    asked: dict[str, Any] = {"deadline_s": 0.0, "max_tokens": 0, "parts": 0,
+                             "planned": len(queue), "cut": False, "calls": 0,
+                             "chars": _chars(spine) + _chars(
+                                 (sections.get("log") or {}).get("thought_lines") or ())}
     done: list[dict[str, Any]] = []
+    if len(queue) > 1:
+        log.info("becoming: the digest of %s is asked in %d parts", target_date, len(queue))
     while queue:
-        part, depth = queue.pop(0)
-        label = part_label(part, tz)
+        kind, part, depth = queue.pop(0)
+        label = _label(kind, part, tz)
         left = wall_s - (time.monotonic() - started)
-        if left < COMPREHEND_FLOOR_S:
-            return None, (f"{CUT_PREFIX}: out of time with {len(done)} part(s) written and "
-                          f"{len(queue) + 1} owed (next {label})"), asked
-        part_messages = comprehend_messages(
-            _part_sections(sections, part, first=bool(part) and part[0] is first),
+        if asked["calls"] and left < COMPREHEND_FLOOR_S:
+            return None, (f"out of time with {len(done)} part(s) written and "
+                          f"{len(queue) + 1} owed (next {label or 'the day'})"), asked
+        messages = comprehend_messages(
+            _part_sections(sections, kind, part,
+                           first=bool(part) and part[0] is first),
             target_date, persona, part=label)
         payload, why, detail, deadline, budget = _ask(
-            ctx, part_messages, about=f"part {label}", wall_left=left)
+            ctx, messages, about=f"part {label}" if label else "",
+            wall_left=left if asked["calls"] else None)
         asked["calls"] += 1
         asked["deadline_s"] = max(asked["deadline_s"], deadline)
+        asked["max_tokens"] = max(asked["max_tokens"], budget)
         if payload is not None:
             done.append(payload)
             continue
-        halves = split_part(part) if is_cut(detail) and depth < MAX_SPLIT_DEPTH else None
-        if halves is None:
-            head = (f"{CUT_PREFIX}: the part {label} was still cut at {budget} tokens"
-                    if is_cut(detail) else f"the part {label} failed")
-            return None, f"{head} after {depth} split(s): {why}", asked
-        queue[:0] = [(halves[0], depth + 1), (halves[1], depth + 1)]
+        if not is_cut(detail):
+            if not done and not queue and kind == PART_DAY:
+                return None, why, asked  # the whole day failed, as before 850
+            return None, f"the part {label or 'the day'} failed: {why}", asked
+        asked["cut"] = True
+        halves = _split(kind, part, sections) if depth < MAX_SPLIT_DEPTH else []
+        if not halves:
+            return None, (f"{CUT_PREFIX}: {label or 'the day'} was still cut at {budget} "
+                          f"tokens after {depth} split(s): {why}"), asked
+        log.info("becoming: %s of %s was cut at %d tokens; asking it in two",
+                 label or "the day", target_date, budget)
+        queue[:0] = [(k, ls, depth + 1) for k, ls in halves]
     asked["parts"] = len(done)
+    if len(done) == 1:
+        return dict(done[0]), "", asked
     return join_digests(done), "", asked
 
 
@@ -1628,7 +1944,8 @@ def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 def _asked_fields(asked: Mapping[str, Any]) -> dict[str, Any]:
     """What the outcome and the ledger row say of how the digest was asked."""
-    return {k: asked[k] for k in ("max_tokens", "parts", "cut", "calls") if k in asked}
+    return {k: asked[k] for k in ("max_tokens", "parts", "planned", "chars", "cut", "calls")
+            if k in asked}
 
 
 def _publish(ctx: Any, built: Digest) -> None:

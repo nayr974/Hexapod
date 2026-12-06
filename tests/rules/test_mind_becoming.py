@@ -137,7 +137,8 @@ def add_turn(store, text: str, ts: float, *, role: str = "user", speaker: str = 
         conn.execute(
             "INSERT INTO turns (ts, writer, session_id, role, text, speaker)"
             " VALUES (?,?,?,?,?,?)",
-            (iso(ts), "test", "s", role, text, speaker),
+            #: BRIEF 853: the live session, the day's conversation.
+            (iso(ts), "test", "reachy", role, text, speaker),
         )
         conn.commit()
     finally:

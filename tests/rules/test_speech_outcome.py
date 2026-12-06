@@ -104,7 +104,10 @@ def build_day(store, *, all_spoken: bool = False) -> dict[str, int]:
     """
     made = {"spoken": 0, "cut": 0, "cancelled": 0}
     for i in range(501):
-        session = f"s{i % 4}"
+        #: BRIEF 853: the first of the four is the live session, the one the
+        #: corpus reads as the day's conversation (the others are read by
+        #: what they kept, not as transcripts).
+        session = ("reachy", "s1", "s2", "s3")[i % 4]
         if all_spoken:
             outcome = "spoken"
         elif i < 150:
@@ -229,7 +232,7 @@ def test_a_day_where_everything_was_heard_renders_no_marks(store):
 def test_a_turn_that_never_reached_the_gateway_is_unmarked(store):
     """NULL is "no gateway", not "no sound". A web turn must not read as
     a reply nobody heard."""
-    store.append("turns", {"session_id": "web", "role": "assistant",
+    store.append("turns", {"session_id": "reachy", "role": "assistant",
                            "text": "a web reply", "source": "web"}, writer="brain.turn")
     today = becoming.gather_corpus(store, note_day_of(store), tz=TZ)["log"]["today"]
     assert "a web reply" in today
