@@ -254,7 +254,14 @@ def test_a_new_bearing_beyond_the_tolerance_is_a_new_row_and_inside_it_is_not():
     # clause is there to allow -- a 2 deg box moved 2 deg shares no pixels
     outside.sight([_at_bearing("shelf", OBJECT_MATCH_BEARING_DEG + 1.0, 2.0)],
                   1.0, (1920, 1080))
-    assert len(outside.entities) == 2, "beyond the tolerance must fork"
+    # BRIEF 830: the clause refuses it, and the PLACE (`_in_place`, 5 deg)
+    # is what keeps it the same row; beyond the place it forks.
+    assert outside.in_place == 1 and len(outside.entities) == 1, (
+        "beyond the tolerance the clause must refuse")
+    away = obj.ObjectModel()
+    away.sight([_at_bearing("shelf", 0.0, 2.0)], 0.0, (1920, 1080))
+    away.sight([_at_bearing("shelf", obj.PLACE_DEG + 1.0, 2.0)], 1.0, (1920, 1080))
+    assert len(away.entities) == 2, "beyond the place must fork"
 
 
 def test_the_grid_cell_no_longer_decides_anything():
@@ -1380,7 +1387,15 @@ def test_the_tolerance_boundary_still_refuses_in_the_body_frame_from_both_sides(
                   head_yaw_deg=0.0)
     outside.sight([_at_bearing("shelf", 30.0 - OBJECT_MATCH_BEARING_DEG - 1.0, 2.0)],
                   1.0, (1920, 1080), head_yaw_deg=20.0)
-    assert len(outside.entities) == 2, "beyond the tolerance must fork"
+    # BRIEF 830: the clause refuses; the place keeps it, and past it forks.
+    assert outside.in_place == 1 and len(outside.entities) == 1, (
+        "beyond the tolerance the clause must refuse")
+    away = obj.ObjectModel()
+    away.sight([_at_bearing("shelf", 10.0, 2.0)], 0.0, (1920, 1080),
+               head_yaw_deg=0.0)
+    away.sight([_at_bearing("shelf", 30.0 - obj.PLACE_DEG - 1.0, 2.0)],
+               1.0, (1920, 1080), head_yaw_deg=20.0)
+    assert len(away.entities) == 2, "beyond the place must fork"
 
 
 def test_with_no_pose_on_either_side_the_comparison_is_the_camera_frame_it_always_was():
@@ -1719,8 +1734,11 @@ def test_a_forgotten_object_re_detected_after_a_head_turn_is_one_re_mint():
         needs `>= 2` head positions, bumped here by the real
         `body_pose.HeadPoseMotion` off a real pose delta) and decays its
         persistence past `OBJECT_FORGET_TH`;
-      * the head comes back to 0 and the SAME shelf is detected at the SAME
-        camera bearing, and a new key is minted for it.
+      * the head comes back to 0 and a shelf is detected 10 deg from where
+        the first was, and a new key is minted for it. (BRIEF 830: at the
+        SAME bearing it is the first shelf's row again, `_in_place`; that
+        is `test_830_...`'s subject. Here it is another place, which is
+        still a re-mint for this instrument: a key for a label already held.)
 
     **THE COUNTER MUST NOT MOVE ON EITHER OF THE FIRST TWO.** A first sighting
     is a mint and not a fault, and forgetting is not a mint at all; the
@@ -1774,7 +1792,7 @@ def test_a_forgotten_object_re_detected_after_a_head_turn_is_one_re_mint():
     head[0] = 0.0
     now[0] = 60.0
     faces.last.etag = "back"
-    detector.answer = [shelf]
+    detector.answer = [_at_bearing("shelf", 20.0, 2.0)]
     pose(_slot())
     motion.shift(now[0])
     stage(_slot())
