@@ -208,3 +208,39 @@ def test_a_moved_thing_is_a_new_key_and_its_old_place_keeps_its_row():
     m.sight([_box("keyboard", OFF)], t + DAY, WH, head_yaw_deg=0.0)
     assert set(m.entities) == {a.key, moved.key}, sorted(m.entities)
     assert m.re_mints == 1
+
+
+# ------------------------------------------- 830b: the place has a height
+
+
+def _cy(elevation_deg: float) -> float:
+    """The row of a box centre `elevation_deg` below the optical axis."""
+    return WH[1] / 2 + F * math.tan(math.radians(elevation_deg))
+
+
+#: Two degrees of azimuth: past the 1.236 deg tracking clause (so the place
+#: question is the one asked) and inside `PLACE_DEG`.
+AZ = 2.0
+
+
+def test_one_bearing_twenty_degrees_apart_in_height_is_two_rows():
+    """A thing on the shelf and a thing on the floor at one bearing."""
+    m = _model()
+    for i in range(2):
+        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0)
+    (e,) = list(m.entities.values())
+    m.sight([], 2.0, WH, head_yaw_deg=0.0)
+    m.sight([_box("bottle", AZ, _cy(20.0))], 3.0, WH, head_yaw_deg=0.0)
+    assert len(m.entities) == 2, sorted(m.entities)
+    assert e.last_seen == 1.0
+
+
+def test_one_bearing_three_degrees_apart_in_height_after_a_gap_is_one_row():
+    m = _model()
+    for i in range(2):
+        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0)
+    (e,) = list(m.entities.values())
+    m.sight([], 2.0, WH, head_yaw_deg=0.0)
+    m.sight([_box("bottle", AZ, _cy(3.0))], 3.0, WH, head_yaw_deg=0.0)
+    assert list(m.entities) == [e.key], sorted(m.entities)
+    assert e.last_seen == 3.0
