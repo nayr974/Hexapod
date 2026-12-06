@@ -4353,7 +4353,19 @@ matrix product, `curiosity.repeat_of` at the unchanged 0.87. On live the keeper 
 16:09:09Z, 0 errors. Replay 11-29 to 12-06: 27 of 423 minted lines (6.4%) would be judged repeats, 21 more between 0.84
 and 0.87; the ten closest are exact or near-exact repeats (the Fool in Slay the Spire 2, the antenna's hum, the rocket
 on the shelf five ways, which Spire boss beat him). UNPROVEN. Recorded 2026-12-06 16:10Z.
-Next: 851 (the night arm's 139) -> 839's arms (Qwen4 FP8 against NVFP4) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 856 63ed55892 (GREEN 17:19:22Z), LIVE and re-sealed 17:19:36Z (brain WARNING 1, a 238 ms hold; perception
+WARNING 2; ERROR 0), decision 367: `roon.py` `_play_artist_album` pages the artist, enters headings, takes the search's
+own Albums rows naming the artist (library before service), plays from track one (`_play_album_now`); `NoAlbumError` ->
+`no_album`, nothing fired, the robot asks; TOOLS.md's music paragraph changed. Cause: the search reached the streaming
+service's artist entry (subtitle "0 Albums", only Shuffle and Start Radio). Since 658: 2 artist asks, 0 albums, 2
+shuffles. NO LIVE BROWSE WAS MADE: the heading shapes are from the brief, so a read-only browse is asked of the worker.
+843 REFUSES A FIFTH OF HIS REAL LINES (replay of 7 days: 156 of 745; by reason: 64 no place left after a cut reply, 63
+outside the window, 24 off-subject, 5 its own name misheard): 843b (the rollback) is the next land, then 843c (decision
+368: doubt over several unfitting lines with nothing direct; `hearing.doubt_lines`). 854's REPEAT CHECK JOINS DIFFERENT
+QUESTIONS under one "About <topic>: " prefix (855's dry run: about 45 of 71 merges wrong; nothing applied): 854b, then
+855's new dry run to the planning session. DECISION 366 (a greeting with its own finding: wanted, not always; nothing
+built). Recorded 2026-12-06 17:21Z.
+Next: 843b (the rollback) -> 843c (doubt over several unfitting lines) -> 854b (the topic prefix is not the question) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
