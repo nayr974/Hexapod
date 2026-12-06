@@ -94,6 +94,7 @@ from mind.words import words_for_him
 
 from .. import speech_onset
 from ..body import frames
+from ..context import canned as _canned
 from ..context.assembly import ROOM_SLOT, apply_system_context
 from ..context.blocks import scene_line
 from ..context.emotion_tags import parse_reply, spoken_len
@@ -287,9 +288,31 @@ BARGE_DROP_REASON = "barge-drop-queued"
 #: state to take a retry, or a turn whose tool already ran ends in this line,
 #: spoken as the run's own reply -- its delta, its `turns` row, its speech
 #: outcome, its TTS -- so it is in the one record every speaking route writes.
-LOST_LINE = "Sorry, I lost that. Could you say it again?"
+#: BRIEF 842: the text lives in `context/canned.py` with the other fixed
+#: lines, so the history can leave every one of them out.
+LOST_LINE = _canned.LOST_LINE
 #: The FINAL terminal's reason when the reply is `LOST_LINE`.
 LOST_LINE_REASON = "lost-line"
+#: BRIEF 842 (1): Tier A KNOWN DOWN -- the gateway's own state
+#: (`ModelGateway.engine_down`: a connect refused or timed out, nothing serving
+#: on the port, cleared by the next response) -- not one failed call. His turn
+#: is answered ONCE per down spell with `OFFLINE_NOTICE`, spoken as the run's
+#: reply (`OFFLINE_NOTICE_REASON`, FINAL); each later turn of the same spell
+#: ends SILENT with `OFFLINE_ACK` on its row and a glance from the body
+#: (`RunEngine.quiet_ack`), nothing spoken. What he said meanwhile is held on
+#: the session (`_Session.held`) and rides the late tail of every one of his
+#: requests until a reply is delivered (`_held_note`). `LOST_LINE` keeps its
+#: meaning: one reply truly lost.
+OFFLINE_NOTICE = _canned.OFFLINE_NOTICE
+OFFLINE_ACK = _canned.OFFLINE_ACK
+OFFLINE_NOTICE_REASON = "offline-notice"
+OFFLINE_ACK_REASON = "offline-ack"
+#: The held words' size bound (characters, newest kept): a bound on bytes in
+#: the request, not a count deciding what is said.
+HELD_MAX_CHARS = 2000
+#: The late tail's heading over the held words.
+HELD_HEADING = ("Said to me while my thinking was offline, which I could not "
+                "answer then (oldest first):")
 #: The ledger row (`source='gateway'`) naming each attempt's cause and what
 #: came of it: `answered`, `line`, or `nothing` (the retry's audio had begun).
 RECOVERY_EVENT = "turn_recovery"
@@ -767,6 +790,12 @@ class _Session:
     #: dropped BUSY: `_promote_locked` starts the first the moment the slot
     #: frees.
     timers: list[tuple[Turn, GateDecision]] = dataclasses.field(default_factory=list)
+    #: BRIEF 842 (1): the gateway's down spell (`ModelGateway.engine_down`'s
+    #: number) this session was told of with `OFFLINE_NOTICE`, or None.
+    offline_told: int | None = None
+    #: BRIEF 842 (1): his words while Tier A was down, `(label, text)` oldest
+    #: first, carried by his requests until a reply is delivered.
+    held: list[tuple[str, str]] = dataclasses.field(default_factory=list)
 
 
 def _run_row_error(run: Run, state: RunState) -> str | None:
@@ -903,6 +932,10 @@ class RunEngine:
         #: questions he has answered (`turn.asked_again.Checker`), wired by
         #: `brain.app`; None: no reply is checked.
         self.asked_again: Any = None
+        #: BRIEF 842 (1): `quiet_ack(run)`, the body's glance for a turn of his
+        #: answered without speech while Tier A is down; wired by `brain.app`
+        #: (the gaze relay). None: no glance. Never raises into the turn.
+        self.quiet_ack: Any = None
         #: BRIEF 727 (b): each run's guard over its opening, by run id.
         self._asked_guards: dict[str, Any] = {}
         #: BRIEF 670: the runs whose continuation his onset may cancel (a
@@ -3522,10 +3555,17 @@ class RunEngine:
         """
         if not self._recovers(run):
             return await self._stream(session, run)
+        #: BRIEF 842 (1): what he said while Tier A was down rides this run's
+        #: late tail (`_held_note`), and leaves the session once it is read.
+        run.held_words = tuple(session.held)
         state, reason = await self._attempt(session, run)
         if state is not RunState.ERROR or run.seq or run.finalized or self._closed:
+            self._release_held(session, run, state)
             return state, reason
         causes = [run.error or reason]
+        spell = self._engine_down_spell(run)
+        if spell is not None:
+            return self._say_offline(session, run, causes, spell)
         why_not = self._no_retry(run)
         if why_not is None:
             self._restart_attempt(run)
@@ -3564,6 +3604,78 @@ class RunEngine:
         self._record_recovery(run, causes, retried=retried, why_not=why_not, outcome="line")
         return RunState.FINAL, LOST_LINE_REASON
 
+    def _engine_down_spell(self, run: Run) -> int | None:
+        """BRIEF 842 (1): the gateway's down spell for this run's tier, when
+        Tier A is KNOWN down -- its own state (`ModelGateway.engine_down`), a
+        stopped or loading engine -- and the failed attempt ran no tool. None
+        for a gateway that keeps no such state: such a run keeps `LOST_LINE`."""
+        if run.tool_calls_made:
+            return None
+        reader = getattr(self.gateway, "engine_down", None)
+        if not callable(reader):
+            return None
+        try:
+            spell = reader(getattr(run, "tier", None) or self.tier)
+        except Exception:  # noqa: BLE001 - an unreadable state is not "down"
+            log.debug("engine_down unreadable for %s", run.run_id, exc_info=True)
+            return None
+        return spell if isinstance(spell, int) and not isinstance(spell, bool) else None
+
+    def _hold_words(self, session: _Session, run: Run) -> None:
+        """BRIEF 842 (1): his words, kept for the first real reply. Newest kept
+        within `HELD_MAX_CHARS`."""
+        text = " ".join(str(run.turn.text or "").split())
+        if not text:
+            return
+        session.held.append((self._speaker_label(run) or USER_LABEL, text))
+        while len(session.held) > 1 and sum(len(t) for _, t in session.held) > HELD_MAX_CHARS:
+            session.held.pop(0)
+
+    @staticmethod
+    def _release_held(session: _Session, run: Run, state: RunState) -> None:
+        """BRIEF 842 (1): the held words this run carried leave the session
+        once a reply read them (FINAL, or a SILENT the model chose)."""
+        carried = getattr(run, "held_words", ())
+        if not carried or state not in (RunState.FINAL, RunState.SILENT):
+            return
+        if tuple(session.held[:len(carried)]) == tuple(carried):
+            del session.held[:len(carried)]
+
+    def _say_offline(self, session: _Session, run: Run, causes: list[str],
+                     spell: int) -> tuple[RunState, str]:
+        """BRIEF 842 (1): his turn with Tier A known down. The first of the
+        spell is answered with `OFFLINE_NOTICE`, spoken as `_say_lost_line`
+        speaks its line; each later one ends SILENT with `OFFLINE_ACK` on its
+        row (no delta, so nothing reaches TTS) and the body's glance. His words
+        are held either way. No retry: the engine is not there to take one."""
+        self._restart_attempt(run)
+        run.directive_refusal = None
+        run.directive_refused_text = ""
+        self._hold_words(session, run)
+        if session.offline_told != spell:
+            session.offline_told = spell
+            if run.ttft_ms is None:
+                run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
+                run.state = RunState.STREAMING
+                self._append_run_row(run, RunState.STREAMING)
+            run.text = OFFLINE_NOTICE
+            self._emit_delta(session, run, OFFLINE_NOTICE)
+            run.recovered = f"offline_notice:{causes[-1]}"
+            self._record_recovery(run, causes, retried=False, why_not="engine_down",
+                                  outcome="offline_notice", line=OFFLINE_NOTICE)
+            return RunState.FINAL, OFFLINE_NOTICE_REASON
+        run.text = OFFLINE_ACK
+        run.recovered = f"offline_ack:{causes[-1]}"
+        hook = self.quiet_ack
+        if hook is not None:
+            try:
+                hook(run)
+            except Exception:  # noqa: BLE001 - a glance never costs the turn
+                log.debug("quiet_ack failed for %s", run.run_id, exc_info=True)
+        self._record_recovery(run, causes, retried=False, why_not="engine_down",
+                              outcome="offline_ack")
+        return RunState.SILENT, OFFLINE_ACK_REASON
+
     async def _stall_line(self, session: _Session, run: Run) -> None:
         """BRIEF 534: the stall watchdog on his voice turn before any audio.
         `abort`'s order -- cancel the drive, close the stream -- then the line
@@ -3589,7 +3701,8 @@ class RunEngine:
         await self._finalize(session, run, state, reason)
 
     def _record_recovery(self, run: Run, causes: list[str], *, retried: bool,
-                         why_not: str | None, outcome: str) -> None:
+                         why_not: str | None, outcome: str,
+                         line: str | None = None) -> None:
         """One `turn_recovery` row (`RECOVERY_EVENT`). Never raises."""
         why.write_row(self.store, {
             "event": RECOVERY_EVENT,
@@ -3601,7 +3714,7 @@ class RunEngine:
             "retried": retried,
             "why_not": why_not,
             "outcome": outcome,
-            "line": LOST_LINE if outcome == "line" else None,
+            "line": LOST_LINE if outcome == "line" else line,
             "tool_calls": run.tool_calls_made,
         }, writer=self.writer)
 
@@ -8371,7 +8484,9 @@ class RunEngine:
             self._record_stripped_cues(run)
             # Rule 6 again, on the reply this time: what the robot said is as
             # recallable as what it was told.
-            self._embed_row(run, assistant_turn_id, run.text)
+            if not _canned.is_canned(run.text):
+                #: BRIEF 842 (3): a fixed line is not recallable as said.
+                self._embed_row(run, assistant_turn_id, run.text)
             self._exchange_done(run, state)
             self._raise_invited(run, state)
             self._raise_taken_up(run, state)
@@ -9289,9 +9404,21 @@ def _late_tail_of(engine: Any, run: Any) -> str:
         serves = getattr(engine, "_late_serves", None)
         held = (late.tail_for(run) if late is not None and callable(serves)
                 and serves(run) else "")
+        #: BRIEF 842 (1): his words from the engine-down spell, ahead of it.
+        note = _held_note(run)
+        if note:
+            held = f"{note}\n\n{held}" if held else note
         with contextlib.suppress(Exception):
             run.late_tail = held
     return held
+
+
+def _held_note(run: Any) -> str:
+    """BRIEF 842 (1): the words he said while Tier A was down, as one block
+    of the late tail, or "". Through `getattr` for run doubles."""
+    words = getattr(run, "held_words", ()) or ()
+    lines = [f"{label}: {text}" for label, text in words if text]
+    return HELD_HEADING + "\n" + "\n".join(lines) if lines else ""
 
 
 def _speak_any(text: str) -> bool:

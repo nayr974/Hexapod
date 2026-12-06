@@ -183,6 +183,7 @@ from ..row_keys import (
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
+from .canned import is_canned
 from .emotion_tags import spoken_len, strip_tags, strip_unknown_brackets
 
 _LOG = logging.getLogger(__name__)
@@ -1597,6 +1598,8 @@ class SessionHistory:
         #: BRIEF 727 (a): robot lines nobody heard (`UNDELIVERED_OUTCOMES`),
         #: left out at ingest (`append_rows`).
         self.unheard_cut = 0
+        #: BRIEF 842 (3): the engine's fixed lines left out at ingest.
+        self.canned_cut = 0
         #: BRIEF 727 (a): the pending run holds a line of his.
         self._pending_his = False
         #: Task 14 Part E.2, `per_turn` only: the summary block that replaced
@@ -1731,6 +1734,7 @@ class SessionHistory:
         self.spoke_skipped = 0
         self.superseded_cut = 0
         self.unheard_cut = 0
+        self.canned_cut = 0
         self._pending_his = False
         self.summary = ""
         self.summary_words = 0
@@ -1892,6 +1896,13 @@ class SessionHistory:
                     self._pending_his = True
                 entry = self._entry(row_id, run, role, row,
                                     inner=role == "assistant" and self._pending_inner)
+            if entry is not None and role == "assistant" and is_canned(row.get("text")):
+                #: BRIEF 842 (3): A CANNED LINE IS NOT A LINE OF HIS
+                #: CONVERSATION (`context/canned.py`). Left out at ingest like
+                #: a bare promise; the user row it answered stays, so the
+                #: words he said reach the first real reply.
+                self.canned_cut += 1
+                entry = None
             if (entry is not None and role == "assistant"
                     and is_bare_promise(strip_unknown_brackets(str(row.get("text") or "")),
                                         calls.get(run) if run else None)):
@@ -3067,6 +3078,8 @@ def tail_lines(rows: Sequence[Mapping[str, Any]], *, robot_label: str = DEFAULT_
             if source in UNSPOKEN_RUN_SOURCES:
                 continue
             raw = str(row.get("text") or "")
+            if is_canned(raw):
+                continue  # BRIEF 842 (3): the engine's fixed line, not the robot's
             line = said_line(row, cuts.get(row_id))
             if line:
                 calls = tuple(calls_by_run.get(run or "", ()))
