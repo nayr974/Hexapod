@@ -99,8 +99,10 @@ def test_the_shape_of_a_reply_includes_its_tag():
     On main its only tag word is the brake, after "that is the whole reply",
     so a one-sentence reply ends at its full stop."""
     turn = paragraph(sealed_head(), "**How a turn goes.**")
-    assert ("one plain sentence with a subject and a verb, then its `[EMOTION:x]`, "
-            "then stop: the sentence and its tag are the whole reply.") in turn
+    # 709's rule stays word for word (`test_709_...`); the tag joins it.
+    assert "then stop: that is the whole reply." in turn
+    assert ("The tag is part of that first sentence, not another line: "
+            "a one-sentence reply ends on its `[EMOTION:x]`.") in turn
     # The tag is taught before the line that bounds it, not only bounded.
     assert turn.index("[EMOTION:x]") < turn.index("more tags is not more to say")
 
