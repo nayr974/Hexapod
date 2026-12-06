@@ -191,6 +191,8 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/yardstick/frame", "/api/yardstick/frame?clip=c1&n=0", None),
     ("POST", "/api/yardstick/label", "/api/yardstick/label", {"clip": "c1", "skip": True}),
     #: BRIEF 802 Part A: the gesture session, its start, a mark and its stop.
+    #: BRIEF 833: the blind pairs and an answer to one.
+    ("GET", "/api/yardstick/pairs", "/api/yardstick/pairs", None),
     ("GET", "/api/yardstick/gestures", "/api/yardstick/gestures", None),
     ("POST", "/api/yardstick/gestures/start", "/api/yardstick/gestures/start", {}),
     ("POST", "/api/yardstick/gestures/mark", "/api/yardstick/gestures/mark",
@@ -204,6 +206,8 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
 #: here reads no store row in its handler.
 NAMED = {
     ("GET", "/api/series"): "the catalogue is a constant",
+    ("POST", "/api/yardstick/pairs/answer"): "reads no row: the pairs load and the one "
+        "ledger append run together in asyncio.to_thread (833)",
     ("GET", "/api/prompt"): "the in-memory prompt ring",
     ("GET", "/api/prompt/latest"): "the in-memory prompt ring",
     ("GET", "/api/prompt/{prompt_id}"): "the in-memory prompt ring",
