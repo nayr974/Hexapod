@@ -646,6 +646,27 @@ def engine_identity(base_url: str, *, timeout: float = ENGINE_PROBE_TIMEOUT_S) -
     return out
 
 
+def engine_endpoint(base_url: str, *,
+                    timeout: float = ENGINE_PROBE_TIMEOUT_S) -> dict[str, Any]:
+    """835: `engine_identity` plus the build the engine reports (`GET
+    /version`, vLLM's `{"version": ...}`), for `engine_boot.read_boot`'s
+    endpoint source. Never raises; a missing version is None."""
+    out = engine_identity(base_url, timeout=timeout)
+    out["version"] = None
+    if out.get("reachable"):
+        try:
+            import httpx
+
+            with httpx.Client(timeout=timeout) as client:
+                response = client.get(base_url.rstrip("/") + "/version")
+                response.raise_for_status()
+                version = response.json().get("version")
+            out["version"] = str(version) if version else None
+        except Exception:  # noqa: BLE001 - the build is optional
+            pass
+    return out
+
+
 def lock_tier_a(lock_path: pathlib.Path,
                 label: str = MODELS_LOCK_TIER_A_LABEL) -> dict[str, Any]:
     """What `deploy/models.lock` says Tier A's files are. Never raises.
@@ -8186,7 +8207,12 @@ class Brain:
         """`trigger` is None at boot and from `BootProbes`; BRIEF 426's
         `EngineReverify` names its own (`reconnect` or `periodic`)."""
         from .engine_boot import KeptBoot, compare_boot, read_boot
-        boot = await asyncio.to_thread(read_boot, self.config.engine_container)
+        # 835: the engine's own endpoint is the second source (after the live
+        # argv) for which model and whether it serves; the log is read from
+        # its end only for what neither gives.
+        url = getattr(self.config, "tier_a_url", None)
+        kw: dict[str, Any] = {"endpoint": functools.partial(engine_endpoint, url)} if url else {}
+        boot = await asyncio.to_thread(read_boot, self.config.engine_container, **kw)
         # 365: the kept identity. A boot read from the log rewrites it; a boot
         # the log no longer holds is verified from it when the running key
         # (container Id and StartedAt) equals the kept one.
@@ -8198,16 +8224,18 @@ class Brain:
         lock = lock_tier_a(pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL,
                            getattr(self.config, "tier_a_lock_label",
                                    MODELS_LOCK_TIER_A_LABEL))
-        previous = self.engine_verification
         self.engine_verification = compare_boot(boot, pin, lock)
-        # 365: ONE WARNING for one fact. A re-attempt that reaches the same
-        # verdict says it at INFO; a changed verdict says it at WARNING again.
-        same = (previous.get("status") == self.engine_verification.get("status")
-                and previous.get("reason_code")
-                == self.engine_verification.get("reason_code")
-                and previous.get("warnings") == self.engine_verification["warnings"])
+        # 365: ONE WARNING for one fact. 835: once per BOOT, not once per
+        # change: a warning already said for this engine start (`StartedAt`)
+        # is said again at INFO, so a verdict that alternates cannot repeat it.
+        warned = getattr(self, "_engine_warned", None)
+        if warned is None:
+            warned = self._engine_warned = set()
+        boot_key = self.engine_verification.get("started_at")
         for warning in self.engine_verification["warnings"]:
-            log.log(logging.INFO if same else logging.WARNING,
+            first = (boot_key, warning) not in warned
+            warned.add((boot_key, warning))
+            log.log(logging.WARNING if first else logging.INFO,
                     "engine verification: %s", warning)
         self._record_engine_boot(self.engine_verification, lock=lock, pin=pin,
                                  trigger=trigger)
@@ -8299,6 +8327,16 @@ class Brain:
             "kept_record": verdict.get("kept_record"),
             "kept_age_s": verdict.get("kept_age_s"),
             "kept_corrupt": verdict.get("kept_corrupt"),
+            #: 835: each compared field's source (`inspect_argv`, `endpoint`
+            #: or `end:<depth>`), the fields no source had with why, whether
+            #: the end walk met a tear, the lines it skipped as unparseable,
+            #: and the build the engine reports.
+            "field_sources": verdict.get("field_sources"),
+            "missing_fields": verdict.get("missing"),
+            "log_torn": verdict.get("log_torn"),
+            "log_skipped": verdict.get("log_skipped"),
+            "endpoint_reachable": verdict.get("endpoint_reachable"),
+            "engine_version": verdict.get("engine_version"),
             "boot_repo": verdict.get("repo"),
             "boot_snapshot": verdict.get("snapshot"),
             "boot_block": verdict.get("block"),

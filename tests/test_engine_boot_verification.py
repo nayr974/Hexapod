@@ -83,7 +83,7 @@ def test_docker_failure_is_unavailable_not_agreement():
 
 
 def test_changed_container_during_read_is_not_verified():
-    from brain.engine_boot import read_boot
+    from brain.engine_boot import UNAVAILABLE_IDENTITY_CHANGED, read_boot
     count = [0]
     def run(argv, **kw):
         if argv[1] == 'inspect':
@@ -92,9 +92,12 @@ def test_changed_container_during_read_is_not_verified():
                 'Id': str(count[0]), 'Image': 'image',
                 'State': {'Running': True, 'StartedAt': '2026-09-22T00:00:00Z'}}), '')
         return subprocess.CompletedProcess(argv, 0,
-            "model='/hf/hub/models--a--b/snapshots/abc'\n"
-            "Setting attention block size to 1600 tokens\nApplication startup complete.", '')
-    assert read_boot('engine', run=run)['status'] == 'unavailable'
+            "2026-09-22T00:00:01Z model='/hf/hub/models--a--b/snapshots/abc'\n"
+            "2026-09-22T00:00:02Z Setting attention block size to 1600 tokens\n"
+            "2026-09-22T00:00:03Z Application startup complete.", '')
+    got = read_boot('engine', run=run)
+    assert got['status'] == 'unavailable'
+    assert got['reason_code'] == UNAVAILABLE_IDENTITY_CHANGED
 
 
 def test_warning_distinguishes_mismatch_agreement_and_unavailable():
@@ -110,7 +113,11 @@ def test_warning_distinguishes_mismatch_agreement_and_unavailable():
     assert unavailable['block_agrees'] is None and unavailable['lock_agrees'] is None
 
 
-def test_old_boot_read_does_not_tail_before_time_filter():
+def test_old_boot_read_tails_and_then_applies_the_time_filter_itself():
+    """835 replaced the pre-288 rule ("never a bare --tail") with the end walk:
+    every log read is a `--tail`, and the window is applied HERE by each
+    line's own stamp, so a newer boot's lines later in the tail are not
+    taken for this one's."""
     from brain.engine_boot import read_boot
     def run(argv, **kw):
         assert kw['timeout'] == 2.0
@@ -118,12 +125,17 @@ def test_old_boot_read_does_not_tail_before_time_filter():
             return subprocess.CompletedProcess(argv, 0, json.dumps({
                 'Id': 'same', 'Image': 'image',
                 'State': {'Running': True, 'StartedAt': '2026-09-21T00:00:00Z'}}), '')
-        assert '--tail' not in argv  # Docker tail then until can discard the entire boot
+        assert '--tail' in argv and '--since' not in argv
         return subprocess.CompletedProcess(argv, 0,
-            "model='/hf/hub/models--a--b/snapshots/abc'\n"
-            "Setting attention block size to 1600 tokens\nApplication startup complete.", '')
+            "2026-09-21T00:00:01Z model='/hf/hub/models--a--b/snapshots/abc'\n"
+            "2026-09-21T00:00:02Z Setting attention block size to 1600 tokens\n"
+            "2026-09-21T00:00:03Z Application startup complete.\n"
+            "2026-09-22T00:00:01Z model='/hf/hub/models--a--b/snapshots/new'\n"
+            "2026-09-22T00:00:02Z Setting attention block size to 800 tokens\n"
+            "2026-09-22T00:00:03Z Application startup complete.", '')
     result = read_boot('engine', run=run)
     assert result['status'] == 'verified' and result['block'] == 1600
+    assert result['snapshot'] == 'abc'
 
 
 # ------------------------------- task 111 D.5: the real boot, and the sink
@@ -355,7 +367,7 @@ def test_288_A_THE_EMPTY_WINDOW_IS_THE_WHOLE_PRE_FIX_ANSWER_AND_THE_FIX_READS_IT
     got = read_boot("engine", run=run)
     assert got["status"] == "verified", got
     assert got["block"] == 1600 and got["snapshot"].startswith("new")
-    assert got["log_route"].startswith("tail:"), got["log_route"]
+    assert got["log_route"].startswith("end:"), got["log_route"]
     assert got["reason_code"] is None
     assert UNAVAILABLE_BOOT_NOT_IN_LOG  # the name the failing case uses
 
@@ -378,22 +390,19 @@ def test_288_B_THE_TAIL_ANSWERS_THE_WINDOW_IT_WAS_ASKED_AND_NOT_THE_NEWEST_BOOT(
     assert got["snapshot"].startswith("0ld")
 
 
-def test_288_C_THE_WINDOWED_READ_STILL_COMES_FIRST_AND_NO_TAIL_IS_SPENT():
-    """A healthy forward reader costs exactly one log call, as before 288.
-
-    The old boot's window IS deliverable by `--since` on this double, so the
-    ladder must never be touched: the fallback is for the failure and not a
-    replacement for the thing that works.
-    """
+def test_288_C_835_THE_FORWARD_READ_IS_NO_LONGER_MADE():
+    """288 kept `--since` first because it was cheap and correct when docker's
+    forward reader was healthy. 835: since the 2026-12-06 power cut it never
+    was, and the end walk answers the healthy case too, so the forward read
+    is not made at all and the route says `end:<depth>`."""
     from brain.engine_boot import read_boot
 
     calls: list[list[str]] = []
     started = OLD_BOOT + ":00.000000000Z"
     got = read_boot("engine", run=_docker_double(started, calls=calls))
-    assert got["status"] == "verified" and got["log_route"] == "since"
+    assert got["status"] == "verified" and got["log_route"].startswith("end:")
     logs = [c for c in calls if c[0] == "logs"]
-    assert len(logs) == 1, logs
-    assert "--tail" not in logs[0]
+    assert logs and all("--since" not in c for c in logs), logs
 
 
 def test_288_D_A_BOOT_IN_NO_READABLE_LOG_SAYS_SO_IN_ONE_WORD():
@@ -468,7 +477,7 @@ def test_288_F_A_WINDOWED_READ_THAT_TIMES_OUT_DOES_NOT_TAKE_THE_FALLBACK_WITH_IT
         return inner(argv, **kw)
 
     got = read_boot("engine", run=run)
-    assert got["status"] == "verified" and got["log_route"].startswith("tail:")
+    assert got["status"] == "verified" and got["log_route"].startswith("end:")
 
 
 def test_288_G_A_LADDER_THAT_DELIVERS_LESS_AS_IT_GOES_DEEPER_STILL_LANDS():
