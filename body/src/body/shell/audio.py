@@ -205,6 +205,26 @@ SPEAKER_HIGH_WATER_S = 3.0
 #: 2026-06-26: 80ms cleanly removed the skips."
 PREFILL_MS = 80.0
 
+#: BRIEF 840, body 0.8.33: THE SPEECH LEVEL, the head's movement while it
+#: speaks. `MovementManager.set_amplitude_source` had no caller in this package
+#: since the motion code was lifted (task 38 D.1, 2026-09-14), so
+#: `SpeechWobbleVoice` read 0.0 on every tick of every reply. The old app's
+#: `HeadWobbler` (`RRRobot robot/src/rrrobot/audio/head_wobbler.py`) is the
+#: source of these numbers: RMS of the speech as a fraction of full scale,
+#: times 3, saturating at 1.0; an EMA of 0.3 per update; a decay of 3/s once
+#: no speech plays. Here the level is taken where a speech sample is handed to
+#: the device (`SpeakerBuffer.pull`), so the head moves with what is heard,
+#: not with what was received seconds ahead of it.
+SPEECH_LEVEL_GAIN = 3.0
+SPEECH_LEVEL_SMOOTHING = 0.3
+SPEECH_LEVEL_DECAY_PER_S = 3.0
+#: Every 4th sample of a block enters the RMS: 128 multiplies per 512-sample
+#: block on PortAudio's thread, and a level that drives a 0.5 Hz sway does not
+#: need the other three.
+SPEECH_LEVEL_STRIDE = 4
+#: Below this the level is 0.0 exactly (`SpeechWobbleVoice.AMP_THRESHOLD`).
+SPEECH_LEVEL_FLOOR = 1e-4
+
 #: Contract 4.14 and `docs/rules/body-audio.md`. The level this body plays at
 #: before a `volume` frame arrives: FULL SCALE, and deliberately not the console
 #: knob's 70. This is the value that is in force between the speaker opening and
@@ -1121,6 +1141,30 @@ class SpeakerBuffer:
         #: gap the listener heard. This is what lets the empty block be held
         #: as a dry too.
         self._last_full_speech = False
+        #: BRIEF 840. The level of the speech being handed to the device, 0..1
+        #: (`speech_level`). Written only by `pull` (PortAudio's thread) and
+        #: zeroed by `clear` and `close`; read by the motion tick as one float,
+        #: which is atomic, so no lock is taken on either side for it.
+        self._speech_level = 0.0
+
+    @property
+    def speech_level(self) -> float:
+        """BRIEF 840: how loud the reply's speech is where the device is
+        playing it, 0..1 -- the speech wobble's amplitude. 0.0 when no
+        speech plays (filler and cues never count), decaying at
+        `SPEECH_LEVEL_DECAY_PER_S` after the last speech block."""
+        return self._speech_level
+
+    def _note_speech_level(self, sum_sq: float, n: int, frames_n: int) -> None:
+        """One block's update. Called by `pull` under its lock."""
+        level = self._speech_level
+        if n > 0:
+            rms = math.sqrt(sum_sq / n) / 32768.0
+            raw = min(1.0, rms * SPEECH_LEVEL_GAIN)
+            level = SPEECH_LEVEL_SMOOTHING * raw + (1.0 - SPEECH_LEVEL_SMOOTHING) * level
+        elif level > 0.0:
+            level *= math.exp(-SPEECH_LEVEL_DECAY_PER_S * frames_n / float(self.rate))
+        self._speech_level = level if level >= SPEECH_LEVEL_FLOOR else 0.0
 
     # -- the producer side --------------------------------------------------
 
@@ -1236,6 +1280,8 @@ class SpeakerBuffer:
             self._stamp_armed = False
             self._dry = None
             self._last_full_speech = False
+            # BRIEF 840: a barge stops the head's speech movement with the audio.
+            self._speech_level = 0.0
             self._cond.notify_all()
 
     def drop_filler(self) -> int:
@@ -1307,6 +1353,8 @@ class SpeakerBuffer:
             self._buffered = 0
             self._dry = None
             self._last_full_speech = False
+            # BRIEF 840: a stopped speaker leaves no level for the head to follow.
+            self._speech_level = 0.0
             self._cond.notify_all()
 
     # -- the consumer side, on PortAudio's thread ---------------------------
@@ -1327,9 +1375,13 @@ class SpeakerBuffer:
         # short is a filler underrun; a block with one speech sample in it is
         # a speech underrun, because the listener heard a gap in the reply.
         took_speech = False
+        #: BRIEF 840: the speech samples handed over this block, for the level.
+        speech_sq = 0.0
+        speech_n = 0
         with self._cond:
             if self._priming:
                 if self._buffered < self.prefill_samples:
+                    self._note_speech_level(0.0, 0, frames_n)
                     self.samples_out += frames_n
                     return b"\x00" * need
                 self._priming = False
@@ -1353,6 +1405,11 @@ class SpeakerBuffer:
                     self.first_speech_out = self.samples_out + len(out) // 2
                 if take and is_speech:
                     took_speech = True
+                    # BRIEF 840: strided, over a view -- no copy on this thread.
+                    view = memoryview(chunk)[offset : offset + take].cast("h")
+                    picked = view[::SPEECH_LEVEL_STRIDE]
+                    speech_sq += float(sum(v * v for v in picked))
+                    speech_n += len(picked)
                 out += chunk[offset : offset + take]
                 if offset + take >= len(chunk):
                     self._pending.popleft()
@@ -1424,6 +1481,7 @@ class SpeakerBuffer:
                 self._silent_cbs = 0
             if written < need:
                 out += b"\x00" * (need - written)
+            self._note_speech_level(speech_sq, speech_n, frames_n)
             if self._buffered < self.high_water_samples:
                 self._cond.notify_all()
             self.samples_out += frames_n
@@ -4542,6 +4600,11 @@ class AudioService:
 
     def state_name(self) -> str:
         return self.health.state()
+
+    def speech_amplitude(self) -> float:
+        """BRIEF 840: the speech wobble's source, `SpeakerBuffer.speech_level`.
+        `BodyShell` hands this to `MovementManager.set_amplitude_source`."""
+        return self.speaker.speech_level
 
     def snapshot(self) -> dict:
         """What a window reads to know whether the ears and the voice are alive.

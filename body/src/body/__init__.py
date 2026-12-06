@@ -2,6 +2,26 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.33 (brief 840, 2026-12-05) -- THE HEAD MOVES WHILE IT SPEAKS, ON ITS POSE.
+
+  Ryan: "the robot's head no longer seems to move when it's talking". The
+  speech wobble was never fed in this package: `MovementManager.
+  set_amplitude_source` had no caller from the lift (task 38 D.1) to 0.8.32,
+  so `SpeechWobbleVoice` read 0.0 on every reply (`wobble_amp=0.000` on the
+  Pi's `vector-motion` line through every reply on 2026-12-06). `BodyShell`
+  now wires `AudioService.speech_amplitude`: `SpeakerBuffer.speech_level`, the
+  RMS of the speech where it is handed to the device (filler and cues never
+  count), the old app's `HeadWobbler` numbers (x3, EMA 0.3, decay 3/s), zeroed
+  on a clear and on close. And the wobble no longer pulls toward neutral: it
+  puts nothing on the bus, and `_tick` adds its roll sway (0.15 rad x level,
+  0.48 Hz) and height bob (8 mm x level, 1.27 Hz) to the integrator's output
+  before the send limiter, so the mood's or an emotion's pose is the base it
+  moves about and the base is what is sent once the level is 0. Roll and
+  height only: pitch and yaw are what `moving` reads (brief 469). No pose, no
+  weight and no wire frame changes. One journal line per stretch of speech
+  motion (`speech-motion:`, what the head was sent).
+  `tests/rules/test_840_the_head_moves_while_it_speaks.py`.
+
 0.8.32 (brief 675, 2026-11-28) -- A DRY THAT ENDS ON A BLOCK BOUNDARY IS COUNTED.
 
   `SpeakerBuffer.pull` counted a speech underrun only off a PARTIAL fill, so
@@ -447,4 +467,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.32"
+__version__ = "0.8.33"

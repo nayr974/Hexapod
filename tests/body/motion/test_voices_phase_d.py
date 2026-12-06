@@ -199,88 +199,74 @@ def test_processing_voice_my_factor_zero_silences():
 # ---------------------------------------------------------------------
 
 
-def test_speech_wobble_silent_amplitude_contributes_nothing():
+# BRIEF 840, body 0.8.33: the wobble puts NOTHING on the bus. It computes
+# `last_offsets` (roll rad, tz m), which `MovementManager._tick` adds to the
+# integrator's output, so speech moves the head about whatever pose the other
+# voices hold. These tests were the pull-shaped ones (a weight on four head
+# channels); they now assert the offset shape. The end-to-end behaviour is
+# `tests/rules/test_840_the_head_moves_while_it_speaks.py`.
+
+
+def _bus_untouched(bus: ForceBus) -> bool:
+    return all(
+        bus.weight_sum[i] == 0.0 and bus.offset_sum[i] == 0.0
+        and bus.gravity_sum[i] == 0.0 and bus.impulse_sum[i] == 0.0
+        for i in range(N_CHANNELS)
+    )
+
+
+def _settled(amp: float, t: float, my_factor: float = 1.0) -> tuple[SpeechWobbleVoice, ForceBus]:
+    """A voice whose eased amplitude has reached `amp`, contributed at `t`."""
     voice = SpeechWobbleVoice()
-    voice.update_amplitude(0.0, t=0.0)
+    voice.update_amplitude(amp, t=0.0)
+    for _ in range(100):
+        voice.contribute(t=0.0, dt=DT, bus=ForceBus(N_CHANNELS), my_factor=1.0)
     bus = ForceBus(N_CHANNELS)
-    voice.contribute(t=0.5, dt=DT, bus=bus, my_factor=1.0)
-    for i in range(N_CHANNELS):
-        _, w = bus.weighted_target(i)
-        assert w == 0.0
+    voice.contribute(t=t, dt=0.0, bus=bus, my_factor=my_factor)
+    return voice, bus
+
+
+def test_speech_wobble_silent_amplitude_contributes_nothing():
+    voice, bus = _settled(0.0, 0.5)
+    assert voice.last_offsets == (0.0, 0.0)
+    assert _bus_untouched(bus)
 
 
 def test_speech_wobble_below_threshold_contributes_nothing():
-    voice = SpeechWobbleVoice()
-    voice.update_amplitude(1e-5, t=0.0)  # below AMP_THRESHOLD=1e-4
-    bus = ForceBus(N_CHANNELS)
-    voice.contribute(t=0.5, dt=DT, bus=bus, my_factor=1.0)
-    for i in range(N_CHANNELS):
-        _, w = bus.weighted_target(i)
-        assert w == 0.0
+    voice, bus = _settled(1e-5, 0.5)  # below AMP_THRESHOLD=1e-4
+    assert voice.last_offsets == (0.0, 0.0)
+    assert _bus_untouched(bus)
 
 
-def test_speech_wobble_active_pulls_four_head_channels():
-    voice = SpeechWobbleVoice()
-    voice.update_amplitude(0.5, t=0.0)
-    bus = ForceBus(N_CHANNELS)
-    # Pick a t where sinusoids are nonzero.
-    voice.contribute(t=0.3, dt=DT, bus=bus, my_factor=1.0)
-    for ch in (CH_HEAD_TZ, CH_HEAD_ROLL, CH_HEAD_PITCH, CH_HEAD_YAW):
-        _, w = bus.weighted_target(ch)
-        assert w > 0, f"channel {ch} should have a wobble pull"
-    # Antennas / body should be untouched.
-    for ch in (CH_ANT_LEFT, CH_ANT_RIGHT):
-        _, w = bus.weighted_target(ch)
-        assert w == 0.0
+def test_speech_wobble_active_offsets_roll_and_height_only():
+    voice, bus = _settled(0.5, 0.3)
+    roll, z = voice.last_offsets
+    assert roll != 0.0 and z != 0.0
+    # Nothing on the bus: no channel's weight, target or rest changes, so no
+    # held pose is averaged toward neutral, and pitch / yaw (the channels
+    # `moving` reads) are untouched.
+    assert _bus_untouched(bus)
 
 
-def test_speech_wobble_amplitude_scales_weight_and_target():
-    """Doubling amplitude doubles both target magnitude and weight."""
-    voice_a = SpeechWobbleVoice()
-    voice_a.update_amplitude(0.25, t=0.0)
-    voice_b = SpeechWobbleVoice()
-    voice_b.update_amplitude(0.5, t=0.0)
-
-    # Use the same t. The sinusoid value is the same; only the
-    # amplitude-scaled factors should differ.
-    bus_a = ForceBus(N_CHANNELS)
-    bus_b = ForceBus(N_CHANNELS)
-    voice_a.contribute(t=0.1, dt=DT, bus=bus_a, my_factor=1.0)
-    voice_b.contribute(t=0.1, dt=DT, bus=bus_b, my_factor=1.0)
-    target_a, weight_a = bus_a.weighted_target(CH_HEAD_TZ)
-    target_b, weight_b = bus_b.weighted_target(CH_HEAD_TZ)
-    # Weight doubles linearly with amplitude.
-    assert weight_b == pytest.approx(weight_a * 2.0)
-    # Target also doubles (amp * scale * sin); the weighted_target average
-    # is target (no other pulls).
-    assert target_b == pytest.approx(target_a * 2.0)
+def test_speech_wobble_amplitude_scales_the_offsets():
+    """Doubling amplitude doubles the offsets."""
+    voice_a, _ = _settled(0.25, 0.1)
+    voice_b, _ = _settled(0.5, 0.1)
+    assert voice_b.last_offsets[0] == pytest.approx(voice_a.last_offsets[0] * 2.0, rel=1e-6)
+    assert voice_b.last_offsets[1] == pytest.approx(voice_a.last_offsets[1] * 2.0, rel=1e-6)
 
 
 def test_speech_wobble_oscillates_over_time():
-    """At different t, target on head.tz should differ (it's a sine)."""
-    voice = SpeechWobbleVoice()
-    voice.update_amplitude(0.5, t=0.0)
-
-    def z_target_at(t):
-        bus = ForceBus(N_CHANNELS)
-        voice.contribute(t=t, dt=DT, bus=bus, my_factor=1.0)
-        target, _ = bus.weighted_target(CH_HEAD_TZ)
-        return target
-
-    # Z sinusoid at 8 rad/s ≈ 0.785 s period. Sample 1/4 period apart.
-    a = z_target_at(0.0)
-    b = z_target_at(0.2)  # ~quarter period
-    assert abs(a - b) > 0.001  # observable change
+    """At different t, the height offset differs (it's a sine)."""
+    a, _ = _settled(0.5, 0.0)
+    b, _ = _settled(0.5, 0.2)  # ~quarter period of the 8 rad/s bob
+    assert abs(a.last_offsets[1] - b.last_offsets[1]) > 0.001
 
 
 def test_speech_wobble_my_factor_zero_silences():
-    voice = SpeechWobbleVoice()
-    voice.update_amplitude(1.0, t=0.0)
-    bus = ForceBus(N_CHANNELS)
-    voice.contribute(t=0.3, dt=DT, bus=bus, my_factor=0.0)
-    for i in range(N_CHANNELS):
-        _, w = bus.weighted_target(i)
-        assert w == 0.0
+    voice, bus = _settled(1.0, 0.3, my_factor=0.0)
+    assert voice.last_offsets == (0.0, 0.0)
+    assert _bus_untouched(bus)
 
 
 # ---------------------------------------------------------------------

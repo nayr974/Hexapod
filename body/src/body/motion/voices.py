@@ -1526,86 +1526,85 @@ class ProcessingVoice:
 
 
 class SpeechWobbleVoice:
-    """TTS amplitude → time-varying pulls on z / roll / pitch / yaw.
+    """TTS amplitude -> a sway and a bob ABOUT the pose the other voices hold.
 
-    Replaces the 6-tuple offset path. Amplitude is updated externally
-    via `update_amplitude(rms, t)`, called each tick by the manager
-    with the value it samples from the audio subprocess's shared-
-    memory slot (T1.2 — `MovementManager._sample_amplitude`).
+    BRIEF 840, body 0.8.33 (Ryan: "the robot's head no longer seems to move
+    when it's talking"). Two faults, both fixed here and in the shell:
 
-    Staleness protection: the audio bridge zeroes the shared slot when
-    the subprocess stops or crashes, so a dead subprocess reads as
-    amplitude 0.0 — the wobble fades out instead of running on a stale
-    non-zero value.
+      1. NOTHING FED IT. `MovementManager.set_amplitude_source` had no caller
+         in this package from the lift (task 38 D.1, 2026-09-14) to 0.8.32, so
+         `update_amplitude` was handed 0.0 on every tick and this voice
+         returned before its first line on every reply (the Pi's 5 s
+         `vector-motion` line read `wobble_amp=0.000` through every reply on
+         2026-12-06). `BodyShell` now wires `AudioService.speech_amplitude`,
+         the level of the speech where the device plays it
+         (`SpeakerBuffer.speech_level`).
+      2. IT PULLED TOWARD NEUTRAL. As a `pull` to `amp * A * sin(wt)` it was
+         weight-averaged against every other voice's target, so a held pose
+         -- an emotion's, the mood's -- was dragged toward 0 while it spoke,
+         and `EMOTION_SUPPRESSION` then cut the wobble to 0.4x to keep the
+         pose readable: the two fought and neither showed. It now puts
+         NOTHING on the bus. It computes its offsets (`last_offsets`) and
+         `MovementManager._tick` adds them to the integrator's output before
+         the send limiter: the integrator's output -- the mood's base
+         attitude, an emotion, the look -- IS the base, speech moves the head
+         about it by exactly the offset, and when the amplitude is 0 after the
+         last clause the head is sent the base and nothing else. An offset on
+         the bus (`ForceBus.offset`) was tried first and measured: with no
+         voice pulling on roll the channel's only spring is its rest weight
+         (0.04 x 36, w = 1.2 rad/s), which passes a 3 rad/s sway at a sixth
+         of its size (1 deg peak to peak at a speech level of 0.32 instead of
+         5.5). The send limiter still bounds every tick (speed, acceleration,
+         workspace), and the rest/park suppression still applies: it reaches
+         this voice as `my_factor`, as before. Nothing about any pose
+         changes; no weight on any channel changes.
 
-    Each channel gets a sinusoid at its own frequency — the §5.7 numbers
-    match the legacy `HeadWobbler._compute_offsets`:
-      z   at 8 rad/s ≈ 1.27 Hz  (vertical bob)
-      roll at 3 rad/s ≈ 0.48 Hz (sway)
-      pitch at 5 rad/s ≈ 0.80 Hz (nod variation)
-      yaw at 2 rad/s ≈ 0.32 Hz (drift)
+    THE CHANNELS ARE ROLL AND HEIGHT, ON PURPOSE. The old app also pulled
+    pitch and yaw. `PoseReporter`'s `moving` (contract 3.5) is computed over
+    head yaw and pitch only, so that a sway is not a move; a speech pitch nod
+    or yaw drift would make `moving` true for the whole of every reply and
+    hold the brain's move-then-look gaze steps (brief 469) while it talks.
+    Roll (0.48 Hz) and height (1.27 Hz), the old app's two largest, are what
+    the eye reads as "talking" and are on no wire frame's `moving`.
 
-    Weight scales with amplitude so silence (amp≈0) gives weight≈0 and
-    the voice contributes nothing — no need for a separate gate. The
-    integrator's spring naturally smooths the staircase between
-    amplitude updates (which arrive at ~30 Hz vs the integrator's 47 Hz).
+    Staleness is at the source: `SpeakerBuffer` zeroes the level on a clear
+    (a barge) and on close, and decays it at 3/s after the last speech block.
     """
 
     name = "SpeechWobbleVoice"
 
-    # Target amplitudes (peak displacement at amp=1).
-    Z_TARGET_AMP = 0.025
-    ROLL_TARGET_AMP = 0.55
-    PITCH_TARGET_AMP = 0.30
-    YAW_TARGET_AMP = 0.20
+    #: Peak offset from the base at amp=1 (rad, m). At the speech level's
+    #: ordinary 0.3-0.6 that is a 2.6-5.2 deg sway either side and a 2.4-4.8 mm
+    #: bob -- about the old app's realised motion (its 0.55 rad roll target
+    #: owned ~60 % of the channel against gaze at amp 0.5).
+    ROLL_OFFSET = 0.15
+    Z_OFFSET = 0.008
+    #: The amplitude is eased toward the speaker's level with this time
+    #: constant (s), so a block-to-block step in the level (31 Hz) is not a
+    #: step in the sent pose; the limiter's acceleration bound is the backstop.
+    AMP_EASE_S = 0.08
 
-    # Per-channel angular frequencies (rad/s) — kept from legacy.
+    #: Per-channel angular frequencies (rad/s), kept from the old app's
+    #: `HeadWobbler._compute_offsets` (z ~1.27 Hz bob, roll ~0.48 Hz sway).
     Z_OMEGA = 8.0
     ROLL_OMEGA = 3.0
-    PITCH_OMEGA = 5.0
-    PITCH_PHASE = 0.5
-    YAW_OMEGA = 2.0
 
-    # v5: PER-CHANNEL weights instead of a global BASE_WEIGHT + gaze
-    # suppression. The previous design (suppress AttentionVoice
-    # uniformly while speaking) released gaze on ALL channels — which
-    # meant the head would jerk away from the user's face whenever
-    # TTS started. With per-channel weights, wobble dominates the
-    # expressive channels (roll / pitch / z) while gaze still wins
-    # the facing channel (yaw and head translation). Robot bobs as it
-    # talks, AND keeps looking at the user.
-    #
-    # Gaze's weight is BASE_WEIGHT=1.5 from AttentionVoice. To win a
-    # channel decisively, wobble's effective weight (amp * Wch) must
-    # be ~2-3x that. At amp=0.5 the wobble weight on roll is
-    # 0.5*5.0=2.5 vs gaze 1.5 → wobble owns ~62% of roll. On yaw it's
-    # 0.5*0.5=0.25 vs gaze 1.5 → gaze owns ~84% (head stays facing).
-    ROLL_WEIGHT = 5.0
-    PITCH_WEIGHT = 4.0
-    Z_WEIGHT = 3.0
-    YAW_WEIGHT = 0.5
-
-    # Threshold below which we treat amplitude as zero. Matches
-    # `HeadWobbler._ZERO_EMIT_THRESHOLD = 1e-4`.
+    #: Below this the amplitude is silence (`HeadWobbler._ZERO_EMIT_THRESHOLD`).
     AMP_THRESHOLD = 1e-4
-
-    # Maximum reduction applied when an emotion is at α=1.0. The
-    # remaining wobble weight is `1.0 - EMOTION_SUPPRESSION`, i.e.
-    # 0.4× at full emotion intensity. Wobble stays clearly visible
-    # for "the robot talks with its body" — emotion just regains
-    # enough authority that its held pose isn't averaged away.
-    EMOTION_SUPPRESSION = 0.6
 
     def __init__(self, emotion_state: Optional["EmotionState"] = None) -> None:
         self._amplitude = 0.0
-        # Optional reference. When provided, the per-tick contribute()
-        # call scales every channel's weight by (1 - EMOTION_SUPPRESSION
-        # * dominant_alpha) so emotions remain expressive during speech.
+        self._eased = 0.0
+        #: Kept for the constructor's callers. Brief 840 took the emotion
+        #: suppression out: the speech rides ON an emotion's pose instead of
+        #: averaging it away, so there is nothing left to suppress.
         self._emotion_state = emotion_state
+        #: (roll rad, tz m) to add to the integrator's output this tick, set by
+        #: `contribute` and read by `MovementManager._tick` after the step.
+        self.last_offsets: tuple[float, float] = (0.0, 0.0)
 
     def update_amplitude(self, rms: float, t: float = 0.0) -> None:
-        """Set the latest RMS amplitude. Called from the manager's
-        lock-protected setter; the voice itself reads only on its tick."""
+        """Set the latest amplitude. Called by the manager's tick."""
         self._amplitude = float(rms)
 
     def is_alive(self, t: float) -> bool:
@@ -1614,35 +1613,19 @@ class SpeechWobbleVoice:
     def contribute(
         self, t: float, dt: float, bus: "ForceBus", my_factor: float,
     ) -> None:
-        amp = self._amplitude
-        if amp < self.AMP_THRESHOLD or my_factor <= 0.0:
+        target = self._amplitude if self._amplitude >= self.AMP_THRESHOLD else 0.0
+        k = 1.0 - math.exp(-max(0.0, dt) / self.AMP_EASE_S)
+        self._eased += (target - self._eased) * k
+        if target == 0.0 and self._eased < self.AMP_THRESHOLD:
+            self._eased = 0.0
+        amp = self._eased * max(0.0, my_factor)
+        if amp <= 0.0:
+            self.last_offsets = (0.0, 0.0)
             return
-        # Sinusoid targets per channel, scaled by amplitude. The
-        # integrator's spring smooths the path between targets.
-        z = amp * self.Z_TARGET_AMP * math.sin(self.Z_OMEGA * t)
-        roll = amp * self.ROLL_TARGET_AMP * math.sin(self.ROLL_OMEGA * t)
-        pitch = amp * self.PITCH_TARGET_AMP * math.sin(
-            self.PITCH_OMEGA * t + self.PITCH_PHASE,
+        self.last_offsets = (
+            amp * self.ROLL_OFFSET * math.sin(self.ROLL_OMEGA * t),
+            amp * self.Z_OFFSET * math.sin(self.Z_OMEGA * t),
         )
-        yaw = amp * self.YAW_TARGET_AMP * math.sin(self.YAW_OMEGA * t)
-        # Emotion suppression: when an emotion is active, scale wobble
-        # weights down so the emotion's held pose stays readable through
-        # the speech bob. At α=1.0 the factor is 0.4; at α=0 (neutral),
-        # it's 1.0. Antennas aren't touched by wobble at all, so emotion
-        # antenna pulls already dominate naturally.
-        emotion_factor = 1.0
-        if self._emotion_state is not None:
-            name, _ = self._emotion_state.dominant()
-            if name is not None:
-                emotion_factor = 1.0 - self.EMOTION_SUPPRESSION * self._emotion_state.alpha(name)
-        # Per-channel weight × amplitude × suppression — gives each
-        # channel its own balance against gaze. Roll/pitch/z dominate;
-        # yaw stays subordinate so gaze keeps the robot facing.
-        amp_factor = amp * my_factor * emotion_factor
-        bus.pull(CH_HEAD_TZ, target=z, weight=self.Z_WEIGHT * amp_factor)
-        bus.pull(CH_HEAD_ROLL, target=roll, weight=self.ROLL_WEIGHT * amp_factor)
-        bus.pull(CH_HEAD_PITCH, target=pitch, weight=self.PITCH_WEIGHT * amp_factor)
-        bus.pull(CH_HEAD_YAW, target=yaw, weight=self.YAW_WEIGHT * amp_factor)
 
 
 # ---------------------------------------------------------------------
