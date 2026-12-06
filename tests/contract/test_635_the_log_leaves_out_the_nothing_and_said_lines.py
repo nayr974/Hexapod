@@ -36,6 +36,7 @@ from typing import Any
 import pytest
 from mind.common import append_ledger, epoch, iso
 
+from . import test_console_api as _console_api
 from .test_593_the_noticed_chips_arrive_as_they_happen import _faculty
 from .test_634_the_log_folds_what_repeats import (
     EVENT,
@@ -49,6 +50,17 @@ from .test_634_the_log_folds_what_repeats import (
     _turn,
 )
 from .test_console_api import CONVERSATION_SESSION, auth
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+hub = _console_api.hub
+systemctl = _console_api.systemctl
+app = _console_api.app
+client = _console_api.client
 
 QUIET = "nothing worth a thought in the hallway"
 MUG = "the green mug is back on the desk"

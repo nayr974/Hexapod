@@ -8,6 +8,13 @@ Makefile's comment for why the target exists and
 
 WHAT IT DOES, in order:
 
+  0. THE FIXED-ORDER CASES (brief 838), from `tools/test_order_cases.txt`:
+     each one pytest over its files in the order written, the shuffler off.
+     A shuffle of items after one whole-tree collection cannot reproduce a
+     fault in the order pytest is HANDED its paths; a case can. A red case
+     makes the run red, after every random order has still run.
+     `--cases-only` runs them alone.
+
   1. A BASELINE COLLECTION. `pytest --collect-only` with the shuffler loaded
      and its seed OFF, so the baseline goes through the same code path as the
      orders and differs from them only in the reordering. It costs about a
@@ -65,6 +72,65 @@ SEED_ENV = "PYTEST_ORDER_SEED"
 COUNT_ENV = "PYTEST_ORDER_COUNT_FILE"
 DROP_ENV = "PYTEST_ORDER_DROP"
 EXPECT_ENV = "PYTEST_ORDER_EXPECT"
+#: Brief 838: the fixed-order cases, each one pytest over its files in the
+#: order written. Read the file's own header for why a seed cannot stand in.
+CASES_FILE = TOOLS_DIR / "test_order_cases.txt"
+#: A case names its files, so the caller's paths (`ARGS`) never reach it; the
+#: marker filter is the Makefile's own, stated here once for the cases.
+CASE_MARKS = ["-m", "not replay and not live"]
+
+
+class CaseFileError(Exception):
+    """A case list this driver refuses to run, whole."""
+
+
+def load_cases(path: pathlib.Path = CASES_FILE,
+               root: pathlib.Path = REPO_ROOT) -> list[tuple[str, list[str]]]:
+    """Parse the case list: `[name]` opens a case, each later line is a path.
+
+    Refused WHOLE, never partly run: a typo'd path that quietly dropped out
+    of a case would make it a different order, and green for nothing.
+    """
+    cases: list[tuple[str, list[str]]] = []
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            name = line[1:-1].strip()
+            if not name or any(c == name for c, _ in cases):
+                raise CaseFileError(f"{path.name}:{n}: case name {name!r} is empty or repeats")
+            cases.append((name, []))
+            continue
+        if not cases:
+            raise CaseFileError(f"{path.name}:{n}: path {line!r} before any [case]")
+        if not line.startswith("tests/") or not (root / line).is_file():
+            raise CaseFileError(f"{path.name}:{n}: {line!r} is not a file under tests/")
+        cases[-1][1].append(line)
+    for name, paths in cases:
+        if not paths:
+            raise CaseFileError(f"{path.name}: case [{name}] names no file")
+    return cases
+
+
+def run_case(name: str, paths: list[str], base_cmd: list[str], collect_only: bool,
+             count_path: pathlib.Path) -> tuple[int, str, bool]:
+    """One case: pytest over `paths` in the order written, the shuffler OFF.
+
+    Green is pytest exit 0 AND a count file naming exactly the case's files
+    with at least one test: a run that collected less is not that order.
+    """
+    cmd = base_cmd + (["--collect-only"] if collect_only else []) + CASE_MARKS + paths
+    rc = _run(cmd, _env_for(None, count_path, 0))
+    got = _read_count(count_path)
+    if got is None:
+        return rc, "NO COUNT FILE", False
+    counted = f"{got['tests']} in {got['files']}"
+    if got["files"] != len(paths) or got["tests"] < 1:
+        return rc, f"COUNT MISMATCH ({counted}, case names {len(paths)} files)", False
+    if rc != 0:
+        return rc, f"tests failed ({counted})", False
+    return rc, f"green ({counted})", True
 
 
 def _uv() -> str:
@@ -148,6 +214,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--drop", type=int, default=0, metavar="N",
                     help="FAULT INJECTION: make the shuffler discard N items in every order, so "
                          "the collection-count check is seen to fail. Never a receipt.")
+    ap.add_argument("--cases-only", action="store_true",
+                    help="run the fixed-order cases (tools/test_order_cases.txt) and nothing "
+                         "else: no baseline, no random order")
+    ap.add_argument("--cases-file", default=str(CASES_FILE), help=argparse.SUPPRESS)
     ap.add_argument("pytest_args", nargs="*",
                     help="passed through to pytest (a path narrows the run to a subset)")
     args = ap.parse_args(argv)
@@ -170,6 +240,12 @@ def main(argv: list[str]) -> int:
     else:
         seeds = [secrets.randbelow(2**31) for _ in range(args.orders)]
 
+    try:
+        cases = load_cases(pathlib.Path(args.cases_file))
+    except (OSError, CaseFileError) as exc:
+        print(f"test-orders: the case list is refused: {exc}", file=sys.stderr)
+        return 2
+
     uv = _uv()
     #: TASK 207: `-q` EXPLICITLY. It used to arrive from `pyproject.toml`'s
     #: `addopts`, which 207 emptied of it -- so a caller that wanted quiet got
@@ -191,13 +267,27 @@ def main(argv: list[str]) -> int:
     print(f"make test-orders -- {len(seeds)} order(s), started {_now()}")
     print(f"  repo      {REPO_ROOT}")
     print(f"  command   {' '.join(run_cmd)}")
-    print(f"  seeds     {' '.join(str(s) for s in seeds)}")
+    print(f"  seeds     {'(cases only)' if args.cases_only else ' '.join(str(s) for s in seeds)}")
+    print(f"  cases     {len(cases)} fixed order(s) from {pathlib.Path(args.cases_file).name}")
     print(f"  gpu       {_gpu()}")
     if args.drop:
         print(f"  !! --drop {args.drop}: FAULT INJECTION RUN, not a receipt")
     print("=" * 78)
 
     try:
+        # ---- 0. the fixed-order cases (838) --------------------------------
+        case_rows = []
+        for i, (name, paths) in enumerate(cases, 1):
+            print(f"\n{'-' * 78}\n[case {name}] {len(paths)} file(s) in the order written, "
+                  f"start {_now()}\n{'-' * 78}")
+            rc, verdict, passed = run_case(name, paths, base_cmd, args.collect_only,
+                                           tmpdir / f"case{i}.json")
+            case_rows.append((name, rc, verdict, passed, paths))
+            print(f"\n[case {name}] pytest exit {rc}: {verdict}")
+        bad_cases = [r for r in case_rows if not r[3]]
+        if args.cases_only:
+            return _case_summary(case_rows, bad_cases, uv)
+
         # ---- 1. the baseline collection -----------------------------------
         base_path = tmpdir / "baseline.json"
         print(f"\n[baseline] unshuffled collection ({_now()})")
@@ -269,7 +359,12 @@ def main(argv: list[str]) -> int:
         # Every one of those loops has ended and nothing below reads them.
         for n, seed, rc, counted, secs, verdict, _p in rows:
             print(f"  {n:<3}{seed:<12}{rc:<6}{counted:<18}{secs:<9.1f}{verdict}")
+        _case_summary(case_rows, bad_cases, uv, closing=False)
         bad = [r for r in rows if not r[6]]
+        if bad_cases and not bad:
+            print("\n  FAILED: a fixed-order case is red (above); every random order was green.")
+            print("=" * 78)
+            return 1
         if bad:
             print("\n  FAILED. Replay a failing order on its own with:")
             for _n, seed, *_ in bad:
@@ -279,12 +374,32 @@ def main(argv: list[str]) -> int:
             print(f"        {uv} run pytest -p {PLUGIN} tests/<the file>.py")
             print("=" * 78)
             return 1
-        print(f"\n  OK: {len(rows)} order(s), each green and each collecting the same "
-              f"{want_tests} tests in {want_files} files.")
+        print(f"\n  OK: {len(case_rows)} fixed-order case(s) and {len(rows)} order(s), each "
+              f"green; every order collected the same {want_tests} tests in {want_files} files.")
         print("=" * 78)
         return 0
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _case_summary(case_rows, bad_cases, uv, closing: bool = True) -> int:
+    """The cases' lines; with `closing`, the whole summary of a cases-only run."""
+    if closing:
+        print("\n" + "=" * 78)
+        print(f"make test-orders summary (cases only) -- finished {_now()}")
+    for name, rc, verdict, _p, _paths in case_rows:
+        print(f"  case {name}: exit {rc}, {verdict}")
+    for name, _rc, _v, _p, paths in bad_cases:
+        print(f"  FAILED case {name}. Replay it alone with `python3 tools/test_orders.py "
+              "--cases-only`, or by hand:")
+        print(f"    {uv} run pytest -q {' '.join(CASE_MARKS[:1])} \"{CASE_MARKS[1]}\" "
+              f"{' '.join(paths)}")
+    if not closing:
+        return 1 if bad_cases else 0
+    print(f"\n  {'FAILED' if bad_cases else 'OK'}: {len(case_rows) - len(bad_cases)} of "
+          f"{len(case_rows)} fixed-order case(s) green.")
+    print("=" * 78)
+    return 1 if bad_cases else 0
 
 
 if __name__ == "__main__":

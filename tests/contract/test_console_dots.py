@@ -49,7 +49,18 @@ from brain.console.events import (
     store_tap,
 )
 
+from . import test_console_api as _console_api
 from .test_console_api import CONVERSATION_SESSION, PROPOSER_SESSION
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+hub = _console_api.hub
+systemctl = _console_api.systemctl
+app = _console_api.app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"

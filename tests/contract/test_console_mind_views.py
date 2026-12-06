@@ -18,10 +18,23 @@ import datetime as _dt
 import pytest
 from brain.console import mind_views
 
+from . import test_console_api as _console_api
+
 # The fixture chain (`store`, `hub`, `app`, `client`, `seeded`, `systemctl`)
 # comes from `conftest.py`, which re-exports `test_console_api.py`'s. Only the
 # `auth()` helper is imported here.
 from .test_console_api import auth
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+hub = _console_api.hub
+systemctl = _console_api.systemctl
+app = _console_api.app
+client = _console_api.client
 
 ROUTES = (
     "/api/mind/affect",

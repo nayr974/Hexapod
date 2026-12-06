@@ -27,7 +27,19 @@ import pytest
 from mind.residents import arm_curiosity
 from mind.reverie import REVERIE
 
+from . import test_console_api as _console_api
 from .test_console_api import auth
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+hub = _console_api.hub
+systemctl = _console_api.systemctl
+app = _console_api.app
+client = _console_api.client
 
 BUNDLE = Path(__file__).resolve().parents[2] / "console" / "index.html"
 

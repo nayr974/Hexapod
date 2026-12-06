@@ -26,6 +26,15 @@ from brain.console import domain_views
 
 from mind import becoming, belief, common, intentions, preoccupation
 
+from . import test_console_api as _console_api
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+
 
 def _writer_built_preoccupation(store, now: float) -> str:
     """One concern, written by `preoccupation._commit` itself."""

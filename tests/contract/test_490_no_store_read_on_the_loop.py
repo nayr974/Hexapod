@@ -43,7 +43,18 @@ from brain.store.read_ahead import _on_loop, _stack
 
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
+from . import test_console_api as _console_api
 from .test_console_api import CONTRACT_ROUTES, auth
+
+#: 838: THIS MODULE OWNS THE CONSOLE FIXTURES IT USES. A module-level fixture is
+#: bound to its module; `tests/contract/conftest.py`'s re-exports were bound to a
+#: Dir node that a root-level `tests/` path in the same run replaces, and then
+#: they were "not found" (tests/test_838_collection_order_owns_its_fixtures.py).
+store = _console_api.store
+seeded = _console_api.seeded
+hub = _console_api.hub
+systemctl = _console_api.systemctl
+app = _console_api.app
 
 READ_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
                           #: BRIEF 491: the raw reads, on a read connection.
