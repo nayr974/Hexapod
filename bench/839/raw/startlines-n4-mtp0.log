@@ -1,0 +1,81 @@
+Stopped bench839-engine.service - /bin/sh /home/ryan/build/wt-839/bench/839/engine.sh n4 /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/839/work/sock 0.35 --speculative-config "{\"method\": \"mtp\", \"num_speculative_tokens\": 1}" --limit-mm-per-prompt "{\"image\": 6, \"video\": 0}".
+(APIServer pid=1) INFO 12-06 13:34:00 [startup.py:38]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.1.dev26393+gf247de72b
+(APIServer pid=1) INFO 12-06 13:34:00 [startup.py:96] non-default args: {'model_tag': 'primitive-ai/Qwen4-35B-A3B-NVFP4', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen4', 'enable_prompt_tokens_details': True, 'uds': '/run/b839/vllm.sock', 'model': 'primitive-ai/Qwen4-35B-A3B-NVFP4', 'trust_remote_code': True, 'revision': '5e97d1942e826550f81f3b22035fa66c219897c4', 'max_model_len': 163
+(APIServer pid=1) WARNING 12-06 13:34:01 [registry.py:295] Using a slow tokenizer. This might cause a significant slowdown. Consider using a fast tokenizer instead.
+(APIServer pid=1) INFO 12-06 13:34:01 [cache.py:517] Using fp8 data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(APIServer pid=1) INFO 12-06 13:34:01 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(APIServer pid=1) WARNING 12-06 13:34:03 [encoder_cache_manager.py:456] Raising encoder_cache_size from 2048 to 16384 tokens so one image item fits.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(EngineCore pid=117) INFO 12-06 13:34:06 [core.py:156] Initializing a V1 LLM engine (v0.1.dev26393+gf247de72b) with config: model='/root/.cache/huggingface/hub/models--primitive-ai--Qwen4-35B-A3B-NVFP4/snapshots/5e97d1942e826550f81f3b22035fa66c219897c4', speculative_config=None, tokenizer='/root/.cache/huggingface/hub/models--primitive-ai--Qwen4-35B-A3B-NVFP4/snapshots/5e97d1942e826550f81f3b22035f
+(EngineCore pid=117) WARNING 12-06 13:34:08 [registry.py:295] Using a slow tokenizer. This might cause a significant slowdown. Consider using a fast tokenizer instead.
+(EngineCore pid=117) INFO 12-06 13:34:09 [ngram_embedding.py:492] Initialized PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding: quantization_config=CompressedTensorsConfig, quantization_method=Qwen4ExpPLEFp8EmbeddingMethod, weight_dtype=torch.float8_e4m3fn, weight_device=cuda:0, pinned=False
+(EngineCore pid=117) INFO 12-06 13:34:10 [weight_utils.py:1090] Filesystem type for checkpoints: EXT4. Checkpoint size: 43.66 GiB. Available RAM: 56.65 GiB.
+(EngineCore pid=117) INFO 12-06 13:34:16 [default_loader.py:570] Loading weights took 6.34 seconds
+(EngineCore pid=117) INFO 12-06 13:34:16 [base.py:314] Using MoEPrepareAndFinalizeNoDPEPModular
+(EngineCore pid=117) INFO 12-06 13:34:17 [utils.py:418]   attention |     1 | PLE_SHORT_CONV_ATTN                  | language_model.model.layers.[1].ple
+(EngineCore pid=117) INFO 12-06 13:34:17 [utils.py:418]   attention |    10 | QWEN4_EXP_QSA_TRITON [kv_cache=fp8]  | language_model.model.layers.[3-39 (10)].self_attn
+(EngineCore pid=117) INFO 12-06 13:34:17 [utils.py:418]   linear    |     1 | Qwen4ExpPLEFp8EmbeddingMethod        | language_model.model.layers.[1].ple.ple_embedding.ngram_embedding
+(EngineCore pid=117) INFO 12-06 13:34:17 [utils.py:418]   moe       |    40 | FlashInferExperts [w=nvfp4, a=nvfp4] | language_model.model.layers.[0-39].mlp.experts.routed_experts
+(EngineCore pid=117) INFO 12-06 13:34:17 [model_runner.py:462] Model loading took 23.18 GiB memory and 9.263215 seconds
+(EngineCore pid=117) INFO 12-06 13:34:17 [utils.py:428] Using BLNHC KV cache layout.
+(EngineCore pid=117) INFO 12-06 13:34:37 [gpu_worker.py:862] Available KV cache memory: 17.16 GiB
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:   0%|          | 0/16 [00:00<?, ?profile/s]2026-12-06 13:34:45,570 - INFO - core.py:638 - flashinfer.jit: Building JIT module trtllm_utils; this can take several minutes on first use.
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:   6%|▋         | 1/16 [00:02<00:43,  2.91s/profile]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  12%|█▎        | 2/16 [00:03<00:17,  1.27s/profile]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  19%|█▉        | 3/16 [00:03<00:09,  1.33profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  25%|██▌       | 4/16 [00:03<00:06,  1.91profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  31%|███▏      | 5/16 [00:03<00:04,  2.40profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  38%|███▊      | 6/16 [00:03<00:03,  2.62profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  44%|████▍     | 7/16 [00:04<00:03,  2.63profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  50%|█████     | 8/16 [00:04<00:03,  2.50profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  56%|█████▋    | 9/16 [00:05<00:02,  2.42profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  62%|██████▎   | 10/16 [00:05<00:02,  2.35profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  69%|██████▉   | 11/16 [00:06<00:02,  2.26profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  75%|███████▌  | 12/16 [00:06<00:01,  2.22profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  81%|████████▏ | 13/16 [00:07<00:01,  2.16profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  88%|████████▊ | 14/16 [00:07<00:00,  2.11profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1:  94%|█████████▍| 15/16 [00:08<00:00,  2.03profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1: 100%|██████████| 16/16 [00:08<00:00,  2.00profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm1: 100%|██████████| 16/16 [00:08<00:00,  1.86profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:   0%|          | 0/16 [00:00<?, ?profile/s]2026-12-06 13:34:54,350 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:   6%|▋         | 1/16 [00:00<00:02,  5.25profile/s]2026-12-06 13:34:54,553 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  12%|█▎        | 2/16 [00:00<00:02,  5.05profile/s]2026-12-06 13:34:54,804 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  19%|█▉        | 3/16 [00:00<00:02,  4.50profile/s]2026-12-06 13:34:55,068 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  25%|██▌       | 4/16 [00:00<00:02,  4.19profile/s]2026-12-06 13:34:55,384 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  31%|███▏      | 5/16 [00:01<00:02,  3.75profile/s]2026-12-06 13:34:55,784 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  38%|███▊      | 6/16 [00:01<00:03,  3.20profile/s]2026-12-06 13:34:56,238 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  44%|████▍     | 7/16 [00:02<00:03,  2.79profile/s]2026-12-06 13:34:56,745 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  50%|█████     | 8/16 [00:02<00:03,  2.47profile/s]2026-12-06 13:34:57,235 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  56%|█████▋    | 9/16 [00:03<00:03,  2.31profile/s]2026-12-06 13:34:57,751 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  62%|██████▎   | 10/16 [00:03<00:02,  2.18profile/s]2026-12-06 13:34:58,302 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  69%|██████▉   | 11/16 [00:04<00:02,  2.06profile/s]2026-12-06 13:34:58,862 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  75%|███████▌  | 12/16 [00:04<00:02,  1.97profile/s]2026-12-06 13:34:59,435 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  81%|████████▏ | 13/16 [00:05<00:01,  1.89profile/s]2026-12-06 13:35:00,083 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  88%|████████▊ | 14/16 [00:05<00:01,  1.77profile/s]2026-12-06 13:35:00,712 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2:  94%|█████████▍| 15/16 [00:06<00:00,  1.71profile/s]2026-12-06 13:35:01,398 - INFO - autotuner.py:3761 - flashinfer.jit: [Autotuner]: Skipped 2 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2: 100%|██████████| 16/16 [00:07<00:00,  1.63profile/s]
+[AutoTuner]: Tuning trtllm::fused_moe::gemm2: 100%|██████████| 16/16 [00:07<00:00,  2.21profile/s]
+(EngineCore pid=117) INFO 12-06 13:35:06 [breakable_cudagraph.py:302] Breakable CUDA graph enabled
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]
+Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 1/4 [00:00<00:00,  9.63it/s]
+Capturing CUDA graphs (PIECEWISE):  75%|███████▌  | 3/4 [00:00<00:00, 13.34it/s]
+Capturing CUDA graphs (PIECEWISE): 100%|██████████| 4/4 [00:00<00:00, 13.37it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/3 [00:00<?, ?it/s]
+Capturing CUDA graphs (FULL):  67%|██████▋   | 2/3 [00:00<00:00, 15.35it/s]
+Capturing CUDA graphs (FULL): 100%|██████████| 3/3 [00:00<00:00, 15.49it/s]
+(EngineCore pid=117) INFO 12-06 13:35:07 [model_runner.py:1248] Graph capturing finished in 1 secs, took 0.11 GiB
+(EngineCore pid=117) INFO 12-06 13:35:07 [gpu_worker.py:1233] Free memory on device (89.62/121.63 GiB) on startup. Desired GPU memory utilization is (0.35, 42.57 GiB). Actual usage is 24.75 GiB for consumed memory (weights + non-torch), 0.67 GiB for peak activation, and 0.11 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=18151222682` (16.9 GiB) to fit into 
+(EngineCore pid=117) INFO 12-06 13:35:17 [extensible_kv_cache.py:700] Memory after warmup: 63.97 GiB free, 0.04 GiB committed to the KV cache, 0.81 GiB kept for transient activations (0.67 GiB allocated at peak, 0.81 GiB of torch reservation growth); 754 KV cache blocks (16.14 GiB) fit within the requested 42.57 GiB. Torch may reserve up to 70.96 GiB.
+(EngineCore pid=117) INFO 12-06 13:35:17 [kv_cache_utils.py:1218] GPU KV cache size: 588,263 tokens, Maximum concurrency for 16,384 tokens per request: 35.90x
+(EngineCore pid=117) INFO 12-06 13:35:19 [extensible_kv_cache.py:536] Extended KV cache to 754 blocks (16.14 GiB).
+(EngineCore pid=117) INFO 12-06 13:35:19 [core.py:452] init engine (profile, create kv cache, warmup model) took 62.10 s
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(EngineCore pid=117) WARNING 12-06 13:35:21 [encoder_cache_manager.py:456] Raising encoder_cache_size from 2048 to 16384 tokens so one image item fits.
+(EngineCore pid=117) INFO 12-06 13:35:21 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+(APIServer pid=1) WARNING 12-06 13:35:21 [model.py:2129] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1) INFO 12-06 13:35:21 [entry.py:139] Starting vLLM server on unix:/run/b839/vllm.sock
+(APIServer pid=1) INFO 12-06 13:35:21 [launcher.py:189] Available routes are:
+(APIServer pid=1) INFO 12-06 13:35:21 [launcher.py:199] Route: /version, Methods: GET

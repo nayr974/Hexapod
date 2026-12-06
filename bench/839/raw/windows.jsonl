@@ -7,3 +7,12 @@
 {"arm": "G1-f8", "at": "2026-12-06T06:49:48.696Z", "event": "arm_start"}
 {"arm": "G1-f8", "at": "2026-12-06T06:49:49.438Z", "event": "guard_start", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 11641, "beside_turns": false}
 {"arm": "G1-f8", "at": "2026-12-06T06:50:23.793Z", "event": "arm_end"}
+{"arm": "N4off", "at": "2026-12-06T13:21:31.332Z", "event": "arm_start"}
+{"arm": "N4off", "at": "2026-12-06T13:21:31.886Z", "event": "guard_start", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17642, "beside_turns": false}
+{"arm": "N4off", "at": "2026-12-06T13:23:23.315Z", "event": "arm_end", "rows": 120}
+{"arm": "N4low", "at": "2026-12-06T13:23:23.396Z", "event": "arm_start"}
+{"arm": "N4low", "at": "2026-12-06T13:23:23.988Z", "event": "guard_start", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17754, "beside_turns": false}
+{"arm": "N4low", "at": "2026-12-06T13:33:15.465Z", "event": "arm_end", "rows": 120}
+{"arm": "G1-n4", "at": "2026-12-06T13:33:15.563Z", "event": "arm_start"}
+{"arm": "G1-n4", "at": "2026-12-06T13:33:16.205Z", "event": "guard_start", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18347, "beside_turns": false}
+{"arm": "G1-n4", "at": "2026-12-06T13:33:42.411Z", "event": "arm_end"}

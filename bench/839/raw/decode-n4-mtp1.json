@@ -1,0 +1,66 @@
+{
+ "arm": "decode",
+ "label": "n4-mtp1",
+ "base": "http://127.0.0.1:18404",
+ "seed": 839,
+ "started": "2026-12-06T13:19:39.898Z",
+ "ended": "2026-12-06T13:20:10.130Z",
+ "beside_turns": false,
+ "result": [
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.277,
+   "total_s": 6.138,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 43.51,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.11,
+   "total_s": 6.145,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 42.25,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.084,
+   "total_s": 5.93,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 43.62,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.105,
+   "total_s": 5.805,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 44.74,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.082,
+   "total_s": 6.215,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 41.57,
+   "finish": "length",
+   "text": null
+  }
+ ]
+}

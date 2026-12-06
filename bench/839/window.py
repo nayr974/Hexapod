@@ -125,7 +125,7 @@ def night_check(span_s: int) -> str | None:
     return f"today's nightly_window has not ended success: {row}"
 
 
-def op_open(restore_s: int, est_s: int, wait: bool) -> int:
+def op_open(restore_s: int, est_s: int, wait: bool, arm_only: bool = False) -> int:
     span = max(restore_s, est_s)
     while True:
         why = night_check(span)
@@ -154,6 +154,17 @@ def op_open(restore_s: int, est_s: int, wait: bool) -> int:
          "--working-directory=/home/ryan",
          "/bin/sh", str(D / "memguard.sh"), str(C.RAW / "memguard.log"))
     C.note("memguard started (bench/839/memguard.sh: stops bench839-engine < 20 GiB)")
+    if arm_only:
+        C.note("armed only: live Tier B NOT stopped; `window.py stop-live` after the coordinator's stopped-ok")
+        return 0
+    return op_stop_live()
+
+
+def op_stop_live() -> int:
+    """Stop the live unit; refused unless the restore timer is armed (waiting)."""
+    if unit_active("bench839-restore.timer") != "active":
+        C.note("STOP REFUSED: bench839-restore.timer is not armed")
+        return 5
     C.sh(SC, "--user", "stop", "--job-mode=ignore-dependencies", LIVE)
     down = subprocess.run(["date", "-u", "+%FT%T.%3NZ"], capture_output=True, text=True).stdout.strip()
     C.note(f"LIVE TIER B STOPPED at {down} ({LIVE} {unit_active(LIVE)}); MemAvailable "
@@ -248,7 +259,10 @@ def op_close() -> int:
 if __name__ == "__main__":
     op = sys.argv[1]
     if op == "open":
-        sys.exit(op_open(int(sys.argv[2]), int(sys.argv[3]), "--wait" in sys.argv))
+        sys.exit(op_open(int(sys.argv[2]), int(sys.argv[3]), "--wait" in sys.argv,
+                         "--arm-only" in sys.argv))
+    if op == "stop-live":
+        sys.exit(op_stop_live())
     if op == "engine":
         sys.exit(op_engine(sys.argv[2], int(sys.argv[3]), sys.argv[4],
                            int(sys.argv[5]) if len(sys.argv) > 5 else 1))
