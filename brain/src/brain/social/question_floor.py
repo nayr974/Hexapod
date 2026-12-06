@@ -15,8 +15,9 @@ leave it shut by another. What differs is only how long "next" lasts:
 * a QUESTION (a `?` in its words) holds the floor until one of the closes
   below, with no clock (520, decision 194);
 * a line that asked nothing holds it for the reply window,
-  `addressing.REPLY_WINDOW_S` from the line's end (the row's `ts` plus its
-  `spoken_ms`): 296's measured edge, inside which every turn of his was a
+  `addressing.REPLY_WINDOW_S` from the line's end (845: its audio's end,
+  `line_end.line_end`, not the row's `ts` plus its `spoken_ms`, which
+  counted audio played before the row was written twice): 296's measured edge, inside which every turn of his was a
   reply and past which none was, and the window 271's `unanswered` close
   already shuts an open conversation on (decision 104 (b)). Past it the
   floor is `window` and the ordinary rules judge.
@@ -220,21 +221,25 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
     return True, (WHY_QUESTION if question else WHY_SPOKE), detail
 
 
-def _age(asked: Mapping[str, Any], wall: float | None) -> float | None:
-    """Seconds from the robot's line's end (`ts` + `spoken_ms`) to `wall`;
-    an unreadable stamp is past any window (fail closed for a statement)."""
-    from mind import common
+def _age(asked: Mapping[str, Any], wall: float | None,
+         store: Any = None) -> float | None:
+    """Seconds from the robot's line's end to `wall`; an unreadable stamp is
+    past any window (fail closed for a statement).
+
+    **845: THE END IS THE AUDIO'S** (`line_end.line_end`: the Pi's drain
+    report for the run, else the gateway's `speech_outcome_set`). It was the
+    row's `ts + spoken_ms`, and the row is written when the TEXT ends, after
+    part of a streamed reply's audio had already played: 296's music reply
+    read as ending 14.8 s after the room drained. With no audio record for
+    the run (or no `store`) the row's own sum is the figure left."""
+    from .line_end import line_end
 
     if wall is None:
         return None
-    stamp = common.epoch(asked.get("ts"))
-    if stamp is None:
+    end, _source = line_end(store, asked)
+    if end is None:
         return float("inf")
-    try:
-        spoken = max(0.0, float(asked.get("spoken_ms") or 0) / 1000.0)
-    except (TypeError, ValueError):
-        spoken = 0.0
-    return wall - (stamp + spoken)
+    return wall - end
 
 
 def read(store: Any, *, session_id: str, text: str, speaker: str | None,
@@ -258,7 +263,7 @@ def read(store: Any, *, session_id: str, text: str, speaker: str | None,
         ended: list[float] = []
         about = None
         lexicon = None
-        age_s = _age(asked, wall) if asked is not None else None
+        age_s = _age(asked, wall, store) if asked is not None else None
         if not muted and asked is not None:
             stamp = common.epoch(asked.get("ts"))
             if stamp is not None:
