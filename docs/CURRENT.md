@@ -4396,7 +4396,14 @@ question vectors warm by 18:49:20Z). 854 had refused no line live. 855 APPLIED 1
 their oldest twin (`merged_into`; ledger row 8923748 `agenda.repeats_merged`), 4 left by exception (Magic which format,
 Ghost in the Shell themes, John / John Martin, the hard-manager mishearing), nothing deleted. The eleven 18:41:40Z
 warnings were the old brain's reads after its store closed; not repeated. Recorded 2026-12-06 18:51Z.
-Next: 851 (the night arm's 139 is onnxruntime's telemetry collector; shards take @file; a flaky test; the memwatch stop; FULL) -> 857 (onnxruntime's telemetry: proven off) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 851 9916125cb (FULL: engine-free GREEN 18:53:33Z to 19:01:10Z, five clock arms at once with the night arm's
+two shards; replay window GREEN 19:01:47Z to 19:01:55Z, Tier A stopped 19:01:23Z, the worker's return line 19:11:22Z; on
+origin 19:11:51Z), LIVE 19:12:05Z (first minute WARNING 0, ERROR 0): `tools/test_shards.py` hands each shard its files by
+pytest @file (argv under 16 KiB), since onnxruntime 1.29.0's 1DS telemetry collector regex-scans /proc/self/cmdline in a
+session-building thread and overflows its 8 MiB stack at 64 KB of argv or more (gdb: SIGSEGV in its pybind module;
+reproduced with no clock shift); OPERATIONAL.md's memwatch stops accept not-found; the load-flaked persist test saves and
+loads on its own wall. The first NIGHTLY-VERDICT with the fix is 2026-12-07 09:30Z. 857 building. Recorded 2026-12-06 19:13Z.
+Next: 857 (onnxruntime's telemetry: proven off) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
