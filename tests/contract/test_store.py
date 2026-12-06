@@ -351,10 +351,15 @@ def test_rule_2_retention_the_brain_never_prunes_the_append_tables(tmp_path: Pat
             ("ledger", {"source": "scheduler", "json": {"job": "digest"}}),
         ):
             first.append(table, value, writer="w")
-    # The API has no way to remove a row: no delete, no prune, no truncate.
-    assert not [n for n in dir(Store) if n.split("_")[0] in ("delete", "prune", "truncate")]
+    # The API has no way to remove an APPEND row: no prune, no truncate, and
+    # its one delete (BRIEF 831, Ryan's "should truely expire and be
+    # deleted", for object rows) takes keyed tables only.
+    assert [n for n in dir(Store) if n.split("_")[0] in ("delete", "prune", "truncate")] \
+        == ["delete_if"]
     with Store.open(path) as second:
         for table in ("turns", "runs", "tool_calls", "ledger"):
+            with pytest.raises(TableKindError):
+                second.delete_if(table, {"1": {}})
             assert len(second.query(table)) == 1, table
 
 
@@ -1460,8 +1465,11 @@ def test_migration_0011_there_is_no_delete_so_the_14_day_drop_has_no_api_yet(
 
     assert METHODS == ("get", "set", "append", "query")
     assert not hasattr(store, "delete")
-    assert not any(name.startswith("delete") or name.startswith("remove")
-                   for name in dir(store) if not name.startswith("_"))
+    #: BRIEF 831: the store's one delete, a compare-and-delete of keyed rows
+    #: for an in-process caller (`mind.objects_expiry`); never a socket method.
+    assert [name for name in dir(store) if not name.startswith("_")
+            and (name.startswith("delete") or name.startswith("remove"))] == ["delete_if"]
+    assert "delete_if" not in METHODS
 
 
 @pytest.mark.parametrize(

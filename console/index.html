@@ -6834,6 +6834,9 @@ const DOMAINS = [
       }],
       ["Objects", Object.assign(listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
         OBJ_COLS, objCell), { group: "The room", fig: "objects", body: objectsBody,
+        //: BRIEF 831: the days after which a thing seen on no later day is
+        //: deleted by the nightly; read by the leg at the next night's run.
+        knobs: ["objects.unseen_expire_days"],
         //: BRIEF 702b (5): the three tiers of names the detector looks for.
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › What it looks for", VOCAB, isLive));

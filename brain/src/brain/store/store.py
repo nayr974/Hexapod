@@ -25,7 +25,7 @@ import re
 import sqlite3
 import threading
 import urllib.parse
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -705,6 +705,57 @@ class Store:
             self._note_set(info, key, written)
             self._fire_view_hooks(table, key)
         return same
+
+    def delete_if(self, table: str, expect_by_key: Mapping[str, Mapping[str, Any]]
+                  ) -> list[str]:
+        """BRIEF 831: delete each keyed row ONLY IF it is still what the caller
+        read. The store's first delete, and its only one: Ryan's "unless
+        objects can be consistently identified they should truly expire and be
+        deleted" (`mind.objects_expiry`, and the one-time
+        `tools/repair_831_object_expiry.py`).
+
+        `expect_by_key` maps each key to the DECODED columns the caller read,
+        as `set_if`'s `expect`; a row that moved (or is gone) since is left as
+        it is. Returns the keys deleted. All of them in ONE `BEGIN IMMEDIATE`
+        transaction, so a caller chunks (`objects_expiry.CHUNK`): a chunk
+        holds the write lock for its own indexed SELECTs and DELETEs and
+        nothing else. Not a socket method: `acl` refuses any method it does
+        not know, so only an in-process caller (the nightly's child, a tool
+        with the file open) can delete."""
+        info = self._require(table, "keyed", "delete_if")
+        for expect in expect_by_key.values():
+            for column in expect:
+                if column not in info.columns:
+                    raise ColumnError(f"{table} has no column {column!r} to compare")
+        gone: list[str] = []
+        with self._lock:
+            conn = self._conn
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for key, expect in expect_by_key.items():
+                    cur = conn.execute(
+                        f"SELECT {info.select} FROM {_q(table)} WHERE {_q('key')} = ?",
+                        (key,))
+                    try:
+                        row = cur.fetchone()
+                    finally:
+                        cur.close()
+                    if row is None:
+                        continue
+                    now = self._decode(info, row)
+                    if all(now.get(c) == v for c, v in expect.items()):
+                        conn.execute(f"DELETE FROM {_q(table)} WHERE {_q('key')} = ?",
+                                     (key,))
+                        gone.append(str(key))
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+        for key in gone:
+            self._note_set(info, key, None)
+            self._fire_view_hooks(table, key)
+        return gone
 
     def _note_set(self, info: _Table, key: str, written: Any) -> None:
         """BRIEF 557: the row this thread's write to `(table, key)` left, as
