@@ -135,7 +135,7 @@ from .persistence import (
     object_should_leave,
     sight_object,
 )
-from .pixel_scale import DECODED_W, HFOV_DEG
+from .pixel_scale import DECODED_H, DECODED_W, HFOV_DEG, focal_px
 from .room import (
     BODY_FRAME,
     ENTITY_SOURCE,
@@ -414,6 +414,22 @@ def bearing_and_width(bbox: tuple[float, float, float, float],
     x1, _, x2, _ = bbox
     left, right = bearing_rad(x1, frame_w), bearing_rad(x2, frame_w)
     return bearing_rad((x1 + x2) / 2.0, frame_w), max(0.0, right - left)
+
+
+def elevation_deg(bbox: tuple[float, float, float, float],
+                  frame_w: float) -> float:
+    """BRIEF 830b: the box centre's elevation, degrees, +DOWN, 0 on the
+    optical axis -- `bearing_rad`'s pinhole on the other axis, square pixels
+    (`f_y = f_x`, `pixel_scale.focal_px` at this width) and the decoded
+    frame's 16:9 aspect for its height.
+
+    ALWAYS THE CAMERA FRAME: the head pose this slice reads carries a yaw and
+    no pitch, so there is no body-frame elevation to form. A head that pitched
+    between two sightings moves this by its pitch."""
+    w = float(frame_w) if frame_w and frame_w > 0 else float(DECODED_W)
+    h = w * DECODED_H / DECODED_W
+    cy = (bbox[1] + bbox[3]) / 2.0
+    return math.degrees(math.atan((cy - h / 2.0) / focal_px(int(round(w)))))
 
 
 def body_frame_yaw_deg(head_yaw_deg: float | None,
@@ -1099,9 +1115,12 @@ class ObjectModel:
         thing, in the body frame when both sides have the pose their bearing
         was taken at, else the camera frame (the matcher's own rule), and the
         size clause (`_same_size`; a row read back from the store has no
-        width and does not refuse). The name is the thing's label or a name
-        it has already been called (768's reading of decision 330: never a
-        join of two names by place).
+        width and does not refuse). BRIEF 830b: the distance is ONE angle
+        over azimuth and the box centre's elevation (`elevation_deg`, camera
+        frame: the pose has no pitch), so one bearing at two heights is two
+        places; a row with no box is compared on azimuth alone. The name is
+        the thing's label or a name it has already been called (768's
+        reading of decision 330: never a join of two names by place).
 
         Looked for in two places, nearest first:
           * a thing HELD and not claimed on this frame (the live arm: a held
@@ -1117,6 +1136,7 @@ class ObjectModel:
         key, and its old row stays where it was for when it is back."""
         bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
         det_body = body_frame_yaw_deg(head_yaw_deg, bearing)
+        det_el = elevation_deg(det.bbox, float(frame_wh[0]))
 
         def delta(e: ObjectEntity) -> float | None:
             if not (e.label == det.label or det.label in e.names):
@@ -1124,8 +1144,16 @@ class ObjectModel:
             if not self._same_size(e, width):
                 return None
             e_body = body_frame_yaw_deg(e.head_yaw_deg, e.bearing_rad)
-            d = (abs(math.degrees(e.bearing_rad - bearing))
-                 if det_body is None or e_body is None else abs(e_body - det_body))
+            d_az = (abs(math.degrees(e.bearing_rad - bearing))
+                    if det_body is None or e_body is None else abs(e_body - det_body))
+            # BRIEF 830b: THE PLACE HAS A HEIGHT. One angular distance over
+            # azimuth and elevation, so a thing on the shelf and a thing on
+            # the floor at one bearing are two. A row read back from the
+            # store has no box and so no elevation: azimuth alone, the one
+            # honest comparison for a height nobody recorded.
+            d_el = (0.0 if e.bbox is None
+                    else abs(elevation_deg(e.bbox, e.frame_w) - det_el))
+            d = math.hypot(d_az, d_el)
             return d if d <= PLACE_DEG else None
 
         best: tuple[float, float, ObjectEntity, bool] | None = None
