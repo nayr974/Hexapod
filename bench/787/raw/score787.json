@@ -1,0 +1,170 @@
+{
+ "A0": {
+  "doing": {
+   "n": 58,
+   "right": 50
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 86
+  },
+  "other_dist": {
+   "desk": 1,
+   "idle": 61
+  },
+  "people": {
+   "n": 120,
+   "right": 116
+  }
+ },
+ "A1": {
+  "doing": {
+   "n": 58,
+   "right": 49
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 91
+  },
+  "other_dist": {
+   "desk": 1,
+   "idle": 61
+  },
+  "people": {
+   "n": 120,
+   "right": 117
+  }
+ },
+ "A2": {
+  "doing": {
+   "n": 58,
+   "right": 46
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 87
+  },
+  "other_dist": {
+   "desk": 1,
+   "idle": 52,
+   "unknown": 9
+  },
+  "people": {
+   "n": 120,
+   "right": 117
+  }
+ },
+ "A3": {
+  "doing": {
+   "n": 44,
+   "right": 22
+  },
+  "interruptible": {
+   "n": 66,
+   "right": 38
+  },
+  "other_dist": {
+   "desk": 4,
+   "idle": 18
+  },
+  "people": {
+   "n": 66,
+   "right": 63
+  }
+ },
+ "A4low": {
+  "doing": {
+   "n": 58,
+   "right": 46
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 66
+  },
+  "other_dist": {
+   "desk": 2,
+   "unknown": 60
+  },
+  "people": {
+   "n": 120,
+   "right": 117
+  }
+ },
+ "A4off": {
+  "doing": {
+   "n": 58,
+   "right": 43
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 78
+  },
+  "other_dist": {
+   "desk": 5,
+   "idle": 1,
+   "unknown": 56
+  },
+  "people": {
+   "n": 120,
+   "right": 114
+  }
+ },
+ "P3a": {
+  "doing": {
+   "n": 58,
+   "right": 6
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 81
+  },
+  "other_dist": {
+   "idle": 19,
+   "talking": 1,
+   "unknown": 42
+  },
+  "people": {
+   "n": 120,
+   "right": 116
+  }
+ },
+ "P3b": {
+  "doing": {
+   "n": 58,
+   "right": 1
+  },
+  "interruptible": {
+   "n": 120,
+   "right": 31
+  },
+  "other_dist": {
+   "one of idle, desk, talking, movi": 3,
+   "talking": 7,
+   "talking, moving": 1,
+   "talking, unknown": 1,
+   "unknown": 50
+  },
+  "people": {
+   "n": 120,
+   "right": 86
+  }
+ },
+ "recorded": {
+  "doing": {
+   "n": 14,
+   "right": 11
+  },
+  "interruptible": {
+   "n": 54,
+   "right": 0
+  },
+  "other_dist": {
+   "idle": 10,
+   "unknown": 30
+  },
+  "people": {
+   "n": 54,
+   "right": 54
+  }
+ }
+}

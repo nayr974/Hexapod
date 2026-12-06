@@ -1,0 +1,132 @@
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T191251-10", "pair": "p001"}
+{"a": "DOING: looking at a screen\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: looking at a screen\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081306-2", "pair": "p002"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T013628-19", "pair": "p003"}
+{"a": "DOING: playing video games with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing video games with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T051953-65", "pair": "p004"}
+{"a": "DOING: using a computer\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T084148-25", "pair": "p005"}
+{"a": "DOING: playing a video game\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing video games with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T071851-22", "pair": "p006"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184517-9", "pair": "p007"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T191251-10", "pair": "p008"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T214256-78", "pair": "p009"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T184454-16", "pair": "p010"}
+{"a": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T221906-15", "pair": "p011"}
+{"a": "DOING: looking at a screen\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081306-2", "pair": "p012"}
+{"a": "DOING: wearing headphones\nEVENT: turns head to the right\nSIGNIFICANCE: 0.5", "b": "DOING: sitting at a desk wearing headphones\nEVENT: turns head to look at the camera\nSIGNIFICANCE: 0.3", "clip": "clip-20261204T171722-18", "pair": "p013"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T073222-33", "pair": "p014"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T215233-87", "pair": "p015"}
+{"a": "DOING: playing video games with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T051953-65", "pair": "p016"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081241-29", "pair": "p017"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T221906-15", "pair": "p018"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T002803-16", "pair": "p019"}
+{"a": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081637-5", "pair": "p020"}
+{"a": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T062908-21", "pair": "p021"}
+{"a": "DOING: listening to headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T073222-33", "pair": "p022"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184517-9", "pair": "p023"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T021130-2", "pair": "p024"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T142935-15", "pair": "p025"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162552-8", "pair": "p026"}
+{"a": "DOING: playing a video game on a computer\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game on a computer\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T044652-39", "pair": "p027"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T153822-3", "pair": "p028"}
+{"a": "DOING: eating from a bowl\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: eating from a bowl\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T073605-36", "pair": "p029"}
+{"a": "DOING: playing a video game with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T062632-19", "pair": "p030"}
+{"a": "DOING: drinking from a white mug\nEVENT: picks up a white mug\nSIGNIFICANCE: 0.6", "b": "DOING: drinking from a white mug\nEVENT: picks up a white mug and drinks from it\nSIGNIFICANCE: 0.5", "clip": "clip-20261204T180418-11", "pair": "p031"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T184700-18", "pair": "p032"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T205507-9", "pair": "p033"}
+{"a": "DOING: looking at a computer monitor\nEVENT: turns head to the left\nSIGNIFICANCE: 0.2", "b": "DOING: sitting at a desk\nEVENT: turns head to the left\nSIGNIFICANCE: 0.2", "clip": "clip-20261205T041423-21", "pair": "p034"}
+{"a": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T061210-7", "pair": "p035"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T205416-34", "pair": "p036"}
+{"a": "DOING: holding a game controller\nEVENT: raises left arm to scratch head\nSIGNIFICANCE: 0.5", "b": "DOING: playing a video game with a controller\nEVENT: scratches head with left hand\nSIGNIFICANCE: 0.2", "clip": "clip-20261205T084301-26", "pair": "p037"}
+{"a": "DOING: sitting at a desk\nEVENT: sits down in front of the computer\nSIGNIFICANCE: 0.8", "b": "DOING: sitting at a desk\nEVENT: sits down in a chair\nSIGNIFICANCE: 0.8", "clip": "clip-20261205T221810-5", "pair": "p038"}
+{"a": "DOING: holding a game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T043754-31", "pair": "p039"}
+{"a": "DOING: using a computer mouse\nEVENT: turns head to look at the camera\nSIGNIFICANCE: 0.6", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T222559-19", "pair": "p040"}
+{"a": "DOING: sitting at desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T071313-17", "pair": "p041"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\n EVENT: NONE\n SIGNIFICANCE: 0.1", "clip": "clip-20261205T040612-15", "pair": "p042"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\n EVENT: NONE\n SIGNIFICANCE: 0.1", "clip": "clip-20261205T040612-15", "pair": "p043"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T002803-16", "pair": "p044"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T222350-4", "pair": "p045"}
+{"a": "DOING: sitting at a desk\nEVENT: turns head to the left\nSIGNIFICANCE: 0.2", "b": "DOING: looking at a computer monitor\nEVENT: turns head to the left\nSIGNIFICANCE: 0.2", "clip": "clip-20261205T041423-21", "pair": "p046"}
+{"a": "DOING: playing video games with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T043754-31", "pair": "p047"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162552-8", "pair": "p048"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T141328-3", "pair": "p049"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T155811-11", "pair": "p050"}
+{"a": "DOING: sitting at a desk\nEVENT: touches face\nSIGNIFICANCE: 0.2", "b": "DOING: sitting at a desk\nEVENT: touches face\nSIGNIFICANCE: 0.2", "clip": "clip-20261204T204131-23", "pair": "p051"}
+{"a": "DOING: playing a video game\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting with headphones on\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T084148-25", "pair": "p052"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T173932-8", "pair": "p053"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: sitting shirtless wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T083535-20", "pair": "p054"}
+{"a": "DOING: sitting and watching a screen\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting shirtless wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T075935-18", "pair": "p055"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T143540-4", "pair": "p056"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: looking at a computer screen\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T071313-17", "pair": "p057"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: turns head to look at the camera\nSIGNIFICANCE: 0.3", "b": "DOING: wearing headphones\nEVENT: turns head to the side\nSIGNIFICANCE: 0.2", "clip": "clip-20261204T171722-18", "pair": "p058"}
+{"a": "DOING: drinking from a white mug\nEVENT: picks up a white mug and drinks from it\nSIGNIFICANCE: 0.5", "b": "DOING: drinking from a white mug\nEVENT: picks up a white mug and drinks from it\nSIGNIFICANCE: 0.5", "clip": "clip-20261204T180418-11", "pair": "p059"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T184454-16", "pair": "p060"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T021130-2", "pair": "p061"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T142935-15", "pair": "p062"}
+{"a": "DOING: playing a video game with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T062908-21", "pair": "p063"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T173618-5", "pair": "p064"}
+{"a": "DOING: typing on a keyboard\nEVENT: switches hand to mouse\nSIGNIFICANCE: 0.5", "b": "DOING: typing on a keyboard\nEVENT: switches from typing to using a mouse\nSIGNIFICANCE: 0.5", "clip": "clip-20261204T215434-89", "pair": "p065"}
+{"a": "DOING: eating from a bowl\nEVENT: picks up a spoon\nSIGNIFICANCE: 0.5", "b": "DOING: eating from a bowl\nEVENT: picks up spoon\nSIGNIFICANCE: 0.6", "clip": "clip-20261205T031430-15", "pair": "p066"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184209-6", "pair": "p067"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184728-11", "pair": "p068"}
+{"a": "DOING: playing a game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T061210-7", "pair": "p069"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T143540-4", "pair": "p070"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T042632-25", "pair": "p071"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162444-7", "pair": "p072"}
+{"a": "DOING: playing video games with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081637-5", "pair": "p073"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T142153-9", "pair": "p074"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: wearing headphones and looking at a screen\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T083135-17", "pair": "p075"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T081241-29", "pair": "p076"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T141328-3", "pair": "p077"}
+{"a": "DOING: holding a game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T063513-26", "pair": "p078"}
+{"a": "DOING: typing on a keyboard\nEVENT: moves hand to mouse\nSIGNIFICANCE: 0.5", "b": "DOING: typing on a keyboard\nEVENT: switches hand to mouse\nSIGNIFICANCE: 0.5", "clip": "clip-20261204T215434-89", "pair": "p079"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T181656-21", "pair": "p080"}
+{"a": "DOING: holding a game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting with headphones on\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T060726-3", "pair": "p081"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184625-10", "pair": "p082"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T212033-58", "pair": "p083"}
+{"a": "DOING: holding a game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T060726-3", "pair": "p084"}
+{"a": "DOING: using a computer mouse\nEVENT: turns head to look forward\nSIGNIFICANCE: 0.3", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T222559-19", "pair": "p085"}
+{"a": "DOING: talking into a microphone\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: talking into a microphone\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T160219-13", "pair": "p086"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T181656-21", "pair": "p087"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184728-11", "pair": "p088"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T203142-14", "pair": "p089"}
+{"a": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T222350-4", "pair": "p090"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T183307-35", "pair": "p091"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T183307-35", "pair": "p092"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T000326-5", "pair": "p093"}
+{"a": "DOING: playing a video game on a computer\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game on a computer\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T044652-39", "pair": "p094"}
+{"a": "DOING: talking into a microphone\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T160219-13", "pair": "p095"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162757-10", "pair": "p096"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T195056-13", "pair": "p097"}
+{"a": "DOING: eating from a bowl\nEVENT: picks up a spoon\nSIGNIFICANCE: 0.5", "b": "DOING: eating from a bowl\nEVENT: picks up a spoon\nSIGNIFICANCE: 0.5", "clip": "clip-20261205T031430-15", "pair": "p098"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T153822-3", "pair": "p099"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T144857-2", "pair": "p100"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T144857-2", "pair": "p101"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T203142-14", "pair": "p102"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T042632-25", "pair": "p103"}
+{"a": "DOING: holding a game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing a video game with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T063513-26", "pair": "p104"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T212033-58", "pair": "p105"}
+{"a": "DOING: sitting at a desk\nEVENT: sits down in front of the computer\nSIGNIFICANCE: 0.8", "b": "DOING: sitting at desk\nEVENT: sits down in chair\nSIGNIFICANCE: 0.8", "clip": "clip-20261205T221810-5", "pair": "p106"}
+{"a": "DOING: sitting at a desk with hand on a mouse\nEVENT: turns head to look forward\nSIGNIFICANCE: 0.5", "b": "DOING: using a computer mouse\nEVENT: turns head to face the camera\nSIGNIFICANCE: 0.6", "clip": "clip-20261205T043016-27", "pair": "p107"}
+{"a": "DOING: playing a video game with a white controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: holding a white game controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T062632-19", "pair": "p108"}
+{"a": "DOING: playing video games with a controller\nEVENT: scratches head\nSIGNIFICANCE: 0.2", "b": "DOING: playing a video game with a controller\nEVENT: scratches head with left hand\nSIGNIFICANCE: 0.2", "clip": "clip-20261205T084301-26", "pair": "p109"}
+{"a": "DOING: sitting shirtless wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting with headphones on\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T075935-18", "pair": "p110"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T142153-9", "pair": "p111"}
+{"a": "DOING: eating from a bowl\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: eating from a bowl\nEVENT: NONE\nSIGNIFICANCE: 0.2", "clip": "clip-20261205T073605-36", "pair": "p112"}
+{"a": "DOING: playing video games with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: playing video games with a controller\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T071851-22", "pair": "p113"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T173932-8", "pair": "p114"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T013628-19", "pair": "p115"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T205507-9", "pair": "p116"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T000326-5", "pair": "p117"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T083135-17", "pair": "p118"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162757-10", "pair": "p119"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T215233-87", "pair": "p120"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184209-6", "pair": "p121"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T195056-13", "pair": "p122"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T214256-78", "pair": "p123"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T205416-34", "pair": "p124"}
+{"a": "DOING: sitting at a desk\nEVENT: touches face\nSIGNIFICANCE: 0.2", "b": "DOING: sitting at a desk\nEVENT: touches face\nSIGNIFICANCE: 0.2", "clip": "clip-20261204T204131-23", "pair": "p125"}
+{"a": "DOING: using a computer mouse\nEVENT: turns head to the left\nSIGNIFICANCE: 0.6", "b": "DOING: using a computer mouse\nEVENT: turns head to face the camera\nSIGNIFICANCE: 0.6", "clip": "clip-20261205T043016-27", "pair": "p126"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T184700-18", "pair": "p127"}
+{"a": "DOING: sitting at a desk wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: sitting shirtless wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261205T083535-20", "pair": "p128"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T155811-11", "pair": "p129"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261204T184625-10", "pair": "p130"}
+{"a": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "b": "DOING: using a computer mouse\nEVENT: NONE\nSIGNIFICANCE: 0.1", "clip": "clip-20261204T173618-5", "pair": "p131"}
+{"a": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "b": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0", "clip": "clip-20261205T162444-7", "pair": "p132"}

@@ -1,0 +1,5 @@
+2026-12-06T00:18:28.833Z P3b LFM2.5-VL-1.6B MemAvailable 50421260 kB
+2026-12-06T00:20:29.076Z engine ready=yes MemAvailable 38096092 kB
+his last voice turn 2026-12-05T23:01:39.178Z (4731 s ago, gx10-1's clock)
+2026-12-06T00:21:28.400Z arm rc=0
+2026-12-06T00:21:29.836Z engine stopped; MemAvailable 50568476 kB

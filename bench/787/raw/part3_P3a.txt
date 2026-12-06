@@ -1,0 +1,5 @@
+2026-12-05T23:59:17.517Z P3a Qwen3-VL-2B-Instruct MemAvailable 50083300 kB
+2026-12-06T00:02:11.875Z engine ready=yes MemAvailable 37714896 kB
+his last voice turn 2026-12-05T23:01:39.178Z (3633 s ago, gx10-1's clock)
+2026-12-06T00:03:11.916Z arm rc=0
+2026-12-06T00:03:13.456Z engine stopped; MemAvailable 50568700 kB

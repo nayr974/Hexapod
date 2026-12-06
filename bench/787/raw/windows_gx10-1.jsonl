@@ -1,0 +1,15 @@
+{"arm": "A0", "at": "2026-12-05T23:20:22.111Z", "event": "arm_start"}
+{"arm": "A0", "at": "2026-12-05T23:20:22.141Z", "event": "guard_start", "last_turn": "2026-12-05T23:01:39.178Z", "age_s": 1123, "beside_turns": false}
+{"arm": "A0", "at": "2026-12-05T23:25:12.719Z", "event": "arm_end", "rows": 120}
+{"arm": "A1", "at": "2026-12-05T23:27:48.310Z", "event": "arm_start"}
+{"arm": "A1", "at": "2026-12-05T23:27:48.338Z", "event": "guard_start", "last_turn": "2026-12-05T23:01:39.178Z", "age_s": 1569, "beside_turns": false}
+{"arm": "A1", "at": "2026-12-05T23:33:00.037Z", "event": "arm_end", "rows": 120}
+{"arm": "A2", "at": "2026-12-05T23:33:00.163Z", "event": "arm_start"}
+{"arm": "A2", "at": "2026-12-05T23:33:00.192Z", "event": "guard_start", "last_turn": "2026-12-05T23:01:39.178Z", "age_s": 1881, "beside_turns": false}
+{"arm": "A2", "at": "2026-12-05T23:36:39.442Z", "event": "arm_end", "rows": 120}
+{"arm": "A3", "at": "2026-12-05T23:36:39.543Z", "event": "arm_start"}
+{"arm": "A3", "at": "2026-12-05T23:36:39.574Z", "event": "guard_start", "last_turn": "2026-12-05T23:01:39.178Z", "age_s": 2100, "beside_turns": false}
+{"arm": "A3", "at": "2026-12-05T23:39:08.111Z", "event": "arm_end", "rows": 66}
+{"arm": "G0", "at": "2026-12-05T23:39:08.202Z", "event": "arm_start"}
+{"arm": "G0", "at": "2026-12-05T23:39:08.219Z", "event": "guard_start", "last_turn": "2026-12-05T23:01:39.178Z", "age_s": 2249, "beside_turns": false}
+{"arm": "G0", "at": "2026-12-05T23:39:47.993Z", "event": "arm_end"}

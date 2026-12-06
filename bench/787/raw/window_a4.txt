@@ -1,0 +1,15 @@
+2026-12-05T23:40:04.293Z start check ok: last voice turn 2026-12-05T23:01:39.178Z (2305 s), beside_turns=False; MemAvailable 44.5 GiB
+2026-12-05T23:40:04.302Z restore timer armed: bench787-restore, +5400 s, starts tier-b-qwen36-a3b.service
+2026-12-05T23:40:04.326Z memguard started (bench/783/memguard.sh: stops tierb-qwen4-bench < 20 GiB)
+2026-12-05T23:40:06.783Z live Tier B stopped (tier-b-qwen36-a3b.service); MemAvailable 93.7 GiB; tts active, stt active
+2026-12-05T23:40:06.811Z bench engine started: run_bench.sh + MTP 1 + image limit 6
+2026-12-05T23:42:12.843Z bench engine ready; MemAvailable 48.6 GiB
+2026-12-05T23:42:12.843Z arm A4off start
+2026-12-05T23:44:04.925Z arm A4off end
+2026-12-05T23:44:04.925Z arm A4low start
+2026-12-05T23:54:39.687Z arm A4low end
+2026-12-05T23:54:39.687Z arm G1 start
+2026-12-05T23:55:06.277Z arm G1 end
+2026-12-05T23:55:08.433Z bench engine stopped
+2026-12-05T23:58:45.541Z live Tier B back: active, /v1/models 200/401, NRestarts 0; watchdog active
+2026-12-05T23:58:45.549Z timer and memguard stopped. Tier B window: 2026-12-05T23:40:06.777Z to 2026-12-05T23:58:45.539Z

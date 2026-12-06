@@ -1,0 +1,4 @@
+2026-12-06T00:03:19.571Z P3b SmolVLM2-2.2B-Instruct MemAvailable 50624620 kB
+2026-12-06T00:18:21.222Z engine ready=no MemAvailable 50494440 kB
+2026-12-06T00:18:21.225Z arm rc=1
+2026-12-06T00:18:21.244Z engine stopped; MemAvailable 50494548 kB
