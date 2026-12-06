@@ -1,0 +1,49 @@
+Stopped bench839-engine.service - /bin/sh /home/ryan/build/wt-839/bench/839/engine.sh f8 /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/839/work/sock 0.45 --speculative-config "{\"method\": \"mtp\", \"num_speculative_tokens\": 1}" --limit-mm-per-prompt "{\"image\": 6, \"video\": 0}".
+(APIServer pid=1) INFO 12-06 06:50:45 [startup.py:38]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.1.dev26393+gf247de72b
+(APIServer pid=1) INFO 12-06 06:50:45 [startup.py:38]   █▄█▀ █     █     █     █  model   Qwen/Qwen4-35B-A3B-FP8
+(APIServer pid=1) INFO 12-06 06:50:45 [startup.py:96] non-default args: {'model_tag': 'Qwen/Qwen4-35B-A3B-FP8', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen4', 'enable_prompt_tokens_details': True, 'uds': '/run/b839/vllm.sock', 'model': 'Qwen/Qwen4-35B-A3B-FP8', 'trust_remote_code': True, 'revision': '4d35041fcd017a5608bd83bb65388757919d029c', 'max_model_len': 16384, 'served_model_na
+(APIServer pid=1) INFO 12-06 06:50:45 [arg_utils.py:933] HF_HUB_OFFLINE is True, replace model_id [Qwen/Qwen4-35B-A3B-FP8] to model_path [/root/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c]
+(APIServer pid=1) WARNING 12-06 06:50:46 [registry.py:295] Using a slow tokenizer. This might cause a significant slowdown. Consider using a fast tokenizer instead.
+(APIServer pid=1) INFO 12-06 06:50:46 [cache.py:517] Using fp8 data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(APIServer pid=1) INFO 12-06 06:50:47 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(APIServer pid=1) WARNING 12-06 06:50:48 [encoder_cache_manager.py:456] Raising encoder_cache_size from 2048 to 16384 tokens so one image item fits.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(EngineCore pid=117) INFO 12-06 06:50:52 [core.py:156] Initializing a V1 LLM engine (v0.1.dev26393+gf247de72b) with config: model='/root/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c', speculative_config=None, tokenizer='/root/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c', skip_
+(EngineCore pid=117) WARNING 12-06 06:50:53 [registry.py:295] Using a slow tokenizer. This might cause a significant slowdown. Consider using a fast tokenizer instead.
+(EngineCore pid=117) INFO 12-06 06:50:54 [ngram_embedding.py:492] Initialized PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding: quantization_config=Fp8Config, quantization_method=Qwen4ExpPLEFp8EmbeddingMethod, weight_dtype=torch.float8_e4m3fn, weight_device=cuda:0, pinned=False
+(EngineCore pid=117) WARNING 12-06 06:50:55 [compilation.py:1530] Op 'quant_fp8' not present in model, enabling with '+quant_fp8' has no effect
+(EngineCore pid=117) INFO 12-06 06:50:55 [weight_utils.py:1090] Filesystem type for checkpoints: EXT4. Checkpoint size: 56.03 GiB. Available RAM: 54.96 GiB.
+(EngineCore pid=117) INFO 12-06 06:51:15 [default_loader.py:570] Loading weights took 19.50 seconds
+(EngineCore pid=117) INFO 12-06 06:51:17 [base.py:314] Using MoEPrepareAndFinalizeNoDPEPModular
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:418] Backends selected for Qwen4ExpForConditionalGeneration (/root/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c):
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:418]   attention |     1 | PLE_SHORT_CONV_ATTN                                        | language_model.model.layers.[1].ple
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:418]   attention |    10 | QWEN4_EXP_QSA_TRITON [kv_cache=fp8]                        | language_model.model.layers.[3-39 (10)].self_attn
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:418]   linear    |     1 | Qwen4ExpPLEFp8EmbeddingMethod                              | language_model.model.layers.[1].ple.ple_embedding.ngram_embedding
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:418]   moe       |    40 | TritonOrDeepGemmExperts [w=float8_e4m3fn, a=float8_e4m3fn] | language_model.model.layers.[0-39].mlp.experts.routed_experts
+(EngineCore pid=117) INFO 12-06 06:51:22 [model_runner.py:462] Model loading took 36.5 GiB memory and 28.912012 seconds
+(EngineCore pid=117) INFO 12-06 06:51:22 [utils.py:428] Using BLNHC KV cache layout.
+(EngineCore pid=117) INFO 12-06 06:51:41 [gpu_worker.py:862] Available KV cache memory: 15.53 GiB
+(EngineCore pid=117) INFO 12-06 06:51:56 [breakable_cudagraph.py:302] Breakable CUDA graph enabled
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]
+Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 1/4 [00:00<00:00,  8.92it/s]
+Capturing CUDA graphs (PIECEWISE):  75%|███████▌  | 3/4 [00:00<00:00, 12.26it/s]
+Capturing CUDA graphs (PIECEWISE): 100%|██████████| 4/4 [00:00<00:00, 12.37it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/3 [00:00<?, ?it/s]
+Capturing CUDA graphs (FULL):  67%|██████▋   | 2/3 [00:00<00:00, 13.56it/s]
+Capturing CUDA graphs (FULL): 100%|██████████| 3/3 [00:00<00:00, 14.00it/s]
+(EngineCore pid=117) INFO 12-06 06:51:57 [model_runner.py:1248] Graph capturing finished in 1 secs, took 0.17 GiB
+(EngineCore pid=117) INFO 12-06 06:51:57 [gpu_worker.py:1233] Free memory on device (92.72/121.63 GiB) on startup. Desired GPU memory utilization is (0.45, 54.73 GiB). Actual usage is 38.53 GiB for consumed memory (weights + non-torch), 0.67 GiB for peak activation, and 0.17 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=16341294900` (15.22 GiB) to fit into
+(EngineCore pid=117) INFO 12-06 06:52:06 [extensible_kv_cache.py:700] Memory after warmup: 53.69 GiB free, 0.04 GiB committed to the KV cache, 0.76 GiB kept for transient activations (0.67 GiB allocated at peak, 0.76 GiB of torch reservation growth); 700 KV cache blocks (14.98 GiB) fit within the requested 54.73 GiB. Torch may reserve up to 75.31 GiB.
+(EngineCore pid=117) INFO 12-06 06:52:06 [kv_cache_utils.py:1218] GPU KV cache size: 546,133 tokens, Maximum concurrency for 16,384 tokens per request: 33.33x
+(EngineCore pid=117) INFO 12-06 06:52:14 [extensible_kv_cache.py:536] Extended KV cache to 700 blocks (14.98 GiB).
+(EngineCore pid=117) INFO 12-06 06:52:14 [core.py:452] init engine (profile, create kv cache, warmup model) took 51.79 s
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(EngineCore pid=117) WARNING 12-06 06:52:16 [encoder_cache_manager.py:456] Raising encoder_cache_size from 2048 to 16384 tokens so one image item fits.
+(EngineCore pid=117) INFO 12-06 06:52:16 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+(APIServer pid=1) WARNING 12-06 06:52:16 [model.py:2129] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1) INFO 12-06 06:52:16 [entry.py:139] Starting vLLM server on unix:/run/b839/vllm.sock
+(APIServer pid=1) INFO 12-06 06:52:16 [launcher.py:189] Available routes are:
+(APIServer pid=1) INFO 12-06 06:52:16 [launcher.py:199] Route: /version, Methods: GET

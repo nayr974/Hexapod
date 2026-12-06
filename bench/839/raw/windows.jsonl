@@ -1,0 +1,9 @@
+{"arm": "F8off", "at": "2026-12-06T06:31:47.813Z", "event": "arm_start"}
+{"arm": "F8off", "at": "2026-12-06T06:31:48.358Z", "event": "guard_start", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 10560, "beside_turns": false}
+{"arm": "F8off", "at": "2026-12-06T06:33:59.728Z", "event": "arm_end", "rows": 120}
+{"arm": "F8low", "at": "2026-12-06T06:33:59.830Z", "event": "arm_start"}
+{"arm": "F8low", "at": "2026-12-06T06:34:00.172Z", "event": "guard_start", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 10692, "beside_turns": false}
+{"arm": "F8low", "at": "2026-12-06T06:49:48.600Z", "event": "arm_end", "rows": 120}
+{"arm": "G1-f8", "at": "2026-12-06T06:49:48.696Z", "event": "arm_start"}
+{"arm": "G1-f8", "at": "2026-12-06T06:49:49.438Z", "event": "guard_start", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 11641, "beside_turns": false}
+{"arm": "G1-f8", "at": "2026-12-06T06:50:23.793Z", "event": "arm_end"}
