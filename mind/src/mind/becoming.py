@@ -906,7 +906,8 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
             others[_session(row)] = others.get(_session(row), 0) + 1
     yesterday = [r for r in _turns_for(store, target_date - _dt.timedelta(days=1), tz)
                  if _session(r) == LIVE_SESSION]
-    refused = refused_by_843(today, _gate_rows(store, target_date, tz))
+    refused = refused_by_843(today, _gate_rows(store, target_date, tz),
+                             **_rule_inputs(store, target_date, tz))
     lines = _turn_lines(today, tz, None, refused)
     thoughts = _thought_lines(store, target_date, tz)
     his = [r for r in today if r.get("role") == "user" and r.get("source") in HIS_SOURCES]
@@ -999,74 +1000,86 @@ def _gate_rows(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, 
 
 
 def refused_by_843(turns: Sequence[Mapping[str, Any]],
-                   gates: Sequence[Mapping[str, Any]]) -> frozenset[int]:
-    """BRIEF 853 (3): the ids of his turns that 843's rule would refuse, on a
-    day whose gate rows predate it (no `renewal` on their addressing detail).
+                   gates: Sequence[Mapping[str, Any]], *,
+                   ends: Mapping[str, float] | None = None, ended: Sequence[float] = (),
+                   known: Iterable[str] = (), lexicon: Any = None,
+                   doubt_lines: float | None = None) -> frozenset[int]:
+    """BRIEFS 853 (3) AND 858: the ids of his turns that the LANDED rule
+    (843 as 843b and 843c left it) reads as overheard, on a day whose gate
+    rows predate it. 853 replayed 843's own rule here (a line after a cut
+    reply or after his one answer refused), which 843b removed; this is
+    `mind.overheard.refused`, the landed rule replayed from the rows (845's
+    line ends, the known names, the floor's reading for the doubt), held to
+    brain's `addressing` by test 858. A turn whose gate row carries
+    `renewal` was gated by 843 or after it and is never replayed. PURE."""
+    from . import overheard
 
-    What the rows let be replayed, and only that: a voice turn ADMITTED inside
-    an open conversation on the window alone (the gate's `why` is `open`: no
-    name, no question it answers, no opener of its own) is refused when the
-    robot's last line before it kept no window -- a canned fault line, or a
-    line that did not run to its end (`cut`, `cancelled`, `silent`) -- or when
-    a line before it in the same open stretch was refused and nothing with
-    evidence of its own has come since (843: `spent` holds until evidence).
-    The question floor's reading of a whole reply (`replied`) is not in the
-    rows, so such a line is admitted, as a floor that cannot tell admits it.
-    A turn whose gate row carries `renewal` was gated by 843 itself and is
-    never replayed (843's refusals are already `overheard` rows), so a note
-    day that 843 landed inside is replayed up to its landing only. PURE."""
     if not gates:
         return frozenset()
-    pool = [g for g in gates if g.get("at") is not None and g.get("trigger") == "voice"]
-    used: set[int] = set()
-    refused: set[int] = set()
-    last_robot: Mapping[str, Any] | None = None
-    spent = False
-    for row in turns:
-        if row.get("role") == "assistant":
-            last_robot = row
-            continue
-        if row.get("role") != "user" or row.get("source") != "voice":
-            continue
-        at = epoch(row.get("ts"))
-        gate = _nearest_gate(pool, at, used)
-        why = str(_addressing(gate).get("why") or "") if gate is not None else ""
-        if (gate is None or not gate.get("admit") or why != "open"
-                or "renewal" in _addressing(gate)):
-            #: Not a line on the window alone: its own evidence (or a closed
-            #: conversation) resets what the window holds.
-            spent = False
-            continue
-        kept_no_window = last_robot is not None and (
-            is_canned(last_robot.get("text"))
-            or last_robot.get("speech_outcome") in ("cut", "cancelled", "silent"))
-        if spent or kept_no_window:
-            refused.add(int(row["id"]))
-            spent = True
-    return frozenset(refused)
+    return overheard.refused(
+        turns, gates, ends=ends, ended=ended, known=frozenset(known), lexicon=lexicon,
+        canned=is_canned,
+        doubt_lines=overheard.DOUBT_LINES if doubt_lines is None else doubt_lines)
+
+
+#: BRIEF 858: the console's doubt level (`brain.social.doubt.DOUBT_LINES_KNOB`).
+DOUBT_LINES_KNOB = "hearing.doubt_lines"
+#: The ledger event the conversation-end edges are read from (`own_line`).
+ENDED_EVENT = "mind.inner_life.armed"
+ENDED_SOURCE = "route"
+
+
+def _rule_inputs(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """BRIEF 858: what the landed rule reads besides the gate rows, for one
+    note day: 845's line ends, the conversation-end edges, who it knows,
+    the subject lexicon and the doubt level. Each fail-soft: an unread
+    input is an empty one (`mind.overheard` says what each absence means)."""
+    from . import daynotes, overheard, subject
+    from . import people as _people
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
+    span = {"ts": {">=": iso(start - 60.0), "<": iso(end + 60.0)}}
+    out: dict[str, Any] = {}
+    try:
+        rows = store.query("ledger", where={"source": GATE_SOURCE, **span}, order="id")
+        out["ends"] = overheard.line_ends(
+            {"ts": r.get("ts"), "json": _row_json(r)} for r in rows)
+    except Exception:  # noqa: BLE001 - no audio rows: each line ends at its row's sum
+        out["ends"] = {}
+    try:
+        rows = store.query("ledger", where={"source": ENDED_SOURCE, **span}, order="id")
+        edges = []
+        for r in rows:
+            data = _row_json(r)
+            if (data.get("event") == ENDED_EVENT
+                    and data.get("trigger") == "conversation_ended"):
+                at = epoch(data.get("at")) or epoch(r.get("ts"))
+                if at is not None:
+                    edges.append(at)
+        out["ended"] = sorted(edges)
+    except Exception:  # noqa: BLE001
+        out["ended"] = []
+    try:
+        out["known"] = overheard.known_from(
+            labelled=_people.named_person_rows(store),
+            people=read_state(store, _people.STATE))
+    except Exception:  # noqa: BLE001 - nobody known: no name is evidence
+        out["known"] = frozenset()
+    out["lexicon"] = subject.lexicon(store)
+    try:
+        row = store.get("knobs", DOUBT_LINES_KNOB)
+        value = row.get("value") if isinstance(row, Mapping) else None
+        out["doubt_lines"] = (None if value is None else
+                              min(12.0, max(float(overheard.DOUBT_LINES_MIN), float(value))))
+    except Exception:  # noqa: BLE001 - the default level
+        out["doubt_lines"] = None
+    return out
 
 
 def _addressing(gate: Mapping[str, Any] | None) -> Mapping[str, Any]:
     detail = (gate or {}).get("detail")
     value = detail.get("addressing") if isinstance(detail, Mapping) else None
     return value if isinstance(value, Mapping) else {}
-
-
-def _nearest_gate(pool: Sequence[Mapping[str, Any]], at: float | None,
-                  used: set[int]) -> Mapping[str, Any] | None:
-    if at is None:
-        return None
-    best, gap = None, GATE_MATCH_S
-    for i, gate in enumerate(pool):
-        if i in used:
-            continue
-        d = abs(float(gate["at"]) - at)
-        if d <= gap:
-            best, gap = i, d
-    if best is None:
-        return None
-    used.add(best)
-    return pool[best]
 
 
 def _corpus_mood(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:

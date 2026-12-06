@@ -266,9 +266,10 @@ def test_a_canned_line_is_not_rendered_as_its_talk(store) -> None:
 
 def test_a_pre_843_line_843_refuses_is_rendered_as_overheard(store) -> None:
     """A day gated before 843 (no `renewal` on the gate rows): the robot's
-    lost line, then a room line admitted on the window alone (`open`). 843
-    would refuse it; the corpus renders it as overheard. A line he opened by
-    name stays his."""
+    lost line, then, past the reply window, a room line admitted on the
+    window alone (`open`). The landed rule refuses it (858: the lost line
+    moves no window, so the conversation had closed); the corpus renders it
+    as overheard. A line he opened by name stays his."""
     seed = Seeder(store)
     rows = []
     for text, why in (("w0x Hey robot, you there?", "name"), ("w1x Grab the one on the left.",
@@ -276,7 +277,7 @@ def test_a_pre_843_line_843_refuses_is_rendered_as_overheard(store) -> None:
                       ("w2x Nice, that was close.", "open")):
         at = seed.at.timestamp()
         seed.turn(role="user", source="voice", speaker="speaker_1", text=text, step_s=5)
-        seed.turn(role="assistant", text=LOST, outcome="spoken", step_s=5)
+        seed.turn(role="assistant", text=LOST, outcome="spoken", step_s=120)
         rows.append((at, why))
     day = seed.done()
     for at, why in rows:
