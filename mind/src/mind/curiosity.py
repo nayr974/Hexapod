@@ -539,8 +539,12 @@ def repeat_of(store: StoreLike, line: str, vectors: Mapping[str, Sequence[float]
     from .residents import is_glance
     from .topics import MERGED_INTO_FIELD
 
+    #: BRIEF 854: the brain's `HeldVectors` carries each new line's cosine
+    #: with every held line from one matrix product; a plain mapping is
+    #: compared pair by pair. The rule and the bar are the same either way.
+    cosine = getattr(vectors, "cosine", None)
     mine = (vectors or {}).get(str(line or ""))
-    if not mine:
+    if mine is None or len(mine) == 0:
         return None
     skip = {str(k) for k in exclude}
     best: tuple[str, float, str] | None = None
@@ -551,10 +555,16 @@ def repeat_of(store: StoreLike, line: str, vectors: Mapping[str, Sequence[float]
         if expires is not None and now >= expires:
             continue
         question = str(row.get("question") or "")
-        theirs = (vectors or {}).get(question)
-        if not theirs:
-            continue
-        score = _cosine(mine, theirs)
+        if callable(cosine):
+            got = cosine(str(line or ""), question)
+            if got is None:
+                continue
+            score = float(got)
+        else:
+            theirs = (vectors or {}).get(question)
+            if not theirs:
+                continue
+            score = _cosine(mine, theirs)
         if score >= LINE_REPEAT_BAR and (best is None or score > best[1]):
             best = (key, score, question)
     return best

@@ -155,6 +155,8 @@ PAGE_PREFIX = "mind.page."
 VECTOR_PREFIX = "mind.page_vector."
 MOMENT_EVENT = "mark_moment"
 HOOK = "warm-memory"
+#: BRIEF 854: the agenda's rows (`mind.residents.CURIOSITY_PREFIX`).
+AGENDA_PREFIX = "curiosity."
 
 
 @dataclass
@@ -461,8 +463,15 @@ class WarmMemory:
     def __init__(self, store: Any, *, moments_source: str = "memory",
                  today: Callable[[], Any] | None = None,
                  turns: TurnMatrix | None = None,
-                 turn_words: Any = None) -> None:
+                 turn_words: Any = None,
+                 agenda: Any = None) -> None:
         self.store = store
+        #: BRIEF 854: the open agenda items' line vectors
+        #: (`mind_loop.line_repeat.AgendaLines`), loaded and kept by this
+        #: keeper beside the memory's own.
+        self.agenda = agenda
+        if agenda is not None:
+            agenda.wake = self._notify
         #: BRIEF 816: reach's words per turn id (`mind.reach.TurnWords`),
         #: built by the keeper after the boot load (`build_turn_words`).
         self.turn_words = turn_words
@@ -509,6 +518,11 @@ class WarmMemory:
             log.warning("warm memory: the store's hooks were not registered", exc_info=True)
 
     def _on_state(self, table: str, key: str | None) -> None:
+        if (table == "state" and key and self.agenda is not None
+                and key.startswith(AGENDA_PREFIX)):
+            #: BRIEF 854: an item added, changed or closed; `mark` wakes us.
+            self.agenda.mark()
+            return
         if table != "state" or not key or not key.startswith(
                 (FACT_PREFIX, PAGE_PREFIX, VECTOR_PREFIX)):
             return
@@ -653,6 +667,13 @@ class WarmMemory:
                 self.load()
             except Exception:  # noqa: BLE001 - the keeper's refresh loads it then
                 log.warning("warm memory: the boot load failed", exc_info=True)
+            #: BRIEF 854: the open items' line vectors, kept ones taken.
+            if self.agenda is not None:
+                try:
+                    self.agenda.load()
+                except Exception:  # noqa: BLE001 - the keeper loads it then
+                    log.warning("warm memory: the agenda's lines were not loaded",
+                                exc_info=True)
             loaded = time.monotonic()
             turns = self.turns
             if turns is not None and turns.dirty:
@@ -835,6 +856,14 @@ class WarmMemory:
             except Exception:  # noqa: BLE001 - the words answer meanwhile
                 self.counters["embed_failed"] += 1
                 log.info("warm memory: the items were not embedded", exc_info=True)
+            if self.agenda is not None:
+                try:
+                    #: BRIEF 854: the agenda's lines, here and never in a call.
+                    await self.agenda.keep(gateway)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - the next wake tries again
+                    log.info("warm memory: the agenda's lines were not kept", exc_info=True)
             await self._wake.wait()
             self._wake.clear()
             try:
@@ -949,6 +978,8 @@ class WarmMemory:
             out["turns"] = self.turns.health()
         if self.turn_words is not None:
             out["turn_words"] = self.turn_words.health()
+        if self.agenda is not None:
+            out["agenda_lines"] = self.agenda.health()
         return out
 
 
