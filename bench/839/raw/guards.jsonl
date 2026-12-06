@@ -4,3 +4,12 @@
 {"tag": "voice-f8-mtp1", "at": "2026-12-06T06:30:17.951Z", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 10470, "beside_turns": false}
 {"tag": "frozen-f8-mtp0", "at": "2026-12-06T06:52:24.423Z", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 11796, "beside_turns": false}
 {"tag": "decode-f8-mtp0", "at": "2026-12-06T06:53:41.364Z", "last_turn": "2026-12-06T03:35:48.402Z", "age_s": 11873, "beside_turns": false}
+{"tag": "window-open", "at": "2026-12-06T13:16:22.345Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17333, "beside_turns": false}
+{"tag": "frozen-n4-mtp1", "at": "2026-12-06T13:18:51.149Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17482, "beside_turns": false}
+{"tag": "decode-n4-mtp1", "at": "2026-12-06T13:19:39.897Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17530, "beside_turns": false}
+{"tag": "voice-n4-mtp1", "at": "2026-12-06T13:20:10.832Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 17561, "beside_turns": false}
+{"tag": "frozen-n4-mtp0", "at": "2026-12-06T13:35:27.864Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18478, "beside_turns": false}
+{"tag": "decode-n4-mtp0", "at": "2026-12-06T13:36:36.792Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18547, "beside_turns": false}
+{"tag": "frozen-live", "at": "2026-12-06T13:41:02.068Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18812, "beside_turns": false}
+{"tag": "decode-live", "at": "2026-12-06T13:41:50.823Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18861, "beside_turns": false}
+{"tag": "voice-live", "at": "2026-12-06T13:42:10.735Z", "last_turn": "2026-12-06T08:27:29.612Z", "age_s": 18881, "beside_turns": false}

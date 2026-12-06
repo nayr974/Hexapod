@@ -13,7 +13,8 @@
 #     `uds_proxy.py` is the only TCP listener, on 127.0.0.1:18404;
 #   - `--gpu-memory-utilization UTIL` (N4 runs at 783's 0.35; F8 carries
 #     ~15 GB more expert weights and is sized from its timed load).
-# HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1 as 783. No key: the socket
+# HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1 as 783; VLLM_NO_USAGE_STATS=1 and DO_NOT_TRACK=1
+# from brief 844 (added before N4; the F8 window ran without them, network-less). No key: the socket
 # sits in a mode-700 dir and the proxy binds loopback only.
 set -eu
 ARM=$1; SOCKDIR=$2; UTIL=$3; shift 3
@@ -36,6 +37,7 @@ exec /usr/bin/docker run --rm --restart no \
     --ulimit memlock=-1 --ulimit stack=67108864 \
     --memory 60g --memory-swap 60g \
     -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_NO_USAGE_STATS=1 -e DO_NOT_TRACK=1 \
     -e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo \
     -e HF_HOME=/root/.cache/huggingface \
     -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \

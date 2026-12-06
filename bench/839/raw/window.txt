@@ -12,3 +12,18 @@
 2026-12-06T06:54:29.851Z engine stopped (unit bench839-engine; container --rm)
 2026-12-06T06:58:04.924Z LIVE TIER B RESTORED at 2026-12-06T06:58:04.912Z: active, /v1/models 200/401, NRestarts 0; watchdog active
 2026-12-06T06:58:04.930Z restore timer and memguard stopped
+2026-12-06T13:16:22.014Z night check clear: span 3600 s (estimate 2700, restore timer 3600)
+2026-12-06T13:16:22.706Z start check ok: last voice turn 2026-12-06T08:27:29.612Z (17333 s), beside_turns=False; MemAvailable 43.6 GiB
+2026-12-06T13:16:22.715Z restore timer armed: bench839-restore, +3600 s, starts tier-b-qwen36-a3b.service
+2026-12-06T13:16:22.738Z memguard started (bench/839/memguard.sh: stops bench839-engine < 20 GiB)
+2026-12-06T13:16:22.738Z armed only: live Tier B NOT stopped; `window.py stop-live` after the coordinator's stopped-ok
+2026-12-06T13:16:42.412Z LIVE TIER B STOPPED at 2026-12-06T13:16:42.404Z (tier-b-qwen36-a3b.service inactive); MemAvailable 92.4 GiB; tts active, stt active
+2026-12-06T13:16:45.513Z proxy started: bench839-proxy, 127.0.0.1:18404 -> /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/839/work/sock/vllm.sock
+2026-12-06T13:16:45.520Z engine start: n4 MTP 1 util 0.35 images 6; MemAvailable 92.4 GiB
+2026-12-06T13:18:44.981Z engine n4-mtp1 READY: load 118.4 s (unit start to /v1/models); MemAvailable 47.3 GiB (delta 45.1); cgroup 4.895GiB / 60GiB 3.11%
+2026-12-06T13:33:55.180Z engine stopped (unit bench839-engine; container --rm)
+2026-12-06T13:33:55.208Z engine start: n4 MTP 0 util 0.35 images 1; MemAvailable 92.7 GiB
+2026-12-06T13:35:24.525Z engine n4-mtp0 READY: load 88.3 s (unit start to /v1/models); MemAvailable 47.3 GiB (delta 45.4); cgroup 4.357GiB / 60GiB 3.06%
+2026-12-06T13:37:23.529Z engine stopped (unit bench839-engine; container --rm)
+2026-12-06T13:40:52.543Z LIVE TIER B RESTORED at 2026-12-06T13:40:52.528Z: active, /v1/models 200/401, NRestarts 0; watchdog active
+2026-12-06T13:40:52.551Z restore timer and memguard stopped

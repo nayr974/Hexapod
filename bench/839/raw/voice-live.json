@@ -1,0 +1,91 @@
+{
+ "arm": "voice",
+ "label": "live",
+ "base": "http://192.168.88.3:8004",
+ "seed": 839,
+ "started": "2026-12-06T13:42:10.736Z",
+ "ended": "2026-12-06T13:43:12.965Z",
+ "beside_turns": false,
+ "result": {
+  "alone": [
+   {
+    "first_byte_ms": 288.1,
+    "bytes": 96000,
+    "total_ms": 880.1
+   },
+   {
+    "first_byte_ms": 289.1,
+    "bytes": 103680,
+    "total_ms": 926.3
+   },
+   {
+    "first_byte_ms": 338.7,
+    "bytes": 138240,
+    "total_ms": 1211.8
+   },
+   {
+    "first_byte_ms": 296.7,
+    "bytes": 107520,
+    "total_ms": 940.2
+   },
+   {
+    "first_byte_ms": 304.0,
+    "bytes": 69120,
+    "total_ms": 648.6
+   },
+   {
+    "first_byte_ms": 284.1,
+    "bytes": 107520,
+    "total_ms": 969.1
+   }
+  ],
+  "with_tier_b": [
+   {
+    "first_byte_ms": 589.0,
+    "bytes": 96000,
+    "total_ms": 1725.2,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 7.231
+   },
+   {
+    "first_byte_ms": 586.4,
+    "bytes": 103680,
+    "total_ms": 1827.6,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 8.263
+   },
+   {
+    "first_byte_ms": 604.0,
+    "bytes": 138240,
+    "total_ms": 2338.8,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 7.573
+   },
+   {
+    "first_byte_ms": 600.8,
+    "bytes": 107520,
+    "total_ms": 1863.2,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 7.315
+   },
+   {
+    "first_byte_ms": 621.9,
+    "bytes": 69120,
+    "total_ms": 1293.3,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 6.966
+   },
+   {
+    "first_byte_ms": 621.3,
+    "bytes": 107520,
+    "total_ms": 1964.2,
+    "tier_b_in_flight": true,
+    "tier_b_total_s": 7.296
+   }
+  ],
+  "median_first_byte_ms": {
+   "alone": 296.7,
+   "with_tier_b": 604.0
+  }
+ }
+}
