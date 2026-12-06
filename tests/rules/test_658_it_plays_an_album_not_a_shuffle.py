@@ -14,7 +14,8 @@ THE WIRING UNDER TEST:
   title says so; else the first), that album's `Play Album` level
   (`_album_actions`, entered BY TITLE among its tracks' action lists) and
   its `Play Now`, once. `say` names the album.
-* An artist page with no albums falls back to `Shuffle` and `why` says so.
+* An artist page with no albums no longer shuffles (brief 856): the
+  search's `Albums` is read, and none there is `no_album`, nothing fired.
 * `roon_play_music`'s `shuffle` (boolean, true only when his words say
   shuffle or mix) is validated at the boundary: anything but a boolean, or
   a shuffle with another verb, is refused `bad_shuffle` and nothing is
@@ -213,15 +214,19 @@ def test_SINGLES_EPS_COMPILATIONS_AND_LIVE_RECORDS_ARE_PASSED_OVER():
     assert got[roon.CHOSEN_BY_KEY] == roon.CHOSEN_FIRST
 
 
-def test_AN_ARTIST_WITH_NO_ALBUMS_SHUFFLES_AND_SAYS_WHY():
+def test_AN_ARTIST_WITH_NO_ALBUMS_IS_NOT_SHUFFLED_UNASKED():
+    """658 shuffled here and said why; brief 856 (his 12-06 report) takes
+    that fallback away: an artist page with no albums is followed by the
+    search's `Albums`, and an answer with none is `NoAlbumError` -- nothing
+    fired, the robot asks him."""
+    no_albums = _items(
+        {"title": "Artists", "item_key": "cat-artist", "hint": "list"},
+        {"title": "Tracks", "item_key": "cat-track", "hint": "list"})
     api = GeneratedRoonApi(loads=[SEARCH_PAGE, FOY_RESULTS, FOY_PAGE,
-                                  ARTIST_ACTIONS])
-    got = adapter(api).play_music("Kitchen", "Foy Vance", "artist")
-    assert got["action"] == roon.ACTION_SHUFFLE
-    assert got[roon.SAY_KEY] == "shuffling Foy Vance"
-    assert "lists no albums" in got[roon.WHY_KEY]
-    assert browsed_keys(api) == [None, "cat-artist", "ar-f", "pa-f",
-                                 "s-shuffle"]
+                                  no_albums])
+    with pytest.raises(roon.NoAlbumError):
+        adapter(api).play_music("Kitchen", "Foy Vance", "artist")
+    assert browsed_keys(api) == [None, "cat-artist", "ar-f", None]
 
 
 def test_SHUFFLE_ONLY_WHEN_ASKED_AND_RADIO_ONLY_BY_ITS_TITLE():

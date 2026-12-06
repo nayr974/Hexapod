@@ -515,8 +515,9 @@ ACTION_SHUFFLE = "Shuffle"
 #: not shuffle unless directly asked". Shuffling is no longer how an artist
 #: plays: `roon_play_music` asked for an artist goes to one of the artist's
 #: albums and fires that album's `Play Now`, shuffles only on `shuffle: true`
-#: (his words said shuffle or mix), and falls back to `Shuffle` only for an
-#: artist page with no albums, saying why.
+#: (his words said shuffle or mix), and never falls back to `Shuffle`: an
+#: artist with no album anywhere Roon lists one is refused `no_album` before
+#: anything starts, so the robot asks him (brief 856).
 #:
 #: `Start Radio`, `Queue` and `Add Next` are NEVER chosen unasked. Each of
 #: them answers a different question from the one he asked, and a tool that
@@ -526,7 +527,7 @@ PLAY_ACTION_PREFERENCE = (ACTION_PLAY_NOW, ACTION_SHUFFLE)
 #: **WHAT THE ROBOT SAYS IT DID, KEYED BY THE TITLE THE CORE OFFERED.**
 #: 293's correction of 2026-10-29 04:28Z asks for the artist leg with "the
 #: reply saying so" -- a `Shuffle` (since brief 658, only when he asked for
-#: one or the artist had no albums) must not be reported as `Play Now`, the
+#: one) must not be reported as `Play Now`, the
 #: half of Ryan's 2026-10-29 turn that
 #: WAS a fault of ours to fix ("it kept offering me shuffle instead of just
 #: playing it" was the model's own reading of a refusal, and the tool gave
@@ -555,7 +556,7 @@ SHUFFLE_ARG = "shuffle"
 ALBUM_KEY = "album"
 ARTIST_KEY = "artist"
 CHOSEN_BY_KEY = "chosen_by"
-#: Why the answer is not the default (an artist page with no albums).
+#: Why the answer is not the default.
 WHY_KEY = "why"
 #: `chosen_by`: one he has played before (most played, tie to most recent),
 #: else the first main album as Roon lists them, else the first album at all.
@@ -572,6 +573,39 @@ NOT_A_MAIN_ALBUM = re.compile(
 #: The key that carries it on `play_music`'s answer, beside `action`: the
 #: title is for the record and the row, this is for his ears.
 SAY_KEY = "say"
+#: ==========================================================================
+#: BRIEF 856: AN ARTIST'S ALBUMS, WHEREVER ROON LISTS THEM.
+#: ==========================================================================
+#:
+#: His words (12-06): "the robot still hasn't been able to play an album and
+#: still keeps shuffling music". The record (tool_calls 12058 `The Distillers`
+#: and 14706 `Kruder & Dorfmeister`, both "0 Albums"): the search's `Artists`
+#: hit for an artist whose records are NOT in his library is the streaming
+#: service's artist -- absent from `Library > Artists` (rows 14248, 14259) --
+#: and entering it gives the one-item repeat whose entry is only `Shuffle` and
+#: `Start Radio`. That artist's albums are never under the artist in the
+#: search hierarchy: they sit in the search's own `Albums` category, the
+#: library's with a plain artist subtitle and the service's with Roon's link
+#: markup `[[id|Name]]` (rows 1367, 1399, 3652). So the walk reads the
+#: artist's page (every page of it, against the core's count), enters a
+#: heading level when the page holds headings instead of albums, and failing
+#: both searches `Albums` for the artist: library first, then the service.
+#: An artist none of those finds is refused `no_album` and NOTHING starts.
+FOUND_IN_KEY = "found_in"
+FOUND_ARTIST_PAGE = "artist_page"
+FOUND_LIBRARY = "library"
+FOUND_SERVICE = "service"
+#: Roon's link markup in a search subtitle: `[[460666|Queens of the Stone Age]]`.
+ROON_LINK = re.compile(r"\[\[\d+\|([^\]]*)\]\]")
+#: Several artists in one subtitle ("Brody Dalle, The Distillers").
+ARTIST_SPLIT = re.compile(r"\s*(?:,|;|\s/\s)\s*")
+#: How many of the search's `Albums` rows are read for the artist's own.
+ALBUM_SEARCH_LIMIT = SEARCH_LIMIT_MAX
+#: A heading on an artist's page that is entered LAST, not first: what he
+#: did not ask for when he named the artist (appearances, singles, live).
+#: Order only -- a page whose only heading is one of these is still entered.
+HEADING_PASSED_OVER = re.compile(
+    r"appear|single|\bep\b|compilation|\blive\b|video|playlist", re.IGNORECASE)
 #: **THE DESCENT BOUND, DERIVED FROM THE RECORD AND NOT CHOSEN.** From the
 #: search result item: 2 descents reach a TRACK's actions (the repeat, then
 #: the actions -- results 290 section 2.7, measured three times). Results
@@ -2750,7 +2784,7 @@ class RoonAdapter:
                             != ACTION_PLAY_NOW.lower())
         if kind == "artist" and not shuffle and not asked_for_a_verb:
             return self._play_artist_album(zone, api, opts, zid, hierarchy,
-                                           first, history, marks)
+                                           first, history, marks, query=query)
         #: 658: an ALBUM's page is `Play Album` among its tracks, every one
         #: an `action_list` (rows 1207 and 1315, Ryan's own core), so the
         #: single-action-list rule refused it (row 1315's `action_missing`);
@@ -2895,17 +2929,24 @@ class RoonAdapter:
     def _play_artist_album(self, zone: str, api: Any, opts: Mapping[str, Any],
                            zid: Any, hierarchy: str, first: Mapping[str, str],
                            history: Sequence[Mapping[str, Any]],
-                           marks: BrowseMarks) -> dict[str, Any]:
+                           marks: BrowseMarks, query: str = "") -> dict[str, Any]:
         """**BRIEF 658: THE ARTIST'S PAGE, ONE OF ITS ALBUMS, THAT ALBUM'S
-        `Play Now`.** Decision 258.
+        `Play Now`.** Decision 258; brief 856 for where the albums are.
 
         Reads the artist's page (descending the measured one-item repeat),
-        takes its albums (hint `list`, in the core's order), picks one
-        (`_pick_album`), enters it to its `Play Album` actions and fires
-        `Play Now` by title, once. **An artist page with no albums** -- a
-        page that is already `Shuffle`/`Start Radio` (row 1187), or only
-        `Play Artist` (row 6062's "0 Albums") -- falls back to `Shuffle` and
-        the answer says why (`why`). Nothing else ever shuffles here.
+        EVERY page of it against the core's own count, and takes its albums
+        (hint `list` with the artist beside them, in the core's order). A
+        page of headings instead of albums ("Main Albums", "Appearances",
+        told apart by the empty subtitle a heading carries) is entered one
+        level, the headings he did not ask for last (`_albums_under`). An
+        artist page with no album -- the streaming service's artist, which
+        in the search hierarchy is only `Shuffle`/`Start Radio` (rows 12058,
+        14706) -- is followed by the search's own `Albums` category for the
+        artist, the library's rows before the service's
+        (`_play_searched_album`). It picks one (`_pick_album`), enters it to
+        its `Play Album` actions and fires `Play Now` by title, once.
+        **Nothing here ever shuffles**: no album anywhere is `NoAlbumError`,
+        raised before any action is fired.
         """
         artist = str(first.get("title") or "")
         seen = artist
@@ -2917,9 +2958,8 @@ class RoonAdapter:
                 raise BrowseTimeoutError(
                     f"the core did not answer the browse into {seen!r} in "
                     f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
-            items = self._load_checked(
-                api, zid, hierarchy=hierarchy, item_key=opts.get("item_key"),
-                session=str(zid), marks=marks, what=seen)
+            items = self._load_level(api, zid, hierarchy, opts, answer, marks,
+                                     seen)
             repeat = (len(items) == 1
                       and str(items[0].get("hint") or "") != "action"
                       and str(items[0].get("title") or "").strip().casefold()
@@ -2931,13 +2971,162 @@ class RoonAdapter:
             raise ActionMissingError(
                 f"the core kept handing back {seen!r} for {PLAY_DESCENT_MAX} "
                 f"descents without showing the artist's page")
-        albums = [i for i in items if str(i.get("hint") or "") == "list"]
+        marks.note_offered(items)
+        marks.offered_count = _level_count(answer)
+        albums = self._albums_under(api, zid, hierarchy, opts, items, marks,
+                                    artist)
         if not albums:
-            return self._shuffle_artist(zone, api, opts, zid, hierarchy,
-                                        first, items, answer, marks)
+            return self._play_searched_album(zone, api, zid, artist,
+                                             query or artist, history, marks)
         album, chosen_by = self._pick_album(albums, artist, history)
+        return self._play_album_now(zone, api, {**opts, "item_key":
+                                                album.get("item_key")},
+                                    zid, hierarchy, album, artist, chosen_by,
+                                    FOUND_ARTIST_PAGE, marks)
+
+    def _load_level(self, api: Any, zid: Any, hierarchy: str,
+                    opts: Mapping[str, Any], answer: Any, marks: BrowseMarks,
+                    what: str) -> list[dict[str, Any]]:
+        """Every page of the level the session stands on. 856.
+
+        The bound is the CORE's count from the browse's own answer, as
+        `_find_on_level` pages; a short page ends it whatever the count said,
+        and a level whose count was withheld is read once. Before 856 the
+        artist's page was one `BROWSE_PAGE` from offset 0, so an album past
+        the first hundred rows was never seen.
+        """
+        total = _level_count(answer)
+        pages = 1 if total is None else max(
+            1, (max(0, int(total)) + BROWSE_PAGE - 1) // BROWSE_PAGE)
+        out: list[dict[str, Any]] = []
+        offset = 0
+        for _ in range(pages):
+            page, answered = self._load_page(
+                api, {**self._load_opts(zid, hierarchy=hierarchy,
+                                        item_key=opts.get("item_key"),
+                                        session=str(zid)),
+                      "offset": offset}, marks)
+            if not answered:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the listing for {what} in "
+                    f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s); "
+                    f"roonapi returns None after its poll expires")
+            out.extend(page)
+            if len(page) < BROWSE_PAGE:
+                break
+            offset += BROWSE_PAGE
+        return out
+
+    @staticmethod
+    def _is_heading(item: Mapping[str, Any]) -> bool:
+        """A `list` with nothing beside it: a heading, not an album. 856.
+
+        Every album row the record holds carries its artist as the subtitle
+        (rows 1189, 6072, 1367); a heading ("Albums", "Main Albums",
+        "Appearances", whatever the core's language calls it) carries none.
+        Structural, so no title has to be English.
+        """
+        return (str(item.get("hint") or "") == "list"
+                and not str(item.get("subtitle") or "").strip())
+
+    def _albums_under(self, api: Any, zid: Any, hierarchy: str,
+                      opts: Mapping[str, Any], items: Sequence[Mapping[str, Any]],
+                      marks: BrowseMarks, artist: str) -> list[dict[str, Any]]:
+        """The artist's albums on its page, or one heading level below. 856.
+
+        Albums on the page are its `list` rows with a subtitle. A page with
+        none but headings enters them in the core's order with the ones
+        `HEADING_PASSED_OVER` names moved last, takes the first heading's
+        `list` rows that hold any, and steps back (`pop_levels`) from one
+        that held none. Every call is a read; no action is browsed here.
+        """
+        lists = [dict(i) for i in items if str(i.get("hint") or "") == "list"]
+        albums = [i for i in lists if not self._is_heading(i)]
+        if albums:
+            return albums
+        headings = [i for i in lists if self._is_heading(i)]
+        headings.sort(key=lambda h: HEADING_PASSED_OVER.search(
+            str(h.get("title") or "")) is not None)
+        for heading in headings:
+            title = str(heading.get("title") or "")
+            here = {**opts, "item_key": heading.get("item_key")}
+            answer = read_twice(api.browse_browse, here, marks)
+            if answer is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the browse into {title!r} under "
+                    f"{artist!r} in {BROWSE_ATTEMPTS} readings "
+                    f"({BROWSE_CEILING_S:g} s)")
+            level = self._load_level(api, zid, hierarchy, here, answer, marks,
+                                     f"{artist!r}'s {title!r}")
+            found = [dict(i) for i in level
+                     if str(i.get("hint") or "") == "list"]
+            if found:
+                return found
+            base = {k: v for k, v in opts.items() if k != "item_key"}
+            if read_twice(api.browse_browse, {**base, "pop_levels": 1},
+                          marks) is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the step back from {title!r} "
+                    f"in {BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+        return []
+
+    @staticmethod
+    def _names_artist(subtitle: str, artist: str) -> bool:
+        """Does a search row's subtitle name this artist? 856.
+
+        The service's rows carry Roon's link markup (`[[id|Name]]`) and a row
+        may name several artists; the match is the whole subtitle or one of
+        its names, casefolded, never a substring ("The Distillers" is not
+        "The Green River Distillers").
+        """
+        plain = " ".join(ROON_LINK.sub(r"\1", str(subtitle)).split()).casefold()
+        who = " ".join(str(artist).split()).casefold()
+        if not who or not plain:
+            return False
+        return plain == who or who in {p.strip() for p in ARTIST_SPLIT.split(plain)}
+
+    def _play_searched_album(self, zone: str, api: Any, zid: Any, artist: str,
+                             query: str, history: Sequence[Mapping[str, Any]],
+                             marks: BrowseMarks) -> dict[str, Any]:
+        """The artist's page held no album: the search's `Albums`. 856.
+
+        Rows whose subtitle names the artist (or the words he used), the
+        library's -- a plain subtitle -- before the service's (Roon's link
+        markup), each in the core's order; `_pick_album` chooses among the
+        library's when there are any, else the service's. None is
+        `NoAlbumError`: nothing was fired, and the robot asks him.
+        """
+        names = [n for n in dict.fromkeys((artist, query)) if n]
+        try:
+            rows = self.search(zone, query or artist, "album",
+                               ALBUM_SEARCH_LIMIT, marks=marks)
+        except NoResultsError:
+            rows = []
+        mine = [r for r in rows
+                if any(self._names_artist(r.get("subtitle") or "", n)
+                       for n in names)]
+        library = [r for r in mine if not ROON_LINK.search(r.get("subtitle") or "")]
+        service = [r for r in mine if ROON_LINK.search(r.get("subtitle") or "")]
+        pool, found_in = (library, FOUND_LIBRARY) if library else (
+            service, FOUND_SERVICE)
+        if not pool:
+            raise NoAlbumError(
+                f"{artist or query!r} has no album in his library or on the "
+                f"streaming service that Roon lists; nothing was played")
+        album, chosen_by = self._pick_album(pool, artist, history)
+        hierarchy, _, item_key = self._split_key(album["key"])
+        album_opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
+                      "multi_session_key": str(zid), "item_key": item_key}
+        return self._play_album_now(zone, api, album_opts, zid, hierarchy,
+                                    album, artist, chosen_by, found_in, marks)
+
+    def _play_album_now(self, zone: str, api: Any, album_opts: Mapping[str, Any],
+                        zid: Any, hierarchy: str, album: Mapping[str, Any],
+                        artist: str, chosen_by: str, found_in: str,
+                        marks: BrowseMarks) -> dict[str, Any]:
+        """Enter the album to its `Play Album` actions and fire `Play Now`,
+        by title, once: track one of that album. 658, 856."""
         name = str(album.get("title") or "")
-        album_opts = {**opts, "item_key": album.get("item_key")}
         actions = self._album_actions(api, album_opts, zid, hierarchy, name,
                                       marks)
         chosen = self._choose_action(actions, ACTION_PLAY_NOW)
@@ -2955,51 +3144,8 @@ class RoonAdapter:
         return {"title": name, "subtitle": artist,
                 "action": ACTION_PLAY_NOW, "action_state": state,
                 ALBUM_KEY: name, ARTIST_KEY: artist, CHOSEN_BY_KEY: chosen_by,
+                FOUND_IN_KEY: found_in,
                 SAY_KEY: f"{say_action(ACTION_PLAY_NOW, name)} by {artist}"}
-
-    def _shuffle_artist(self, zone: str, api: Any, opts: Mapping[str, Any],
-                        zid: Any, hierarchy: str, first: Mapping[str, str],
-                        items: Sequence[Mapping[str, Any]], answer: Any,
-                        marks: BrowseMarks) -> dict[str, Any]:
-        """658's one fallback: the artist's page listed no albums, so it
-        shuffles the artist, by title, and says why."""
-        artist = str(first.get("title") or "")
-        actions = [dict(i) for i in items if str(i.get("hint") or "") == "action"]
-        fire_opts = dict(opts)
-        if actions:
-            marks.note_offered(actions)
-            marks.offered_count = _level_count(answer)
-        else:
-            entries = [i for i in items
-                       if str(i.get("hint") or "") == "action_list"]
-            if len(entries) != 1:
-                marks.note_offered(items)
-                marks.offered_count = _level_count(answer)
-                raise ActionMissingError(
-                    f"the core offered no albums and no {ARTIST_ENTRY_TITLE!r} "
-                    f"under {artist!r}: {self._shape(items)}")
-            fire_opts = {**opts, "item_key": entries[0].get("item_key")}
-            actions = self.walk_to_actions(
-                api, fire_opts, zid, hierarchy,
-                str(entries[0].get("title") or artist), marks)
-        chosen = self._choose_action(actions, ACTION_SHUFFLE)
-        if chosen is None:
-            raise ActionMissingError(
-                f"the core listed no albums for {artist!r} and offered no "
-                f"{ACTION_SHUFFLE!r}: {self._shape(actions)}")
-        state = self._fire(zone, api, fire_opts, chosen,
-                           f"{ACTION_SHUFFLE} {artist}")
-        marks.action_fired = ACTION_SHUFFLE
-        if state == ACTION_UNCONFIRMED:
-            raise PlayUnconfirmedError(
-                f"{ACTION_SHUFFLE!r} was sent for {artist!r} in {zone!r} and "
-                f"{UNCONFIRMED_LINE}")
-        return {"title": artist, "subtitle": str(first.get("subtitle") or ""),
-                "action": ACTION_SHUFFLE, "action_state": state,
-                ALBUM_KEY: None, ARTIST_KEY: artist,
-                SAY_KEY: say_action(ACTION_SHUFFLE, artist),
-                WHY_KEY: (f"{artist}'s page in Roon lists no albums, so this "
-                          f"is a shuffle of the artist")}
 
     def play_key(self, zone: str, key: str,
                  *, marks: BrowseMarks | None = None) -> bool:
@@ -3734,6 +3880,16 @@ class ActionMissingError(LookupError):
     """
 
 
+class NoAlbumError(LookupError):
+    """Asked for an artist, and no album of theirs anywhere Roon lists one.
+
+    BRIEF 856: neither the artist's page (nor a heading below it) nor the
+    search's `Albums` category -- his library, then the streaming service --
+    named one. **NOTHING WAS FIRED**: the default is an album, a shuffle is
+    his word to give (decision 258), so the robot tells him and asks.
+    """
+
+
 class PlayUnconfirmedError(LookupError):
     """An action was fired into this zone and the core did not answer. 293.
 
@@ -3807,13 +3963,20 @@ REASON_PLAY_UNCONFIRMED = "play_unconfirmed"
 #: BRIEF 609: the core could not be reached (its socket down, a 503 while it
 #: comes up). The robot says so plainly; nothing was played or changed.
 REASON_UNREACHABLE = "unreachable"
+#: BRIEF 856: asked for an artist, no album of theirs was found anywhere; nothing
+#: was played, and the robot asks him rather than shuffling unasked.
+REASON_NO_ALBUM = "no_album"
+NO_ALBUM_TEXT = ("Nothing was played: Roon lists no album by that artist, in "
+                 "his library or on the streaming service. Tell him so in a "
+                 "few words and ask whether he wants a shuffle of the artist "
+                 "or a radio from them; start neither unless he says.")
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
     REASON_BAD_SHUFFLE, REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
     REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
-    REASON_UNREACHABLE,
+    REASON_UNREACHABLE, REASON_NO_ALBUM,
 })
 
 
@@ -3831,6 +3994,10 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
     """Every executor's error shape. `{"ok": false, "error": ...}`, never a raise."""
     if isinstance(exc, LinkError) and exc.state == LINK_UNLINKED:
         return _unreached(exc.why)  # BRIEF 609
+    if isinstance(exc, NoAlbumError):  # BRIEF 856: say so and ask
+        return {"ok": False, "reason": REASON_NO_ALBUM,
+                "error": sanitize_error(f"{type(exc).__name__}: {exc}"),
+                "text": NO_ALBUM_TEXT}
     return {"ok": False,
             #: ORDER IS BY SPECIFICITY and every one of these is a
             #: `LookupError`, so `isinstance` against the base would swallow

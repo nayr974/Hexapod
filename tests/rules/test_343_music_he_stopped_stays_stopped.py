@@ -199,8 +199,10 @@ class ScriptedCore:
         #: (a quiet zone after a play that never began read as his hand). The
         #: subject of the 343 arms is a music that PLAYED and then went quiet,
         #: so the play now succeeds through the REAL `play_music` walk: the
-        #: search page, the `Artists` heading, the artist, `Play Artist`, and
-        #: `Shuffle` -- the artist page row 1187 read off his core.
+        #: search page, the `Artists` heading, the artist's page (`Play
+        #: Artist` and one album, the shape of row 1189), the album's `Play
+        #: Album` and its `Play Now` -- an artist plays an album (658), and
+        #: since 856 a page with no album is never shuffled unasked.
         self.calls.append(("browse_browse", dict(opts)))
         if not self.browse_answers:
             return None
@@ -220,7 +222,19 @@ class ScriptedCore:
                             "hint": "list"}]
         elif key == "artist":
             self._level = [{"title": "Play Artist", "item_key": "play-artist",
-                            "hint": "action_list"}]
+                            "hint": "action_list"},
+                           {"title": "Harvest", "subtitle": self._query,
+                            "item_key": "album", "hint": "list"}]
+        elif key == "album":
+            self._level = [{"title": "Play Album", "item_key": "play-album",
+                            "hint": "action_list"},
+                           {"title": "1. Out on the Weekend",
+                            "item_key": "track-1", "hint": "action_list"}]
+        elif key == "play-album":
+            self._level = [{"title": "Play Now", "item_key": "play-now",
+                            "hint": "action"},
+                           {"title": "Shuffle", "item_key": "shuffle",
+                            "hint": "action"}]
         elif key == "play-artist":
             self._level = [{"title": "Shuffle", "item_key": "shuffle",
                             "hint": "action"},

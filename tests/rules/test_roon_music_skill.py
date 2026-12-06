@@ -900,10 +900,11 @@ ALBUM_LEVEL_3_SHAPED_LIKE_1188 = _items(
 
 
 def played_in_one_call(api, kind="track", action=None, marks=None,
-                       query="Ninajirachi"):
+                       query="Ninajirachi", shuffle=False):
     a = adapter(api)
     args = () if action is None else (action,)
-    return a.play_music("Kitchen", query, kind, *args, marks=marks)
+    return a.play_music("Kitchen", query, kind, *args, marks=marks,
+                        shuffle=shuffle)
 
 
 def test_AN_action_list_THE_CORE_NAMED_IS_ENTERED_EVEN_WITH_SIBLINGS():
@@ -1015,13 +1016,18 @@ def test_AN_ARTIST_PLAYS_BY_Shuffle_IN_ONE_CALL_AND_THE_ANSWER_SAYS_SO():
     kept offering me shuffle instead of just playing it" was the robot
     reading its own refusal, and a reply that calls a shuffle "playing" is
     the same fault with the sign flipped.
+
+    Since briefs 658 and 856 (decision 258) this page is reached as a SHUFFLE
+    only when his words asked for one (`shuffle`); unasked, an artist plays
+    an album or is refused `no_album` (test_856).
     """
     api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
         {"title": "Neil Young", "item_key": "ar1", "hint": "action_list"}),
         _items({"title": "Neil Young", "item_key": "ar1r",
                 "hint": "action_list"}), ROW_1187_ARTIST_ACTIONS])
     marks = roon.BrowseMarks()
-    got = played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+    got = played_in_one_call(api, "artist", marks=marks, query="Neil Young",
+                             shuffle=True)
 
     assert got["action"] == "Shuffle"
     assert got[roon.SAY_KEY] == "shuffling Neil Young"
@@ -1105,7 +1111,8 @@ def test_THE_ONE_CALL_ANSWER_CARRIES_THE_ACTION_AND_ITS_WORDS_THROUGH_THE_TOOL()
         _items({"title": "Neil Young", "item_key": "ar1r",
                 "hint": "action_list"}), ROW_1187_ARTIST_ACTIONS])
     got = asyncio.run(tool_map(adapter(api))["roon_play_music"].executor(
-        {"zone": "Kitchen", "query": "Neil Young", "type": "artist"}, None))
+        {"zone": "Kitchen", "query": "Neil Young", "type": "artist",
+         "shuffle": True}, None))
     assert got["ok"] is True and got["action"] == "Shuffle"
     assert got[roon.SAY_KEY] == "shuffling Neil Young"
     assert got[roon.ACTION_FIRED_KEY] == "Shuffle"

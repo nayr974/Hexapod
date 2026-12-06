@@ -229,8 +229,9 @@ album named, `roon_play_music` plays ONE of that artist's albums from track
 one — one he has played before, else a main album — and `say` names it
 ("playing Harvest by Neil Young"). Set `shuffle` to true only when his words
 say shuffle or mix ("shuffling Neil Young"); use `action` `Start Radio` only
-when he asks for radio or "something like" it. If the artist has no albums
-it shuffles and `why` says so: tell him that, in a few words.
+when he asks for radio or "something like" it. If Roon lists no album of
+theirs anywhere, nothing plays and the answer is `no_album`: tell him so in a
+few words and ask whether he wants a shuffle or a radio.
 
 **Say what it did, in its own words.** The answer carries the action the
 core offered and `say` — the words for it. If `say` and what you were about
