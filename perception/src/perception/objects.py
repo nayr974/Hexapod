@@ -423,9 +423,9 @@ def elevation_deg(bbox: tuple[float, float, float, float],
     (`f_y = f_x`, `pixel_scale.focal_px` at this width) and the decoded
     frame's 16:9 aspect for its height.
 
-    ALWAYS THE CAMERA FRAME: the head pose this slice reads carries a yaw and
-    no pitch, so there is no body-frame elevation to form. A head that pitched
-    between two sightings moves this by its pitch."""
+    THE CAMERA FRAME: a head that pitched between two sightings moves this by
+    its pitch, so `_in_place` compares it only with each side's head pitch
+    added (830c), and not at all when either side has none."""
     w = float(frame_w) if frame_w and frame_w > 0 else float(DECODED_W)
     h = w * DECODED_H / DECODED_W
     cy = (bbox[1] + bbox[3]) / 2.0
@@ -533,6 +533,12 @@ class ObjectEntity:
     #: (the fallback, marked) or None (no pose, or a rehydrated row, whose
     #: `entities` columns do not say).
     head_pose_source: str | None = None
+    #: BRIEF 830c: the head PITCH that applied when `bbox` above was taken,
+    #: degrees, positive DOWN (the sense of `elevation_deg`), or None when
+    #: the pose said no pitch -- which is every pose today (832 feeds it).
+    #: Set with the box and never apart from it, as `head_yaw_deg` is with
+    #: the bearing; a place's height is compared only when both sides have it.
+    head_pitch_deg: float | None = None
     #: BRIEF 702b (a): the names this thing was detected under, sightings
     #: under each; `label` is the leader. A rename never mints.
     names: dict[str, int] = field(default_factory=dict)
@@ -592,7 +598,8 @@ class ObjectEntity:
     def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int],
             *, head_yaw_deg: float | None,
             head_pose_age_s: float | None = None,
-            head_pose_source: str | None = None) -> None:
+            head_pose_source: str | None = None,
+            head_pitch_deg: float | None = None) -> None:
         """One sighting, bookkeeping only. The ramp is the caller's.
 
         `head_yaw_deg` is keyword-only and has NO DEFAULT on purpose (task
@@ -618,6 +625,7 @@ class ObjectEntity:
         self.head_yaw_deg = head_yaw_deg
         self.head_pose_age_s = head_pose_age_s
         self.head_pose_source = head_pose_source
+        self.head_pitch_deg = head_pitch_deg
         self.cell = grid_cell(det.bbox, frame_wh)
         self.score = max(self.score, det.score)
         self.head_positions_since_seen = 0
@@ -1105,7 +1113,8 @@ class ObjectModel:
 
     def _in_place(self, det: ObjectDetection, frame_wh: tuple[int, int],
                   claimed: set[str],
-                  head_yaw_deg: float | None) -> ObjectEntity | None:
+                  head_yaw_deg: float | None,
+                  head_pitch_deg: float | None = None) -> ObjectEntity | None:
         """BRIEF 830: the thing of this name already known IN THIS PLACE, held
         or let go, when the tracking clause refused every one -- so a sighting
         of it is the row it was and a mint is a new thing or a new place.
@@ -1117,8 +1126,10 @@ class ObjectModel:
         size clause (`_same_size`; a row read back from the store has no
         width and does not refuse). BRIEF 830b: the distance is ONE angle
         over azimuth and the box centre's elevation (`elevation_deg`, camera
-        frame: the pose has no pitch), so one bearing at two heights is two
-        places; a row with no box is compared on azimuth alone. The name is
+        frame plus the head pitch), so one bearing at two heights is two
+        places -- only when BOTH sightings carry a head pitch (830c; none
+        does until 832 feeds it); otherwise, and for a row with no box,
+        azimuth alone. The name is
         the thing's label or a name it has already been called (768's
         reading of decision 330: never a join of two names by place).
 
@@ -1146,13 +1157,20 @@ class ObjectModel:
             e_body = body_frame_yaw_deg(e.head_yaw_deg, e.bearing_rad)
             d_az = (abs(math.degrees(e.bearing_rad - bearing))
                     if det_body is None or e_body is None else abs(e_body - det_body))
-            # BRIEF 830b: THE PLACE HAS A HEIGHT. One angular distance over
-            # azimuth and elevation, so a thing on the shelf and a thing on
-            # the floor at one bearing are two. A row read back from the
-            # store has no box and so no elevation: azimuth alone, the one
-            # honest comparison for a height nobody recorded.
-            d_el = (0.0 if e.bbox is None
-                    else abs(elevation_deg(e.bbox, e.frame_w) - det_el))
+            # BRIEF 830b/c: THE PLACE HAS A HEIGHT, compared only in the
+            # body frame. One angular distance over azimuth and elevation, so
+            # a thing on the shelf and a thing on the floor at one bearing are
+            # two -- but only when BOTH sightings carry the head pitch their
+            # box was taken at, so the pitch is removed. With no pitch on
+            # either side the camera-frame elevation moves by the whole of a
+            # nod (more than the 5 deg place), and comparing it would re-mint
+            # the room on every nod: azimuth alone, as before 830b. A row
+            # read back from the store has no box and is azimuth alone too.
+            d_el = 0.0
+            if (e.bbox is not None and e.head_pitch_deg is not None
+                    and head_pitch_deg is not None):
+                d_el = abs((e.head_pitch_deg + elevation_deg(e.bbox, e.frame_w))
+                           - (head_pitch_deg + det_el))
             d = math.hypot(d_az, d_el)
             return d if d <= PLACE_DEG else None
 
@@ -1399,7 +1417,8 @@ class ObjectModel:
               frame_wh: tuple[int, int],
               head_yaw_deg: float | None = None,
               head_pose_age_s: float | None = None,
-              head_pose_source: str | None = None) -> None:
+              head_pose_source: str | None = None,
+              head_pitch_deg: float | None = None) -> None:
         """One detector frame. rules 1, "Per-frame boost once".
 
         TASK 151: `head_yaw_deg` is the head pose THESE detections were taken
@@ -1441,7 +1460,8 @@ class ObjectModel:
                     continue
                 # BRIEF 830: the thing already known in this place, held or
                 # let go, before any new key.
-                entity = self._in_place(det, frame_wh, claimed, head_yaw_deg)
+                entity = self._in_place(det, frame_wh, claimed, head_yaw_deg,
+                                        head_pitch_deg)
             boost = not (OBJECT_BOOST_ONCE_PER_FRAME and det.label in boosted)
             boosted.add(det.label)
             if entity is None:
@@ -1459,6 +1479,7 @@ class ObjectModel:
                     head_yaw_deg=head_yaw_deg,
                     head_pose_age_s=head_pose_age_s,
                     head_pose_source=head_pose_source,
+                    head_pitch_deg=head_pitch_deg,
                     known_place=self._place_known(det, frame_wh, head_yaw_deg),
                 )
                 entity.add_weight(det.label, DETECT_WEIGHT, self.wall())
@@ -1466,7 +1487,8 @@ class ObjectModel:
             else:
                 entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
                            head_pose_age_s=head_pose_age_s,
-                           head_pose_source=head_pose_source)
+                           head_pose_source=head_pose_source,
+                           head_pitch_deg=head_pitch_deg)
                 self._vote(entity, det.label)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)

@@ -224,13 +224,16 @@ AZ = 2.0
 
 
 def test_one_bearing_twenty_degrees_apart_in_height_is_two_rows():
-    """A thing on the shelf and a thing on the floor at one bearing."""
+    """A thing on the shelf and a thing on the floor at one bearing, both
+    sightings carrying the head pitch (830c: height is compared only then)."""
     m = _model()
     for i in range(2):
-        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0)
+        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0,
+                head_pitch_deg=0.0)
     (e,) = list(m.entities.values())
-    m.sight([], 2.0, WH, head_yaw_deg=0.0)
-    m.sight([_box("bottle", AZ, _cy(20.0))], 3.0, WH, head_yaw_deg=0.0)
+    m.sight([], 2.0, WH, head_yaw_deg=0.0, head_pitch_deg=0.0)
+    m.sight([_box("bottle", AZ, _cy(20.0))], 3.0, WH, head_yaw_deg=0.0,
+            head_pitch_deg=0.0)
     assert len(m.entities) == 2, sorted(m.entities)
     assert e.last_seen == 1.0
 
@@ -244,3 +247,31 @@ def test_one_bearing_three_degrees_apart_in_height_after_a_gap_is_one_row():
     m.sight([_box("bottle", AZ, _cy(3.0))], 3.0, WH, head_yaw_deg=0.0)
     assert list(m.entities) == [e.key], sorted(m.entities)
     assert e.last_seen == 3.0
+
+
+def test_a_nod_with_no_pitch_in_the_pose_is_still_one_row():
+    """830c: the head pitches 15 deg between two sightings and the pose says
+    no pitch, so the box's camera elevation moves 15 deg with the thing still
+    where it was. Height is not compared: one row."""
+    m = _model()
+    for i in range(2):
+        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0)
+    (e,) = list(m.entities.values())
+    m.sight([], 2.0, WH, head_yaw_deg=0.0)
+    m.sight([_box("bottle", AZ, _cy(-15.0))], 3.0, WH, head_yaw_deg=0.0)
+    assert list(m.entities) == [e.key], sorted(m.entities)
+    assert m.re_mints == 0, m.re_mint_events
+
+
+def test_a_nod_the_pose_reports_is_removed_from_the_height():
+    """With the pitch on both sightings, a 15 deg nod that moves the box up
+    15 deg in the camera leaves the thing where it was in the body frame."""
+    m = _model()
+    for i in range(2):
+        m.sight([_box("bottle", 0.0, _cy(0.0))], float(i), WH, head_yaw_deg=0.0,
+                head_pitch_deg=0.0)
+    (e,) = list(m.entities.values())
+    m.sight([], 2.0, WH, head_yaw_deg=0.0, head_pitch_deg=0.0)
+    m.sight([_box("bottle", AZ, _cy(-15.0))], 3.0, WH, head_yaw_deg=0.0,
+            head_pitch_deg=15.0)
+    assert list(m.entities) == [e.key], sorted(m.entities)
