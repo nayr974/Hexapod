@@ -11,6 +11,7 @@ unconditional `write_text(...)` calls, which made a harness `OPERATIONAL.md`
 cites as evidence into a generator of its own evidence.
 """
 import argparse
+import atexit
 import contextlib
 import copy
 import datetime
@@ -22,6 +23,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -81,7 +83,15 @@ OUT = ROOT / 'bench/model-performance-d9d10/gx10-2'
 # foreign -- and a stale record is corrected by a dated note where it is cited, not
 # by a different box overwriting it on its way past.
 REPORT_DIR = ROOT / 'bench/model-performance-d9d10' / socket.gethostname()
-WORK = Path('/dev/shm/model-performance-d9d10')
+# 844: ONE WORK DIRECTORY PER RUN. This was the fixed
+# `/dev/shm/model-performance-d9d10`, so two runs at once (the clock arms run a
+# span's files in five processes together) copied into, and ran the generators
+# inside, the same files, and one run read the other's half-edited output. Each
+# run now makes its own directory under /dev/shm, names it on stderr (stdout
+# carries `--print-fixture-plan`'s JSON alone), and removes it at exit.
+WORK = Path(tempfile.mkdtemp(prefix='model-performance-d9d10-', dir='/dev/shm'))
+atexit.register(shutil.rmtree, WORK, ignore_errors=True)
+print('check_live: work dir ' + str(WORK), file=sys.stderr, flush=True)
 # THE GENERATOR RECIPE LIVES UNDER A DIFFERENT SPELLING ON EACH BOX, so it is a
 # parameter with both named here and tried in order, not one box's constant.
 # gx10-2 has `/home/ryan/repos/...`; gx10-1 has `/home/ryan/Repos/...`. This file

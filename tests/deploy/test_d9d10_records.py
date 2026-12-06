@@ -1056,3 +1056,34 @@ def test_421_every_plan_record_carries_the_live_containers_log_options(record: P
     (`Config: {}`)."""
     substance, _ = rg.strip_provenance(json.loads(record.read_text()))
     assert substance["payload"]["HostConfig"]["LogConfig"] == _live_logconfig()
+
+
+# ------------------------------------- 844: each run owns its own work directory
+#
+# THE GATE THAT FOUND IT. 844's land put this file in the span, so its tests ran
+# in the five clock arms AT ONCE (`tools/clock_arms.py`), and each arm's
+# `default_run` started `check_live.py`. Every run copied the generator inputs
+# into, and ran the five generators inside, ONE fixed directory,
+# `/dev/shm/model-performance-d9d10/generator-{4,8}/files`. Two runs at once edit
+# each other's files, and +30 went red on
+# `test_the_not_run_case_stays_recorded_as_not_run` while the same file was green
+# alone at +30 three times out of three. It was a race, not a date. Each run now
+# makes its own directory under /dev/shm, names it on stderr, and removes it
+# when it ends.
+
+WORK_RE = re.compile(r"^check_live: work dir (\S+)$", re.MULTILINE)
+
+
+def test_844_each_harness_run_owns_its_work_dir_and_removes_it(harness_runnable):
+    first, second = _run_harness(), _run_harness()
+    dirs = []
+    for done in (first, second):
+        assert done.returncode == 0, done.stdout + done.stderr
+        found = WORK_RE.search(done.stderr)
+        assert found, "the run does not name its work dir:\n" + done.stderr[-2000:]
+        dirs.append(Path(found.group(1)))
+    assert dirs[0] != dirs[1], dirs
+    for d in dirs:
+        assert d != Path("/dev/shm/model-performance-d9d10"), d
+        assert d.parent == Path("/dev/shm"), d
+        assert not d.exists(), f"{d} outlived its run"
