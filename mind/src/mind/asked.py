@@ -93,6 +93,11 @@ EV_CAME_TO = "asked.came_to"
 EV_TOLD = "asked.told"
 EV_DROPPED = "asked.dropped"
 EV_SUBJECT = "asked.subject"
+EV_ASK_WHICH = "asked.ask_which"
+#: BRIEF 859b (3): his withdrawal named no single ask: `{turn, at, ids}` on
+#: the row until his next turn has had its request.
+ASK_WHICH = "ask_which"
+ASK_WHICH_HEAD = "He may have taken back something he asked you to think over"
 #: BRIEF 859b (2): one short line naming what he asked, beside his words.
 SUBJECT_CHARS = 160
 
@@ -198,7 +203,9 @@ def bare(what: object) -> bool:
 def load(store: StoreLike) -> dict[str, Any]:
     row = read_state(store, STATE) or {}
     return {ITEMS: [dict(i) for i in (row.get(ITEMS) or ()) if isinstance(i, Mapping)],
-            **({CURSOR: row[CURSOR]} if row.get(CURSOR) is not None else {})}
+            **({CURSOR: row[CURSOR]} if row.get(CURSOR) is not None else {}),
+            **({ASK_WHICH: dict(row[ASK_WHICH])} if isinstance(row.get(ASK_WHICH), Mapping)
+               else {})}
 
 
 def _shape(row: dict[str, Any] | None) -> dict[str, Any]:
@@ -394,8 +401,23 @@ def plan_turns(store: StoreLike, state: dict[str, Any], rows: Sequence[Mapping[s
                                 "at": row.get("ts"), "what": target.get("what"),
                                 "kw": {"ident": str(target.get("id")), "turn": ident,
                                        "now": at, "why": str(row.get("text") or "")}})
+            else:
+                #: BRIEF 859b (3): IT CANNOT TELL WHICH: nothing drops, and his
+                #: next request carries the open asks by subject and the
+                #: question which he means (`ask_which_block`).
+                live = [i for i in state.get(ITEMS) or () if i.get("state") in (OPEN, HAS)]
+                if live:
+                    actions.append({"outcome": "ask_which", "id": "", "turn": ident,
+                                    "at": row.get("ts"), "what": str(row.get("text") or ""),
+                                    "kw": {"turn": ident, "now": at,
+                                           "ids": [str(i.get("id")) for i in live]}})
             last = ident
             continue
+        if _his(row) and state.get(ASK_WHICH):
+            #: A later turn of his: the question has had its request.
+            state.pop(ASK_WHICH, None)
+            actions.append({"outcome": "asked_which", "id": "", "turn": ident,
+                            "at": row.get("ts"), "what": "", "kw": {"turn": ident}})
         if _his(row) and is_ask(row.get("text")):
             if not _run_done(store, row, now):
                 break
@@ -418,7 +440,12 @@ def apply_plan(store: StoreLike, actions: Sequence[Mapping[str, Any]], *,
     reply's tool call that landed meanwhile is kept, not doubled), the cursor
     with them, and one ledger row per open or join."""
     ops: list[Callable[[dict[str, Any]], Any]] = [
-        _op_place(a["kw"]) for a in actions if a["outcome"] != "dropped"]
+        _op_place(a["kw"]) for a in actions if a["outcome"] in ("opened", "joined")]
+    for a in actions:
+        if a["outcome"] == "ask_which":
+            ops.append(_op_ask_which(a["kw"]))
+        elif a["outcome"] == "asked_which":
+            ops.append(_op_asked_which(int(a["kw"]["turn"])))
     if cursor is not None:
         def move(state: dict[str, Any]) -> None:
             state[CURSOR] = max(as_int(state.get(CURSOR), -1), int(cursor))
@@ -433,6 +460,12 @@ def apply_plan(store: StoreLike, actions: Sequence[Mapping[str, Any]], *,
         if a["outcome"] == "dropped":
             drop_id(store, kw["ident"], why=kw.get("why", ""), now=kw["now"],
                     turn=kw.get("turn"), by=BY_BACKSTOP)
+            continue
+        if a["outcome"] == "ask_which":
+            _ledger(store, {"event": EV_ASK_WHICH, "turn": kw.get("turn"),
+                            "open": len(kw.get("ids") or ())})
+            continue
+        if a["outcome"] == "asked_which":
             continue
         _ledger(store, {"event": EV_OPENED if a["outcome"] == "opened" else EV_JOINED,
                         "id": a.get("id"), "by": kw.get("by"), "turn": kw.get("turn"),
@@ -933,6 +966,43 @@ def withdrawal_target(state: Mapping[str, Any], text: str, *, now: float,
     return None
 
 
+def _op_ask_which(kw: Mapping[str, Any]) -> Callable[[dict[str, Any]], Any]:
+    def op(state: dict[str, Any]) -> None:
+        state[ASK_WHICH] = {"turn": int(kw["turn"]), "at": round(float(kw["now"]), 3),
+                            "ids": list(kw.get("ids") or ())}
+    return op
+
+
+def _op_asked_which(turn: int) -> Callable[[dict[str, Any]], Any]:
+    def op(state: dict[str, Any]) -> None:
+        held = state.get(ASK_WHICH)
+        if isinstance(held, Mapping) and as_int(held.get("turn")) < int(turn):
+            state.pop(ASK_WHICH, None)
+    return op
+
+
+def ask_which_block(store: StoreLike) -> str:
+    """BRIEF 859b (3): the line his next request carries when his withdrawal
+    named no single ask: the open asks by subject, and to ask him which he
+    means; nothing was dropped. "" otherwise. Never raises."""
+    try:
+        state = load(store)
+    except Exception:  # noqa: BLE001
+        return ""
+    held = state.get(ASK_WHICH)
+    if not isinstance(held, Mapping):
+        return ""
+    ids = {str(i) for i in held.get("ids") or ()}
+    live = [i for i in state[ITEMS] if i.get("state") in (OPEN, HAS)
+            and (not ids or str(i.get("id")) in ids)]
+    if not live:
+        return ""
+    names = "; ".join(f"\"{truncate(display(i), 120)}\"" for i in live)
+    return (f"{ASK_WHICH_HEAD}, and you could not tell which. Nothing was dropped. "
+            f"Still open: {names}. Ask him which he meant; when he says, call "
+            "think_over with drop and that one in `what`.")
+
+
 # ------------------------------------------------------------- his asking about it
 
 
@@ -997,7 +1067,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["ASK_WANT_MAX", "WANT_PREFIX", "clean_subject", "display", "drop_id",
+__all__ = ["ASK_WHICH", "ask_which_block", "ASK_WANT_MAX", "WANT_PREFIX", "clean_subject",
+           "display", "drop_id",
            "exchange_around", "held_wants", "is_withdrawal", "needs_subject", "set_subject",
            "withdrawal_target", "work_for", "ASKED_WEIGHT", "BY_BACKSTOP", "BY_TOOL",
            "DROPPED", "HAS", "ITEMS", "KEY_PREFIX",

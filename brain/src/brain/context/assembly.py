@@ -649,6 +649,9 @@ class LiveReads:
     #: they are not there, and then the build keeps the hold it has and
     #: reads nothing for it (`hold_tail`'s docstring says why that is right).
     tail: Any = None
+    #: BRIEF 859b (3): his withdrawal named no single ask: the open asks by
+    #: subject and the question which (`mind.asked.ask_which_block`); "".
+    ask_which: str = ""
 
 
 class LiveBlockSource:
@@ -718,6 +721,7 @@ class LiveBlockSource:
         except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
             self.log.debug("live blocks: scene events unreadable", exc_info=True)
             events = ()
+        from mind import asked as _asked
         from mind import subject
 
         from ..social import last_bid as _last_bid
@@ -738,7 +742,8 @@ class LiveBlockSource:
                                        user_text=str(user_text or "")),
             sight_closed=_sight_close.reads(self.store, session_id=session,
                                             user_text=str(user_text or "")),
-            thread=_thread_note.block(self.store, session))
+            thread=_thread_note.block(self.store, session),
+            ask_which=_asked.ask_which_block(self.store))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -911,6 +916,16 @@ class LiveBlockSource:
         from ..social import own_line as _own_line
 
         return _own_line.block(self.store, session_id=session_id)
+
+    def ask_which(self, session_id: str) -> str:
+        """BRIEF 859b (3): the question which ask he took back, when his
+        withdrawal named no single one; else "". Never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return str(getattr(ahead, "ask_which", "") or "")
+        from mind import asked as _asked
+
+        return _asked.ask_which_block(self.store)
 
     def thread(self, session_id: str) -> str:
         """BRIEF 750: the follower's note for the turn being built
@@ -1117,6 +1132,10 @@ LOG_CHECK_SLOT = "log_check"
 #: line`): one plain line, just above his words, protected, the budget widened
 #: by its size (506's rule), spent by 355's take-up. No slot otherwise.
 BID_CAUSE_SLOT = "bid_cause"
+#: BRIEF 859b (3): his withdrawal named no single ask of his: which are open,
+#: by subject, and to ask him which he meant; protected, just above his
+#: words. No slot otherwise.
+ASK_WHICH_SLOT = "ask_which"
 #: BRIEF 465 (1): the inner life's private observation and frame, the LAST
 #: block of its pass's user message (never the system position).
 INNER_FRAME_SLOT = "inner_frame"
@@ -2154,6 +2173,15 @@ class ContextAssembler:
                 slots.insert([s.name for s in slots].index("user"),
                              TailBlock(LOG_CHECK_SLOT, checked, protected=True))
                 budget += self.count_tokens(checked)
+            #: BRIEF 859b (3): which ask he took back, when it could not tell.
+            which = ""
+            if (not inner_life and session_id and self.live is not None
+                    and hasattr(self.live, "ask_which")):
+                which = self.live.ask_which(session_id)
+            if which:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(ASK_WHICH_SLOT, which, protected=True))
+                budget += self.count_tokens(which)
             #: BRIEF 556: why it just moved, nearest his words of all.
             if (not inner_life and self.live is not None
                     and hasattr(self.live, "bid_cause")):

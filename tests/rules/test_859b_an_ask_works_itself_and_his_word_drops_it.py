@@ -236,3 +236,37 @@ def test_never_mind_with_two_open_asks_and_no_subject_drops_neither(store):
     turn(store, "assistant", "Okay.", "r5")
     asked.backstop(store, now=time.time(), session=SESSION)
     assert {i["state"] for i in asked.items(store)} == {asked.OPEN}
+
+
+def test_never_mind_it_cannot_place_puts_the_question_in_his_next_request(store):
+    """"If it cannot tell which item he means, nothing is dropped and the
+    reply asks": his next request carries the open asks by subject and the
+    question which he meant, just above his words; his turn after that has
+    had it, and it is gone."""
+    from brain.context.assembly import ASK_WHICH_SLOT, ContextAssembler, LiveBlockSource
+    from brain.context.history import HistorySource
+
+    from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import PROMPTS
+
+    item = the_name_ask(store)
+    asked.set_subject(store, item["id"], NAME, now=time.time())
+    asked.ask(store, what="think about where we should go for the trip", now=time.time(),
+              session=SESSION, subject="where to go on the trip")
+    turn(store, "user", "Never mind.", "r5")
+    turn(store, "assistant", "Okay.", "r5")
+    asked.backstop(store, now=time.time(), session=SESSION)
+    assert {i["state"] for i in asked.items(store)} == {asked.OPEN}, "nothing dropped"
+    built = ContextAssembler(PROMPTS, count_tokens=lambda t: len(t.split()),
+                             live=LiveBlockSource(store), history=HistorySource(store))
+    words = "I meant the name thing."
+    ahead = built.take_ahead(SESSION, user_text=words)
+    ctx = built.build(words, session_id=SESSION, ahead=ahead)
+    names = [b.name for b in ctx.slots]
+    assert ASK_WHICH_SLOT in names and names.index(ASK_WHICH_SLOT) < names.index("user")
+    (text,) = [b.text for b in ctx.slots if b.name == ASK_WHICH_SLOT]
+    assert NAME in text and "where to go on the trip" in text and "Ask him which" in text
+    turn(store, "user", words, "r6")
+    turn(store, "assistant", "Got it.", "r6")
+    asked.backstop(store, now=time.time(), session=SESSION)
+    again = built.build("ok", session_id=SESSION, ahead=built.take_ahead(SESSION))
+    assert ASK_WHICH_SLOT not in [b.name for b in again.slots]
