@@ -1015,6 +1015,9 @@ EXPECTED_SITES = {
     #: BRIEF 697c (1): a glance's key is its label, so no line repeats it.
     ("mind/src/mind/curiosity.py", "repeat_of", "is_glance"):
         "697c: a repeat in other words reinforces an open row, never a glance",
+    #: BRIEF 854: the held open lines are the ones `repeat_of` compares.
+    ("brain/src/brain/mind_loop/line_repeat.py", "_held_rows", "is_glance"):
+        "854: a glance's line is never held for the repeat check",
     #: BRIEF 638: a glance is no sibling of a question he answered.
     ("mind/src/mind/curiosity.py", "siblings", "is_glance"):
         "638: an answer closes the open siblings of its question, never a glance",
@@ -1073,6 +1076,7 @@ EXPECTED_READS = {
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
     ("mind/src/mind/curiosity.py", "near_open", "is_glance"): 1,
     ("mind/src/mind/curiosity.py", "repeat_of", "is_glance"): 1,
+    ("brain/src/brain/mind_loop/line_repeat.py", "_held_rows", "is_glance"): 1,
     ("mind/src/mind/curiosity.py", "siblings", "is_glance"): 1,
     ("mind/src/mind/curiosity.py", "is_realization", "curiosity_kind"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_glance"): 1,
