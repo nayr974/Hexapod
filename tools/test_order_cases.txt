@@ -1,0 +1,33 @@
+# Brief 838: the FIXED-ORDER CASES `make test-orders` runs, each as ONE pytest
+# process over the files below IN THE ORDER WRITTEN, before the random orders.
+#
+# WHY A FIXED ORDER AND NOT ANOTHER SEED. The random orders shuffle ITEMS after
+# one collection of the whole tree, so they can never reproduce a fault that
+# lives in the order pytest is HANDED ITS PATHS: the sharded `make test` (776)
+# hands each shard an explicit file list, longest first, and that list is the
+# order collection walks. A case is such a list, kept because it once failed.
+#
+# FORMAT. `[name]` opens a case; each following non-blank, non-`#` line is one
+# path relative to the repo root, passed to pytest as written and in this
+# order. A case is green when pytest exits 0 and the run collected exactly its
+# files. `tools/test_orders.py` refuses this file whole if a case is empty, a
+# name repeats, a path is outside `tests/` or does not exist.
+#
+# `make test-orders` runs them on every call, the nightly's included (the Makefile
+# is unchanged: the driver reads this file). These cases alone, about 15 s:
+#   python3 tools/test_orders.py --cases-only
+
+# 838: a test file DIRECTLY in tests/ between two tests/contract/ files. Under
+# pytest 9.1 a conftest's fixtures are bound to the Dir NODE that first
+# collected its directory (`FixtureDef.node`, matched by identity); a path
+# directly in tests/ makes the session re-collect the `tests` Dir without
+# dedup (a file argument), which builds a NEW `tests/contract` Dir node, and
+# the contract files after it no longer saw `tests/contract/conftest.py`'s six
+# re-exports: 11 "fixture 'client' not found" in test_269, green alone. Fixed
+# by each consumer module owning those fixtures; this is the order that was red.
+[838-root-file-between-contract-files]
+tests/contract/test_780_the_vision_yardstick.py
+tests/contract/test_802_gesture_session.py
+tests/rules/test_802_gesture_capture.py
+tests/test_787_bakeoff.py
+tests/contract/test_269_every_list_route_says_returned_and_total.py
