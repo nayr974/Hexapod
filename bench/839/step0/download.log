@@ -1,0 +1,6 @@
+start 2026-12-06T05:38:10Z df 195766038528 MemAvailable 47989576 kB
+DONE /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c 364.8 s
+rc=0 end 2026-12-06T05:44:17Z MemAvailable low 44381696 kB, df 136018493440
+start 2026-12-06T05:38:10Z df 195766038528 MemAvailable 47989576 kB
+DONE /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c 364.8 s
+rc=0 end 2026-12-06T05:44:17Z MemAvailable low 44381696 kB, df 136018493440
