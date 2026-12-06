@@ -4378,7 +4378,18 @@ onnxruntime 1.29.0: its telemetry collector (Microsoft 1DS) regex-scans /proc/se
 8 MiB stack at 64 KB of argv or more (the night shards carry 499 paths); the shards take their file list by pytest
 @file. THE SAME LIBRARY reads /etc/machine-id and carries HTTP POST strings; whether it sends is unchecked, and the brain
 and perception run onnxruntime in process: brief 857. Recorded 2026-12-06 18:23Z.
-Next: 843c (doubt over several unfitting lines) -> 854b (the topic prefix is not the question) -> 857 (onnxruntime's telemetry: proven off) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 843c 0dad24d31 (GREEN 18:41:25Z on the second land; the first RED 18:28:02Z: the new knob was drawn
+beside no faculty), LIVE 18:41:40Z, decision 368: `social/doubt.py`: inside an open conversation a line the floor can
+judge as not fitting the robot's line adds doubt; a fitting line, its name ("robot" too), an unknown called name, gaze,
+an unmute or his answer clears it; quiet eases it over one reply window; at `hearing.doubt_lines` (console, 2 to 12,
+default 4, on the "Was that for me?" page) the conversation closes with reason `doubt` and a mere `spoke` does not
+reopen it. REPLAY (wrong closes on his 745 / game hour admitted): level 2: 13 / 25; 3: 1 ("It's a card inside the
+spire.") / 25; 4: 0 / 25; 5: 0 / 25. THE GAME HOUR DOES NOT MOVE WITH THE LEVEL: the floor finds no robot line to judge
+for 364 of 387 turns, so doubt never builds there; the canned-line rule and the window are what hold it. FIRST MINUTE:
+brain WARNING 11 in the restart's own second (18:41:40.003 to .031: `mind.interests` / opinions / goals / ask_worth,
+the page rows and the price knobs "could not be read"), ERROR 0; the next restart's minute is read for a repeat.
+UNPROVEN. Recorded 2026-12-06 18:43Z.
+Next: 854b (the topic prefix is not the question) -> 857 (onnxruntime's telemetry: proven off) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
