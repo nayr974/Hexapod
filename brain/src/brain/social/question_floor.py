@@ -17,7 +17,8 @@ leave it shut by another. What differs is only how long "next" lasts:
 * a line that asked nothing holds it for the reply window,
   `addressing.REPLY_WINDOW_S` from the line's end (845: its audio's end,
   `line_end.line_end`, not the row's `ts` plus its `spoken_ms`, which
-  counted audio played before the row was written twice): 296's measured edge, inside which every turn of his was a
+  counted audio played before the row was written twice): 296's measured
+  edge, inside which every turn of his was a
   reply and past which none was, and the window 271's `unanswered` close
   already shuts an open conversation on (decision 104 (b)). Past it the
   floor is `window` and the ordinary rules judge.
