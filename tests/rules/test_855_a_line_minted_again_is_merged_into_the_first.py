@@ -137,3 +137,26 @@ def test_an_item_left_out_is_not_merged(store):
     dry = tool.plan(store, leave=(rockets[1],))
     #: without its middle wording the first and third are under the bar.
     assert dry["count"] == 0 and dry["left_out"] == [rockets[1]]
+
+
+def test_two_questions_under_one_head_are_not_a_group(store):
+    """854b's rule: "About <topic>: " lines at the bar whole but not as
+    questions are no group; with no held question vector, not judged."""
+    from brain.context.warm_memory import _blob, _unit, text_hash
+    from brain.mind_loop import line_repeat
+
+    tool = _tool()
+    now = time.time()
+    lines = ("About Mussolini's Racial Laws: Which clauses does the decree include?",
+             "About Mussolini's Racial Laws: What was its legal status after 1944?")
+    for i, line in enumerate(lines):
+        key = f"curiosity.about-laws-{i}"
+        _item(store, key, line, _on(8, 10.0 * i), since=now - 60 * (2 - i), beat=f"t{300 + i}")
+        store.set("memory_vectors", line_repeat.vector_key(key + "#question"),
+                  {"text_hash": text_hash(curiosity.question_of(line)),
+                   "vector": _blob(_unit(_on(12, 60.0 * i)))}, writer=WRITER)
+    dry = tool.plan(store)
+    assert dry["count"] == 0 and dry["held"] == 2, tool.words(dry)
+    store.delete_if("memory_vectors", {
+        line_repeat.vector_key("curiosity.about-laws-1#question"): {}})
+    assert tool.plan(store)["unheld"] == 1

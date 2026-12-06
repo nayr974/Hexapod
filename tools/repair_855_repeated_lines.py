@@ -13,10 +13,12 @@ shelf", five ways). 854 stops new ones; this merges what is held.
   vector is not judged and is counted (`unheld`). Nothing is embedded here.
 * THE ITEMS ARE THE ONES THE CHECK COMPARES (`line_repeat._held_rows`: open,
   not a glance, not merged already).
-* A GROUP is every item joined to another at or above the check's own bar
-  (`curiosity.LINE_REPEAT_BAR`, 0.87) -- transitively, so five wordings are
-  one group. The OLDEST item (its `first_seen`, else `created_at`, else the
-  row's own stamp; the key breaks a tie) is kept.
+* A GROUP is every item joined to another by the check's own rule
+  (`curiosity.LINE_REPEAT_BAR`, 0.87; BRIEF 854b: the whole lines AND their
+  questions without a producer's head, `curiosity.question_of`, both at the
+  bar; an item whose line has a head and no held question vector is not
+  judged) -- transitively, so five wordings are one group. The OLDEST item
+  (its `first_seen`, else `created_at`, else the row's own stamp; the key breaks a tie) is kept.
 * THE MERGE IS THE ITEMS' OWN ROUTE (`topics.merge_duplicates`'): each other
   item gains `merged_into` (the kept key), which every reader already treats
   as merged (the agenda drops its item, `agenda.drop_closed_sources`); the
@@ -65,7 +67,8 @@ def _iso(wall: float) -> str:
 
 def _held(store: Any) -> tuple[dict[str, str], dict[str, Any]]:
     """`({key: line}, {key: unit vector})`: the items the check compares and
-    each one's held vector whose hash matches its line now."""
+    each one's held vector whose hash matches its line now; a prefixed line's
+    question under `<key>#question` (854b)."""
     from brain.context.warm_memory import _json_list, _unit_rows, text_hash
     from brain.mind_loop import line_repeat
 
@@ -94,20 +97,47 @@ def _age(store: Any, key: str) -> str:
     return str(got.get("ts") or got.get("updated_at") or "")
 
 
-def plan(store: Any, *, leave: Sequence[str] = ()) -> dict[str, Any]:
-    """Every group of open lines at or over the bar, oldest kept. Reads only."""
+def plan(store: Any, *, leave: Sequence[str] = (), embed: Any = None) -> dict[str, Any]:
+    """Every group of open lines at or over the bar, oldest kept. Reads only.
+    `embed` (`--embed-missing`, a dry run before 854b's keeper has held the
+    questions): `texts -> vectors` for what is not held, in this process,
+    written nowhere."""
     import numpy as np
 
     from mind import curiosity
 
     bar = float(curiosity.LINE_REPEAT_BAR)
-    rows, vectors = _held(store)
+    from brain.mind_loop.line_repeat import QUESTION_SUFFIX
+
+    held_rows, vectors = _held(store)
+    made = 0
+    if embed is not None:
+        from brain.context.warm_memory import _unit
+
+        todo = [k for k in held_rows if k not in vectors]
+        for k, v in zip(todo, embed([held_rows[k] for k in todo]) if todo else (),
+                        strict=True):
+            unit = _unit(v)
+            if unit is not None:
+                vectors[k] = unit
+                made += 1
+    rows = {k: v for k, v in held_rows.items() if not k.endswith(QUESTION_SUFFIX)}
     skip = {str(k) for k in leave}
-    keys = sorted(k for k in vectors if k not in skip)
+
+    def asked(key: str) -> Any:
+        #: 854b: its question's vector; a line with no head is its own.
+        if curiosity.question_of(rows[key]) == rows[key]:
+            return vectors[key]
+        return vectors.get(key + QUESTION_SUFFIX)
+
+    keys = sorted(k for k in rows if k in vectors and k not in skip
+                  and asked(k) is not None)
     groups: list[dict[str, Any]] = []
     if keys:
         m = np.vstack([vectors[k] for k in keys])
+        q = np.vstack([asked(k) for k in keys])
         sims = m @ m.T
+        both = (sims >= bar) & ((q @ q.T) >= bar)
         parent = list(range(len(keys)))
 
         def find(i: int) -> int:
@@ -117,7 +147,7 @@ def plan(store: Any, *, leave: Sequence[str] = ()) -> dict[str, Any]:
             return i
 
         link: dict[int, float] = {}
-        ii, jj = np.nonzero(np.triu(sims >= bar, k=1))
+        ii, jj = np.nonzero(np.triu(both, k=1))
         for i, j in zip(ii.tolist(), jj.tolist(), strict=True):
             s = float(sims[i, j])
             link[i], link[j] = max(link.get(i, 0.0), s), max(link.get(j, 0.0), s)
@@ -139,8 +169,10 @@ def plan(store: Any, *, leave: Sequence[str] = ()) -> dict[str, Any]:
                             "link": round(link[i], 4)} for i in aged[1:]]})
         groups.sort(key=lambda g: (-len(g["merged"]), g["kept"]["since"]))
     count = sum(len(g["merged"]) for g in groups)
-    return {"bar": bar, "open": len(rows), "held": len(vectors),
-            "unheld": len(rows) - len(vectors), "groups": groups, "count": count,
+    held = sum(1 for k in rows if k in vectors and asked(k) is not None)
+    return {"bar": bar, "open": len(rows), "held": held, "unheld": len(rows) - held,
+            "embedded_here": made,
+            "groups": groups, "count": count,
             "left_out": sorted(skip)}
 
 
@@ -222,7 +254,8 @@ def apply(store: Any, *, expect: int | None = None, dry: Mapping[str, Any] | Non
 
 def words(p: Mapping[str, Any]) -> str:
     """The dry run in words: each group, the kept line, each merged line."""
-    out = [f"open items {p['open']}, held vectors {p['held']} (unheld {p['unheld']}), "
+    out = [f"open items {p['open']}, judged {p['held']} (unheld {p['unheld']}, "
+           f"vectors embedded here and written nowhere {p.get('embedded_here', 0)}), "
            f"bar {p['bar']}, groups {len(p['groups'])}, N = {p['count']} merged away"]
     for n, g in enumerate(p["groups"], 1):
         k = g["kept"]
@@ -241,14 +274,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
     ap.add_argument("--expect", default=None, help="N, the dry run's count; required to apply")
     ap.add_argument("--json", action="store_true", help="print the plan as JSON")
+    ap.add_argument("--embed-missing", action="store_true",
+                    help="dry run only: embed the lines with no held vector in this process "
+                         "(bge-small), written nowhere")
     ap.add_argument("--except", dest="leave", action="append", default=[], metavar="KEY",
                     help="an item's key to leave out (repeatable); N is taken without it")
     args = ap.parse_args(argv)
     leave = tuple(args.leave)
     from brain.store import Store
 
+    if args.embed_missing and args.apply:
+        print("refused: --embed-missing is a dry run's; apply reads the held vectors",
+              file=sys.stderr)
+        return 2
+    embed = None
+    if args.embed_missing:
+        from brain.gateway.embed import BgeSmallEmbedder
+
+        embed = BgeSmallEmbedder().encode
     with Store.open_read_only(args.db) as store:
-        dry = plan(store, leave=leave)
+        dry = plan(store, leave=leave, embed=embed)
     if not args.apply:
         print(json.dumps({"dry_run": True, **dry}, indent=1, ensure_ascii=False)
               if args.json else words(dry))
