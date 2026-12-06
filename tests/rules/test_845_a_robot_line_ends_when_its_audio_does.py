@@ -17,7 +17,6 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
-
 from brain.social import addressing as addr
 from brain.social import question_floor as qf
 from brain.store import Store
