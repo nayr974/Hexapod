@@ -64,6 +64,8 @@ from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
 from mind.residents import curiosity_kind
 from mind.reverie import REVERIE as _REVERIE_SPEC
 
+from mind import objects_expiry as _objects_expiry
+
 from ..row_keys import OBJECT_KEY, ROOM_OBJECTS
 from . import faculty_views
 
@@ -786,6 +788,25 @@ def mind_domains(store: Any, *, now: float | None = None) -> dict[str, Any]:
     return {"domains": out, "privacy": "counts and ages only"}
 
 
+def object_expiry(store: Any) -> dict[str, Any] | None:
+    """BRIEF 831: the object expiry's last night, from its one ledger row (a
+    SEARCH of `ledger_source_event_id`), or None when it has not run. A night
+    that refused (`refused: "bulk"`) is what the Objects card warns about."""
+    try:
+        rows = store.query("ledger", where={"source": _objects_expiry.LEDGER_SOURCE,
+                                            "event": _objects_expiry.LEDGER_EVENT},
+                           order="id desc", limit=1)
+    except Exception:  # noqa: BLE001
+        log.warning("console: the object expiry's row could not be read", exc_info=True)
+        return None
+    body = _payload(rows[0]) if rows else {}
+    if not body:
+        return None
+    return {key: body.get(key) for key in (
+        "day", "deleted", "refused", "would_delete", "night_max", "why", "first_run",
+        "expire_days")}
+
+
 def objects(store: Any, *, now: float | None = None,
             limit: int | None = None) -> dict[str, Any]:
     """Located objects with what the store knows of their bearing.
@@ -882,6 +903,9 @@ def objects(store: Any, *, now: float | None = None,
         "truncated": "limit" if len(rows) > want else None,
         "body_yaw_deg": pose.get("yaw_deg"),
         "body_pose_age_s": _age(pose.get("ts"), now),
+        #: BRIEF 831: the nightly object expiry's last row, so a night that
+        #: refused its backlog is seen on the card.
+        "expiry": object_expiry(store),
         "absent": {
             **absent_objects,
             "objects[].robot_bearing_deg":

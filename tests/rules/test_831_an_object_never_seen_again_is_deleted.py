@@ -103,7 +103,7 @@ def _crop(root: pathlib.Path, key: str, at: float, n: int) -> pathlib.Path:
 
 
 def _rows(store: Store, event: str) -> list[dict]:
-    return store.query("ledger", where={"source": "memory", "event": event})
+    return store.query("ledger", where={"source": "becoming", "event": event})
 
 
 # ================================================================ the rule
@@ -327,3 +327,114 @@ def test_the_first_run_plans_as_the_leg_does_and_refuses_a_moved_count(
     assert [r["json"]["first_run"] for r in _rows(store, leg.LEDGER_EVENT)] == [True]
     #: And the night after it has nothing left.
     assert leg.nightly(store, None, leg_day)["deleted"] == 0
+
+
+# ============================================ 831b: what a delete must not do
+
+
+def _moment(store: Store, now: float):
+    from brain.social import moment as moment_mod
+
+    made = moment_mod.Moment.__new__(moment_mod.Moment)
+    made._store = store              # noqa: SLF001
+    made._view_noted = None          # noqa: SLF001
+    made._wall = lambda: now         # noqa: SLF001
+    made.curiosities_noted = 0
+    return made
+
+
+def test_a_label_whose_every_row_is_deleted_is_not_new_to_the_room(store, leg):
+    from mind import residents
+
+    row = _thing(store, "obj:candle:1", "candle")
+    made = _epoch(row["ts"])
+    seen = _epoch(row["last_seen"])
+    _fresh(store, made)
+    out = leg.nightly(store, None, _day_of(made) + _dt.timedelta(days=8))
+    assert out["deleted"] == 1 and store.query(
+        "entities", where={"kind": "object", "label": "candle"}) == []
+    #: Ten days on, inside the 30-day horizon: the moment arms nothing, the
+    #: label is held before, last seen as it was.
+    wall = seen + 10 * DAY_S
+    _moment(store, wall)._note_view(why="object", subject="candle")   # noqa: SLF001
+    key = f"{residents.CURIOSITY_PREFIX}view.object.candle"
+    assert store.get("state", key) is None, "a deleted label armed 'new to the room'"
+    assert residents.label_held_before(store, "candle", wall) is True
+    assert residents.label_last_seen(store, "candle", wall) == seen
+    #: Its label kept its span, folded before the row went.
+    kept = store.get("state", "mind.objects.label_seen")["json"]["labels"]["candle"]
+    assert (_epoch(kept["first_ts"]), _epoch(kept["last_seen"]), kept["deleted"]) == \
+        (made, seen, 1)
+    #: Past the horizon it is new again, and the question names its last day.
+    later = seen + residents.VIEW_FORGOTTEN_S + DAY_S
+    assert residents.label_held_before(store, "candle", later) is False
+    _moment(store, later)._note_view(why="object", subject="candle")   # noqa: SLF001
+    got = store.get("state", key)["json"]
+    assert got["question"] == residents.new_label_question("candle", seen)
+    assert "since" in got["question"]
+
+
+def test_the_nights_row_is_a_ledger_row_recall_never_takes(store, leg):
+    row = _thing(store, "obj:lamp:7", "lamp")
+    made = _epoch(row["ts"])
+    _fresh(store, made)
+    leg.nightly(store, None, _day_of(made) + _dt.timedelta(days=8))
+    rows = _rows(store, leg.LEDGER_EVENT)
+    assert len(rows) == 1 and leg.LEDGER_SOURCE == "becoming"
+    #: The recall index's own trigger (migration 0024) names its sources.
+    trigger = " ".join(r[0] for r in store.read_sql(
+        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE "
+        "'%ledger_recall_fts%'"))
+    assert "'memory'" in trigger and f"'{leg.LEDGER_SOURCE}'" not in trigger
+    #: The index holds no term of it (`lamp` is in its counts by label).
+    assert rows[0]["json"]["by_label"] == {"lamp": 1}
+    assert store.read_sql("SELECT rowid FROM ledger_recall_fts WHERE ledger_recall_fts "
+                          "MATCH ?", ("lamp",)) == []
+
+
+def test_a_refusing_night_warns_and_the_objects_card_says_so(store, leg, monkeypatch, caplog):
+    from brain.console import domain_views
+
+    row = _thing(store, "obj:lamp:7", "lamp")
+    made = _epoch(row["ts"])
+    _fresh(store, made)
+    monkeypatch.setattr(leg, "NIGHT_MAX", 0)
+    leg_day = _day_of(made) + _dt.timedelta(days=8)
+    with caplog.at_level("WARNING", logger="mind.objects_expiry"):
+        leg.nightly(store, None, leg_day)
+    assert any("night's bound" in r.getMessage() for r in caplog.records
+               if r.levelname == "WARNING")
+    got = domain_views.objects(store)["expiry"]
+    assert got["refused"] == "bulk" and got["would_delete"] == 1
+    assert got["day"] == leg_day.isoformat() and got["night_max"] == 0
+    html = (REPO / "console" / "index.html").read_text(encoding="utf-8")
+    body = html.split("function expiryLine(", 1)[1].split("\n}\n", 1)[0]
+    assert "x.refused" in body and "x.would_delete" in body and "warn" in body
+    objects_body = html.split("function objectsBody(", 1)[1].split("\n}\n", 1)[0]
+    assert "expiryLine(r.expiry)" in objects_body
+
+
+def test_the_first_run_keeps_the_labels_as_the_leg_does(store, leg, tmp_path, monkeypatch,
+                                                         capsys):
+    tool = _tool()
+    monkeypatch.setattr(tool, "REHYDRATE_LIMIT", 1)
+    monkeypatch.setattr(tool, "YIELD_S", 0.0)
+    assert tool.LABEL_SEEN_KEY == "mind." + leg.LABEL_SEEN
+    now = time.time()
+    rows = [{"label": "lamp", "ts": _iso(now - 3 * DAY_S), "last_seen": _iso(now - 2 * DAY_S)},
+            {"label": "lamp", "ts": _iso(now - 5 * DAY_S), "last_seen": _iso(now - 4 * DAY_S)},
+            {"label": "cup", "ts": _iso(now - DAY_S), "last_seen": None}]
+    once = leg.fold(None, rows, {"lamp": 2})
+    assert tool.fold(None, rows, {"lamp": 2}) == once
+    assert tool.fold(once, rows[:1], {"cup": 1}) == leg.fold(once, rows[:1], {"cup": 1})
+    row = _thing(store, "obj:candle:1", "candle")
+    made = _epoch(row["ts"])
+    _fresh(store, made)
+    leg_day = _day_of(made) + _dt.timedelta(days=8)
+    args = ["--db", str(store.path), "--crops-dir", str(tmp_path / "none"),
+            "--day", leg_day.isoformat()]
+    assert tool.main([*args, "--apply", "--expect", "1"]) == 0
+    capsys.readouterr()
+    kept = store.get("state", "mind.objects.label_seen")["json"]
+    assert kept == leg.fold(None, [row], {"candle": 1})
+    assert _rows(store, leg.LEDGER_EVENT)[0]["writer"] == tool.WRITER
