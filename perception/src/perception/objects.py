@@ -119,6 +119,7 @@ from typing import Any
 
 from .body_pose import SOURCE_SENT, FramePose
 from .detect_objects import DEFAULT_IMGSZ, ObjectDetection, ObjectDetector, normalise
+from .gaze import frame_instant
 from .ingest_head import FrameSlot
 from .persistence import (
     OBJECT_ADMIT_TH,
@@ -563,6 +564,14 @@ class ObjectEntity:
     #: Set with the box and never apart from it, as `head_yaw_deg` is with
     #: the bearing; a place's height is compared only when both sides have it.
     head_pitch_deg: float | None = None
+    #: BRIEF 837: the instant the FRAME that `bbox` above was taken from was
+    #: captured, gx10-1's `time.time()` (`gaze.frame_instant`: the arrival less
+    #: the Pi's `X-Frame-Age-Ms`), and how it was known (`header`, or
+    #: `arrival` when the Pi stated no age). The head pose above is the one AT
+    #: this instant and `head_pose_age_s` is against it. Set with the box and
+    #: never apart from it; None on a rehydrated row (the columns do not say).
+    frame_at: float | None = None
+    frame_at_source: str | None = None
     #: BRIEF 702b (a): the names this thing was detected under, sightings
     #: under each; `label` is the leader. A rename never mints.
     names: dict[str, int] = field(default_factory=dict)
@@ -623,7 +632,9 @@ class ObjectEntity:
             *, head_yaw_deg: float | None,
             head_pose_age_s: float | None = None,
             head_pose_source: str | None = None,
-            head_pitch_deg: float | None = None) -> None:
+            head_pitch_deg: float | None = None,
+            frame_at: float | None = None,
+            frame_at_source: str | None = None) -> None:
         """One sighting, bookkeeping only. The ramp is the caller's.
 
         `head_yaw_deg` is keyword-only and has NO DEFAULT on purpose (task
@@ -650,6 +661,8 @@ class ObjectEntity:
         self.head_pose_age_s = head_pose_age_s
         self.head_pose_source = head_pose_source
         self.head_pitch_deg = head_pitch_deg
+        self.frame_at = frame_at
+        self.frame_at_source = frame_at_source
         self.cell = grid_cell(det.bbox, frame_wh)
         self.score = max(self.score, det.score)
         self.head_positions_since_seen = 0
@@ -1442,7 +1455,9 @@ class ObjectModel:
               head_yaw_deg: float | None = None,
               head_pose_age_s: float | None = None,
               head_pose_source: str | None = None,
-              head_pitch_deg: float | None = None) -> None:
+              head_pitch_deg: float | None = None,
+              frame_at: float | None = None,
+              frame_at_source: str | None = None) -> None:
         """One detector frame. rules 1, "Per-frame boost once".
 
         TASK 151: `head_yaw_deg` is the head pose THESE detections were taken
@@ -1456,6 +1471,9 @@ class ObjectModel:
         TASK 151 STEP 3: `head_pose_age_s` rides with it, recorded on the
         entity so the `entities` row it is written to describes ONE moment --
         the sighting's -- in all three of its pose columns.
+
+        BRIEF 837: `frame_at` (and `frame_at_source`) is the instant the frame
+        was captured, which the pose above was read AT; it rides with the box.
         """
         boosted: set[str] = set()
         claimed: set[str] = set()
@@ -1504,6 +1522,7 @@ class ObjectModel:
                     head_pose_age_s=head_pose_age_s,
                     head_pose_source=head_pose_source,
                     head_pitch_deg=head_pitch_deg,
+                    frame_at=frame_at, frame_at_source=frame_at_source,
                     known_place=self._place_known(det, frame_wh, head_yaw_deg),
                 )
                 entity.add_weight(det.label, DETECT_WEIGHT, self.wall())
@@ -1512,7 +1531,8 @@ class ObjectModel:
                 entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
                            head_pose_age_s=head_pose_age_s,
                            head_pose_source=head_pose_source,
-                           head_pitch_deg=head_pitch_deg)
+                           head_pitch_deg=head_pitch_deg,
+                           frame_at=frame_at, frame_at_source=frame_at_source)
                 self._vote(entity, det.label)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
@@ -1981,13 +2001,25 @@ class ObjectsStage:
         # BRIEF 832: the PITCH too, off the same `head` -- one reading, one
         # instant, one source with the yaw -- so `_in_place` compares a
         # place's height in the body frame and a nod moves nothing.
-        head, head_age = self._head_pose(self._wall())
-        self._view_head = None if head is None else (float(head.yaw_deg), self._wall())
+        # BRIEF 837: THAT INSTANT IS THE FRAME'S, NOT THE TICK'S. The tick's
+        # wall time is after the detect, and the frame was captured before it
+        # arrived; a head that moved in between put every box of the frame at
+        # the wrong body bearing and elevation, which 830's place test read
+        # as another place. The frame's instant is gaze's (`frame_instant`:
+        # the arrival less the Pi's stated age, or the arrival, or this wall
+        # time when the slot carries neither), and `frame_pose` interpolates
+        # the measured head to it -- or falls back, as it always did, to the
+        # sent pose (marked) or None. `head_age` is then against the frame.
+        wall = self._wall()
+        frame_at, frame_at_source = frame_instant(slot, wall=lambda: wall)
+        head, head_age = self._head_pose(frame_at)
+        self._view_head = None if head is None else (float(head.yaw_deg), wall)
         self.model.sight(found, now, (int(w), int(h)),
                          head_yaw_deg=None if head is None else head.yaw_deg,
                          head_pose_age_s=None if head is None else head_age,
                          head_pose_source=None if head is None else head.source,
-                         head_pitch_deg=head_pitch_down_deg(head))
+                         head_pitch_deg=head_pitch_down_deg(head),
+                         frame_at=frame_at, frame_at_source=frame_at_source)
         if found and any(e.last_seen == now and (len(e.names) > 1 or e.renames)
                          for e in self.model.entities.values()):
             #: BRIEF 731: a sighting moves the weight table (`_vote`'s
@@ -2328,8 +2360,11 @@ class ObjectsStage:
         roster and the object rows end up disagreeing about which pose there
         was on a tick.
 
-        `wall` is this tick's `time.time()` and is the ONLY clock that may be
-        differenced against the row's `received_at`; see `body_pose.py`.
+        `wall` is a `time.time()` reading on gx10-1 and is the ONLY clock that
+        may be differenced against the row's `received_at`; see `body_pose.py`.
+        BRIEF 837: the caller passes the FRAME's instant (`frame_instant`), so
+        the pose is the head's when the frame was taken and its age is
+        against that instant.
         """
         if self.pose is None:
             return None, None

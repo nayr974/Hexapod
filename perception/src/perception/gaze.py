@@ -286,6 +286,26 @@ DOCUMENT_STOPPED = "stopped"
 FRAME_TS_HEADER = "header"
 FRAME_TS_ARRIVAL = "arrival"
 
+
+def frame_instant(slot: Any, *, wall: Callable[[], float]) -> tuple[float, str]:
+    """A camera frame's instant on gx10-1's clock, and how it was known.
+
+    `slot.frame_arrived_at` (this process had the reply in hand, `time.time()`)
+    less `slot.frame_age_ms` (the Pi's `X-Frame-Age-Ms`, a DURATION on the Pi's
+    clock): `FRAME_TS_HEADER`. With no age, the arrival; with no arrival
+    either, `wall()` -- both `FRAME_TS_ARRIVAL`, so a frame whose instant is a
+    guess says so. `GazeStage.frame_instant` and, since BRIEF 837,
+    `objects.ObjectsStage` (the head pose its boxes are placed through) read
+    the frame's instant here, so the two cannot disagree about when one frame
+    was taken."""
+    arrived = getattr(slot, "frame_arrived_at", None)
+    if arrived is None:
+        arrived = wall()
+    age_ms = getattr(slot, "frame_age_ms", None)
+    if age_ms is None:
+        return float(arrived), FRAME_TS_ARRIVAL
+    return float(arrived) - float(age_ms) / 1000.0, FRAME_TS_HEADER
+
 #: TASK 149 ITEM 2: THE HEARTBEAT'S PERIOD, DERIVED AND NOT TYPED.
 #:
 #: WHICH HORIZON IT IS PINNED AGAINST, DECIDED RATHER THAN DISCOVERED. The
@@ -1507,14 +1527,10 @@ class GazeStage:
     def frame_instant(self, slot: Any) -> tuple[float, str]:
         """The frame's instant on gx10-1's clock, and how it was known.
 
-        `frame_ts` below is this instant in the wire's spelling. See there."""
-        arrived = getattr(slot, "frame_arrived_at", None)
-        if arrived is None:
-            arrived = self._wall()
-        age_ms = getattr(slot, "frame_age_ms", None)
-        if age_ms is None:
-            return float(arrived), FRAME_TS_ARRIVAL
-        return float(arrived) - float(age_ms) / 1000.0, FRAME_TS_HEADER
+        `frame_ts` below is this instant in the wire's spelling. See there.
+        The rule is the module's `frame_instant` (BRIEF 837: one rule, which
+        the objects stage reads too)."""
+        return frame_instant(slot, wall=self._wall)
 
     def frame_ts(self, slot: Any) -> tuple[str, str]:
         """Contract 4.10.1's `frame_ts`, on gx10-1's clock. See the docstring.
@@ -1665,6 +1681,7 @@ __all__ = [
     "DOCUMENT_FRAMES",
     "FRAME_TS_ARRIVAL",
     "FRAME_TS_HEADER",
+    "frame_instant",
     "GAZE_FILENAME",
     "HEARTBEAT_DIVISOR",
     "HEARTBEAT_HZ",
