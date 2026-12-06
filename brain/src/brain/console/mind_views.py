@@ -197,6 +197,10 @@ def affect(store: Any, *, days: int = 30) -> dict[str, Any]:
         #: point on the felt line; it would blank a day's last point.
         if row.get("source") == "soma" and payload.get("event") == SOMA_TICK_EVENT:
             continue
+        #: BRIEF 847: a mood move is a record of what pushed, not a point on
+        #: the felt line (it carries no `v`); the same reason as 745's.
+        if row.get("source") == "mood" and payload.get("event") == _mood.MOVE_EVENT:
+            continue
         ts = _epoch(payload.get("ts") or row.get("ts"))
         if ts is None:
             continue

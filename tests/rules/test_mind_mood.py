@@ -170,8 +170,12 @@ def test_reflective_source_firewall():
     mood.nudge(state, 0.2, 0.0, now=AT, vb=0.28, ab=0.42, source="replay")
     assert state["day_felt"][day] == 0.0
     assert state["valence"] > mood.BASE_V
+    slow = state["slow_valence"]
     mood.nudge(state, 0.2, 0.0, now=AT, vb=0.28, ab=0.42, source="music")
-    assert state["day_felt"][day] == pytest.approx(0.2)
+    #: BRIEF 847: the day takes what the slow layer took, not what was asked
+    #: (above the baseline the saturating add takes less than 0.2).
+    assert state["day_felt"][day] == pytest.approx(state["slow_valence"] - slow)
+    assert 0.0 < state["day_felt"][day] < 0.2
     #: TASK 183: ONE owner, so this is about the IMPORT GRAPH and not the
     #: members -- restating them here would be the second literal copy 183
     #: removed. The membership is asserted once, in
@@ -689,9 +693,11 @@ def test_tick_writes_the_state_row_and_the_history_ledger(store):
     #: carry none, and a row with no drives row behind it must not publish a
     #: measured-looking empty ledger.
     #: BRIEF 627: `v`/`a` are the felt mood, and its two layers ride beside.
+    #: BRIEF 847: the line's word and felt words, and the tick's moves.
     assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r",
                             "drives", "circadian_mult", "growth_sources",
-                            "v_slow", "a_slow", "v_fast", "a_fast"}
+                            "v_slow", "a_slow", "v_fast", "a_fast",
+                            "word", "feel", "moves"}
     assert payload["circadian_mult"] is None, payload["circadian_mult"]
     assert payload["growth_sources"] is None, payload["growth_sources"]
     assert payload["drives"] == {"social": 0.4}

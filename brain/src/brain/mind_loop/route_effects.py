@@ -346,7 +346,7 @@ def apply_emotion(
         mood_engine.refresh_episode(state, tag, intensity, now=now,
                                     nuance=truncate(nuance, NUANCE_CHARS) or None,
                                     source=source)
-        return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
+        return _save_mood(store, state, now)
     mood_engine.raise_episode(
         state,
         tag,
@@ -357,7 +357,16 @@ def apply_emotion(
         cause=cause(state) if callable(cause) else cause,
         tz=tz,  # BRIEF 627: the episode's fast-layer push re-derives the lines
     )
-    return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
+    return _save_mood(store, state, now)
+
+
+def _save_mood(store: Any, state: dict[str, Any], now: float) -> bool:
+    """BRIEF 847: the mood row saved without the moves noted on it, then each
+    move on the mood's ledger (`mood.write_moves`), after the save."""
+    moves = mood_engine.take_moves(state)
+    wrote = save_guarded(store, mood_engine.STATE, state, writer=WRITER)
+    mood_engine.write_moves(store, moves, now, writer=WRITER)
+    return wrote
 
 
 def feel_intensity(salience: float) -> float:

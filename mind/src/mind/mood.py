@@ -365,9 +365,16 @@ HL_FAST_AROUSAL_MIN = 12.0
 #: **MOMENTUM, decisions 83 and 187: pressure and decay, no counter, no cap.**
 #: Each push leaves a TRACE for its cause, signed by its direction, that halves
 #: every `HL_TRACE_MIN`; a push the same way for that cause is multiplied by
-#: `1 + |trace| + TRACE_CROSS_W * (the same-signed traces of other causes)`,
-#: and then adds its own strength to the trace. A cause lingers longer than the
-#: feeling it caused: three dislikes ten minutes apart still build.
+#: `1 + |trace| + TRACE_CROSS_W * (the same-signed traces of other causes)`.
+#: A cause lingers longer than the feeling it caused: three dislikes ten
+#: minutes apart still build (decision 231: "if I keep doing something it
+#: doesn't like it's mood shift should accellerate").
+#: **BRIEF 847 (846: likes landed at 5.2 times their asked size, `day_felt` sat
+#: at 1.0, dislikes at the ceiling moved nothing): NOTHING IS BANKED.** A trace
+#: moves only by the share of its push that LANDED, so a push the ceiling or
+#: the floor absorbed adds nothing and a trace cannot grow while the state has
+#: no room its way. A push the other way is never spent on its cause's trace:
+#: it lands, and unwinds that trace by what it applied.
 HL_TRACE_MIN = 30.0
 #: "Traces for different causes add weakly": a quarter of their weight.
 TRACE_CROSS_W = 0.25
@@ -1002,18 +1009,26 @@ def nudge(
     sv, sa = slow_layer(state, ab=ab)
     state["slow_valence"] = soft_add(sv, dv, vb, V_FLOOR, V_CEIL)
     state["slow_arousal"] = soft_add(sa, da, ab, A_FLOOR, A_CEIL)
+    #: BRIEF 847: what the slow layer took, which is what the day felt.
+    applied_dv = state["slow_valence"] - sv
+    applied_da = state["slow_arousal"] - sa
     publish_felt(state)
     if reason:
         state["why"] = truncate(reason, WHY_CHARS)
     nudges = list(state.get("recent_nudges") or [])
     nudges.append({"at": now, "dv": dv, "da": da, "reason": reason, "source": source})
     state["recent_nudges"] = nudges[-RECENT_NUDGES_MAX:]
+    note_move(state, MOVE_NUDGE, now=now, source=source, dv=dv, da=da,
+              applied_dv=applied_dv, applied_da=applied_da, reason=reason)
 
     day = local_date(now, tz)
     felt = dict(state.get("day_felt") or {})
     felt.setdefault(day, 0.0)
     if (source or "").split(":", 1)[0] not in REFLECTIVE_SOURCES:
-        felt[day] = clamp(as_float(felt[day]) + dv, -1.0, 1.0)
+        #: BRIEF 847: the APPLIED change, never the asked one: a nudge the
+        #: saturating add absorbed near the ceiling is not banked as a day
+        #: that felt good (846: `day_felt` sat at 1.0 every day).
+        felt[day] = clamp(as_float(felt[day]) + applied_dv, -1.0, 1.0)
     for stale in sorted(felt)[:-DAY_FELT_DAYS]:
         felt.pop(stale, None)
     state["day_felt"] = felt
@@ -1064,9 +1079,18 @@ def raise_episode(
         "at": now,
     }
     state["episodes"] = episodes
+    applied: Mapping[str, Any] | None = None
     if feed_fast:
-        episode_push(state, tag, intensity, cause=cause or f"{source or 'system'}:{tag}",
-                     now=now, tz=tz)
+        applied = episode_push(state, tag, intensity,
+                               cause=cause or f"{source or 'system'}:{tag}", now=now, tz=tz)
+    direction = EPISODE_DIRECTION.get(tag, (0.0, 0.0))
+    k = FAST_EPISODE_GAIN * clamp(as_float(intensity), 0.0, 1.0) if feed_fast else 0.0
+    note_move(state, MOVE_EPISODE, now=now, source=source or "system", tag=tag,
+              intensity=intensity, dv=k * direction[0], da=k * direction[1],
+              applied_dv=as_float((applied or {}).get("dv")),
+              applied_da=as_float((applied or {}).get("da")),
+              sign=_sign(direction[0], direction[1]),
+              mult=None if applied is None else as_float(applied.get("mult"), 1.0))
     return state
 
 
@@ -1102,6 +1126,10 @@ def refresh_episode(
         "at": now,
     }
     state["episodes"] = episodes
+    direction = EPISODE_DIRECTION.get(tag, (0.0, 0.0))
+    note_move(state, MOVE_REFRESH, now=now, source=source or "system", tag=tag,
+              intensity=intensity, dv=0.0, da=0.0, applied_dv=0.0, applied_da=0.0,
+              sign=_sign(direction[0], direction[1]))
     return state
 
 
@@ -1131,6 +1159,77 @@ def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
         else:
             state.pop(SATISFACTION_FIELD, None)
     return state
+
+
+# ------------------------------------------- BRIEF 847: every move on the record
+
+#: **BRIEF 847: WHAT 846 COULD NOT READ.** Every nudge and every episode
+#: raised (arrival, object, music, standing appraisal, curiosity, goal, and
+#: the brain's feelings) is noted on the row in hand under `MOVES_KEY` --
+#: never saved there -- and its writer puts each on the record: the tick in
+#: its `mood_history` row (`moves`), a writer between ticks as one
+#: `MOVE_EVENT` ledger row each (`write_moves`). Source, sign and size, what
+#: was asked and what the layer took.
+MOVES_KEY = "_moves"
+MOVE_EVENT = "mood.move"
+MOVE_NUDGE = "nudge"
+MOVE_EPISODE = "episode"
+MOVE_REFRESH = "refresh"
+
+
+def _sign(dv: float, da: float) -> int:
+    lead = dv if dv != 0 else da
+    return 1 if lead > 0 else -1 if lead < 0 else 0
+
+
+def note_move(state: dict[str, Any], kind: str, *, now: float, source: str,
+              dv: float, da: float, applied_dv: float, applied_da: float,
+              tag: str = "", intensity: float | None = None, reason: str = "",
+              sign: int | None = None, mult: float | None = None) -> None:
+    """BRIEF 847: one move noted on the row in hand (not saved with it)."""
+    move: dict[str, Any] = {
+        "kind": kind, "at": round(float(now), 3), "source": str(source or ""),
+        "sign": _sign(dv, da) if sign is None else int(sign),
+        "size": round(math.hypot(dv, da), 4),
+        "dv": round(dv, 4), "da": round(da, 4),
+        "applied_dv": round(applied_dv, 4), "applied_da": round(applied_da, 4),
+    }
+    if tag:
+        move["tag"] = tag
+    if intensity is not None:
+        move["intensity"] = round(as_float(intensity), 4)
+    if reason:
+        move["reason"] = truncate(reason, WHY_CHARS)
+    if mult is not None:
+        #: The trace's multiplier the push met (627; 1.0 for a first time).
+        move["mult"] = round(mult, 4)
+    held = state.get(MOVES_KEY)
+    state[MOVES_KEY] = [*(held if isinstance(held, list) else []), move]
+
+
+def take_moves(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 847: the moves noted on this row, taken off it (so they are
+    never saved on the state row)."""
+    held = state.pop(MOVES_KEY, None)
+    return list(held) if isinstance(held, list) else []
+
+
+def write_moves(store: StoreLike, moves: Sequence[Mapping[str, Any]], now: float, *,
+                writer: str = WRITER) -> int:
+    """BRIEF 847: each move as one `MOVE_EVENT` row on the mood's ledger."""
+    for move in moves:
+        append_ledger(store, LEDGER_SOURCE, {"event": MOVE_EVENT, "ts": now, **move},
+                      writer=writer)
+    return len(moves)
+
+
+def save_with_moves(store: StoreLike, state: dict[str, Any], now: float) -> None:
+    """BRIEF 847: a writer between ticks: the row saved without its moves,
+    then the moves on the ledger (after the save, so a re-run writer that
+    lost its save writes none)."""
+    moves = take_moves(state)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    write_moves(store, moves, now)
 
 
 # ------------------------------------------- BRIEF 627: the two layers and the felt
@@ -1170,8 +1269,18 @@ def felt(state: Mapping[str, Any]) -> tuple[float, float]:
 
 def publish_felt(state: dict[str, Any]) -> tuple[float, float]:
     """Write the slow layer to its own keys and the felt mood to `valence` and
-    `arousal`. Every writer of either layer ends here."""
-    state["slow_valence"], state["slow_arousal"] = slow_layer(state)
+    `arousal`. Every writer of either layer ends here.
+
+    BRIEF 847: THE CAP IS WHERE THE STATE SATURATES. The fast layer is held to
+    the room the slow layer leaves, both ways, so `slow + fast` IS the felt
+    mood: nothing piles up behind the ceiling or the floor to be clipped, and
+    a push the other way moves the felt value by its own size."""
+    sv, sa = slow_layer(state)
+    state["slow_valence"], state["slow_arousal"] = sv, sa
+    state["fast_valence"] = clamp(as_float(state.get("fast_valence")),
+                                  V_FLOOR - sv, V_CEIL - sv)
+    state["fast_arousal"] = clamp(as_float(state.get("fast_arousal")),
+                                  A_FLOOR - sa, A_CEIL - sa)
     state["valence"], state["arousal"] = felt(state)
     return state["valence"], state["arousal"]
 
@@ -1230,48 +1339,61 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     and the kind of thing (a tag, an object, an act, a tone). Its trace is
     signed by the push's direction (valence, or arousal when valence is 0):
 
-      * the other way: the push SPENDS the trace first, by its own strength,
-        and only what is left over moves the mood;
-      * the same way (or no trace): the push is multiplied by
-        `1 + |trace| + TRACE_CROSS_W * (other causes' same-signed traces)`,
-        then adds its own strength to its trace.
+      * the same way (a repeat): the push is multiplied by
+        `1 + |trace| + TRACE_CROSS_W * (other causes' same-signed traces)`
+        (decision 231: "it's mood shift should accellerate");
+      * the other way: it is not a repeat and its own trace does not touch
+        it -- BRIEF 847: it was SPENT on that trace first, so a dislike at the
+        ceiling vanished into the likes that put it there; now it lands at
+        `1 + TRACE_CROSS_W * (other causes' same-signed traces)` its size;
+      * either way the trace then moves by what LANDED (BRIEF 847, below).
 
     No `soft_add`: the fast layer does not saturate (rule 16 stays on the
     slow layer). It is clamped only to the room the slow layer leaves.
-    Returns what was applied. Nothing here fires behaviour: the row's felt
-    mood and its derived lines are rewritten (`derive`), which is colouring.
+    BRIEF 847: the trace moves by what was APPLIED, so a push the ceiling or
+    the floor absorbed banks nothing. Returns the multiplier as `mult`.
+    Returns what was applied (`dv`, `da`) beside what was asked. Nothing here
+    fires behaviour: the row's felt mood and its derived lines are rewritten
+    (`derive`), which is colouring.
     """
     decay_fast(state, now)
+    publish_felt(state)  # BRIEF 847: the room is measured on a held row
     cause = truncate(str(cause or "someone:something"), CAUSE_CHARS)
     s = strength(dv, da)
     sign = 1.0 if (dv > 0 or (dv == 0 and da > 0)) else -1.0
     traces = dict(state.get("traces") or {})
     t = trace_now(state, cause, now)
-    scale, mult = 1.0, 0.0
-    if s > 0 and t * sign < 0:
-        spent = min(abs(t), s)
-        t += sign * spent
-        scale = (s - spent) / s
-        s -= spent
+    own = abs(t) if t * sign > 0 else 0.0
+    others = sum(abs(as_float(held.get("t"))) for key, held in traces.items()
+                 if key != cause and as_float(held.get("t")) * sign > 0)
+    mult = 1.0 + own + TRACE_CROSS_W * others
+    applied_dv = applied_da = 0.0
     if s > 0:
-        others = sum(abs(as_float(held.get("t"))) for key, held in traces.items()
-                     if key != cause and as_float(held.get("t")) * sign > 0)
-        mult = (1.0 + abs(t) + TRACE_CROSS_W * others) * scale
         sv, sa = slow_layer(state)
-        state["fast_valence"] = _room_add(as_float(state.get("fast_valence")), dv * mult,
-                                          sv, V_FLOOR, V_CEIL)
-        state["fast_arousal"] = _room_add(as_float(state.get("fast_arousal")), da * mult,
-                                          sa, A_FLOOR, A_CEIL)
-        t += sign * s
+        fv0 = as_float(state.get("fast_valence"))
+        fa0 = as_float(state.get("fast_arousal"))
+        state["fast_valence"] = _room_add(fv0, dv * mult, sv, V_FLOOR, V_CEIL)
+        state["fast_arousal"] = _room_add(fa0, da * mult, sa, A_FLOOR, A_CEIL)
+        applied_dv = state["fast_valence"] - fv0
+        applied_da = state["fast_arousal"] - fa0
+        #: BRIEF 847: the trace moves by the push's strength times the share
+        #: of it that LANDED on its signing channel (valence, or arousal when
+        #: valence is 0) -- all of it with room, none at the ceiling or the
+        #: floor -- so a push the cap absorbed banks nothing, and a trace
+        #: cannot grow while the state has no room its way.
+        asked, took = (dv * mult, applied_dv) if dv != 0 else (da * mult, applied_da)
+        t += sign * s * (min(1.0, abs(took / asked)) if asked else 0.0)
     if abs(t) >= TRACE_FLOOR:
         traces[cause] = {"t": t, "at": now}
     else:
         traces.pop(cause, None)
     state["traces"] = traces
     #: BRIEF 629: what this push moved, for the line's trend (`trend`).
-    state["fast_last"] = {"dv": dv * mult, "da": da * mult, "at": now, "cause": cause}
+    state["fast_last"] = {"dv": applied_dv, "da": applied_da, "at": now, "cause": cause,
+                          "mult": round(mult, 4)}
     derive(state, now, tz=tz)
-    return {"cause": cause, "dv": dv * mult, "da": da * mult, "trace": t}
+    return {"cause": cause, "dv": applied_dv, "da": applied_da, "trace": t,
+            "asked_dv": dv, "asked_da": da, "mult": mult}
 
 
 def episode_push(state: dict[str, Any], tag: str, intensity: float, *, cause: str,
@@ -1335,7 +1457,7 @@ def push_row(store: StoreLike, now: float, dv: float, da: float, *, cause: str,
         return False
     push(state, dv, da, cause=cause, now=now, tz=tz)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return True
 
 
@@ -1395,7 +1517,7 @@ def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
                       nuance=nuance or None, source=EXCHANGE_SOURCE, feed_fast=False, tz=tz)
     applied = push(state, dvda[0], dvda[1], cause=cause, now=now, tz=tz)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return applied
 
 
@@ -1459,7 +1581,7 @@ def woke_row(store: StoreLike, now: float, *, how: str, who: str | None = None,
         return None
     applied = push(state, got[0], got[1], cause=got[2], now=now, tz=tz)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return applied
 
 
@@ -1525,7 +1647,7 @@ def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
         state[SATISFACTION_FIELD]["sources"] = [str(s) for s in sources]
     mark_engaged(state, now)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return True
 
 
@@ -1552,7 +1674,7 @@ def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None
     moved = max(anchor, min(now, now - minutes * 60.0))
     state["last_engaged_at"] = moved
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return round(level - restless_level(moved, now), 4)
 
 
@@ -1616,7 +1738,7 @@ def discharge_engagement(store: StoreLike, now: float) -> bool:
         return False
     mark_engaged(state, now)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return True
 
 
@@ -1657,7 +1779,7 @@ def nudge_row(store: StoreLike, now: float, dv: float, da: float, *, reason: str
     nudge(state, dv, da, now=now, vb=vb, ab=ab, reason=reason, source=source, tz=tz)
     derive(state, now, tz=tz)  # BRIEF 627: the felt mood's lines with it
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return True
 
 
@@ -1672,7 +1794,7 @@ def emote_row(store: StoreLike, now: float, tag: str, intensity: float, *,
         return False
     raise_episode(state, tag, intensity, now=now, nuance=nuance, source=source, tz=tz)
     state["updated_at"] = now
-    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    save_with_moves(store, state, now)  # BRIEF 552, 847
     return True
 
 
@@ -2402,12 +2524,26 @@ def tick(
     state["updated_at"] = now
     state["version"] = STATE_VERSION
 
+    #: BRIEF 847: this tick's moves ride its history row, never the state row.
+    moves = take_moves(state)
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
-    append_ledger(store, LEDGER_SOURCE, history_row(state, now), writer=WRITER)
+    append_ledger(store, LEDGER_SOURCE, history_row(state, now, moves=moves), writer=WRITER)
     return state
 
 
-def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
+def line_word(state: Mapping[str, Any]) -> str:
+    """BRIEF 847: the word the line leads with -- the dominant episode's tag,
+    else the felt valence's word (`feel_words`) -- as the prompt carries it."""
+    top = str(state.get("suggested_emotion") or "")
+    if top:
+        return top
+    valence = as_float(state.get("valence"), BASE_V)
+    arousal = as_float(state.get("arousal"), CIRC_CENTER)
+    return feel_words(valence, arousal).split(",", 1)[0]
+
+
+def history_row(state: Mapping[str, Any], now: float, *,
+                moves: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """Rule 71 (`mood.py:981-991`), re-derived as a `ledger` row.
 
     The file was "console-v2 M3 ... ~96/day; rotated by the nightly rhythm
@@ -2426,6 +2562,13 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         "v_fast": round(as_float(state.get("fast_valence")), 4),
         "a_fast": round(as_float(state.get("fast_arousal")), 4),
         "label": state.get("label", ""),
+        #: BRIEF 847: the line's leading word and its felt words, so a read
+        #: of the series needs no recomputing (846 had to).
+        "word": line_word(state),
+        "feel": feel_words(as_float(state.get("valence"), BASE_V),
+                           as_float(state.get("arousal"), CIRC_CENTER)),
+        #: BRIEF 847: every nudge and episode this tick made (`note_move`).
+        "moves": [dict(m) for m in moves],
         "bored": round(as_float(state.get("bored")), 4),
         "r": round(readiness(state), 4),
         "drives": dict(state.get("drives") or {}),

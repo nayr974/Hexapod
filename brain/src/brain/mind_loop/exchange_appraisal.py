@@ -445,7 +445,9 @@ class ExchangeAppraiser:
             self.counters["pushed"] += 1
             row.update(dv=round(as_float(applied.get("dv")), 4),
                        da=round(as_float(applied.get("da")), 4),
-                       trace=round(as_float(applied.get("trace")), 4))
+                       trace=round(as_float(applied.get("trace")), 4),
+                       #: BRIEF 847: the trace's multiplier it met.
+                       mult=round(as_float(applied.get("mult"), 1.0), 4))
         append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
         return row
 

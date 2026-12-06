@@ -361,6 +361,13 @@ HELPERS: dict[tuple[str, str], set[str]] = {
     ("rituals", "save"): {"rituals.save", "mind_rituals.save"},
     ("becoming", "opinions_save"): {"opinions_save", "becoming.opinions_save",
                                     "becoming_engine.opinions_save"},
+    #: BRIEF 847: `mind.mood`'s own save helper between ticks -- `save_guarded`
+    #: of the row without its noted moves, then the moves on the ledger -- and
+    #: the brain's twin of it for `apply_emotion`. Each is called only from a
+    #: `row_writer`, which this census still checks through these names.
+    ("mood", "save_with_moves"): {"save_with_moves", "mood.save_with_moves",
+                                  "mood_engine.save_with_moves", "_mood.save_with_moves"},
+    ("route_effects", "_save_mood"): {"_save_mood", "route_effects._save_mood"},
 }
 
 #: The writers the census must find, per row (so it cannot pass by finding none).
