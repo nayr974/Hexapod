@@ -500,6 +500,13 @@ ENGINE_PROBE_TIMEOUT_S = 2.0
 GIT_TIMEOUT_S = 5.0
 
 
+def _felt_faults() -> Any:
+    """BRIEF 849: the spell and lost-reply rows (imports the mind, so late)."""
+    from .mind_loop import felt_faults
+
+    return felt_faults
+
+
 def _utc_now_iso() -> str:
     """The ledger's timestamp shape, as `scheduler/ledger.py` writes it."""
     import datetime as _dt
@@ -2825,6 +2832,9 @@ class Brain:
             # BRIEF 426: each Tier A request's transport outcome, so the first
             # success after a connection failure checks the engine's key.
             reachability=self.engine_reverify.note_transport,
+            # BRIEF 849: each down spell's opening and closing on the ledger
+            # (`engine.down`, `engine.up`), the opening felt.
+            spells=_felt_faults().spell_writer(self.store),
         )
 
         # Task 12 Part B, moved AHEAD of the alignment by the closing
@@ -4085,6 +4095,13 @@ class Brain:
         """BRIEF 511: the gateway could not speak this run's reply (TTS
         unreachable); a "mute yourself" on it is set now
         (`GateStack.note_reply_unspoken`)."""
+        #: BRIEF 849: a reply it could not speak is a reply lost to a fault.
+        try:
+            faults = _felt_faults()
+            faults.reply_lost(getattr(self, "store", None), run_id, faults.mood.LOST_FAULT,
+                              cause=reason)
+        except Exception:  # noqa: BLE001 - a record never costs the hook
+            log.warning("the unspoken reply was not recorded lost", exc_info=True)
         if self.gates is None:
             return None
         return self.gates.note_reply_unspoken(run_id, reason)

@@ -855,6 +855,7 @@ class ModelGateway:
         ambient_hold: Any = None,
         swallowed: Callable[[str, BaseException], None] | None = None,
         reachability: Callable[[str, bool], None] | None = None,
+        spells: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> None:
         #: **A CONFIG IS REQUIRED AND THERE IS NO DEFAULT TO FALL BACK ON.**
         #: This read `config or GatewayConfig.default()` until 2026-10-13, so a
@@ -928,6 +929,12 @@ class ModelGateway:
         #: BRIEF 842 (1): tier -> the open down spell's number (`engine_down`).
         self._down: dict[str, int] = {}
         self._spells = 0
+        #: BRIEF 849: told each spell's opening (`engine.down`: tier, spell,
+        #: reason) and closing (`engine.up`: tier, spell, its length), once
+        #: each (`brain.mind_loop.felt_faults.spell_writer`, wired by `app`).
+        #: Synchronous and guarded: it never fails a request.
+        self.spells = spells
+        self._down_since: dict[str, float] = {}
 
     def engine_down(self, tier: str = "a") -> int | None:
         """BRIEF 842 (1): THE TIER'S ENGINE IS KNOWN DOWN, as this gateway's
@@ -946,11 +953,28 @@ class ModelGateway:
         if TIER_NOT_ANSWERING in str(mapped) and tier not in self._down:
             self._spells += 1
             self._down[tier] = self._spells
+            self._down_since[tier] = time.monotonic()
+            self._tell_spell({"event": "engine.down", "tier": tier, "spell": self._spells,
+                              "reason": str(mapped)[:300]})
         self._reached(tier, False)
+
+    def _tell_spell(self, event: dict[str, Any]) -> None:
+        """BRIEF 849: one spell edge to the observer. Never raises."""
+        if self.spells is None:
+            return
+        try:
+            self.spells(event)
+        except Exception:  # noqa: BLE001 - an observer never fails a request
+            log.warning("gateway: the spell observer raised", exc_info=True)
 
     def _reached(self, tier: str, ok: bool) -> None:
         if ok:
-            self._down.pop(tier, None)
+            spell = self._down.pop(tier, None)
+            since = self._down_since.pop(tier, None)
+            if spell is not None:
+                length = None if since is None else round(time.monotonic() - since, 3)
+                self._tell_spell({"event": "engine.up", "tier": tier, "spell": spell,
+                                  "length_s": length})
         if self.reachability is None:
             return
         try:

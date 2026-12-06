@@ -1661,6 +1661,33 @@ DISMISSED = DISLIKE
 TOOL_FAILED = (-FAST_EPISODE_GAIN * 0.2, 0.0)
 MOVE_PUSH = "push"
 
+#: **BRIEF 849: TWO THINGS IT LIVES THROUGH AND RECORDED NOWHERE.** Each a
+#: cause of its own under 231's momentum, on a `mood.move` row (`felt_row`),
+#: sized as 848 sized a failed tool call (`TOOL_FAILED`, -0.03 of valence):
+#: each is one of its own faculties failing it -- its thinking gone (an
+#: `engine.down` spell opening), a reply of its own that never reached him
+#: (`reply.lost`) -- not a slight from him, so not `DISLIKE`'s size, which
+#: 848 kept for what HE did (left a line unanswered, sent it away).
+#: `engine.up` closes the spell and pushes nothing.
+ENGINE_DOWN = TOOL_FAILED
+REPLY_LOST = TOOL_FAILED
+ENGINE_DOWN_EVENT = "engine.down"
+ENGINE_UP_EVENT = "engine.up"
+REPLY_LOST_EVENT = "reply.lost"
+#: `reply.lost`'s two reasons: the TTS or the engine failed (a lost line, an
+#: offline line, an error), or its own line check withheld the line.
+LOST_FAULT = "fault"
+LOST_WITHHELD = "withheld"
+REPLY_LOST_CAUSE = {LOST_FAULT: "self:a reply of mine was lost",
+                    LOST_WITHHELD: "self:a reply of mine was held back"}
+
+
+def engine_down_cause(tier: str) -> str:
+    """BRIEF 849: the cause key of a tier's down spell."""
+    tier = str(tier or "a").strip().lower() or "a"
+    return "self:my thinking went offline" if tier == "a" else \
+        f"self:my tier {tier} thinking went offline"
+
 
 def felt_push(state: dict[str, Any], dv: float, da: float, *, now: float, source: str,
               cause: str, tz: str = DEFAULT_TZ) -> dict[str, Any]:
