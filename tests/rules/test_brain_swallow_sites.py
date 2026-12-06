@@ -120,8 +120,12 @@ def test_the_addressing_gate_fails_open_and_says_which_exception(store, monkeypa
     #: fails open under the gate's. "The state machine raised" and "the
     #: dismissal question could not tell whether this was a candidate" are
     #: the same broken import and different facts, and only the second is a
-    #: reason to look at the decision service.
+    #: reason to look at the decision service. 843b: the gate's own read of
+    #: who it knows (`_known_names`, part of the addressing gate) reaches the
+    #: same broken import first and counts under the gate's site, then the
+    #: gate fails open under it.
     assert rec == [(bk.SWALLOWED_SITE_GATE_DISMISSAL, "RuntimeError"),
+                   (bk.SWALLOWED_SITE_GATE_ADDRESSING, "RuntimeError"),
                    (bk.SWALLOWED_SITE_GATE_ADDRESSING, "RuntimeError")]
 
 
