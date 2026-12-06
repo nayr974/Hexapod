@@ -149,7 +149,7 @@ class Spec:
 
     def __init__(self, name, *, pending=None, entrypoint=None, module_binds=None,
                  mount_count=None, extra_destinations=(), env_allow=None,
-                 memory_bytes=None, restart_policy=None, gmu_baselines=None,
+                 env_introduce=None, memory_bytes=None, restart_policy=None, gmu_baselines=None,
                  expected_block=None, provenance=''):
         self.name = name
         self.pending = pending
@@ -158,6 +158,8 @@ class Spec:
         self.mount_count = mount_count
         self.extra_destinations = set(extra_destinations)
         self.env_allow = env_allow or {}
+        #: 844: the env_allow keys a plan may ADD when the source lacks them.
+        self.env_introduce = env_introduce or {}
         self.memory_bytes = memory_bytes
         self.restart_policy = restart_policy
         self.gmu_baselines = gmu_baselines or {}
@@ -198,6 +200,25 @@ ENV_ALLOW = {
     "VLLM_USE_V2_MODEL_RUNNER": "1",
     "VLLM_HOST_IP": "127.0.0.1",
     "GLOO_SOCKET_IFNAME": "lo",
+    #: 844: see ENV_INTRODUCED below.
+    "VLLM_NO_USAGE_STATS": "1",
+    "DO_NOT_TRACK": "1",
+}
+#: BRIEF 844: NOTHING LEAVES THE TWO BOXES. vLLM's usage-stats reporter is ON by
+#: default and the engine runs under host networking, so Tier A has been sending
+#: reports (3,520 rows since 11-11). These are vLLM's own two documented off
+#: switches. EVERY OTHER ENV_ALLOW KEY MUST ALREADY BE ON THE LIVE CONTAINER
+#: ("required environment absent"), which is right for a copy and makes a new
+#: key impossible to add. The keys below are the one reviewed exception: absent
+#: from the live source, `make_plan` puts them in the plan at exactly these
+#: values and records them under `env_introduced`; present, they must equal
+#: these values (the ordinary drift check). Nothing else is loosened: any other
+#: absent allowlisted key still refuses, and any other unknown key still
+#: refuses. Once the engine has been recreated from such a plan, the source
+#: carries both and the next plan introduces nothing.
+ENV_INTRODUCED = {
+    "VLLM_NO_USAGE_STATS": "1",
+    "DO_NOT_TRACK": "1",
 }
 #: TASK 371 (decision 145): THE ENGINE'S DOCKER LOG IS BOUNDED. The live
 #: container ran with `LogConfig.Config == {}`, so its json-file log grew
@@ -388,6 +409,7 @@ _D9D10 = Spec(
         extra_destinations=('/root/draft_vocab.txt', '/root/.cache/huggingface',
                             '/root/.cache/vllm'),
         env_allow=ENV_ALLOW,
+        env_introduce=ENV_INTRODUCED,
         memory_bytes=96 * 1024**3,
         restart_policy={'Name': 'unless-stopped', 'MaximumRetryCount': 0},
         gmu_baselines=GMU_BASELINES,
@@ -463,6 +485,12 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED, checkpoint=
     planned_env = dict(live_env)
     if target is not None:
         planned_env[TABLE_KEY] = target.table_dir
+    #: 844: a reviewed introduction is an allowlisted key at its allowlisted
+    #: value, never a key of its own; absent from the source, it is planned.
+    need(all(env_allow.get(k) == v for k, v in spec.env_introduce.items()),
+         'an introduced key is not allowlisted at its value')
+    introduced = {k: v for k, v in sorted(spec.env_introduce.items()) if k not in live_env}
+    planned_env.update(introduced)
     overrides = []
     for key, value in live_env.items():
         if key in env_allow:
@@ -473,6 +501,8 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED, checkpoint=
         if key not in base_env or base_env[key] != value:
             overrides.append(key + '=' + value)
     for key, value in env_allow.items():
+        if key in introduced:
+            continue
         need(live_env.get(key) == value, 'required environment absent: ' + key)
     hc = source['HostConfig']
     need(hc['NetworkMode'] == 'host' and hc['IpcMode'] == 'host', 'network/IPC drift')
@@ -543,6 +573,10 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED, checkpoint=
             {'field': 'Env.' + TABLE_KEY, 'live': live_env[TABLE_KEY],
              'plan': target.table_dir},
         ]
+    #: 844: only an ABSENT key adds this field, so a plan captured from an engine
+    #: that already carries both is the pre-844 plan's shape.
+    if introduced:
+        plan['env_introduced'] = introduced
     return plan
 
 
@@ -564,6 +598,14 @@ def compare_candidate(source, candidate, plan):
                                     'ple_table_dir': target.table_dir},
              'plan checkpoint differs from the reviewed table')
         expected['config']['Env'][TABLE_KEY] = target.table_dir
+    #: 844: the introduced keys come from the PLAN, checked against today's
+    #: reviewed table, so a plan that introduces anything else is refused.
+    introduced = plan.get('env_introduced', {})
+    need(all(ENV_INTRODUCED.get(k) == v for k, v in introduced.items()),
+         'plan introduces environment outside the reviewed table')
+    need(not set(introduced) & set(env_map(source['Config'].get('Env'))),
+         'plan introduces a key the baseline already carries')
+    expected['config']['Env'].update(introduced)
     expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'], plan['gmu_baseline'],
                                               target)
     expected['host']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
@@ -897,7 +939,9 @@ SUCCESSOR_SPECS = {
         #: Loopback for vLLM's internal sockets under host networking
         #: (checklist item 3; results 58 D8), and the hub offline: the
         #: revision is pinned on the argv and the snapshot is on the disk.
-        env={'HF_HUB_OFFLINE': '1', 'VLLM_HOST_IP': '127.0.0.1', 'GLOO_SOCKET_IFNAME': 'lo'},
+        #: 844: and vLLM's usage-stats reporter off by both of its own switches.
+        env={'HF_HUB_OFFLINE': '1', 'VLLM_HOST_IP': '127.0.0.1', 'GLOO_SOCKET_IFNAME': 'lo',
+             **ENV_INTRODUCED},
         binds=[GEMMA4_HF + ':/root/.cache/huggingface',
                GEMMA4_TEMPLATES + ':/templates:ro'],
         #: The host-RAM cgroup cap stage (i) served under, both arms, 49 min:
@@ -1167,6 +1211,9 @@ def main():
         if 'delta' in plan:
             print('Checkpoint ' + plan['checkpoint']['name'] + '; delta from the live argv: '
                   + ', '.join(d['field'] for d in plan['delta']) + '.')
+        if 'env_introduced' in plan:
+            print('Introduced environment (844): '
+                  + ', '.join(k + '=' + v for k, v in plan['env_introduced'].items()) + '.')
     elif args.action in ('cutover', 'rollback-rename'):
         plan = json.loads(Path(args.plan).read_text())
         receipt = json.loads(Path(args.receipt).read_text())

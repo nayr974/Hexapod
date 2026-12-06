@@ -73,6 +73,12 @@ Type=simple
 WorkingDirectory=/home/ryan
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
 EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+# NOTHING LEAVES THE TWO BOXES (brief 844). llama.cpp has no usage reporting, and
+# this build is -DLLAMA_CURL=OFF with a local --model. Its only network path is
+# the model download, and llama.cpp's own documented switch shuts that off:
+# `--offline`, "forces use of cache, prevents network access"
+# (common/arg.cpp, env LLAMA_ARG_OFFLINE).
+Environment=LLAMA_ARG_OFFLINE=1
 
 ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 # FAIL CLOSED ON AN ABSENT KEY. `-n` on the variable, nothing echoed.

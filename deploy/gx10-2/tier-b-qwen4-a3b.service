@@ -78,6 +78,9 @@ Environment=HF_HOME=/home/ryan/.cache/huggingface
 
 ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen4-a3b
+# NOTHING LEAVES THE TWO BOXES (brief 844). vLLM's usage-stats reporter is ON
+# by default and, under --network host, reaches the internet. Both of vLLM's
+# own documented switches are set: VLLM_NO_USAGE_STATS=1 and DO_NOT_TRACK=1.
 ExecStart=/usr/bin/docker run --rm --restart no \
     --name tier-b-qwen4-a3b \
     --gpus all --network host --ipc host \
@@ -85,6 +88,7 @@ ExecStart=/usr/bin/docker run --rm --restart no \
     --ulimit memlock=-1 --ulimit stack=67108864 \
     --memory 60g --memory-swap 60g \
     -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_NO_USAGE_STATS=1 -e DO_NOT_TRACK=1 \
     -e VLLM_API_KEY \
     -e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo \
     -e HF_HOME=/root/.cache/huggingface \
