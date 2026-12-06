@@ -36,6 +36,7 @@ from brain.store import Store
 from brain.turn import ManualClock, RunEngine
 
 from mind import asked, residents
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 SESSION = "reachy"
 NAME = "a new name for itself, since thousands of kits are called Reachy"
