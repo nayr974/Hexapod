@@ -49,6 +49,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from mind import objects_expiry as _objects_expiry
 from mind import people_expiry as _people_expiry
 from mind import prices as _mind_prices
 
@@ -335,6 +336,17 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_people_expiry.EXPIRE_DAYS_MAX,
         description=_people_expiry.EXPIRE_DAYS_DESCRIPTION,
     ),
+    #: --- BRIEF 831: the days after which an object row seen on no later day
+    #: and referred to by nothing is deleted by the nightly
+    #: (`mind.objects_expiry`). Read by the leg at each night's run.
+    _spec(
+        _objects_expiry.EXPIRE_DAYS_KNOB,
+        type="int",
+        value=_objects_expiry.EXPIRE_DAYS,
+        min=_objects_expiry.EXPIRE_DAYS_MIN,
+        max=_objects_expiry.EXPIRE_DAYS_MAX,
+        description=_objects_expiry.EXPIRE_DAYS_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
@@ -343,7 +355,8 @@ CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
 #: BRIEF 826: the knobs a nightly leg reads from the store itself, at each
 #: night's run: live with no applier.
-READ_BY_THE_NIGHT: frozenset[str] = frozenset({_people_expiry.EXPIRE_DAYS_KNOB})
+READ_BY_THE_NIGHT: frozenset[str] = frozenset({_people_expiry.EXPIRE_DAYS_KNOB,
+                                                _objects_expiry.EXPIRE_DAYS_KNOB})
 #: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
 #: each turn's onset: live with no applier.
 READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
