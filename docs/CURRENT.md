@@ -4403,7 +4403,16 @@ pytest @file (argv under 16 KiB), since onnxruntime 1.29.0's 1DS telemetry colle
 session-building thread and overflows its 8 MiB stack at 64 KB of argv or more (gdb: SIGSEGV in its pybind module;
 reproduced with no clock shift); OPERATIONAL.md's memwatch stops accept not-found; the load-flaked persist test saves and
 loads on its own wall. The first NIGHTLY-VERDICT with the fix is 2026-12-07 09:30Z. 857 building. Recorded 2026-12-06 19:13Z.
-Next: 857 (onnxruntime's telemetry: proven off) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 858 707a2d576 (GREEN 19:50:53Z on the second land; the first RED 19:44:45Z on 571's sweep), LIVE
+19:51:05Z (first minute WARNING 0, ERROR 0): the digest marks overheard by the LANDED rule replayed mind-side
+(`mind/overheard.refused`, each copied piece held equal to its brain owner by test): marked overheard old -> new: 12-05
+404 -> 361 of 461; 12-03 113 -> 66; 12-02 44 -> 3; 12-01 23 -> 0; 11-30 10 -> 1. onnxruntime IS A LIVE TELEMETRY SENDER
+(incidents.md): `ORT_DISABLE_TELEMETRY=1` set on gx10-1's brain and perception 19:45:32Z ahead of the land; 857 built
+(review/857 c25c2f352, FULL: one `ort_quiet.load_onnxruntime()` at every import site; TTS's unit at its land); the event
+stores and logs left for his word. DECISION 369 (think it over, first class): brief 859; his ask of 19:29Z (a new name
+for itself) drew three promises and no tool call. THE HOURLY CHECK'S CRON ENDED 19:42Z (7 days old); he is asked whether
+to recreate it. Recorded 2026-12-06 19:52Z.
+Next: 857 (onnxruntime's telemetry off at every import; FULL) -> 859 (think it over, first class) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
