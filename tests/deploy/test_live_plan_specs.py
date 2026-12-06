@@ -205,7 +205,8 @@ def test_A_b12x_FIXTURE_CARRYING_ONE_PATCHED_BIND_IS_REFUSED():
     zero_bind = lp.Spec(
         "b12x-test", entrypoint=["vllm", "serve"], module_binds=0, mount_count=12,
         extra_destinations=lp.SPECS[lp.D9D10_DIGEST].extra_destinations,
-        env_allow=lp.ENV_ALLOW, memory_bytes=96 * 1024**3,
+        env_allow=lp.ENV_ALLOW, env_introduce=lp.ENV_INTRODUCED,  # 844
+        memory_bytes=96 * 1024**3,
         restart_policy={"Name": "unless-stopped", "MaximumRetryCount": 0},
         gmu_baselines={"2026-10-16": "0.700"}, expected_block=1504)
     saved = lp.SPECS.get(image_id)

@@ -211,6 +211,7 @@ def test_every_other_required_key_is_still_required():
     source, image, image_id = _live()
     source["Config"]["Env"] = [e for e in source["Config"]["Env"]
                                if not e.startswith("GLOO_SOCKET_IFNAME=")]
+    image["Config"]["Env"] = list(source["Config"]["Env"])  # not "removed from the image"
     with pytest.raises(ValueError, match="required environment absent: GLOO_SOCKET_IFNAME"):
         lp.make_plan(source, image, image_id, "fixture-owner")
 

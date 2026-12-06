@@ -62,6 +62,9 @@ def _candidate(source, plan, log_config):
     cand["Config"]["Image"] = plan["image_id"]
     cand["HostConfig"]["RestartPolicy"] = {"Name": "no", "MaximumRetryCount": 0}
     cand["HostConfig"]["LogConfig"] = copy.deepcopy(log_config)
+    #: 844: the keys the plan introduces arrive on the candidate too
+    cand["Config"]["Env"] = cand["Config"]["Env"] + [
+        k + "=" + v for k, v in plan.get("env_introduced", {}).items()]
     return cand
 
 
