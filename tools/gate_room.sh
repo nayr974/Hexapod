@@ -273,3 +273,83 @@ gate_end_line() {
   if [ -n "$file" ]; then printf '%s\n' "$line" > "$file" 2>/dev/null || true; fi
   printf '%s\n' "$line"
 }
+
+#: ----------------- 821: THE TEST STEP'S ENVIRONMENT, ONE BUILDER FOR BOTH GATES
+#: 818's four `tests/test_push_gate.py` arms were green in its FULL receipt and red
+#: in every land after it, because the receipt's `make test` and the land's ran
+#: under different environments and nothing said so: the land asked for the load
+#: rerun (`TEST_SHARDS_LOAD_RERUN=3`) and the receipt inherited whatever its caller
+#: had. So the test step's environment is built HERE, once, for both, and the one
+#: place they differ is a `case` arm below rather than a word on one call site.
+#:
+#: `gate_test_env ROLE [GUARD...]` sets the array GATE_TEST_ENV, the argv prefix
+#: of `env` for the gate's test step (`env "${GATE_TEST_ENV[@]}" make test`):
+#:   receipt  the guards, and the rerun ask REMOVED (`-u`): a receipt never
+#:            inherits it from the shell it was started in, so its green is
+#:            about the tree alone
+#:   land     the guards, and the rerun ask: TEST_SHARDS_LOAD_RERUN=$GATE_LAND_LOAD_RERUN
+#: GUARD words are `NAME=value` (push_gate's guards array; a receipt passes none:
+#: its caller sets them, and `four_gates.sh` asserts and does not repair them).
+#: `gate_test_env_line ROLE` is the one printed line, the same in both gates.
+GATE_LAND_LOAD_RERUN=3
+GATE_LOAD_RERUN_NAME=TEST_SHARDS_LOAD_RERUN
+GATE_TEST_ENV=()
+gate_test_env() {
+  local role=$1
+  shift
+  GATE_TEST_ENV=( -u "$GATE_LOAD_RERUN_NAME" "$@" )
+  case "$role" in
+    receipt) ;;
+    land) GATE_TEST_ENV+=( "$GATE_LOAD_RERUN_NAME=$GATE_LAND_LOAD_RERUN" ) ;;
+    *) printf 'gate_test_env: unknown role %s\n' "$role" >&2; GATE_TEST_ENV=(); return 2 ;;
+  esac
+}
+gate_test_env_line() {
+  local other
+  case "$1" in receipt) other=land ;; *) other=receipt ;; esac
+  printf 'test-env %s: env %s   (the %s differs ONLY in %s; tools/gate_room.sh gate_test_env)\n' \
+    "$1" "${GATE_TEST_ENV[*]}" "$other" "$GATE_LOAD_RERUN_NAME"
+}
+
+#: ----------------- 821: THE LAND PATH, AND ITS TESTS UNDER THE LAND'S ENVIRONMENT
+#: The files a land runs through. A FULL receipt of a span that touches one of them
+#: runs `tests/test_push_gate.py` and the span's own gate test files ONCE MORE,
+#: under `gate_test_env land` (`four_gates.sh`'s `land-env` gate), so a test that
+#: is green only outside a land (818) is red in the receipt and not in the land.
+GATE_LAND_PATH="tools/push_gate.sh tools/test_shards.py tools/gate_room.sh tools/clock_arms.py tools/receipt_mode.py"
+GATE_LAND_ALWAYS_TESTS="tests/test_push_gate.py"
+
+#: `gate_land_path_touched REPO`: the land-path files the span (origin/main...HEAD)
+#: changes, one per line; nothing when it changes none. Exit 1 when the span cannot
+#: be read (no origin/main): NOT APPLICABLE, which the caller says by name.
+gate_land_path_touched() {
+  local repo=$1 changed p
+  git -C "$repo" rev-parse -q --verify origin/main >/dev/null 2>&1 || return 1
+  changed=$(git -C "$repo" diff --name-only origin/main...HEAD 2>/dev/null) || return 1
+  for p in $GATE_LAND_PATH; do
+    printf '%s\n' "$changed" | grep -qxF -- "$p" && printf '%s\n' "$p"
+  done
+  return 0
+}
+
+#: `gate_land_env_tests REPO TOUCHED...`: the test files the land-env gate runs, one
+#: per line: `tests/test_push_gate.py`, then every test file the span changes
+#: (`tests/**/test_*.py`, present in the tree) that names a touched land-path file
+#: by its base name -- the gate's own tests, as the span wrote them.
+gate_land_env_tests() {
+  local repo=$1 f p
+  shift
+  {
+    for f in $GATE_LAND_ALWAYS_TESTS; do
+      [ -f "$repo/$f" ] && printf '%s\n' "$f"
+    done
+    git -C "$repo" diff --name-only origin/main...HEAD -- 'tests/' 2>/dev/null |
+      while IFS= read -r f; do
+        case "$f" in */test_*.py|test_*.py) ;; *) continue ;; esac
+        [ -f "$repo/$f" ] || continue
+        for p in "$@"; do
+          if grep -qF -- "${p##*/}" "$repo/$f"; then printf '%s\n' "$f"; break; fi
+        done
+      done
+  } | awk '!seen[$0]++'
+}

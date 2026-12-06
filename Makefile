@@ -28,7 +28,7 @@ export PYTHONFAULTHANDLER := 1
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-clock-edge test-clock-span seams test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test land-env test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-clock-edge test-clock-span seams test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -506,6 +506,15 @@ test-clock-span:  ## 776: test-clock over the span's own test files (FULL's cloc
 	if [ -z "$$files" ]; then echo "test-clock-span none -- no test file is reached by this span, so nothing ran"; exit 0; fi; \
 	echo "test-clock-span: $$(printf '%s\n' $$files | wc -l) test file(s) this span reaches"; \
 	$(MAKE) --no-print-directory test-clock CLOCK_TESTS="$$files" CLOCK_LOG="$(CLOCK_LOG)"
+
+# 821: A FULL RECEIPT OF A SPAN THAT TOUCHES THE LAND PATH runs these files ONCE
+# MORE under the land's environment (`tools/gate_room.sh` gate_test_env land, which
+# sets TEST_SHARDS_LOAD_RERUN as `push_gate.sh --land` does): `four_gates.sh` names
+# them in LAND_ENV_TESTS. Never the whole suite: an empty list is a red, not a run.
+land-env:  ## 821: LAND_ENV_TESTS= under the land's environment (four_gates.sh sets both)
+	@if [ -z "$(strip $(LAND_ENV_TESTS))" ]; then echo "land-env: LAND_ENV_TESTS is empty -- nothing named, so nothing is run"; exit 2; fi
+	@echo "land-env: $(words $(LAND_ENV_TESTS)) file(s) under TEST_SHARDS_LOAD_RERUN=$${TEST_SHARDS_LOAD_RERUN:-<unset>}"
+	$(UV) run pytest -q -rs $(LAND_ENV_TESTS)
 
 shadow:  ## the shadowing lint alone (task 112 C.7)
 	$(UV) run python tools/shadow_lint.py

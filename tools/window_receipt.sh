@@ -360,37 +360,16 @@ else
   GATES_DIR="$OUT/gates"; GATES_STDOUT="$OUT/four_gates.stdout"
 fi
 GUARD=hexapod-tier-a-restore
-#: ============= THE SERVE-LINE READ'S BOUND (274 step 0a), CHOSEN BY MEASUREMENT
-#: **THE READER IS NOT MONOTONIC IN N, SO "GROW N UNTIL IT COVERS THE START" IS
-#: UNSOUND.** Measured on gx10-1 2026-10-25 against the live the Qwen container
-#: (`running`, `.State.StartedAt` 2026-10-24T18:21:18.137353984Z, driver
-#: `json-file`, `.HostConfig.LogConfig.Config` EMPTY -- no rotation configured):
-#:
-#:   --tail 12000  -> 12,000 entries, 2026-10-24T19:01:56Z .. 2026-10-25T04:54Z
-#:   --tail 14971  -> 14,971 entries, 2026-10-24T18:21:24Z .. 2026-10-25T04:56Z
-#:                    (oldest is 6.1s AFTER this container's start: the whole of it)
-#:   --tail 14972  -> ZERO entries
-#:   --tail 15000  -> 29 entries, newest 2026-10-24T10:00:33Z -- an OLDER set
-#:   --tail 19000  -> 4,029 entries, newest 2026-10-24T10:00:33Z
-#:
-#: So one entry past the readable region the reader does not return less, it
-#: returns a DIFFERENT and older region, and a larger N can buy no coverage at
-#: all. `.LogPath` is root-only and unreadable from here, so the CAUSE of that
-#: boundary is below this box's access and is NOT stated.
-#:
-#: WHAT THE BOUND HAS TO COVER is the entries written between `docker start` and
-#: the moment the read below runs, which is at most the 15-minute ceiling of the
-#: poll loop. Measured in the current start's own region: 253 entries from the
-#: start to its `Application startup complete.` line (18:21:24Z -> 18:30:09Z),
-#: 810 entries in the first 15 minutes. 3000 is 3.7x the 15-minute figure and
-#: 11.9x the measured need.
-#:
-#: AND IT IS NOT LARGER because of the cliff above: 3000 sits an order of
-#: magnitude below the measured readable region (14,971 and growing, since it
-#: only accumulates) while already exceeding what the serve wait can span.
-#: Coverage is ASSERTED below IN BOTH DIRECTIONS -- forward to `StartedAt`, and BACK past it
-#: since 274 step 6 -- so a bound too small reads as UNMEASURABLE, never as a verdict about the engine.
-SERVE_LOG_TAIL_N=3000
+#: ============= THE SERVE-LINE READ'S BOUND (274 step 0a; 821)
+#: 274 chose one `--tail 3000` read by measurement: docker's reader is NOT
+#: monotonic in N (gx10-1 2026-10-25: `--tail 14971` read this start's whole
+#: region, `--tail 14972` read nothing, `--tail 15000` an OLDER region). 835
+#: named the cause on 2026-12-06 -- a TORN entry, which the forward reader stops
+#: at -- and since 821 the read is `brain/src/brain/log_end.py`'s END WALK
+#: (`tools/serve_line.py`): `--tail` doubled from 1,000 and a collapsed read
+#: bisected, so its bound is that ladder and no number lives here. Coverage is
+#: still asserted IN BOTH DIRECTIONS below, so a reader that cannot reach this
+#: start reads as UNMEASURABLE, never as a verdict about the engine.
 #: THE WINDOW'S TWO BOUNDS, EMPTY UNTIL MEASURED. Empty means ABSENT and is
 #: tested for as such downstream -- never defaulted to 0, which would read as a
 #: measurement (a `getattr` default cannot report ABSENT, CLAUDE.md).
@@ -826,36 +805,45 @@ start_engine() {
       #: sentence below is only readable against the entry count and the stamp
       #: range the read actually returned, and a coverage figure on its own line
       #: is one an abridged log loses.
-      local logs; logs=$(docker logs --timestamps --tail "$SERVE_LOG_TAIL_N" "$ENGINE_NAME" 2>&1)
-      local nlog oldest newest last
-      #: `grep .` AND NOT `wc -l`: `printf '%s\n'` over an empty capture emits
-      #: one empty line, so `wc` would report 1 entry over a read that returned
-      #: nothing -- a zero printed as a reading.
-      nlog=$(printf '%s\n' "$logs" | grep -c .)
-      #: **280 STEP 5: THE INSTRUMENT WROTE NOISE INTO THE LOG IT CERTIFIES.**
-      #: This was `printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}'`.
-      #: `grep -m1` exits on its first match and closes the pipe under a
-      #: `printf` still writing up to `$SERVE_LOG_TAIL_N` (3,000) lines, so the
-      #: shell took EPIPE and wrote `printf: write error: Broken pipe` into the
-      #: certifying log -- a line that reads like a failure in the thing being
-      #: measured and is a property of the reader. The cure is to do the read in
-      #: the shell with no pipe at all: no writer, no broken pipe, and no
-      #: subprocess for a first line.
-      #:
-      #: `read -r` AND NOT `${line%% *}`, because `awk '{print $1}'` skips
-      #: leading whitespace and splits on runs of it; a parameter expansion
-      #: would answer the empty string on an indented line. The non-empty test
-      #: is `-n`, matching `grep .` exactly (a line of one space IS non-empty
-      #: to both).
-      oldest=""
-      while IFS= read -r _line; do
-        test -n "$_line" || continue
-        read -r oldest _rest <<<"$_line"
-        break
-      done <<<"$logs"
-      newest=$(printf '%s\n' "$logs" | grep . | tail -1 | awk '{print $1}')
-      last=$(printf '%s\n' "$logs" | grep 'Application startup complete' | tail -1 | awk '{print $1}')
-      log "  TierA 200 after ~$((i*6))s; serve-line read: --tail $SERVE_LOG_TAIL_N returned $nlog entries covering ${oldest:-<none>}..${newest:-<none>}; last serve line ${last:-<none>}; this start $started"
+      #: **821: THE READ IS THE BRAIN'S END WALK, NOT `--tail 3000`.** What stood
+      #: here was ONE `docker logs --timestamps --tail 3000` read. In
+      #: 830's window (2026-12-06, the end at 01:19:45Z) the engine's log held the
+      #: 00:43:39Z power cut's TORN entry; docker's forward reader stops at it, so
+      #: a `--tail` deeper than the post-tear file collapsed to the far side of the
+      #: tear and this printed "end is NOT A SERVE LINE ... rc=6" over an engine
+      #: that had served. `tools/serve_line.py` reads with
+      #: `brain/src/brain/log_end.py`'s `walk_end` -- loaded BY PATH, the way
+      #: `tools/quiet_gate.py` loads it (836), importing nothing from the brain
+      #: package -- which doubles `--tail` from 1,000 and bisects a collapsed read,
+      #: so it stops just short of the tear wherever it is. Its one line carries
+      #: no log text: the serve stamp (newest at or after this start, compared as
+      #: a TIME), the depth, the entries and their range, and whether the walk
+      #: reached back to this start (`reached`) or met a tear (`torn`).
+      local reading rd_rc serve="" reached="" torn="" depth="" nlog=0 oldest="" newest="" reads=0 errors=0 skipped=0 last _kv
+      reading=$(python3 "$HERE/serve_line.py" "$ENGINE_NAME" "$started" 2>&1); rd_rc=$?
+      if [ "$rd_rc" -eq 0 ]; then
+        for _kv in $reading; do
+          case "$_kv" in
+            serve=*) serve=${_kv#serve=} ;;     reached=*) reached=${_kv#reached=} ;;
+            torn=*) torn=${_kv#torn=} ;;        depth=*) depth=${_kv#depth=} ;;
+            entries=*) nlog=${_kv#entries=} ;;  oldest=*) oldest=${_kv#oldest=} ;;
+            newest=*) newest=${_kv#newest=} ;;  reads=*) reads=${_kv#reads=} ;;
+            errors=*) errors=${_kv#errors=} ;;  skipped=*) skipped=${_kv#skipped=} ;;
+          esac
+        done
+      fi
+      [ "$serve" = - ] && serve=""
+      [ "$oldest" = - ] && oldest=""
+      [ "$newest" = - ] && newest=""
+      [ "$depth" = - ] && depth=""
+      last=$serve
+      log "  TierA 200 after ~$((i*6))s; serve-line read: end walk --tail ${depth:-<none healthy>} returned $nlog entries covering ${oldest:-<none>}..${newest:-<none>}; last serve line ${last:-<none>}; this start $started (reads $reads, failed $errors, torn $torn, reached this start $reached, unparseable lines skipped $skipped)"
+      if [ "$rd_rc" -ne 0 ]; then
+        log "  SERVE LINE UNMEASURABLE -- the LOG READER did not run (serve_line.py exit $rd_rc: $reading)"
+        log "  NOT 'the serve line is stale': nothing was read. /v1/models answered 200,"
+        log "  which is the only thing measured."
+        return 6
+      fi
       #: ==================== COVERAGE FIRST, AND IT IS A FACT ABOUT THE READER
       #: **A BLIND INSTRUMENT AND A STALE ENGINE READ ALIKE AND THEY ARE NOT THE
       #: SAME FINDING.** If the newest entry the read returned is older than this
@@ -900,17 +888,19 @@ start_engine() {
       #: other error's cost of a published sentence about the engine that the
       #: reading cannot support -- the same fail-closed shape as the classifier
       #: taking FULL on rc 2 above.
-      if [ "$nlog" -eq 0 ] || [ -z "$newest" ] || [[ "$newest" < "$started" ]]; then
+      #: 821: the walk keeps a read only when it reaches the log's newest line and
+      #: this start; no kept read (`depth` empty) is this branch.
+      if [ -z "$last" ] && { [ -z "$depth" ] || [ "$nlog" -eq 0 ] || [ -z "$newest" ]; }; then
         log "  SERVE LINE UNMEASURABLE -- the LOG READER cannot see this container's start (newest entry ${newest:-<the read returned nothing>}, this start $started)"
         log "  NOT 'the serve line is stale': that sentence is a claim about the ENGINE and"
         log "  this read had no entry from this start in it, so it says nothing about the"
         log "  engine either way. /v1/models answered 200, which is the only thing measured."
         log "  The window's end is UNMEASURABLE from here. If this repeats, the reader's"
         log "  boundary is the subject -- .LogPath is root-only, so its cause needs sudo and"
-        log "  is NOT guessed here -- and SERVE_LOG_TAIL_N ($SERVE_LOG_TAIL_N) is where to look first."
+        log "  is NOT guessed here (the end walk met a tear: $torn; failed reads: $errors)."
         return 6
       fi
-      if [[ "$last" > "$started" ]]; then
+      if [ -n "$last" ]; then
         #: **THE WINDOW ENDS AT THIS LINE, AND ONLY WHEN IT IS FRESH** (193 step
         #: 7). A restart that is stopped again before it ever serves does NOT end
         #: a window: taking the `docker start` as the end reported 15 minutes on
@@ -940,17 +930,16 @@ start_engine() {
       #: directions are two different facts about the reader and a reader quotes
       #: ONE line: "cannot see this container's start" would otherwise cover a
       #: read that saw the start's successors and not the start.
-      if [ -z "$oldest" ] || [[ "$oldest" > "$started" ]]; then
-        log "  SERVE LINE UNMEASURABLE -- no startup line in the read, AND the LOG READER's window BEGINS AFTER this container's start (oldest entry ${oldest:-<the read returned nothing>}, this start $started; --tail $SERVE_LOG_TAIL_N returned $nlog entries ending ${newest:-<none>})"
+      if [ "$reached" != yes ]; then
+        log "  SERVE LINE UNMEASURABLE -- no startup line in the read, AND the LOG READER's window BEGINS AFTER this container's start (oldest entry ${oldest:-<the read returned nothing>}, this start $started; the end walk's --tail $depth returned $nlog entries ending ${newest:-<none>})"
         log "  NOT 'the serve line is stale': the startup line this read is looking for"
         log "  is written at or just after $started, which is EARLIER than the oldest"
         log "  entry the read returned, so its absence here is a fact about the BOUND"
         log "  and not about the engine. /v1/models answered 200, which is the only"
         log "  thing measured."
-        log "  The window's end is UNMEASURABLE from here. SERVE_LOG_TAIL_N"
-        log "  ($SERVE_LOG_TAIL_N) is the bound to raise FIRST -- and a log rotated past"
-        log "  this start cannot be read at any bound, which is the other cause and the"
-        log "  reason a bigger number is not applied here automatically."
+        log "  The window's end is UNMEASURABLE from here. The end walk stopped short of"
+        log "  this start (a torn entry: $torn) -- and a log rotated past this start"
+        log "  cannot be read at any bound, which is the other cause."
         return 6
       fi
       #: rc 5 IS SOUND ON BOTH EDGES, because coverage was asserted in both

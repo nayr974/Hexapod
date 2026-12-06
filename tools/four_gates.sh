@@ -1943,6 +1943,12 @@ for m in (brain, perception, mind, body):
   fi
   fi
 
+  #: 821: THE TEST STEP'S ENVIRONMENT IS BUILT BY THE ONE FUNCTION THE LAND USES
+  #: (`gate_test_env`, tools/gate_room.sh), and printed. A receipt passes no
+  #: guards (its caller sets them and the import-site check above asserts them);
+  #: what the builder adds is that the receipt never inherits the land's rerun ask.
+  gate_test_env receipt
+  gate_test_env_line receipt
   for g in $GATES; do
     #: THE CENSUS BEFORE EVERY GATE (brief 161). Non-zero is a VOID and not a red, so
     #: it exits 97 here and runs no further gate; the engine restart on a 97 is the
@@ -1957,7 +1963,7 @@ for m in (brain, perception, mind, body):
     #: lists on lines of their own for exactly that reason. The variable override is
     #: inert for every target that does not read it (`make lint REPLAY_GATE=0` is
     #: `make lint`), so one line carries both modes. 283 step 5.
-    make "$g" ${MAKE_VARS+"${MAKE_VARS[@]}"} >"$DIR/$g.log" 2>&1
+    env "${GATE_TEST_ENV[@]}" make "$g" ${MAKE_VARS+"${MAKE_VARS[@]}"} >"$DIR/$g.log" 2>&1
     rc=$?
     rcs=$(( rcs + rc ))
     gate_exits="$gate_exits $g $rc"
@@ -2288,6 +2294,42 @@ EOF_SPAN
       grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/test-overlay.log" | tail -2 | sed 's/^/  /'
     fi
   done
+  #: ========================================================================
+  #: **821: THE LAND'S ENVIRONMENT, ONCE, WHEN THE SPAN TOUCHES THE LAND PATH.**
+  #: 818's arms asserted the land's rerun ask ABSENT: green here, where the receipt
+  #: does not set it, and red in every land, where `push_gate.sh --land` does. Where
+  #: the two environments must differ (the rerun ask), a FULL receipt of a span that
+  #: changes a land-path file (`GATE_LAND_PATH`, tools/gate_room.sh) runs
+  #: `tests/test_push_gate.py` and the span's own gate test files once more under
+  #: `gate_test_env land`, before the push: its own gate, `land-env`, in the sum.
+  #: A span that touches none adds no gate and says so; the window phase (the
+  #: engine down) runs only the replay set and never this.
+  if [ "$MODE" = FULL ] && [ "$PHASE" != window ]; then
+    if ! le_touched=$(gate_land_path_touched "$REPO"); then
+      echo "land-env NOT APPLICABLE: no origin/main in $REPO, so the span cannot be read"
+    elif [ -z "$le_touched" ]; then
+      echo "land-env none -- the span changes no land-path file ($GATE_LAND_PATH), so no gate runs under the land's environment"
+    else
+      # shellcheck disable=SC2086
+      le_tests=$(gate_land_env_tests "$REPO" $le_touched | paste -sd' ' -)
+      echo "land-env: the span changes $(printf '%s\n' "$le_touched" | paste -sd' ' -); running $le_tests under the land's environment"
+      gate_test_env land
+      gate_test_env_line land
+      census before land-env || exit 97
+      s6=$(date -u +%FT%TZ)
+      env "${GATE_TEST_ENV[@]}" make land-env LAND_ENV_TESTS="$le_tests" >"$DIR/land-env.log" 2>&1
+      rc6=$?
+      rcs=$(( rcs + rc6 ))
+      gate_exits="$gate_exits land-env $rc6"
+      gate_count=$(( gate_count + 1 ))
+      echo "GATE land-env exit $rc6  $s6 -> $(date -u +%FT%TZ)"
+      network_mark land-env "$rc6" "$DIR/land-env.log"
+      census after land-env
+      echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/land-env.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/land-env.log")"
+      grep -E '^FAILED |^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/land-env.log" | tail -6 | sed 's/^/  /'
+      gate_test_env receipt
+    fi
+  fi
   dirty_lines after
   NVRM_IN=$(journalctl -k -q -o cat --since "$WSTART" 2>/dev/null | grep -c NVRM)
   echo "nvrm-in-window $NVRM_IN  (window $WSTART -> now)"

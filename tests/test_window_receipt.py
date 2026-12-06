@@ -28,6 +28,8 @@ three days going straight to `four_gates.sh` instead.
 """
 from __future__ import annotations
 
+import ast
+import datetime
 import os
 import re
 import shutil
@@ -101,7 +103,15 @@ case "${1:-}" in
       prev=$a
     done
     if [ -n "${WR_LOG_FILE:-}" ]; then
-      if [ -n "$tail_n" ]; then
+      #: 821: `WR_LOG_TEAR_LINE=K` is a TORN entry at line K (835's shape, measured
+      #: on gx10-1 2026-12-06): a `--tail` that stays inside the lines after it
+      #: reads them; a deeper one COLLAPSES to the far side of the tear and hands
+      #: back older lines that END before it, never the log's end.
+      total=$(wc -l < "$WR_LOG_FILE")
+      if [ -n "$tail_n" ] && [ -n "${WR_LOG_TEAR_LINE:-}" ] \
+         && [ "$tail_n" -gt $(( total - WR_LOG_TEAR_LINE )) ]; then
+        head -n $(( WR_LOG_TEAR_LINE - 1 )) "$WR_LOG_FILE" | tail -n 50
+      elif [ -n "$tail_n" ]; then
         tail -n "$tail_n" "$WR_LOG_FILE"
       elif [ -n "${WR_LOG_FWD_CUT:-}" ]; then
         awk -v c="$WR_LOG_FWD_CUT" '$1 <= c' "$WR_LOG_FILE"
@@ -1388,8 +1398,8 @@ def test_THE_READS_COVERAGE_IS_PRINTED_IN_THE_VERDICT_LINE(box, tmp_path: Path):
     verdict = [ln for ln in out.splitlines() if "serve-line read" in ln]
     assert len(verdict) == 1, f"expected one serve-line read line, got {verdict}\n{out}"
     ln = verdict[0]
-    assert "--tail 3000" in ln, ln
-    assert "returned 3 entries" in ln, ln
+    #: 821: the read is the end walk; its first rung (1,000) holds all three
+    assert "end walk --tail 1000 returned 3 entries" in ln, ln
     assert "2026-10-19T11:59:00.000000000Z..2026-10-19T12:00:09.000000000Z" in ln, ln
     #: the subject of the verdict is in the same sentence as its coverage
     assert "this start 2026-10-19T12:00:00.000000000Z" in ln, ln
@@ -1477,23 +1487,14 @@ def test_THE_GUARD_IS_ARMED_BEFORE_THE_STOP_AND_DISARMED_THROUGH_THE_FIXED_WAIT(
 #: candidate tests, the second fails only the one that landed.
 
 
-def test_A_TAIL_WHOSE_WINDOW_BEGINS_AFTER_THE_START_IS_UNMEASURABLE(
+def test_A_TAIL_WHOSE_WINDOW_BEGINS_AFTER_THE_START_IS_NOW_READ_TO_THE_LINE(
         box, tmp_path: Path):
-    """THE BACK EDGE: the measured live shape, where the verdict was also FALSE.
-
-    3,100 entries with the serve line on the FIRST one, so `--tail 3000` returns
-    a window that starts 100 entries later: the startup line is IN THE LOG and
-    OUTSIDE THE READ. The pre-fix sentence is therefore not merely unsound --
-    the engine HAD served and the receipt said it had not.
-
-    PRE-FIX RED (reverse-applied 2026-10-25): `AssertionError` on `SERVE LINE
-    UNMEASURABLE`, the output carrying `SERVE LINE IS STALE -- 200 without a
-    fresh startup line, NOT calling it up` and `TIER A OUTAGE END
-    (start_engine rc=5)`.
-
-    MUTATION THAT REDS IT: delete the `[[ "$oldest" > "$started" ]]` branch, or
-    weaken it to `[ "$nlog" -lt "$SERVE_LOG_TAIL_N" ]` (this fixture reds under
-    the deletion; its sibling below is the one that reds under the weakening).
+    """274 step 6's measured shape, under 821's end walk: the serve line is IN
+    THE LOG and 3,100 entries back, so the old fixed `--tail 3000` window began
+    after it and printed UNMEASURABLE (rc 6). The walk doubles `--tail` until it
+    reaches the line (or the log's first entry), so the window ends at the
+    line. The back edge itself stays pinned by the short-read arm below: a
+    read that cannot reach this start is still rc 6, never a verdict.
     """
     def _ts(sec: int) -> str:
         m, s = divmod(sec, 60)
@@ -1502,43 +1503,19 @@ def test_A_TAIL_WHOSE_WINDOW_BEGINS_AFTER_THE_START_IS_UNMEASURABLE(
     entries = [(_ts(1), SERVE_TEXT)]
     entries += [(_ts(i), f"INFO: chatter {i}") for i in range(2, 3101)]
     logs = _log(tmp_path, "tailwindow.log", *entries)
-    #: THE FIXTURE'S OWN PREMISE, ASSERTED: the serve line exists in the log.
-    #: Without this the arm would also pass over a log that never had one, which
-    #: is a different finding entirely.
     assert SERVE_TEXT in Path(logs).read_text()
 
     rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                   WR_MODE="FULL", WR_MODE_RC="1",
                   WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
                   WR_LOG_FILE=logs)
-    #: the forward edge HELD -- which is why the old code got this far.
-    #: **ANCHORED ON `serve-line read: --tail` AND NOT ON `serve-line read`**:
-    #: the rc 6 guard message four lines later also contains "serve-line read",
-    #: so the looser pattern this arm was first written with matched TWO lines
-    #: and counted a pool (CLAUDE.md: print what the pattern matched). The
-    #: sibling arm on the rc 0 path never saw it, because that path prints no
-    #: guard message.
-    verdict = [ln for ln in out.splitlines() if "serve-line read: --tail" in ln]
+    verdict = [ln for ln in out.splitlines() if "serve-line read: end walk" in ln]
     assert len(verdict) == 1, f"expected one serve-line read line, got {verdict}\n{out}"
-    assert "returned 3000 entries covering " in verdict[0], verdict[0]
-    assert "2026-10-19T12:01:41.000000000Z..2026-10-19T12:51:40.000000000Z" in \
-        verdict[0], verdict[0]
-    #: and the back edge did not
-    assert "SERVE LINE UNMEASURABLE" in out, out
-    assert "the LOG READER's window BEGINS AFTER this container's start" in \
-        _flat(out), out
-    assert "SERVE LINE IS STALE" not in out, (
-        "a bound too small is still being printed as a verdict about the "
-        "ENGINE, over a read that could not hold the startup line:\n" + out)
-    assert "TIER A OUTAGE END (start_engine rc=6)" in out, out
-    #: THE EFFECT, not the warning: no disarm after the start.
-    lines = box.calls()
-    start = _one(lines, "docker start ")
-    after = [lines[i] for i in _guard_timer_stops(lines) if i > start]
-    assert after == [], (
-        "the guard was disarmed on a read that could not see the startup "
-        f"line; {len(lines)} calls recorded:\n" + "\n".join(lines))
-    assert "THE WINDOW'S END IS UNMEASURABLE" in out, out
+    assert "--tail 4000 returned 3100 entries covering " in verdict[0], verdict[0]
+    assert "SERVE LINE UNMEASURABLE" not in out, out
+    assert "SERVE LINE IS STALE" not in out, out
+    assert "(window end 2026-10-19T12:00:01)" in out, out
+    assert "TIER A OUTAGE END (start_engine rc=0)" in out, out
 
 
 def test_A_SHORT_READ_THAT_EXHAUSTED_THE_LOG_IS_STILL_UNMEASURABLE(
@@ -1576,6 +1553,83 @@ def test_A_SHORT_READ_THAT_EXHAUSTED_THE_LOG_IS_STILL_UNMEASURABLE(
     assert "a log rotated past" in _flat(out), out
     assert "SERVE LINE IS STALE" not in out, out
     assert "TIER A OUTAGE END (start_engine rc=6)" in out, out
+
+
+#: ============ 821: THE SERVE-LINE READ IS THE BRAIN'S END WALK, PAST A TORN ENTRY
+#:
+#: 830's window (gx10-1, 2026-12-06): the engine's log held the 00:43:39Z power
+#: cut's torn entry, docker's forward reader stops at it, and the receipt's one
+#: `--tail 3000` read collapsed to the far side -- "end is NOT A SERVE LINE ...
+#: rc=6" at 01:19:45Z over an engine that had served. The read is now
+#: `brain/src/brain/log_end.py`'s end walk, loaded by path (`tools/serve_line.py`).
+
+
+def _torn_log(tmp_path: Path, start_s: int) -> tuple[str, int, str]:
+    """An older file ending in a torn entry, then this start's region: 300
+    loading lines, the serve line, 1,200 lines of traffic. Stamps from one
+    seeded instant (`start_s` seconds after 12:00:00 on the stub's day)."""
+    base = datetime.datetime(2026, 10, 19, 12, 0, 0, tzinfo=datetime.UTC)
+
+    def z(sec: float) -> str:
+        return (base + datetime.timedelta(seconds=sec)).isoformat().replace(
+            "+00:00", ".000000000Z")
+
+    lines = [f"{z(-3600 + i)} INFO: an older run {i}" for i in range(200)]
+    lines.append(z(-1200)[:13] + "\ufffd torn")
+    tear = len(lines)
+    lines += [f"{z(start_s + i * 0.01)} INFO: loading {i}" for i in range(300)]
+    serve_at = z(start_s + 4)
+    lines.append(f"{serve_at} {SERVE_TEXT}")
+    lines += [f"{z(start_s + 5 + i * 0.1)} INFO: 200 OK {i}" for i in range(1200)]
+    f = tmp_path / "torn.log"
+    f.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(f), tear, serve_at
+
+
+def test_821_A_TORN_ENTRY_DOES_NOT_BLIND_THE_SERVE_LINE_READ(box, tmp_path: Path):
+    """THE SERVE LINE IS FOUND PAST A TORN ENTRY, and the window ends at it.
+
+    The region after the tear is 1,501 lines, so every `--tail` deeper than that
+    collapses to lines that end BEFORE this start. PRE-FIX RED (main 9d61671ef):
+    `--tail 3000` collapsed, `SERVE LINE UNMEASURABLE -- the LOG READER cannot
+    see this container's start` and `TIER A OUTAGE END (start_engine rc=6)`."""
+    logs, tear, serve_at = _torn_log(tmp_path, 1)
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs, WR_LOG_TEAR_LINE=str(tear))
+    assert "SERVE LINE UNMEASURABLE" not in out, out
+    assert "TIER A OUTAGE END (start_engine rc=0)" in out, out
+    assert f"(window end {serve_at[:19]})" in out, out
+    verdict = [ln for ln in out.splitlines() if "serve-line read: end walk" in ln]
+    assert len(verdict) == 1, verdict
+    assert "torn yes" in verdict[0], verdict[0]
+    #: the walk read past 1,000 and stopped short of the tear, at a doubling rung
+    #: or a bisection of one -- never the old fixed 3000
+    assert re.search(r"--tail (\d+) returned", verdict[0]), verdict[0]
+    depth = int(re.search(r"--tail (\d+) returned", verdict[0]).group(1))
+    assert 1201 <= depth <= 1501, verdict[0]
+    assert "guard disarmed (clean finish)" in out, out
+
+
+def test_821_THE_READER_IS_THE_BRAINS_FILE_LOADED_BY_PATH():
+    """`tools/serve_line.py` loads `brain/src/brain/log_end.py` by path and
+    imports nothing from the `brain` package (836's rule for a gate's reader);
+    `start_engine` calls it and no `docker logs --tail` of its own."""
+    src = (REPO / "tools/serve_line.py").read_text()
+    tree = ast.parse(src)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert not any(a.name.split(".")[0] == "brain" for a in node.names), src
+        if isinstance(node, ast.ImportFrom):
+            assert (node.module or "").split(".")[0] != "brain", node.module
+    assert '"brain", "src", "brain", "log_end.py"' in src
+    assert "spec_from_file_location" in src and "walk_end" in src
+    body = TOOL.read_text()
+    fn = body[body.index("start_engine() {"):body.index("\n}\n", body.index("start_engine() {"))]
+    code = [ln for ln in fn.splitlines() if not ln.lstrip().startswith("#")]
+    assert any('"$HERE/serve_line.py"' in ln for ln in code), fn
+    assert not any("docker logs" in ln for ln in code), fn
 
 
 #: ============ 274 STEP 6 ITEM 2: THE VERDICT BLOCK QUOTED THE PREVIOUS RUN
@@ -1698,66 +1752,23 @@ def test_THE_RECEIPT_THIS_RUN_WROTE_IS_STILL_QUOTED_WHOLE(box):
 # defect at all.
 
 
-def _idiom(source: str, anchor: str, end: str) -> str:
-    """One block of the subject's own shell, by anchors asserted unique.
-
-    **THE LIMIT, STATED: this arm drives the IDIOM and not `start_engine`.**
-    The harness above cannot reproduce the defect, because reproducing it needs
-    SIGPIPE IGNORED in the subject's process and the harness gives it the
-    default disposition. So the block is lifted verbatim -- never retyped --
-    and run under `trap '' PIPE`, which is what the unit does to it. A retyped
-    block would be a test about the test (CLAUDE.md: a test double is a second
-    speller).
-    """
-    assert source.count(anchor) == 1, (anchor, source.count(anchor))
-    assert source.count(end) == 1, (end, source.count(end))
-    body = source.split(anchor, 1)[1]
-    return anchor + body.split(end, 1)[0]
-
-
 def test_280_THE_OLDEST_ENTRY_READ_WRITES_NO_NOISE_INTO_THE_CERTIFYING_LOG(
         tmp_path: Path):
-    """The post-fix read, and the pre-fix one SEEN TO FAIL beside it.
+    """No log text passes through a shell pipe in `start_engine` any more.
 
-    Both forms answer the same first field -- that is the control that says the
-    repair is a repair and not a behaviour change -- and only one of them
-    writes a line about the reader into the record.
+    280 replaced a `printf | grep -m1` oldest-entry read (which took EPIPE and
+    wrote `printf: write error: Broken pipe` into the certifying log) with a
+    `read -r` loop. 821 moved the whole serve-line read to `tools/serve_line.py`
+    (the brain's end walk), so the subject holds NO capture of the log at all:
+    the property is now that the read prints one line of `key=value` words and
+    the shell never pipes log text.
     """
     source = TOOL.read_text()
-    #: THE REPAIRED BLOCK, LIFTED FROM THE SUBJECT.
-    new = _idiom(source, "      oldest=\"\"\n", "      done <<<\"$logs\"\n") \
-        + "      done <<<\"$logs\"\n"
-    #: THE PRE-FIX ONE-LINER, as `git log` has it for this file before 280.
-    old = '      oldest=$(printf \'%s\\n\' "$logs" | grep -m1 . | awk \'{print $1}\')\n'
-
-    harness = (
-        "trap '' PIPE\n"               # systemd's IgnoreSIGPIPE=yes default
-        "set -uo pipefail\n"
-        'logs=$(seq 1 3000 | sed "s|^|2026-10-19T11:59:00.000000000Z a docker '
-        'log line with enough length that the pipe buffer fills |")\n"'
-        "\n")
-    probes = {}
-    for name, block in (("new", new), ("old", old)):
-        script = tmp_path / f"oldest_{name}.sh"
-        script.write_text(harness.replace('\n"\n', "\n") + block
-                          + 'printf "OLDEST=[%s]\\n" "$oldest"\n')
-        got = subprocess.run(["bash", str(script)], capture_output=True, text=True)
-        probes[name] = got
-
-    #: SAME ANSWER, so the repair is not a behaviour change.
-    assert "OLDEST=[2026-10-19T11:59:00.000000000Z]" in probes["new"].stdout, \
-        probes["new"]
-    assert "OLDEST=[2026-10-19T11:59:00.000000000Z]" in probes["old"].stdout, \
-        probes["old"]
-    #: THE DEFECT, SEEN: the pre-fix form writes the noise, the new one does not.
-    old_all = probes["old"].stdout + probes["old"].stderr
-    assert "Broken pipe" in old_all, (
-        "the pre-fix idiom printed no write error, so this arm is measuring "
-        "the harness and not the defect", old_all)
-    new_all = probes["new"].stdout + probes["new"].stderr
-    assert "Broken pipe" not in new_all, new_all
-    assert "write error" not in new_all, new_all
-
+    fn = source[source.index("start_engine() {"):
+                source.index("\n}\n", source.index("start_engine() {"))]
+    fn_code = [ln for ln in fn.splitlines() if not ln.lstrip().startswith("#")]
+    assert not [ln for ln in fn_code if '"$logs"' in ln], fn_code
+    assert [ln for ln in fn_code if '"$HERE/serve_line.py"' in ln], fn_code
     #: AND THE PIPE IS GONE FROM THE SUBJECT, which is the property the arm
     #: above cannot see (a future rewrite could reintroduce it one line down).
     #: **EXECUTABLE LINES ONLY, AND THE DENOMINATOR IS PRINTED.** The repair's

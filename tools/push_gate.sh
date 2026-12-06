@@ -2931,7 +2931,9 @@ _pg_land_exit() {
 #: --git-common-dir as the venv is, so every worktree's land writes the same
 #: file; gitignored, never committed). An id already in it is said LOUDLY: a
 #: load flake seen twice is a test nobody fixed. `LAND_LOAD_FLAKES` is a test's seam.
-LAND_LOAD_RERUN=3
+#: 821: the number is `tools/gate_room.sh`'s (GATE_LAND_LOAD_RERUN), beside the one
+#: builder of the test step's environment (`gate_test_env`), which a FULL receipt
+#: uses too; it is read only inside the land, never at this file's top level.
 GATE_LOAD_FLAKE=""
 land_load_flakes_file() {
   if [ -n "${LAND_LOAD_FLAKES:-}" ]; then printf '%s\n' "$LAND_LOAD_FLAKES"; return 0; fi
@@ -2954,9 +2956,9 @@ land_record_load_flakes() {
       n=$(awk -v id="$id" '{ sub(/^[^ ]+ /, "") } $0 == id { c++ } END { print c + 0 }' "$file")
     fi
     if printf '%s %s\n' "$at" "$id" >> "$file" 2>/dev/null; then
-      say "LOAD FLAKE: $id was red under load and green alone $LAND_LOAD_RERUN of $LAND_LOAD_RERUN; recorded in $file -- its test is owed a fix"
+      say "LOAD FLAKE: $id was red under load and green alone $GATE_LAND_LOAD_RERUN of $GATE_LAND_LOAD_RERUN; recorded in $file -- its test is owed a fix"
     else
-      say "LOAD FLAKE: $id was red under load and green alone $LAND_LOAD_RERUN of $LAND_LOAD_RERUN; NOT RECORDED: $file is not writable -- its test is owed a fix"
+      say "LOAD FLAKE: $id was red under load and green alone $GATE_LAND_LOAD_RERUN of $GATE_LAND_LOAD_RERUN; NOT RECORDED: $file is not writable -- its test is owed a fix"
     fi
     if [ "$n" -ge 1 ]; then
       say "LOAD FLAKE REPEAT: $id is in $file $((n + 1)) times now -- seen before and still not fixed"
@@ -3061,9 +3063,14 @@ do_land() {
   else
     say "replay   no replay recordings at $LAND_REPLAY_ARCHIVE: make test as it is"
   fi
-  #: 818: the load rerun is ASKED FOR HERE, in make's environment and not as a
-  #: make argument or a guard: it is the land's policy, not a tree guard.
-  out=$(env "${guards[@]}" TEST_SHARDS_LOAD_RERUN="$LAND_LOAD_RERUN" make test "${land_test_args[@]}" 2>&1)
+  #: 818: the load rerun is ASKED FOR in make's environment and not as a make
+  #: argument or a guard: it is the land's policy, not a tree guard.
+  #: 821: AND THE ENVIRONMENT IS BUILT BY THE ONE FUNCTION A FULL RECEIPT USES
+  #: (`gate_test_env`, tools/gate_room.sh), so the land's test step and the
+  #: receipt's differ only where that function says, and the line below prints it.
+  gate_test_env land "${guards[@]}"
+  say "$(gate_test_env_line land)"
+  out=$(env "${GATE_TEST_ENV[@]}" make test "${land_test_args[@]}" 2>&1)
   rc=$?
   printf '%s\n' "$out"
   if [ "$rc" -ne 0 ]; then

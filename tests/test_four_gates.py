@@ -41,6 +41,10 @@ import pytest
 NL = chr(10)
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "four_gates.sh"
+#: A gate's `make`, as the loop spells it: since 821 the test step's environment is
+#: `tools/gate_room.sh`'s `gate_test_env` and the call is `env "${GATE_TEST_ENV[@]}"
+#: make ...`; a gate with no test environment (`test-overlay`) is a bare `make`.
+_GATE_MAKE = r'\s*(env "\$\{GATE_TEST_ENV\[@\]\}" )?make '
 
 
 @pytest.fixture(autouse=True)
@@ -1693,7 +1697,7 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
         assert got, a
         assert got.group(1).split()[:2] == ["lint", "test"], a
 
-    makes = [n for n, ln in rows if re.match(r'\s*make "\$g" ', ln)]
+    makes = [n for n, ln in rows if re.match(_GATE_MAKE + r'"\$g" ', ln)]
     assert len(makes) == 1, makes
     make_n = makes[0]
 
@@ -1762,7 +1766,7 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
                   #: the pin doing its job. Widened to "target, any words, redirect"
                   #: rather than to the new literal: a pin that must be re-spelled for
                   #: every override is a pin somebody deletes.
-                  if re.match(r'\s*make ("\$g"|[a-z][a-z-]*)( [^>]\S*)* >"\$DIR/', ln)]
+                  if re.match(_GATE_MAKE + r'("\$g"|[a-z][a-z-]*)( [^>]\S*)* >"\$DIR/', ln)]
     assert len(gate_makes) == len(counted), (
         "a gate invocation does not increment `gate_count`, or vice versa, so the "
         f"receipt's `over K gates` and the gates run disagree: makes={gate_makes} "
@@ -2233,7 +2237,7 @@ def test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF():
     """
     rows = _executable_numbered(SCRIPT.read_text())
     for_n = [n for n, ln in rows if re.match(r"\s*for g in ", ln)][0]
-    make_n = [n for n, ln in rows if re.match(r'\s*make "\$g" ', ln)][0]
+    make_n = [n for n, ln in rows if re.match(_GATE_MAKE + r'"\$g" ', ln)][0]
     indent = re.match(r"(\s*)for g in ", [ln for n, ln in rows if n == for_n][0]).group(1)
     done_n = [n for n, ln in rows if ln.rstrip() == f"{indent}done" and n > make_n][0]
 
