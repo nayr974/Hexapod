@@ -2623,10 +2623,17 @@ class VoiceSession:
         except Exception as exc:  # noqa: BLE001
             self._tts_failed = True
             self._tts_failures += 1
+            # BRIEF 834: `health()` already sent a request dropped before any
+            # response byte again once on a fresh connection; when it did, the
+            # line says so. The prefix up to "(" is unchanged, so a grep for
+            # "TTS engine not reachable (" still counts both forms.
             log.warning(
-                "voice: TTS engine not reachable (%s); this reply is not spoken "
+                "voice: TTS engine not reachable (%s)%s; this reply is not spoken "
                 "(consecutive failures on socket %s: %d)",
-                exc, self.socket_id, self._tts_failures,
+                exc,
+                " after one retry on a fresh connection"
+                if getattr(exc, "retried", False) else "",
+                self.socket_id, self._tts_failures,
             )
             await self.send_error(protocol.ERROR_TTS_UNAVAILABLE, "TTS engine not reachable")
             # TASK 111 D.4: **THE DURABLE HALF.** Until this line the whole
