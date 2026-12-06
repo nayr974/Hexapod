@@ -673,7 +673,8 @@ ADDRESSING_WHY_NAME_MENTIONED = "name-mentioned"
 ADDRESSING_WHY_RENEWED = "renewed"
 #: **843: IN AN OPEN CONVERSATION, A LINE NOTHING HELD A PLACE FOR.** The
 #: answer the robot's last whole reply held open was already given, or its
-#: last line kept no window (`renewal` `spent`), and this line carries no
+#: last line kept no window (`renewal` `spent`), or the floor read this line
+#: as not the answer to the robot's line (`replied`), and it carries no
 #: evidence of its own: overheard. 12-06 02:36Z to 03:36Z: 375 of 387 voice turns of
 #: a game's voice chat were admitted `open`, each reply renewing the window
 #: the next room line fell into.
@@ -697,20 +698,30 @@ ADDRESSING_WHYS: frozenset[str] = frozenset({
 #:   latest admitted line carried evidence of its own (the name, a question
 #:   of the robot's it answers, the unmute, his gaze). Until the robot
 #:   replies, his further lines are the same turn and are admitted.
-#: * `answer` -- a reply of the robot's ran to its end: ONE line of his is
-#:   admitted on the window alone, as his answer to it.
+#: * `answer` -- a reply of the robot's to a `his` turn ran to its end: ONE
+#:   line of his is admitted on the window alone, as his answer to it.
+#: * `replied` -- the robot's line that ran to its end answered a line of his
+#:   that came in on the window alone (or was a remark of its own after
+#:   one): it keeps the window open only for a line that answers IT. The
+#:   question floor reads that (`spoke`, `question`: evidence of his own);
+#:   a line the floor reads as not its answer (another subject, another
+#:   voice, already answered, past its window) is overheard. A floor that
+#:   could not read the robot's line at all cannot tell, and lets it in.
 #: * `spent` -- that answer has been given, or the robot's last line kept no
 #:   window: it was not a reply to him (a canned fault line, an engine-down
 #:   notice, a withheld or silent run), or it was cut off by the room's next
-#:   line. Only a line with evidence of its own is admitted.
+#:   line, or it was a remark of its own that never played to its end. Only
+#:   a line with evidence of its own is admitted.
 #:
 #: An OPEN state with None (one built before 843, or read back from a row) is
 #: read as `his`, the pre-843 behaviour. No counter and no timer.
 ADDRESSING_RENEWAL_HIS = "his"
 ADDRESSING_RENEWAL_ANSWER = "answer"
+ADDRESSING_RENEWAL_REPLIED = "replied"
 ADDRESSING_RENEWAL_SPENT = "spent"
 ADDRESSING_RENEWALS: frozenset[str] = frozenset({
-    ADDRESSING_RENEWAL_HIS, ADDRESSING_RENEWAL_ANSWER, ADDRESSING_RENEWAL_SPENT,
+    ADDRESSING_RENEWAL_HIS, ADDRESSING_RENEWAL_ANSWER, ADDRESSING_RENEWAL_REPLIED,
+    ADDRESSING_RENEWAL_SPENT,
 })
 #: **843 (a): WHAT THE ROBOT'S LINE WAS, at its falling edge.** `reply` ran
 #: to its end and keeps the window open for his answer; `cut` was cancelled
@@ -726,8 +737,8 @@ ADDRESSING_LINES: frozenset[str] = frozenset({
     ADDRESSING_LINE_REPLY, ADDRESSING_LINE_CUT, ADDRESSING_LINE_NOT_A_REPLY,
 })
 #: The evidence a line inside OPEN carried (`Step.evidence`, the gate row's
-#: `detail.addressing.evidence`). `question` and `unmute` are the reasons'
-#: own words.
+#: `detail.addressing.evidence`). `question`, `spoke` and `unmute` are the
+#: reasons' own words.
 ADDRESSING_EVIDENCE_GAZE = "gaze"
 
 #: THE STATE ROW'S FIELDS (`state.social.addressing`).
@@ -1747,6 +1758,7 @@ __all__ = [
     "ADDRESSING_RENEWALS",
     "ADDRESSING_RENEWAL_HIS",
     "ADDRESSING_RENEWAL_ANSWER",
+    "ADDRESSING_RENEWAL_REPLIED",
     "ADDRESSING_RENEWAL_SPENT",
     "ADDRESSING_LINES",
     "ADDRESSING_LINE_REPLY",

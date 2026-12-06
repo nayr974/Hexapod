@@ -3575,7 +3575,7 @@ class GateStack:
         out: list[Frame] = []
         #: BRIEF 843 (a): his turn's run that ended with no reply to him
         #: (its own guard inside: a failure here costs the rest nothing).
-        self._not_a_reply_on_terminal(run, state)
+        self._canned_or_silent_on_terminal(run, state)
         try:
             #: BRIEF 511: a "mute yourself" whose acknowledgement's run ended
             #: unheard (its own guard: a failure here costs the rest nothing).
@@ -3702,7 +3702,7 @@ class GateStack:
                 room, wall, max_age_s=self.config.floor_n_present_fresh_s
             ).why
             before = self.addressing
-            from ..social.question_floor import WHY_SPOKE
+            from ..social.question_floor import WHY_NO_QUESTION, WHY_SPOKE, WHY_UNREAD
 
             floor_why = question[1] if (question and question[0]) else None
             step = mod.step_voice(
@@ -3746,6 +3746,12 @@ class GateStack:
                 #: 843: his gaze on the robot, the floor gate's own reading:
                 #: evidence of his own inside an open conversation.
                 gaze=gaze_on_robot(room, turn.speaker, wall),
+                #: 843 (P): the floor saw the robot's line and ruled this line
+                #: no answer to it (`answered`, `subject`, `other_speaker`,
+                #: `window`, ...); `no_question` and `unread` could not read
+                #: the line at all, and cannot tell.
+                not_an_answer=(question is not None and not question[0]
+                               and question[1] not in (WHY_NO_QUESTION, WHY_UNREAD)),
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -4279,7 +4285,7 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
-    def _not_a_reply_on_terminal(self, run: Run, state: RunState) -> None:
+    def _canned_or_silent_on_terminal(self, run: Run, state: RunState) -> None:
         """BRIEF 843 (a): a voice turn of his whose run said no reply to him.
 
         Three ends, read from the run and nothing else: a FINAL whose line

@@ -193,7 +193,7 @@ def test_his_own_evidence_renews_beyond_the_one_answer():
     state = _ended(named(), T0 + 4.0)
     state = say(state, "Go on.", T0 + 5.0).state
     assert say(state, "Not too bad.", T0 + 7.0).admit is False
-    for kw in ({"question": True}, {"gaze": True}, {"unmuted": True}):
+    for kw in ({"question": True}, {"spoke": True}, {"gaze": True}, {"unmuted": True}):
         try:
             step = say(state, "Not too bad.", T0 + 7.0, **kw)
         except TypeError:  # the tree before 843 takes no `gaze`
@@ -291,6 +291,93 @@ async def test_wired_from_closed_the_lost_line_opens_nothing(store):
                      writer="bench-843")
     stack = stack_for(store)
     assert await hears(stack, GAME_CHAT[2]) is False
+
+
+# ======================================================= the robot's own remark
+
+
+def test_a_remark_decided_and_then_cut_off_holds_no_answer():
+    """The robot's own remark inside an open conversation keeps the window
+    open for his answer only once its audio has run to its end. Decided and
+    then talked over (`reply_cancelled`), or decided and never played, it
+    holds nothing: the room line after it is overheard."""
+    state = _ended(named(), T0 + 4.0)
+    state = say(state, "Go on.", T0 + 5.0).state            # his one answer
+    decided = addr.step_robot_spoke(state, who="id:Ryan", now=T0 + 8.0).state
+    assert say(decided, GAME_CHAT[8], T0 + 9.0).admit is False, "never played"
+    cut = addr.step_speech_started(decided, now=T0 + 8.5).state
+    cut = _ended(cut, T0 + 9.0, LINE_CUT)
+    assert say(cut, GAME_CHAT[8], T0 + 11.0).admit is False, "talked over"
+    #: Played to its end, it holds his answer.
+    whole = addr.step_speech_started(decided, now=T0 + 8.5).state
+    whole = _ended(whole, T0 + 12.0)
+    assert say(whole, "Yeah, it's going well.", T0 + 14.0).admit is True
+
+
+# ======================================================= P: his answer to its line
+
+
+def _past_one_answer():
+    """Named, a whole reply, his one answer on the window alone, and the
+    robot's whole reply to THAT line (296's shape up to its line 5)."""
+    state = _ended(named(), T0 + 4.0)
+    state = say(state, "yeah can you try putting some music on in the office again",
+                T0 + 5.0).state
+    return _ended(state, T0 + 30.0)
+
+
+def test_his_answer_to_the_robots_line_is_his_own_evidence():
+    """The question floor's `spoke` (his first line after a line of the
+    robot's that played whole, his tag, its subject) is evidence of his own
+    inside OPEN: admitted as `renewed`, and it renews (`his`)."""
+    step = say(_past_one_answer(), "thank you. can you give me more details on that",
+               T0 + 36.0, spoke=True)
+    assert step.admit is True
+    assert step.why == getattr(srows, "ADDRESSING_WHY_RENEWED", "renewed")
+    assert step.evidence == srows.ADDRESSING_BY_SPOKE
+    assert step.state.renewal == srows.ADDRESSING_RENEWAL_HIS
+
+
+def test_a_line_the_floor_reads_as_not_its_answer_is_overheard():
+    """After a reply to a line that came in on the window alone, a room line
+    the floor reads as NOT the answer to the robot's line (another subject,
+    another voice, already answered) is overheard; where the floor could
+    not read the robot's line at all it cannot tell, and the line is let in."""
+    state = _past_one_answer()
+    try:
+        refused = say(state, GAME_CHAT[8], T0 + 36.0, not_an_answer=True)
+    except TypeError:
+        pytest.fail("the state machine takes no reading that a line is not an answer")
+    assert refused.admit is False and refused.overhear is True
+    assert refused.why == srows.ADDRESSING_WHY_UNRENEWED
+    assert say(state, GAME_CHAT[8], T0 + 36.0).admit is True
+
+
+@pytest.mark.asyncio
+async def test_wired_a_room_line_off_the_robots_subject_is_overheard(store):
+    """Through the gate: the floor reads the robot's newest whole line from
+    the turns, and a room line on another subject after the robot's reply
+    to a window-alone line is overheard."""
+    stack = stack_for(store)
+    rows = [_row("user", NAMED, source="voice", speaker="speaker_1", run_id="r1"),
+            _row("assistant", "Hey. Eating at the desk again, huh.", outcome="spoken",
+                 run_id="r1")]
+    for row in rows:
+        body = {k: v for k, v in row.items() if k != "id" and v is not None}
+        store.append("turns", {"session_id": "reachy", "turn_seq": 0, **body},
+                     writer="bench-843")
+    assert await hears(stack, NAMED)
+    stack.note_speech_ended(SPEAKING_REASON_DRAINED, "r1")
+    assert await hears(stack, "yeah can you try putting some music on in the office")
+    for row in (_row("user", "yeah can you try putting some music on in the office",
+                     source="voice", speaker="speaker_1", run_id="r2"),
+                _row("assistant", "Harvest is going in the office speakers now.",
+                     outcome="spoken", run_id="r2")):
+        body = {k: v for k, v in row.items() if k != "id" and v is not None}
+        store.append("turns", {"session_id": "reachy", "turn_seq": 0, **body},
+                     writer="bench-843")
+    stack.note_speech_ended(SPEAKING_REASON_DRAINED, "r2")
+    assert await hears(stack, "Grab the megaphone before the gondola leaves.") is False
 
 
 # ======================================================= the control

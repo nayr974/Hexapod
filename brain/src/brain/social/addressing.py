@@ -987,6 +987,7 @@ def step_voice(
     robot_names: Sequence[str] | None = None,
     unmuted: bool = False,
     gaze: bool = False,
+    not_an_answer: bool = False,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -1065,17 +1066,24 @@ def step_voice(
 
     **BRIEF 843: WHAT RENEWS AN OPEN CONVERSATION IS HIS SIDE OF IT.** Inside
     OPEN a line is admitted on its own evidence -- a pending question of the
-    robot's it answers (`question`), his unmute (`unmuted`), his gaze on the
-    robot (`gaze`, the floor gate's `gaze_on_robot`) -- and renews the
-    conversation (`renewal` `his`); without any, it is admitted only where
-    `Addressing.renewal` holds a place for it: `his` (he has not been
-    answered yet: the same turn of his) or `answer` (the ONE answer a reply
-    of the robot's that ran to its end keeps the window open for, which the
-    line spends). On `spent` it is overheard, why `unrenewed`. `spoke` --
-    his line inside the window of the robot's line -- is that window itself,
-    which `answer` already holds, and is no further evidence inside OPEN.
-    Every open leaves `his`: whatever opened it, his lines until the robot
-    replies are his turn.
+    robot's it answers (`question`), his answer to the robot's line that
+    played whole (`spoke`, the question floor's reading: his first line
+    after it, his tag, its subject, inside its window), his unmute
+    (`unmuted`), his gaze on the robot (`gaze`, the floor gate's
+    `gaze_on_robot`) -- and renews the conversation (`renewal` `his`);
+    without any, it is admitted only where `Addressing.renewal` holds a
+    place for it: `his` (he has not been answered yet: the same turn of
+    his), `answer` (the ONE answer a whole reply to a `his` turn keeps the
+    window open for, which the line spends), or `replied` unless the floor
+    read the line as NOT the answer to the robot's line (`not_an_answer`).
+    On `spent` it is overheard, why `unrenewed`. Every open leaves `his`:
+    whatever opened it, his lines until the robot replies are his turn.
+
+    **`not_an_answer`** is the caller's reading that the question floor saw
+    the robot's line and ruled this line no answer to it (`answered`,
+    `subject`, `other_speaker`, `window`, `conversation`, a mute or "be
+    quiet"). DATA here, like `question`; False -- the floor could not read
+    the robot's line at all -- cannot tell, and refuses nothing.
 
     **843: A LINE CALLING SOMEBODY ELSE BY NAME** (`other_call`: "Can't
     hear you, Allison.") is evidence against: overheard, why
@@ -1189,7 +1197,8 @@ def step_voice(
         )
 
     if state.open:
-        return _in_open(state, question=question, unmuted=unmuted, gaze=gaze)
+        return _in_open(state, question=question, spoke=spoke, unmuted=unmuted,
+                        gaze=gaze, not_an_answer=not_an_answer)
 
     if state.opening:
         left = state.window_left(now)
@@ -1274,16 +1283,18 @@ def step_voice(
     )
 
 
-def _in_open(state: Addressing, *, question: bool, unmuted: bool,
-             gaze: bool) -> Step:
+def _in_open(state: Addressing, *, question: bool, spoke: bool, unmuted: bool,
+             gaze: bool, not_an_answer: bool) -> Step:
     """843: a line of his inside OPEN, the name and a dismissal read above.
 
     Evidence of its own admits and renews (`his`); without it the line is
-    admitted only where `renewal` holds a place for it, and an `answer`
-    place is spent by it. No counter and no timer: the window's close stays
-    `step_tick`'s (`unanswered`), measured from the last reply that renewed.
+    admitted only where `renewal` holds a place for it: an `answer` place
+    is spent by it, and a `replied` one holds only a line the floor did not
+    read as no answer. No counter and no timer: the window's close stays
+    `step_tick`'s (`unanswered`).
     """
     evidence = (rows.ADDRESSING_BY_QUESTION if question
+                else rows.ADDRESSING_BY_SPOKE if spoke
                 else rows.ADDRESSING_BY_UNMUTE if unmuted
                 else rows.ADDRESSING_EVIDENCE_GAZE if gaze else None)
     if evidence is not None:
@@ -1293,7 +1304,8 @@ def _in_open(state: Addressing, *, question: bool, unmuted: bool,
     renewal = state.renewal or rows.ADDRESSING_RENEWAL_HIS
     if renewal == rows.ADDRESSING_RENEWAL_HIS:
         return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_OPEN)
-    if renewal == rows.ADDRESSING_RENEWAL_ANSWER:
+    if (renewal == rows.ADDRESSING_RENEWAL_ANSWER
+            or (renewal == rows.ADDRESSING_RENEWAL_REPLIED and not not_an_answer)):
         return Step(
             state=dataclasses.replace(state, renewal=rows.ADDRESSING_RENEWAL_SPENT),
             admit=True, why=rows.ADDRESSING_WHY_OPEN)
@@ -1396,13 +1408,13 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float,
     refusal in `step_voice` is untouched.
     """
     if state.open:
-        #: 843: the robot's own line inside OPEN keeps the window open for
-        #: his answer to it, as its remark from CLOSED opens one: `answer`.
+        #: 843: the DECISION holds no place for his answer: a remark talked
+        #: over, or never played, keeps none. Its audio's falling edge, if
+        #: it runs to its end, is what holds one (`step_speech_ended`).
         return Step(
             state=dataclasses.replace(
                 state, spoke_at=now,
-                spoke_base=rows.ADDRESSING_BASE_GATEWAY, spoke_run=None,
-                renewal=rows.ADDRESSING_RENEWAL_ANSWER),
+                spoke_base=rows.ADDRESSING_BASE_GATEWAY, spoke_run=None),
             admit=True,
             why=rows.ADDRESSING_WHY_OPEN,
         )
@@ -1484,8 +1496,9 @@ def step_speech_ended(
 
     **BRIEF 843: WHAT THE LINE WAS DECIDES WHETHER IT RENEWS** (`line`, one
     of `rows.ADDRESSING_LINES`). A REPLY inside OPEN re-stamps the base and
-    keeps the window open for ONE answer of his (`renewal` `answer`). A
-    line that is NOT A
+    keeps the window open for ONE answer of his (`renewal` `answer`), or,
+    after a line of his that came in on the window alone, only for his
+    answer to this line (`replied`). A line that is NOT A
     REPLY (a canned fault line, 842's engine-down notice) opens and renews
     nothing: no re-stamp, and an OPEN conversation is `spent`. A reply CUT
     off (cancelled: on 12-06, 160 of the hour's replies were talked over by
@@ -1504,6 +1517,9 @@ def step_speech_ended(
             renewal = rows.ADDRESSING_RENEWAL_SPENT
         elif renewal == rows.ADDRESSING_RENEWAL_HIS:
             renewal = rows.ADDRESSING_RENEWAL_ANSWER
+        elif renewal == rows.ADDRESSING_RENEWAL_REPLIED:
+            #: a cut line keeps no window of its own.
+            renewal = rows.ADDRESSING_RENEWAL_SPENT
         return Step(state=_close_clock(dataclasses.replace(
             state, speaking_since=None, renewal=renewal),
             now=now), admit=True, why=state.state)
@@ -1531,9 +1547,14 @@ def step_speech_ended(
         state=dataclasses.replace(
             state, spoke_at=now, spoke_run=(str(run_id) if run_id else None),
             spoke_base=rows.ADDRESSING_BASE_GATEWAY, speaking_since=None,
-            #: 843: the robot replied to him; the window is his to answer.
-            renewal=(rows.ADDRESSING_RENEWAL_ANSWER if state.open
-                     else state.renewal)),
+            #: 843: a whole reply to a `his` turn holds one answer; a whole
+            #: line after a line that came in on the window alone holds only
+            #: his answer to IT (`replied`, read by the floor).
+            renewal=(state.renewal if not state.open
+                     else rows.ADDRESSING_RENEWAL_REPLIED
+                     if state.renewal in (rows.ADDRESSING_RENEWAL_SPENT,
+                                          rows.ADDRESSING_RENEWAL_REPLIED)
+                     else rows.ADDRESSING_RENEWAL_ANSWER)),
         admit=True,
         why=state.state,
     )
