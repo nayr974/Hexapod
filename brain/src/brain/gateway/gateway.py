@@ -925,8 +925,32 @@ class ModelGateway:
         #: BRIEF 673: the Tier B calls in flight that yield to clause 0's voice.
         self._voice_yielding: dict[int, _VoiceYielding] = {}
         self._voice_seq = 0
+        #: BRIEF 842 (1): tier -> the open down spell's number (`engine_down`).
+        self._down: dict[str, int] = {}
+        self._spells = 0
+
+    def engine_down(self, tier: str = "a") -> int | None:
+        """BRIEF 842 (1): THE TIER'S ENGINE IS KNOWN DOWN, as this gateway's
+        own state: the spell's number while it holds, else None.
+
+        A spell opens on a connect that was refused or timed out
+        (`TierUnavailable` carrying `TIER_NOT_ANSWERING`: nothing serving on
+        the port -- a stopped container, or one still loading, which does not
+        listen until it serves) and closes on the next response from that
+        tier, any caller's. A dropped connection, a deadline or an HTTP error
+        is a failed call, not this state. Each spell gets a new number, so a
+        reader can tell one spell from the next without a clock."""
+        return self._down.get(tier)
+
+    def _note_unreachable(self, tier: str, mapped: GatewayError) -> None:
+        if TIER_NOT_ANSWERING in str(mapped) and tier not in self._down:
+            self._spells += 1
+            self._down[tier] = self._spells
+        self._reached(tier, False)
 
     def _reached(self, tier: str, ok: bool) -> None:
+        if ok:
+            self._down.pop(tier, None)
         if self.reachability is None:
             return
         try:
@@ -1468,7 +1492,7 @@ class ModelGateway:
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
             if isinstance(mapped, TierUnavailable):
-                self._reached(req.tier, False)
+                self._note_unreachable(req.tier, mapped)
             if mapped is None:
                 # Cancellation, including the GeneratorExit that `chat.abort`
                 # produces when it closes the iterator: re-raised untouched,
@@ -1828,7 +1852,7 @@ class ModelGateway:
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
             if isinstance(mapped, TierUnavailable):
-                self._reached(req.tier, False)
+                self._note_unreachable(req.tier, mapped)
             if mapped is None:
                 raise
             raise mapped from exc

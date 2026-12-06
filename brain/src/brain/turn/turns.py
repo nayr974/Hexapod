@@ -629,6 +629,9 @@ class Run:
     #: `lost_line:<cause>` when `LOST_LINE` was its reply. The FINAL `runs`
     #: row's `error`; None on every run that did not fail.
     recovered: str | None = None
+    #: BRIEF 842 (1): the words he said while Tier A was down, `(label, text)`
+    #: oldest first, that this run's requests carry (`engine._held_note`).
+    held_words: tuple[tuple[str, str], ...] = ()
     #: BRIEF 657: the latest request's own `completion_tokens` (None until its
     #: usage arrives), whether it ended on its bound, whether the run is in a
     #: private pass's one closing step (`RunEngine._close_pass`), and the

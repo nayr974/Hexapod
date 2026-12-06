@@ -2503,6 +2503,19 @@ class Brain:
         except Exception:  # noqa: BLE001
             return False
 
+    def _offline_glance(self, run: Any) -> None:
+        """BRIEF 842 (1): the body's quiet acknowledgement of a turn of his
+        while Tier A is down -- a glance at the face in view, no speech. A
+        brain without a body (no gaze relay) does nothing."""
+        relay = self.gaze_relay
+        if relay is None:
+            return
+        from .body.gaze_policy import Glance
+        from .social import rows as _social_rows
+
+        dwell = sum(_social_rows.GLANCE_ASIDE_DWELL_S) / 2.0
+        relay.set_policy(Glance(who=None, dwell_s=dwell))
+
     def _conversation_open(self) -> bool | None:
         """TASK 356: `GateStack.conversation_open`, or None with no gates."""
         gates = self.gates
@@ -3326,6 +3339,9 @@ class Brain:
         #: BRIEF 600 (planning's ruling 2(ii)): a run waits for its session's
         #: history fold only at the context's hard edge (`await_history`).
         self.engine.history_gate = self.await_history
+        #: BRIEF 842 (1): a turn of his answered without speech while Tier A
+        #: is down gets a glance. Late-bound: the gaze relay is built later.
+        self.engine.quiet_ack = self._offline_glance
         self.pacing = pacing
         log_decode_pacing(pacing)
         log_send_ahead(cfg.voice)
