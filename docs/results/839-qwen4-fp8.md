@@ -3,7 +3,7 @@
 A MEASUREMENT for Ryan's question (forum thread: "this model does not quantize well").
 Every earlier Qwen4 read (783, 787, 802) used `primitive-ai/Qwen4-35B-A3B-NVFP4` @5e97d19.
 This run puts the official FP8 build beside that NVFP4 build: same day, same image, same prompts, sampling and seed.
-It chooses nothing and changes nothing the robot runs. Raw rows are under `bench/839/raw/` (ids and text only).
+It chooses nothing and changes nothing the robot runs. Raw rows are under `bench/839/raw/` (ids and text only). No row of `docs/architecture/personality.md` moved: a model read, not a build.
 Times are UTC from gx10-2's clock. The forum author's patched recipe is out of scope.
 
 ## The two arms
