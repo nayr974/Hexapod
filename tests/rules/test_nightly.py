@@ -642,6 +642,9 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # BRIEF 826: deterministic, one read of the person rows and a write per row
     # retired; no model call.
     "people_expiry": (60.0, "no rule (826: a deterministic retirement, no model call)"),
+    # BRIEF 831: deterministic, one read of `state`, a range read of the old
+    # object rows and a delete per chunk; no model call.
+    "objects_expiry": (120.0, "no rule (831: a deterministic delete, no model call)"),
 }
 
 

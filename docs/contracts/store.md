@@ -1165,6 +1165,14 @@ from those rows if the row is absent or from another day.
    `BEGIN IMMEDIATE` opened and closed inside that one synchronous call, so a
    second process's write cannot land between them. False means nothing was
    written and the caller re-reads.
+   Its twin (brief 831, Ryan's "unless objects can be consistantly
+   identified they should truely expire and be deleted") is
+   `delete_if(table, {key: expect}) -> [keys deleted]`: the store's ONE
+   delete, keyed tables only, each row deleted only if it still equals its
+   `expect`, the chunk one `BEGIN IMMEDIATE`. It is not a socket method (the
+   ACL still refuses a fifth), so only an in-process caller deletes: the
+   nightly's `objects_expiry` and its one-time first run
+   (`tools/repair_831_object_expiry.py`), object rows only.
 6. `embeddings` rows are written only by the brain's recall module, after
    the source row exists, and carry its table and id.
 7. **Every write over the socket is checked against the client kind's ACL**
