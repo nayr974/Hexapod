@@ -1157,7 +1157,11 @@ The second model works while the voice synthesises (749; the console's `voice.ti
 and the afterthought's check start when the reply's text is final, and the subconscious,
 the follower's note and the early lookups wait only for his turn. The afterthought's
 offer still waits for the reply's audio, and his onset cancels what it cancelled before
-(decision 216). A speech request the voice server drops before any response
+(decision 216). When the engine that writes its replies is down (a refused or timed-out connection
+opens the spell; the engine's next response closes it, no clock), his first turn is
+answered once, aloud, that its thinking is offline for a few minutes; his later turns get
+a glance and no speech, his words are kept for the first real reply, and a canned line
+never stands in the conversation's record as a line of its own (842). A speech request the voice server drops before any response
 (a pooled connection it had closed at its 5 s idle limit) is retried once on a fresh
 connection, and the client lets a connection go at 3 s, so a stale connection never
 costs a reply (834). The voice runs on int8 weights (748, his choice of 12-02; `TTS_PRECISION`,
