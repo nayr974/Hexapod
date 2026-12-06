@@ -120,6 +120,7 @@ from ..row_keys import (
     ROOM_ROSTER,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
+    SPEAKING_REASON_CANCELLED,
     SWALLOWED_SITE_GATE_ADDRESSED,
     SWALLOWED_SITE_GATE_ADDRESSING,
     SWALLOWED_SITE_GATE_DISMISSAL,
@@ -256,6 +257,11 @@ FRAME_DEPTH_STEP = 0.05
 #: speaker report at once. One is the live case; the bound only keeps a run
 #: that never reports (coalesced away, refused) from accumulating.
 MUTE_PENDING_MAX = 8
+#: **BRIEF 843 (a): HOW MANY RUNS WHOSE LINE WAS NOT A REPLY ARE HELD** for
+#: their audio's falling edge (`GateStack._not_replies`). Bounded by count,
+#: never by a clock, as `MUTE_PENDING_MAX` is: an edge that never comes is
+#: simply evicted.
+NOT_A_REPLY_MAX = 16
 #: **BRIEF 459: THE DEPTH AT WHICH THE ROBOT IS QUIET.** The eyes' heavy-blink
 #: stage starts here (`body/shell/eyes.py:HEAVY_BLINK_DEPTH`, the body's own
 #: constant), and from the first heavy blink the robot bids for nothing
@@ -2566,6 +2572,10 @@ class GateStack:
         #: words (`_note_mute_words`): they mute it, or take it back. Bounded
         #: as `_mute_pending` is, never by a clock -- no timer is added.
         self._mute_cut: dict[str, dict[str, Any]] = {}
+        #: BRIEF 843 (a): run id -> why its line was not a reply to him (a
+        #: canned fault line, a silent or failed run, 842's notice), held for
+        #: the audio's falling edge so that edge renews nothing.
+        self._not_replies: dict[str, str] = {}
         #: BRIEF 511: set by `Brain` through `bind` -- write the row for a
         #: request his barging words took back (`Brain._voice_mute_taken_back`,
         #: over `MuteSwitch.mute_taken_back`). None: nothing is written.
@@ -3563,6 +3573,9 @@ class GateStack:
         half-roused body instead, W untouched.
         """
         out: list[Frame] = []
+        #: BRIEF 843 (a): his turn's run that ended with no reply to him
+        #: (its own guard inside: a failure here costs the rest nothing).
+        self._not_a_reply_on_terminal(run, state)
         try:
             #: BRIEF 511: a "mute yourself" whose acknowledgement's run ended
             #: unheard (its own guard: a failure here costs the rest nothing).
@@ -3730,6 +3743,9 @@ class GateStack:
                 robot_names=self.config.all_names,
                 #: 801: his unmute, weighed with the line's other evidence.
                 unmuted=bool(unmute and unmute.get("admits")),
+                #: 843: his gaze on the robot, the floor gate's own reading:
+                #: evidence of his own inside an open conversation.
+                gaze=gaze_on_robot(room, turn.speaker, wall),
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3754,6 +3770,10 @@ class GateStack:
                 "window_left_s": step.state.window_left(now),
                 #: 643: the room as the decision read it.
                 "room": room_word,
+                #: 843: who renews the conversation next, and the evidence of
+                #: its own the line carried inside OPEN (None: none).
+                "renewal": step.state.renewal,
+                "evidence": step.evidence,
             }
             if question is not None:
                 #: 520: the floor's word on the gate row, and the question's
@@ -3788,14 +3808,16 @@ class GateStack:
 
         `social/question_floor.py` decides; this reads the room's count with
         the floor gate's own window and runs the store reads in a thread.
-        None when there is nothing to ask: the gate is OFF, the state is
-        already OPEN, or the line is a fragment already being answered.
+        None when there is nothing to ask: the gate is OFF or the line is a
+        fragment already being answered. **843: READ IN AN OPEN
+        CONVERSATION TOO**, where a pending question is the evidence of his
+        own that renews it (`addressing.step_voice`); until 843 OPEN
+        admitted every line and the read was skipped there.
         Never raises: a fault is no floor, and the ordinary rules judge.
         """
         try:
             if (self.config.addressing_mode == MODE_OFF or self.store is None
-                    or bool(turn.supersedes_run_id)
-                    or getattr(self.addressing, "open", False)):
+                    or bool(turn.supersedes_run_id)):
                 return None
             from ..social import question_floor
 
@@ -3820,14 +3842,14 @@ class GateStack:
         mute row, the half-life setting, the lines heard since, the music)
         and weighs it with this line's other evidence: the floor gate's
         count of voices, the room's count, his gaze. None when there is
-        nothing to weigh: the gate is OFF, the state is already OPEN, the
-        line is a fragment already being answered, or there is no unmute of
-        his still above the evidence floor. Never raises.
+        nothing to weigh: the gate is OFF, the line is a fragment already
+        being answered, or there is no unmute of his still above the
+        evidence floor. **843: READ IN AN OPEN CONVERSATION TOO**, where it
+        is evidence of his own that renews it. Never raises.
         """
         try:
             if (self.config.addressing_mode == MODE_OFF or self.store is None
-                    or bool(turn.supersedes_run_id)
-                    or getattr(self.addressing, "open", False)):
+                    or bool(turn.supersedes_run_id)):
                 return None
             from ..social import unmute_evidence
 
@@ -4257,6 +4279,80 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
+    def _not_a_reply_on_terminal(self, run: Run, state: RunState) -> None:
+        """BRIEF 843 (a): a voice turn of his whose run said no reply to him.
+
+        Three ends, read from the run and nothing else: a FINAL whose line
+        is one of the engine's canned lines (`addressing.not_a_reply_line`:
+        534's lost line, 842's engine-down notice), a SILENT run (withheld:
+        nothing was said, 842's offline acknowledgement among them), and an
+        ERROR (nothing was said and no line stood in). Each is noted by
+        `note_not_a_reply`. A FINAL reply, an ABORTED run (merged into the
+        next or barged) and the robot's own runs (not `voice`) are not this.
+        Never raises.
+        """
+        try:
+            if getattr(run.turn, "trigger", None) != "voice":
+                return
+            if (state is RunState.FINAL
+                    and _addressing_mod().not_a_reply_line(getattr(run, "text", None))):
+                why = "canned"
+            elif state in (RunState.SILENT, RunState.ERROR):
+                why = state.value
+            else:
+                return
+            self.note_not_a_reply(run.run_id, why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: a run's end was not read for a reply",
+                      exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+
+    def note_not_a_reply(self, run_id: str | None, why: str) -> str | None:
+        """BRIEF 843 (a): this run's line, if it has one, is NOT a reply to
+        him -- a canned fault line, 842's engine-down notice, a withheld or
+        silent run. It is no evidence a conversation is under way: it opens
+        and renews nothing (`addressing.ended_without_reply`), and its audio's
+        falling edge, when it comes, re-stamps nothing (`note_speech_ended`).
+
+        `why` is held under the run id, bounded by `NOT_A_REPLY_MAX` and
+        never by a clock. Returns the step's `why`, or None when the gate is
+        off. Never raises.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            if run_id:
+                self._hold_not_a_reply(str(run_id), str(why))
+            step = _addressing_mod().ended_without_reply(
+                self.addressing, now=self.clock.now())
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: a line that was not a reply was not noted",
+                      exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    def _hold_not_a_reply(self, key: str, why: str) -> None:
+        """843: hold `key` in `_not_replies`, newest last, bounded by count."""
+        self._not_replies.pop(key, None)
+        self._not_replies[key] = why
+        while len(self._not_replies) > NOT_A_REPLY_MAX:
+            self._not_replies.pop(next(iter(self._not_replies)))
+
+    def _line_of(self, reason: str | None, run_id: str | None) -> str:
+        """843 (a): what the robot's line was, for its audio's falling edge:
+        not a reply (held in `_not_replies`), cut (the gateway's
+        `reply_cancelled`), or a reply that ran to its end."""
+        rows = _social_rows()
+        if run_id and str(run_id) in self._not_replies:
+            return rows.ADDRESSING_LINE_NOT_A_REPLY
+        if reason == SPEAKING_REASON_CANCELLED:
+            return rows.ADDRESSING_LINE_CUT
+        return rows.ADDRESSING_LINE_REPLY
+
     def note_speech_ended(self, reason: str | None = None,
                           run_id: str | None = None) -> str | None:
         """260 STEP 2: the robot's audio stopped -- the window's REAL base.
@@ -4296,8 +4392,11 @@ class GateStack:
         if self.config.addressing_mode == MODE_OFF:
             return None
         try:
+            #: 843 (a): a line that was not a reply, or a reply cut off,
+            #: renews nothing.
             step = _addressing_mod().step_speech_ended(
-                self.addressing, now=self.clock.now(), run_id=run_id)
+                self.addressing, now=self.clock.now(), run_id=run_id,
+                line=self._line_of(reason, run_id))
             self._addressing_apply(step)
             return str(step.why)
         except Exception as exc:  # noqa: BLE001

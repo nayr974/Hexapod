@@ -132,6 +132,21 @@ def asks(text: Any) -> bool:
     return "?" in _TAG.sub("", str(text or ""))
 
 
+def _robots_line(row: Mapping[str, Any]) -> bool:
+    """A spoken line of the robot's that can hold the floor.
+
+    **BRIEF 843 (a): NOT A CANNED FAULT LINE.** `LOST_LINE` ("Sorry, I lost
+    that. Could you say it again?") carries a `?`, so on 12-06 it read as a
+    question pending for his answer after each of its 244 sayings, and the
+    next room line was his turn. A line that is not a reply to him is no
+    evidence a conversation is under way (`addressing.not_a_reply_line`);
+    the floor reads past it to the robot's line before."""
+    from .addressing import not_a_reply_line
+
+    return (row.get("role") == "assistant" and row.get("speech_outcome") == SPOKEN
+            and not not_a_reply_line(row.get("text")))
+
+
 def _his(row: Mapping[str, Any]) -> bool:
     from .. import row_keys as rk
 
@@ -166,8 +181,7 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
     if muted:
         return False, WHY_MUTED, detail
     at = next((i for i in range(len(turns) - 1, -1, -1)
-               if turns[i].get("role") == "assistant"
-               and turns[i].get("speech_outcome") == SPOKEN), None)
+               if _robots_line(turns[i])), None)
     if at is None:
         return False, WHY_NO_QUESTION, detail
     asked = turns[at]
@@ -240,8 +254,7 @@ def read(store: Any, *, session_id: str, text: str, speaker: str | None,
         got = store.query("turns", where={"session_id": session_id}, order="id desc",
                           limit=SCAN)
         turns = [dict(r) for r in reversed(got)]
-        asked = next((t for t in reversed(turns) if t.get("role") == "assistant"
-                      and t.get("speech_outcome") == SPOKEN), None)
+        asked = next((t for t in reversed(turns) if _robots_line(t)), None)
         ended: list[float] = []
         about = None
         lexicon = None
