@@ -161,3 +161,4 @@ G2 was not run again. Any rerun should block egress for the process first.
 
 - A fitted G2 cannot be scored until a second NEAR pass or the FAR pass exists. The runner keeps every hold's frames, so it is ready.
 - The G2 rules as committed fail. Any revision is a new commit, made before its own pass.
+- `docs/architecture/personality.md`: no audit row changed. This is a measurement for the vision yardstick paragraph (780/781/787, 2.2); nothing is built from 802 until he has seen it (decision 358).
