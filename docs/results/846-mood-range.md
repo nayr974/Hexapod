@@ -97,3 +97,6 @@ All three hold. The arithmetic is what turns ordinary input bias into a pinned m
 - The line's leading episode tag per tick: `mood_history` has no episodes or `mood_line`.
 - Curiosity `resolved_at` shows bursts at 03h/05h with no slow lift, so resolve counts were not used as nudge counts.
 - Inner-life FEEL tags: counted only.
+
+## Audit row
+No row of `docs/architecture/personality.md` moved: 846 is a read that changes nothing; section 5's row 5.1 moves with the builds it informs (847, 848).
