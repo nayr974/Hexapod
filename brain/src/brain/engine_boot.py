@@ -12,6 +12,8 @@ import re
 import subprocess
 from typing import Any
 
+from brain.log_end import end_window, stamp_of, walk_end
+
 TIMEOUT_S = 2.0  # each of three subprocesses; caller runs off the event loop
 
 #: How far past `StartedAt` the boot's own lines are looked for. Unchanged by
@@ -56,24 +58,9 @@ BOOT_WINDOW_MIN = 30
 #: mixture. The old call stays FIRST: it is one cheap read and it is correct
 #: whenever docker's forward reader is healthy.
 #:
-#: The depths are a ladder and the first whose WINDOW PARSES wins. They are
-#: sized from this engine's measured log rate -- about 35,000 lines a day
-#: while serving (32,349 on 2026-10-23, 38,059 on 2026-10-22) -- so they reach
-#: a boot roughly 3 hours, 1 day, 3.4 days and 5.7 days old. Beyond the last
-#: one the boot is out of reach and the read says so in one word instead of
-#: re-asking for ever: `BootProbes` has the bound.
-#:
-#: NOT MONOTONE, AND THAT IS WHY THE LADDER TAKES THE FIRST THAT PARSES RATHER
-#: THAN THE FIRST THAT REACHES BACK FAR ENOUGH: a depth that seeks past the
-#: stopping point hands back LESS log than a shallower one (133,000 -> 128
-#: lines above), so "did this read cover the window" is not a function that
-#: grows with the depth. Parsing is.
-#:
-#: 835: `read_boot` NO LONGER READS THIS LADDER (nor the `--since` read): its
-#: first rung seeks past a tear 4,628 lines from the end (see the END WALK
-#: below). The tuple stays because `tools/quiet_gate.py`'s serve-line reader
-#: still spells it and `tests/test_quiet_gate.py` holds the two equal.
-TAIL_DEPTHS: tuple[int, ...] = (5_000, 40_000, 120_000, 200_000)
+#: 836: the ladder (`TAIL_DEPTHS`) is gone. 835 moved this reader to the END
+#: WALK (`brain.log_end`), and 836 moved `tools/quiet_gate.py` onto the same
+#: walk, so no reader spells the ladder any more.
 
 #: 288. WHY THE STATUS WAS UNAVAILABLE, in our own closed vocabulary. The row
 #: carried `type(exc).__name__ + ': boot identity unavailable'` and nothing
@@ -93,37 +80,6 @@ UNAVAILABLE_DOCKER = "docker_read_failed"
 #: argv may carry secrets, so only its model positional is parsed and kept.
 IDENTITY_FORMAT = ('{"Id":{{json .Id}},"Image":{{json .Image}},'
                    '"State":{{json .State}}}')
-
-#: A `docker logs --timestamps` stamp, with docker's nanoseconds. Python's
-#: `fromisoformat` takes at most 6 fractional digits, so the fraction is
-#: TRIMMED rather than the stamp compared as text: a string compare is not a
-#: time filter (CLAUDE.md), and two formats that differ by one digit compare
-#: wrongly and silently.
-_STAMP = re.compile(
-    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})")
-
-
-def stamp_of(text: str) -> datetime.datetime | None:
-    """The line's own stamp, or None when the line carries none.
-
-    None is not a time and is never treated as one: a line without a stamp is
-    a continuation of the line before it (the loader's progress bars write
-    bare carriage returns, which is why `parse_boot` matches patterns and
-    never line indices), so `window_lines` inherits the previous verdict for
-    it rather than guessing a time.
-    """
-    m = _STAMP.match(text)
-    if not m:
-        return None
-    frac = (m.group(2) or "")[:7]
-    zone = m.group(3)
-    zone = "+00:00" if zone == "Z" else (
-        zone if ":" in zone else zone[:3] + ":" + zone[3:])
-    try:
-        return datetime.datetime.fromisoformat(m.group(1) + frac + zone)
-    except ValueError:
-        return None
-
 
 def window_lines(text: str, begin: datetime.datetime,
                  until: datetime.datetime) -> str:
@@ -185,7 +141,7 @@ def parse_boot(text: str) -> dict[str, Any]:
 #:   docker logs --timestamps --tail 5000    372 lines from 00:36:59Z ENDING
 #:       at 00:43:12Z -- the far side of the tear, not one line of today
 #:
-#: So `TAIL_DEPTHS[0]` (5,000) already seeks past the tear: the ladder above
+#: So the ladder's first rung (5,000) already seeks past the tear: the ladder
 #: could not reach a boot whose whole log was 4,628 lines, and every row since
 #: the cut read `boot_not_in_readable_log`. A COLLAPSED read is recognisable
 #: without knowing where the tear is: a healthy `--tail` always ends at the
@@ -205,11 +161,7 @@ def parse_boot(text: str) -> dict[str, Any]:
 #: against the last healthy depth, so the walk stops just short of the tear.
 #: A line that carries a stamp-shaped prefix that does not parse, or bytes
 #: that did not decode, is SKIPPED and counted (`log_skipped`), never fatal.
-END_WALK_DEPTHS: tuple[int, ...] = (1_000, 2_000, 4_000, 8_000, 16_000,
-                                    32_000, 64_000, 128_000, 200_000)
-#: Reads spent finding the deepest healthy depth between a healthy one and a
-#: collapsed one; six halvings take a 1,000-line gap to 16 lines.
-END_WALK_BISECT_STEPS = 6
+#: The walk and its depths live in `brain.log_end` (836: shared with the gate).
 
 #: 835. Why a field could not be had, in our own closed vocabulary.
 MISSING_LOG_TORN = "log_torn_before_boot"
@@ -230,7 +182,6 @@ BOOT_INSPECT_FORMAT = ('{"Id":{{json .Id}},"Image":{{json .Image}},'
 
 _MODEL_PATH = re.compile(r"/models--([^/'\"]+)/snapshots/([^/'\"]+)")
 _MODEL_LINE = re.compile(r"model=['\"]([^'\"]*)['\"]")
-_TORN_STAMP = re.compile(r"^\d{4}-\d{2}")
 SERVE_LINE = 'Application startup complete'
 
 
@@ -263,100 +214,6 @@ def model_of_argv(path: Any, args: Any) -> str | None:
         if i < len(argv) and not argv[i].startswith('-'):
             return argv[i]
     return None
-
-
-def end_window(text: str, begin: datetime.datetime,
-               until: datetime.datetime) -> tuple[str, int]:
-    """`window_lines` for the end walk, with the torn-line rule: a line whose
-    stamp-shaped prefix does not parse, or that carries undecodable bytes, is
-    dropped and counted. An unstamped fragment stays a continuation (288)."""
-    keep: list[str] = []
-    skipped = 0
-    inside = False
-    for line in text.split("\n"):
-        at = stamp_of(line)
-        if at is None and ('�' in line or _TORN_STAMP.match(line)):
-            skipped += 1
-            continue
-        if at is not None:
-            inside = begin <= at <= until
-        if inside:
-            keep.append(line)
-    return "\n".join(keep), skipped
-
-
-def _span(text: str) -> tuple[datetime.datetime | None, datetime.datetime | None]:
-    """Oldest and newest stamp. stdout and stderr are two streams, so both
-    are a min and a max, never the first and last line."""
-    stamps = [at for at in map(stamp_of, text.split("\n")) if at is not None]
-    return (min(stamps), max(stamps)) if stamps else (None, None)
-
-
-def walk_end(command: Any, container: str, begin: datetime.datetime) -> dict[str, Any]:
-    """835. The deepest HEALTHY `--tail` that reaches `begin`, or the deepest
-    healthy one there is. Healthy: it ends at the log's newest line (no older
-    than the shallowest read's newest) and after `begin`. A collapsed read
-    ends at a tear, so it is bisected against the last healthy depth."""
-    out: dict[str, Any] = dict(text=None, depth=None, reached=False,
-                               torn=False, reads=0, errors=0)
-    newest: datetime.datetime | None = None
-    good_first: datetime.datetime | None = None
-    lo, hi = 0, None
-
-    def read(depth: int) -> tuple[str, datetime.datetime | None,
-                                  datetime.datetime | None] | None:
-        try:
-            text = command(['logs', '--timestamps', '--tail', str(depth), container])
-        except Exception:  # noqa: BLE001 - a failed read is a skipped rung
-            out['errors'] += 1
-            return None
-        out['reads'] += 1
-        return (text, *_span(text))
-
-    def healthy(first: Any, last: Any) -> bool:
-        return last is not None and last >= begin and (newest is None or last >= newest)
-
-    def take(depth: int, text: str, first: datetime.datetime) -> None:
-        nonlocal good_first
-        out.update(text=text, depth=depth, reached=first <= begin)
-        good_first = first
-
-    for depth in END_WALK_DEPTHS:
-        got = read(depth)
-        if got is None:
-            continue
-        text, first, last = got
-        if out['reads'] == 1 and last is None:
-            return out          # nothing stamped at the end: an empty log
-        if not healthy(first, last):
-            out['torn'] = True
-            hi = depth
-            break
-        newest = newest or last
-        if good_first is not None and first >= good_first:
-            take(depth, text, first)
-            break               # no older line exists: the whole log is read
-        take(depth, text, first)
-        lo = depth
-        if out['reached']:
-            return out
-    if hi is not None:
-        for _ in range(END_WALK_BISECT_STEPS):
-            if hi - lo <= 1 or out['reached']:
-                break
-            mid = (lo + hi) // 2
-            got = read(mid)
-            if got is None:
-                hi = mid
-                continue
-            text, first, last = got
-            if healthy(first, last):
-                newest = newest or last
-                take(mid, text, first)
-                lo = mid
-            else:
-                hi = mid
-    return out
 
 
 def fields_of_log(text: str) -> dict[str, Any]:
@@ -544,7 +401,7 @@ def compare_boot(boot: dict[str, Any], pin: int | None,
 #: container's json-file log has NO rotation (`HostConfig.LogConfig.Config` is
 #: `{}`, `bench/194/stage2/live_inspect.json`, same Id); the lines are gone
 #: from every READ: docker's `--since` forward reader stops at 288's
-#: power-cut entry, and the deepest tail (`TAIL_DEPTHS[-1]`, 200,000 lines,
+#: power-cut entry, and the deepest tail (then 200,000 lines,
 #: ~5.7 days at ~35,000 lines a day) no longer reaches back to the boot. A
 #: deeper tail only moves the expiry, at a read cost that grows with it; the
 #: kept record does not expire while the engine does not change.
