@@ -560,7 +560,7 @@ def test_forget_person_is_not_offered_to_the_model() -> None:
     register_core_families(registry, store=object(), gateway=object(),
                            config=FakeAppConfig())
     names = [spec["function"]["name"] for spec in registry.specs()]
-    assert "forget_person" not in names and len(names) == 13, names  # 641: on_my_mind
+    assert "forget_person" not in names and len(names) == 14, names  # 641, 859 think_over
     assert "forget_person" not in [t.name for t in memory_tool.build(ToolsConfig.from_env({}))]
     assert memory_tool.build_forget_person(ToolsConfig.from_env({})).name == "forget_person"
 
