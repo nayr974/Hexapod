@@ -92,6 +92,19 @@ EV_PASS = "asked.pass"
 EV_CAME_TO = "asked.came_to"
 EV_TOLD = "asked.told"
 EV_DROPPED = "asked.dropped"
+EV_SUBJECT = "asked.subject"
+#: BRIEF 859b (2): one short line naming what he asked, beside his words.
+SUBJECT_CHARS = 160
+
+#: BRIEF 859b (1): AN OPEN ASK CAUSES ITS OWN WORK. Its want on the mull
+#: (`held_wants`) grows the longer it has waited without a pass, toward
+#: `ASK_WANT_MAX`, halving the distance every `ASK_GROW_HL_S`; a pass resets
+#: the wait. WORKING VALUES: past the mull's floor (11) on its own about 50
+#: minutes after his ask or its last pass. No schedule and no count.
+ASK_WANT_MAX = 16.0
+ASK_GROW_HL_S = 1800.0
+#: The held-want key's head (`inner_life.held_wants`).
+WANT_PREFIX = "asked:"
 
 #: WORKING VALUES. An open item's standing (a fresh curiosity's top) and the
 #: weight it is picked at against its own wonderings: equal standing, his ask
@@ -234,7 +247,7 @@ def _new_id(turn: int | None, what: str, now: float) -> str:
 
 def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None = None,
           run_id: str = "", session: str = "", now: float, by: str,
-          context: str = "") -> tuple[str, dict[str, Any]]:
+          context: str = "", subject: str = "") -> tuple[str, dict[str, Any]]:
     """Where an ask goes on `state` (changed in place): `kept` (an item already
     cites this turn or run), `joined` (an open item of the same ask), or
     `opened`. PURE but for `state`."""
@@ -266,11 +279,14 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
             target.setdefault("runs", []).append(run_id)
         if why and not target.get("why"):
             target["why"] = truncate(why, WHY_CHARS)
+        if subject and not target.get("subject"):
+            target["subject"] = clean_subject(subject)
         target["last_asked_at"] = round(float(now), 3)
         return "joined", target
     item = {"id": _new_id(turn, what, now), "what": truncate(" ".join(what.split()), WHAT_CHARS),
             "why": truncate(" ".join(str(why or "").split()), WHY_CHARS),
             "context": truncate(" ".join(str(context or "").split()), CONTEXT_CHARS),
+            "subject": clean_subject(subject),
             "turns": [int(turn)] if turn else [], "runs": [run_id] if run_id else [],
             "session": str(session or ""), "by": by, "asked_at": round(float(now), 3),
             "last_asked_at": round(float(now), 3), "state": OPEN, "standing": STANDING,
@@ -290,12 +306,12 @@ def _op_place(kw: Mapping[str, Any]) -> Callable[[dict[str, Any]], Any]:
 
 def ask(store: StoreLike, *, what: str, why: str = "", turn: int | None = None,
         run_id: str = "", session: str = "", now: float, by: str = BY_TOOL,
-        context: str = "") -> tuple[str, dict[str, Any] | None]:
+        context: str = "", subject: str = "") -> tuple[str, dict[str, Any] | None]:
     """His ask, kept: `(outcome, item)`, outcome `opened`, `joined` or `kept`;
     `("failed", None)` when the row could not be written. One ledger row for
     an open or a join. Never raises."""
     kw = {"what": what, "why": why, "turn": turn, "run_id": run_id, "session": session,
-          "now": now, "by": by, "context": context}
+          "now": now, "by": by, "context": context, "subject": subject}
     planned = load(store)
     outcome, item = place(planned, **kw)
     if outcome == "kept":
@@ -365,6 +381,21 @@ def plan_turns(store: StoreLike, state: dict[str, Any], rows: Sequence[Mapping[s
     last: int | None = None
     for row in rows:
         ident = as_int(row.get("id"))
+        if _his(row) and is_withdrawal(row.get("text")):
+            #: BRIEF 859b (3): HIS WORD DROPS IT, when the run did not.
+            if not _run_done(store, row, now):
+                break
+            at = as_float(epoch(row.get("ts")), now)
+            target = withdrawal_target(state, str(row.get("text") or ""), now=at,
+                                       session=str(row.get("session_id") or ""))
+            if target is not None:
+                target["state"] = DROPPED
+                actions.append({"outcome": "dropped", "id": target.get("id"), "turn": ident,
+                                "at": row.get("ts"), "what": target.get("what"),
+                                "kw": {"ident": str(target.get("id")), "turn": ident,
+                                       "now": at, "why": str(row.get("text") or "")}})
+            last = ident
+            continue
         if _his(row) and is_ask(row.get("text")):
             if not _run_done(store, row, now):
                 break
@@ -386,7 +417,8 @@ def apply_plan(store: StoreLike, actions: Sequence[Mapping[str, Any]], *,
     """The planned asks onto the row as it is now (each placed again, so a
     reply's tool call that landed meanwhile is kept, not doubled), the cursor
     with them, and one ledger row per open or join."""
-    ops: list[Callable[[dict[str, Any]], Any]] = [_op_place(a["kw"]) for a in actions]
+    ops: list[Callable[[dict[str, Any]], Any]] = [
+        _op_place(a["kw"]) for a in actions if a["outcome"] != "dropped"]
     if cursor is not None:
         def move(state: dict[str, Any]) -> None:
             state[CURSOR] = max(as_int(state.get(CURSOR), -1), int(cursor))
@@ -398,6 +430,10 @@ def apply_plan(store: StoreLike, actions: Sequence[Mapping[str, Any]], *,
         return None
     for a in actions:
         kw = a["kw"]
+        if a["outcome"] == "dropped":
+            drop_id(store, kw["ident"], why=kw.get("why", ""), now=kw["now"],
+                    turn=kw.get("turn"), by=BY_BACKSTOP)
+            continue
         _ledger(store, {"event": EV_OPENED if a["outcome"] == "opened" else EV_JOINED,
                         "id": a.get("id"), "by": kw.get("by"), "turn": kw.get("turn"),
                         "run_id": kw.get("run_id")})
@@ -454,9 +490,42 @@ def next_to_work(store: StoreLike, now: float, *,
         key = key_of(item)
         if skip is not None and skip(key, strength):
             continue
-        return {"key": key, "question": str(item.get("what") or ""), "strength": strength,
+        return {"key": key, "question": display(item), "strength": strength,
                 "asked": True}
     return None
+
+
+def work_for(store: StoreLike, key: str) -> dict[str, Any] | None:
+    """BRIEF 859b (1): the open ask a held want named, as the mull's work
+    (`next_to_work`'s shape), with no offer pressure: the want was the
+    pressure. None when it is not open. Never raises."""
+    try:
+        item = by_key(store, key)
+    except Exception:  # noqa: BLE001
+        return None
+    if item is None or item.get("state") != OPEN:
+        return None
+    return {"key": key_of(item), "question": display(item),
+            "strength": round(ASKED_WEIGHT * as_float(item.get("standing"), STANDING), 6),
+            "asked": True}
+
+
+def held_wants(store: StoreLike, now: float) -> list[tuple[str, float]]:
+    """BRIEF 859b (1): each open ask's want on the mull, `asked:<id>`: it grows
+    the longer the ask has waited since it was asked or last passed on, toward
+    `ASK_WANT_MAX`, and a pass resets it. A pass that spoke instead of thinking
+    is no pass and resets nothing. Never raises."""
+    try:
+        rows = [i for i in load(store)[ITEMS] if i.get("state") == OPEN]
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[tuple[str, float]] = []
+    for item in rows:
+        since = as_float(item.get("last_pass_at") or item.get("asked_at"), now)
+        waited = max(0.0, float(now) - since)
+        value = ASK_WANT_MAX * (1.0 - 0.5 ** (waited / ASK_GROW_HL_S))
+        out.append((f"{WANT_PREFIX}{item.get('id')}", round(value, 4)))
+    return out
 
 
 def _age_words(at: Any, now: float) -> str:
@@ -481,9 +550,13 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
              if isinstance(n, Mapping)]
     have = ("What you have on it so far: " + "; ".join(notes) + "."
             if notes else "You have nothing on it yet.")
-    return (f"He asked you to think this over: \"{item.get('what')}\"{why}, "
+    named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
+    return (f"He asked you to think this over: \"{item.get('what')}\"{named}{why}, "
             f"{_age_words(item.get('asked_at'), now)}.{where} {have} "
             "Think it through now, on your own; nobody is waiting on an answer. "
+            "Never say you will look something up: call the tool, or write your lines -- "
+            "a sentence about what you are going to do is lost. Write at least one "
+            "REFLECT line on where your thinking stands now, even unfinished. "
             "Keep what you come to as REFLECT lines. If facts would help, look them up "
             f"with your tools and keep each as DETAIL {key} | what you found | its source. "
             f"When you have something worth telling him, write RESOLVE {key} | what you "
@@ -516,7 +589,7 @@ def _note(item: dict[str, Any], *, kind: str, text: str, now: float, run_id: str
 
 
 def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[str] = (),
-              gist: str = "", now: float) -> bool:
+              gist: str = "", now: float, slipped: bool = False) -> bool:
     """A pass on the item ran: counted, and what it kept (its REFLECT and other
     kept lines, its closing THOUGHT) is on the item. Never raises."""
     ident = _ident(key)
@@ -525,6 +598,11 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
     def op(state: dict[str, Any]) -> None:
         item = find(state, ident)
         if item is None or item.get("state") not in (OPEN, HAS):
+            return
+        if slipped:
+            #: BRIEF 859b: A PASS THAT SPOKE INSTEAD IS NO PASS (465): counted
+            #: as a slip; its want is not reset and its work is still owed.
+            item["slips"] = as_int(item.get("slips")) + 1
             return
         item["passes"] = as_int(item.get("passes")) + 1
         item["last_pass_at"] = round(float(now), 3)
@@ -539,7 +617,8 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
         wrote = cas_update(store, STATE, [op], writer=WRITER, shape=_shape)
         item = find(wrote or {}, ident)
         _ledger(store, {"event": EV_PASS, "id": ident, "run_id": run_id,
-                        "kept": len(kept) + (1 if gist else 0),
+                        "slipped": bool(slipped),
+                        "kept": 0 if slipped else len(kept) + (1 if gist else 0),
                         "passes": as_int((item or {}).get("passes"))})
         return wrote is not None
     except Exception:  # noqa: BLE001 - accounting never costs the pass
@@ -602,7 +681,7 @@ def item_for(item: Mapping[str, Any]) -> agenda.Item | None:
     if item.get("state") != HAS or not item.get("came_to"):
         return None
     key = key_of(item)
-    what = str(item.get("what") or "")
+    what = display(item)
     return agenda.Item(subject=f"{item.get('id')} {what}"[:120], origin=ORIGIN,
                        best_moment=agenda.MOMENT_ANY, value_asked=VALUE,
                        until_told=key, store_key=key,
@@ -629,7 +708,7 @@ def note(store: StoreLike, key: str) -> str:
     if item is None:
         return ""
     came = item.get("came_to") or {}
-    what = str(item.get("what") or "")
+    what = display(item)
     if came.get("ran_out"):
         return truncate(f"You asked me to think over \"{what}\". I've honestly run out: "
                         f"{came.get('text') or 'nothing more came to me'}", NOTE_CHARS)
@@ -695,7 +774,13 @@ def drop(store: StoreLike, *, what: str = "", why: str = "", now: float,
         target = max(live, key=lambda i: as_float(i.get("last_asked_at", i.get("asked_at"))))
     if target is None:
         return None
-    ident = str(target.get("id"))
+    return drop_id(store, str(target.get("id")), why=why, now=now, turn=turn)
+
+
+def drop_id(store: StoreLike, ident: str, *, why: str = "", now: float,
+            turn: int | None = None, by: str = BY_TOOL) -> dict[str, Any] | None:
+    """Retract the ask `ident` (open or with something): `dropped`, nothing
+    deleted, its agenda item taken off. The item, or None. Never raises."""
 
     def op(rows: dict[str, Any]) -> None:
         item = find(rows, ident)
@@ -709,7 +794,7 @@ def drop(store: StoreLike, *, what: str = "", why: str = "", now: float,
     wrote = cas_update(store, STATE, [op], writer=WRITER, shape=_shape)
     if wrote is None:
         return None
-    _ledger(store, {"event": EV_DROPPED, "id": ident, "turn": turn})
+    _ledger(store, {"event": EV_DROPPED, "id": ident, "turn": turn, "by": by})
     try:
         board = agenda.load(store, now=now)
         gone = [str(r.get("id")) for r in board.get("items") or ()
@@ -721,6 +806,131 @@ def drop(store: StoreLike, *, what: str = "", why: str = "", now: float,
     except Exception:  # noqa: BLE001 - the collect offers nothing for it now
         log.warning("asked: %s's agenda item was not taken off", ident, exc_info=True)
     return find(wrote, ident)
+
+
+# ------------------------------------------------------------- what he means
+
+
+def clean_subject(text: object) -> str:
+    """One short line, no line breaks, no quotes around it. PURE."""
+    line = " ".join(str(text or "").split()).strip(" \"'")
+    return truncate(line, SUBJECT_CHARS)
+
+
+def display(item: Mapping[str, Any]) -> str:
+    """BRIEF 859b (2): how an ask reads: its subject, else his words."""
+    return str(item.get("subject") or item.get("what") or "")
+
+
+def needs_subject(store: StoreLike, *, ids: Sequence[str] = ()) -> list[dict[str, Any]]:
+    """The asks that want a subject derived: open or with something and none
+    yet; or, named by `ids`, those again (a re-derivation)."""
+    want = {_ident(i) for i in ids}
+    rows = load(store)[ITEMS]
+    if want:
+        return [i for i in rows if str(i.get("id")) in want]
+    return [i for i in rows if i.get("state") in (OPEN, HAS) and not i.get("subject")]
+
+
+def exchange_around(store: StoreLike, item: Mapping[str, Any], *, before: int = 4,
+                    after: int = 5) -> str:
+    """The exchange his first ask came in: a few turns before and after it, his
+    words and the robot's replies (no instruction rows), as `him:`/`me:`
+    lines. Falls back to the item's kept context. Never raises."""
+    turns = [as_int(t) for t in item.get("turns") or () if as_int(t)]
+    if not turns:
+        return str(item.get("context") or "")
+    first = min(turns)
+    try:
+        row = store.query("turns", where={"id": first}, limit=1)
+        session = str((row[0] if row else {}).get("session_id") or item.get("session") or "")
+        rows = list(reversed(store.query(
+            "turns", where={"session_id": session, "id": {"<": first}},
+            order="id desc", limit=before * 3)))
+        rows += store.query("turns", where={"session_id": session, "id": {">=": first}},
+                            order="id asc", limit=after * 3)
+    except Exception:  # noqa: BLE001
+        return str(item.get("context") or "")
+    out: list[str] = []
+    for r in rows:
+        if r.get("role") == "assistant":
+            text = re.sub(r"\[[A-Z]+:[^\]]*\]", "", str(r.get("text") or ""))
+            out.append("me: " + " ".join(text.split()))
+        elif _his(r):
+            out.append("him: " + " ".join(str(r.get("text") or "").split()))
+    return truncate("\n".join(o for o in out if len(o) > 4), 2000)
+
+
+def set_subject(store: StoreLike, ident: str, subject: str, *, now: float,
+                by: str = BY_BACKSTOP) -> bool:
+    """Write an ask's subject (his words stay as they are). Never raises."""
+    line = clean_subject(subject)
+    if not line:
+        return False
+    ident = _ident(ident)
+
+    def op(state: dict[str, Any]) -> None:
+        item = find(state, ident)
+        if item is not None:
+            item["subject"] = line
+            item["subject_at"] = round(float(now), 3)
+
+    try:
+        wrote = cas_update(store, STATE, [op], writer=WRITER, shape=_shape)
+    except Exception:  # noqa: BLE001
+        return False
+    if wrote is None or find(wrote, ident) is None:
+        return False
+    _ledger(store, {"event": EV_SUBJECT, "id": ident, "by": by, "chars": len(line)})
+    return True
+
+
+# ------------------------------------------------------------- his word drops it
+
+#: BRIEF 859b (3): HIS WITHDRAWAL of an ask: "never mind that", "forget the
+#: name thing", "you don't need to think about that".
+_WITHDRAW = re.compile(
+    r"\b(?:never\s*mind|forget\s+(?:about\s+)?(?:it|that|this|the)\b"
+    r"|(?:you\s+)?(?:don't|do\s+not)\s+(?:need|have)\s+to\s+(?:think|worry)\s+about"
+    r"|no\s+need\s+to\s+think\s+about|don't\s+worry\s+about\s+(?:it|that|the)"
+    r"|scratch\s+that|drop\s+(?:it|that|the))", re.I)
+#: The withdrawals that name nothing and may mean the one ask just made.
+_BARE_WITHDRAW = re.compile(
+    r"^\W*(?:oh,?\s*|ah,?\s*|actually,?\s*)?(?:never\s*mind(?:\s+(?:that|it))?"
+    r"|(?:you\s+)?(?:don't|do\s+not)\s+(?:need|have)\s+to\s+think\s+about\s+(?:it|that)"
+    r"|don't\s+worry\s+about\s+(?:it|that))\W*$", re.I)
+_WITHDRAW_WORDS = frozenset(
+    "never mind forget about don't need have think worry scratch drop that this it the "
+    "thing stuff whole idea anymore any more actually okay yeah".split())
+
+
+def is_withdrawal(text: object) -> bool:
+    """Does this turn of his take an ask back? PURE."""
+    return bool(_WITHDRAW.search(" ".join(str(text or "").split())))
+
+
+def withdrawal_target(state: Mapping[str, Any], text: str, *, now: float,
+                      session: str = "") -> dict[str, Any] | None:
+    """The one open ask his withdrawal means, or None when it cannot tell: the
+    ask whose subject (and words) share most with his, one alone at the top;
+    with nothing named, the one ask open, if he asked it in this exchange
+    (`JOIN_S`). PURE."""
+    live = [i for i in state.get(ITEMS) or () if i.get("state") in (OPEN, HAS)
+            and (not session or i.get("session") in ("", session))]
+    if not live:
+        return None
+    mine = _words(text) - _WITHDRAW_WORDS - _ASKING_WORDS
+    if mine:
+        scored = sorted(((len(mine & _words(f"{i.get('subject')} {i.get('what')} "
+                                                f"{i.get('why')}")), i) for i in live),
+                        key=lambda s: -s[0])
+        if scored[0][0] > 0 and (len(scored) == 1 or scored[1][0] < scored[0][0]):
+            return scored[0][1]
+        return None
+    if _BARE_WITHDRAW.match(text) and len(live) == 1 and now - as_float(
+            live[0].get("last_asked_at", live[0].get("asked_at"))) <= JOIN_S:
+        return live[0]
+    return None
 
 
 # ------------------------------------------------------------- his asking about it
@@ -752,19 +962,21 @@ def state_line(item: Mapping[str, Any]) -> str:
     console's sentence: when he asked, what, and where it stands. PURE."""
     when = iso(as_float(item.get("asked_at")))[:10] if item.get("asked_at") else ""
     return truncate(" · ".join(p for p in (
-        when, f"he asked me to think over: {item.get('what') or ''}", state_words(item))
+        when, f"he asked me to think over: {display(item)}", state_words(item))
         if p), NOTE_CHARS)
 
 
 def warm_words(item: Mapping[str, Any]) -> str:
     """The words its warm vector is made of: what, why and the exchange."""
-    return " ".join(str(item.get(k) or "") for k in ("what", "why", "context")).strip()
+    return " ".join(str(item.get(k) or "")
+                    for k in ("subject", "what", "why", "context")).strip()
 
 
 def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, Any]:
     """What one item shows beside its sentence on the console."""
     came = item.get("came_to") or {}
     return {"state": item.get("state"), "passes": as_int(item.get("passes")),
+            "subject": str(item.get("subject") or ""), "slips": as_int(item.get("slips")),
             "asked_age_s": (round(max(0.0, now - as_float(item.get("asked_at"))), 1)
                             if item.get("asked_at") else None),
             "turns": list(item.get("turns") or ()), "by": item.get("by"),
@@ -785,7 +997,10 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["ASKED_WEIGHT", "BY_BACKSTOP", "BY_TOOL", "DROPPED", "HAS", "ITEMS", "KEY_PREFIX",
+__all__ = ["ASK_WANT_MAX", "WANT_PREFIX", "clean_subject", "display", "drop_id",
+           "exchange_around", "held_wants", "is_withdrawal", "needs_subject", "set_subject",
+           "withdrawal_target", "work_for", "ASKED_WEIGHT", "BY_BACKSTOP", "BY_TOOL",
+           "DROPPED", "HAS", "ITEMS", "KEY_PREFIX",
            "OPEN", "ORIGIN", "STATE", "STATES", "TOLD", "agenda_items", "apply_plan", "ask",
            "backstop", "bare", "by_key", "console_detail", "copy_state", "counts", "drop",
            "exchange_before", "grounds", "is_ask", "is_key", "item_for", "items", "key_of",

@@ -2559,6 +2559,9 @@ THINK_OVER_PARAMETERS: Mapping[str, Any] = {
         "what": {"type": "string",
                  "description": "What he asked you to think over, in his words."},
         "why": {"type": "string", "description": "His reason, if he gave one."},
+        "subject": {"type": "string",
+                    "description": "One short line naming what it is, when his words "
+                                   "did not ('a new name for yourself')."},
         "drop": {"type": "boolean",
                  "description": "True when he takes it back ('never mind that')."},
     },
@@ -3230,6 +3233,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             _unknown(arguments, THINK_OVER_PARAMETERS["properties"])
             what = _text(arguments, "what")
             why = _text(arguments, "why", required=False)
+            subject = _text(arguments, "subject", required=False)
             dropping = _bool(arguments, "drop")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
@@ -3251,7 +3255,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                         "note": THINK_OVER_DROPPED}
             outcome, item = mind_asked.ask(ctx.store, what=what, why=why or "", turn=turn,
                                            run_id=run_id, session=str(ctx.session_id or ""),
-                                           now=now, by=mind_asked.BY_TOOL)
+                                           now=now, by=mind_asked.BY_TOOL,
+                                           subject=subject or "")
             if item is None:
                 return {"ok": False, "error": "could not keep that"}
             return {"ok": True, "key": mind_asked.key_of(item), "status": outcome,

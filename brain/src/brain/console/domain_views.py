@@ -241,7 +241,8 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: BRIEF 859 (4): WHAT HE ASKED IT TO THINK OVER, beside its goals: each
     #: ask with when, the passes made, what it has and its state (open, has
     #: something, told, dropped), newest first. One row, `mind.asked`.
-    "asked": {"key": ASKED_STATE, "items": ASKED_ITEMS, "says": ("what",),
+    #: BRIEF 859b (2): it reads as its subject; his words stay on the item.
+    "asked": {"key": ASKED_STATE, "items": ASKED_ITEMS, "says": ("subject", "what"),
               "members": _asked_members,
               "sentence": lambda item, _key: asked_state_line(item),
               "detail": asked_console_detail,

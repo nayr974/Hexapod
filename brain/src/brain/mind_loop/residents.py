@@ -36,6 +36,7 @@ exists is judged by the rule. Task 14's brief asks for exactly this
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import json
 import logging
@@ -550,6 +551,82 @@ async def extract_intents(
     return summary
 
 
+# ------------------------------------------------- BRIEF 859b (2): his ask's subject
+
+#: One short line naming what he asked it to think over, resolved from the
+#: exchange; his words stay the record (`mind.asked`'s `what`).
+ASKED_SUBJECT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["subject"],
+    "properties": {"subject": {"type": "string"}},
+}
+ASKED_SUBJECT_SYSTEM = (
+    "He asked a small robot to think something over. His words were often vague "
+    "(\"think about it\", \"just think it over\"); the exchange says what he meant. "
+    "Name it in ONE short line of at most fifteen words, about the robot in the third "
+    "person, the thing and his reason if he gave one -- for example \"a new name for "
+    "itself, since thousands of kits are called Reachy\". Only what the exchange "
+    "says; never invent. If it names nothing he asked it to think over, answer an "
+    "empty subject."
+)
+ASKED_SUBJECT_MAX_TOKENS = 60
+ASKED_SUBJECT_TIMEOUT_S = 15.0
+ASKED_SUBJECT_PER_SPIN = 2
+
+
+async def derive_asked_subjects(store: Any, gateway: Any, now: float, *, tier: str = "b",
+                                limit: int = ASKED_SUBJECT_PER_SPIN, ids: Any = (),
+                                apply: bool = True, call: Any = None) -> list[dict[str, Any]]:
+    """BRIEF 859b (2): each ask with no subject yet (or, by `ids`, again) gets
+    one from ONE ambient Tier B call over the exchange it came in, deferrable
+    (decision 216: a reply coming waits it out or aborts it, and it is asked
+    again). `apply` False derives and writes nothing (the catch-up's dry run);
+    `call` wraps the call (the catch-up's yield to the voice). Returns
+    `[{id, subject}]`. A held or failed call ends the spin; the next tries."""
+    from mind import asked as mind_asked
+
+    todo = (await asyncio.to_thread(mind_asked.needs_subject, store, ids=tuple(ids or ())))
+    out: list[dict[str, Any]] = []
+    for item in todo[: max(0, int(limit)) if not ids else None]:
+        exchange = await asyncio.to_thread(mind_asked.exchange_around, store, item)
+        text = (f"His words: {item.get('what')}\n"
+                + (f"His reason: {item.get('why')}\n" if item.get("why") else "")
+                + f"The exchange:\n{exchange}")
+
+        def make(text: str = text) -> Any:
+            return gateway.complete_json(JsonRequest(
+                tier=tier, priority=1, deadline_s=ASKED_SUBJECT_TIMEOUT_S,
+                messages=[{"role": "system", "content": ASKED_SUBJECT_SYSTEM},
+                          {"role": "user", "content": text}],
+                schema=ASKED_SUBJECT_SCHEMA, schema_name="asked_subject",
+                max_tokens=ASKED_SUBJECT_MAX_TOKENS,
+                **_sampling.request_kwargs(_sampling.JUDGING),
+                tags={"consumer": "mind.asked_subject"}))
+
+        try:
+            if call is not None:
+                reply = await call(make)
+            else:
+                reply = await ask_deferrable(getattr(gateway, "ambient_hold", None),
+                                             "mind.asked_subject", make)
+        except (AmbientHeld, AmbientAborted) as exc:
+            log.info("asked: the subject call was held (%s)", exc)
+            break
+        except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost ask
+            log.info("asked: the subject call failed (%s: %s)", type(exc).__name__, exc)
+            break
+        subject = mind_asked.clean_subject((reply or {}).get("subject") if isinstance(
+            reply, dict) else "")
+        if not subject:
+            continue
+        out.append({"id": item.get("id"), "subject": subject})
+        if apply:
+            await asyncio.to_thread(mind_asked.set_subject, store, str(item.get("id")),
+                                    subject, now=now)
+    return out
+
+
 # ------------------------------------------------------------ the need lane
 
 
@@ -857,6 +934,7 @@ def record_push(store: Any, now: float, rows: dict[str, dict[str, Any]]) -> None
 
 
 __all__ = [
+    "derive_asked_subjects",
     "DRIVES_STATE",
     "NEED_STATE",
     "PUSH_STATE",

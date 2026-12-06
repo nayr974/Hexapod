@@ -441,6 +441,8 @@ CALLERS: tuple[Caller, ...] = (
     Caller("preoccupation's resolved check", "b", JUDGING,
            "brain.mind_loop.reflective", "_recheck_call"),
     Caller("intent extraction", "b", JUDGING, "brain.mind_loop.residents", "extract_intents"),
+    Caller("his ask's subject", "b", JUDGING, "brain.mind_loop.residents",
+           "derive_asked_subjects"),
     Caller("subconscious", "b", THINKING, "brain.mind_loop.subconscious", "_call"),
     Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
     Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),

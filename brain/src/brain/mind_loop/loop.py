@@ -1344,6 +1344,15 @@ class MindLoop:
                     self.store, self.gateway, now, tier=self.config.intent_tier,
                     tz=self.config.tz,
                 )
+        #: BRIEF 859b (2): an ask of his with no subject gets one (one ambient
+        #: Tier B call each, deferrable), when the extraction is not held.
+        if self.gateway is not None and not self.held():
+            try:
+                await residents.derive_asked_subjects(self.store, self.gateway, now,
+                                                      tier=self.config.intent_tier)
+            except Exception:  # noqa: BLE001 - a missed subject is derived next spin
+                log.warning("mind_residents: his asks' subjects were not derived",
+                            exc_info=True)
         #: BRIEF 445 (3): the openings logged since the last spin, matched to
         #: the robot's own open intentions; an armed one goes on the agenda now.
         async with self._lock:

@@ -700,8 +700,10 @@ Off the event loop.
 
 `asked` is served on the same route from `mind.asked` (`mind/asked.py`): what
 he asked the robot to think over, the newest first, each item keyed by its id
-(`t<turn id>`). `text` is what he asked, in his words; the `sentence` is when,
-what, and where it stands. Each item adds `state` (`open`, `has_something`,
+(`t<turn id>`). `text` is its `subject` (one short line naming what he asked,
+859b), else his words; the `sentence` is when, the subject, and where it
+stands. Each item adds `subject`, `slips` (passes that spoke instead of
+thinking), `state` (`open`, `has_something`,
 `told`, `dropped`), `passes`, `asked_age_s`, `turns` (his turns that asked
 it), `by` (`think_over` or `backstop`), `has` (what it came to) and
 `ran_out`. No `summary`.

@@ -1737,6 +1737,12 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
                              else None, now=float(now), weight=VALUE_PER_HELD,
                              half_life=GOAL_NEW_HL_S)
         out.append((key, round(max(0.0, VALUE_PER_HELD * frac - held), 4)))
+    #: BRIEF 859b (1): EACH OPEN ASK OF HIS IS A WANT OF ITS OWN, its value the
+    #: wait since it was asked or last passed on (`asked.held_wants`), so a
+    #: pass on it happens with nothing else starting a mull.
+    from mind import asked as mind_asked
+
+    out += [(k, v) for k, v in mind_asked.held_wants(store, now) if v > 0.0]
     return out
 
 
@@ -4784,6 +4790,8 @@ class InnerLife:
                   #: description itself.
                   eyes=eyes)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
+                #: BRIEF 859b: the return only; the row carries it already.
+                "spoke_instead": slipped,
                 "effects": counts, "ms": ms, "discharged": discharged,
                 "research": research, "max_tool_calls": max_calls,
                 "gist": gist, "eyes": eyes,
@@ -5069,6 +5077,10 @@ class InnerLife:
         self._mulling = True
         try:
             wants = [str(w) for w in (wants or ())]
+            if outer:
+                #: BRIEF 859b (1): the wants that raised this mull, so an ask
+                #: of his that raised it is the work (`_mull`).
+                self._mull_wants = wants
             got: dict[str, Any] | None = None
             goal = ""
             if outer and not str(topic or "").strip():
@@ -5087,6 +5099,7 @@ class InnerLife:
             if outer:
                 self._mulling = False
                 self._mull_last_step = ""
+                self._mull_wants = []
         return got, goal
 
     async def _wait_to_start(self) -> bool:
@@ -5264,7 +5277,7 @@ class InnerLife:
         #: (`asked.ASKED_WEIGHT`): a weight, not a quota -- the offer pressure
         #: still passes it over for a while after each pass.
         if trigger is None or trigger.kind != TRIGGER_ENDED:
-            work = choose_work(work, self._asked_to_work(at))
+            work = choose_work(work, self._asked_wanted() or self._asked_to_work(at))
         armed_value: Any = None
         if trigger is None:
             #: **BRIEF 370: THE IDLE TICK ALSO WORKS THE OPEN GOAL.** Nothing
@@ -5328,7 +5341,11 @@ class InnerLife:
                 mind_asked.note_pass, store, str(offer["key"]),
                 run_id=str(got.get("run_id") or ""),
                 noted=list(got.get("noted") or ()) if whole else (),
-                gist=str(got.get("gist") or "") if whole else "", now=at)
+                gist=str(got.get("gist") or "") if whole else "", now=at,
+                #: BRIEF 859b: a pass that spoke instead (12-06 21:16Z: "I'll
+                #: pull what my record already holds ...", then nothing) is
+                #: no pass on it: counted as a slip, its want not reset.
+                slipped=bool(got.get("spoke_instead")))
         elif offer and offer.get("key") and got.get("run_id") is not None:
             #: BRIEF 712 (1): A PASS THAT WORKED A TOPIC AND WROTE NOTHING ON IT
             #: is a pass that found nothing new (its DETAILs are noted by
@@ -5412,6 +5429,19 @@ class InnerLife:
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced")),
                 "discharged": False, "run_id": None}
+
+    def _asked_wanted(self) -> dict[str, Any] | None:
+        """BRIEF 859b (1): the open ask whose own want raised this mull, as the
+        work, past the offer pressure (its want was the pressure)."""
+        from mind import asked as mind_asked
+
+        for key in getattr(self, "_mull_wants", ()) or ():
+            if str(key).startswith(mind_asked.WANT_PREFIX):
+                ident = str(key)[len(mind_asked.WANT_PREFIX):]
+                got = mind_asked.work_for(self.store, mind_asked.KEY_PREFIX + ident)
+                if got is not None:
+                    return got
+        return None
 
     def _asked_to_work(self, now: float) -> dict[str, Any] | None:
         """BRIEF 859 (2): `mind.asked.next_to_work`, passed over by the same
