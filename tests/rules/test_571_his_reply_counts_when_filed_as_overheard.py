@@ -469,6 +469,9 @@ NOT_TAKE_UP: dict[tuple[str, str], str] = {
         "releases the head's addressing claim; no window, nothing scored",
     ("brain/src/brain/social/question_floor.py", "_his"):
         "whose next line gets the floor (routing), not a score of an act",
+    ("mind/src/mind/overheard.py", "_his"):
+        "858: the digest's copy of question_floor._his, held equal to it; "
+        "routing for the replayed floor, not a score of an act",
     ("brain/src/brain/social/own_line.py", "take_up_run"):
         "506's line is carried until a subject change, no reply window",
     ("brain/src/brain/mind_loop/deliver.py", "is_his_turn"):
