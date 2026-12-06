@@ -1,6 +1,11 @@
 """Brief 839: one Tier B window, step by step (783's and 787's route).
 
-  python -I bench/839/window.py open RESTORE_S      start check, timer FIRST, memguard, live stopped
+  python -I bench/839/window.py open RESTORE_S EST_S [--wait]
+                                                    NIGHT CHECK (hard: refused, or with --wait
+                                                    held, if max(EST_S, RESTORE_S) from now could
+                                                    pass 08:40Z, until gx10-1's `nightly_window`
+                                                    job row has ended success today), then the
+                                                    start check, timer FIRST, memguard, live stopped
   python -I bench/839/window.py engine f8|n4 MTP UTIL [IMAGES]
                                                     (re)start the bench engine, time its load
   python -I bench/839/window.py stop-engine         counters read, engine stopped (by its unit)
@@ -76,8 +81,67 @@ def unit_active(u: str) -> str:
     return C.sh(SC, "--user", "is-active", u, check=False)
 
 
-def op_open(restore_s: int) -> int:
+NIGHT_CUTOFF = (8, 40)  # UTC; the robot's nightly window opens ~08:45Z and its legs use Tier B
+NIGHT_SQL = ("select last_start, last_end, last_status, running_pid from jobs "
+             "where key = 'nightly_window'")
+
+
+def nightly_row() -> dict | None:
+    """gx10-1's `nightly_window` job row, read mode=ro (stdlib on that box)."""
+    src = ("import json,sqlite3;c=sqlite3.connect('file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro',"
+           f"uri=True);r=c.execute({NIGHT_SQL!r}).fetchone();"
+           "print(json.dumps(dict(zip(('last_start','last_end','last_status','running_pid'),r)) if r else None))")
+    out = subprocess.run(["ssh", "ryan@192.168.88.1", "python3", "-I", "-"], input=src,
+                         capture_output=True, text=True, timeout=60)
+    if out.returncode:
+        raise RuntimeError(f"nightly_window row unreadable: {out.stderr[-200:]}")
+    return json.loads(out.stdout)
+
+
+def night_check(span_s: int) -> str | None:
+    """HARD CHECK (planning 2026-12-06): no window may hold live Tier B down
+    across the nightly window. `span_s` is the longer of the timed estimate and
+    the restore timer (the timer is the latest the live unit can come back).
+    Returns None if clear, else the reason it is not."""
+    import datetime as dt
+    now = dt.datetime.now(dt.UTC)
+    cutoff = now.replace(hour=NIGHT_CUTOFF[0], minute=NIGHT_CUTOFF[1], second=0, microsecond=0)
+    if now < cutoff:
+        if now + dt.timedelta(seconds=span_s) <= cutoff:
+            return None
+        return (f"window of up to {span_s} s from {now:%H:%M:%SZ} could run past "
+                f"{cutoff:%H:%M}Z; wait for today's nightly_window to end success")
+    row = nightly_row()
+    day0 = cutoff.replace(hour=0, minute=0)
+    if not row or not row.get("last_start") or not row.get("last_end"):
+        return f"nightly_window row incomplete: {row}"
+    st_ = dt.datetime.fromisoformat(row["last_start"].replace("Z", "+00:00"))
+    en_ = dt.datetime.fromisoformat(row["last_end"].replace("Z", "+00:00"))
+    if st_ >= day0 and en_ >= st_ and row.get("last_status") == "success" and not row.get("running_pid"):
+        nxt = cutoff + dt.timedelta(days=1)
+        if now + dt.timedelta(seconds=span_s) <= nxt:
+            return None
+        return f"window of {span_s} s would reach tomorrow's {nxt:%H:%M}Z"
+    return f"today's nightly_window has not ended success: {row}"
+
+
+def op_open(restore_s: int, est_s: int, wait: bool) -> int:
+    span = max(restore_s, est_s)
+    while True:
+        why = night_check(span)
+        if why is None:
+            C.note(f"night check clear: span {span} s (estimate {est_s}, restore timer {restore_s})")
+            break
+        C.note(f"NIGHT CHECK REFUSED: {why}")
+        if not wait:
+            return 4
+        time.sleep(120)
     g, beside = C.start_guard("window-open")
+    why = night_check(span)  # the start check may have waited up to 30 min
+    if why is not None:
+        g.close()
+        C.note(f"NIGHT CHECK REFUSED after the start check: {why}")
+        return 4
     C.note(f"start check ok: last voice turn {g.last_turn} ({g.age_s:.0f} s), beside_turns={beside}; "
            f"MemAvailable {C.mem_avail_kib() / 1048576:.1f} GiB")
     g.close()
@@ -184,7 +248,7 @@ def op_close() -> int:
 if __name__ == "__main__":
     op = sys.argv[1]
     if op == "open":
-        sys.exit(op_open(int(sys.argv[2])))
+        sys.exit(op_open(int(sys.argv[2]), int(sys.argv[3]), "--wait" in sys.argv))
     if op == "engine":
         sys.exit(op_engine(sys.argv[2], int(sys.argv[3]), sys.argv[4],
                            int(sys.argv[5]) if len(sys.argv) > 5 else 1))
@@ -192,4 +256,4 @@ if __name__ == "__main__":
         sys.exit(op_stop_engine())
     if op == "close":
         sys.exit(op_close())
-    raise SystemExit("usage: window.py open RESTORE_S | engine ARM MTP UTIL [IMAGES] | stop-engine | close")
+    raise SystemExit("usage: window.py open RESTORE_S EST_S [--wait] | engine ARM MTP UTIL [IMAGES] | stop-engine | close")
