@@ -86,6 +86,11 @@ def test_THE_REST_OF_THE_RENDERED_PLAN_IS_BYTE_EQUAL_TO_BEFORE(live):
     rest = copy.deepcopy(plan)
     rest["payload"]["HostConfig"]["LogConfig"] = \
         before["payload"]["HostConfig"]["LogConfig"]
+    #: 844's reviewed delta, taken back out the same way: the two introduced
+    #: keys (the source predates them) and the field that names them.
+    assert rest.pop("env_introduced") == lp.ENV_INTRODUCED
+    rest["payload"]["Env"] = [e for e in rest["payload"]["Env"]
+                              if e.split("=", 1)[0] not in lp.ENV_INTRODUCED]
     assert _render(rest) == before_text
     #: named, so a failure says which of the four moved
     for key in ("Cmd", "Image", "Entrypoint"):

@@ -140,6 +140,10 @@ WorkingDirectory=/home/ryan
 # being contacted at all. Drop it for the first run on a machine with an empty
 # cache.
 Environment=HF_HUB_OFFLINE=1
+# NOTHING LEAVES THE TWO BOXES (brief 844). vLLM's usage-stats reporter is ON
+# by default; both of vLLM's own documented switches turn it off.
+Environment=VLLM_NO_USAGE_STATS=1
+Environment=DO_NOT_TRACK=1
 Environment=HF_HOME=/home/ryan/.cache/huggingface
 # ninja and nvcc are resolved by bare name by FlashInfer's JIT. This checkpoint
 # is BF16 and did not trigger an FP4 CUTLASS build on this box (ladder.md,

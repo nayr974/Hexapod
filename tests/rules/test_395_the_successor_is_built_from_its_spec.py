@@ -135,8 +135,10 @@ def test_the_payload_carries_nothing_of_the_qwen_runtime():
     assert hc["RestartPolicy"] == {"Name": "no", "MaximumRetryCount": 0}
     assert hc["Memory"] == hc["MemorySwap"] == 48 * 1024**3
     assert hc["LogConfig"] == lp.LOG_CONFIG
-    assert sorted(plan["payload"]["Env"]) == ["GLOO_SOCKET_IFNAME=lo", "HF_HUB_OFFLINE=1",
-                                               "VLLM_HOST_IP=127.0.0.1"]
+    #: 844: and vLLM's usage-stats reporter off by both of its own switches.
+    assert sorted(plan["payload"]["Env"]) == ["DO_NOT_TRACK=1", "GLOO_SOCKET_IFNAME=lo",
+                                               "HF_HUB_OFFLINE=1", "VLLM_HOST_IP=127.0.0.1",
+                                               "VLLM_NO_USAGE_STATS=1"]
     assert plan["expected_block"] == 32
     assert not plan["candidate_name"].startswith("qwen38-flash")
 

@@ -153,6 +153,10 @@ EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
 # then eat the next argument as its key.
 EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
 Environment=HF_HUB_OFFLINE=1
+# NOTHING LEAVES THE TWO BOXES (brief 844). vLLM's usage-stats reporter is ON
+# by default; both of vLLM's own documented switches turn it off.
+Environment=VLLM_NO_USAGE_STATS=1
+Environment=DO_NOT_TRACK=1
 Environment=HF_HOME=/home/ryan/.cache/huggingface
 # ninja and nvcc are resolved by bare name by FlashInfer's JIT. This checkpoint
 # is BF16 and did not trigger an FP4 CUTLASS build on this box (ladder.md,

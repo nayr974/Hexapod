@@ -186,6 +186,10 @@ WorkingDirectory=/home/ryan
 # being contacted at all. Drop it for the first run on a machine with an empty
 # cache.
 Environment=HF_HUB_OFFLINE=1
+# NOTHING LEAVES THE TWO BOXES (brief 844). vLLM's usage-stats reporter is ON
+# by default; both of vLLM's own documented switches turn it off.
+Environment=VLLM_NO_USAGE_STATS=1
+Environment=DO_NOT_TRACK=1
 Environment=HF_HOME=/home/ryan/.cache/huggingface
 # ninja and nvcc are resolved by bare name by the FlashInfer JIT that builds the
 # sm120-family NVFP4 CUTLASS GEMM on first load. ninja lives in the venv's bin.

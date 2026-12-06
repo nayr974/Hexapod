@@ -304,6 +304,16 @@ the RRRobot repository (`cortex/engines/fish-s2/ref/`, commit 60f97ac) on
   at the derived default `md5("ref_voice") mod 2**31 = 780975343`.
 - **One TTS engine resident at a time** — the rule every task 05 and 06
   measurement was taken under.
+- **Every vLLM engine runs with `VLLM_NO_USAGE_STATS=1` and `DO_NOT_TRACK=1`**
+  (brief 844: nothing leaves the two boxes). vLLM's usage-stats reporter is on
+  by default, and under host networking it reached the internet from both live
+  engines. These are vLLM's own two documented off switches, and the engines set
+  both. Tier A takes them through `live_plan.py`'s `ENV_ALLOW`/`ENV_INTRODUCED`
+  (the recreate is in `model-performance-d9d10/OPERATIONAL.md`, 2026-12-05).
+  Tier B and every other vLLM unit set them on the unit, as `-e` for a container
+  or `Environment=` for the host venv. The other live units' switches
+  (`HF_HUB_DISABLE_TELEMETRY`, `HF_HUB_OFFLINE`, `LLAMA_ARG_OFFLINE`) are listed
+  per unit in `tests/rules/test_844_engines_send_no_usage_reports.py`.
 
 ## The image is local and not pullable
 

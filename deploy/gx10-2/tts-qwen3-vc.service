@@ -510,6 +510,10 @@ Environment=TTS_PRECISION=int8
 # the value into sg's, sh's and docker's argv, readable in any process listing.
 # Same pattern as the Tier B unit's `-e VLLM_API_KEY`. Held by
 # tests/deploy/test_784_unit_secrets_off_argv.py.
+# NOTHING LEAVES THE TWO BOXES (brief 844). This container is on docker's bridge,
+# which has a route out. Its transformers and huggingface_hub already run
+# offline. The hub's own telemetry switch and DO_NOT_TRACK are set as well, so
+# no hub code path sends usage data.
 ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     --device nvidia.com/gpu=all \
     -p 127.0.0.1:8013:8000 \
@@ -518,6 +522,8 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -e TTS_API_KEY \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
+    -e HF_HUB_DISABLE_TELEMETRY=1 \
+    -e DO_NOT_TRACK=1 \
     --user 1000:1000 \
     -e TTS_VOICE_ROOT=/config \
     -e TTS_REF_CONTEXT_FRAMES=${TTS_REF_CONTEXT_FRAMES} \

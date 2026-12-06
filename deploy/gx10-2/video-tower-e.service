@@ -35,6 +35,11 @@ After=network-online.target
 Type=simple
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
 Environment=HF_HUB_OFFLINE=1
+# NOTHING LEAVES THE TWO BOXES (brief 844). This is not a vLLM engine, so vLLM's
+# usage-stats reporter should never start here; it imports vLLM all the same, so
+# both of vLLM's own documented off switches are set anyway.
+Environment=VLLM_NO_USAGE_STATS=1
+Environment=DO_NOT_TRACK=1
 Environment=HF_HOME=/home/ryan/.cache/huggingface
 Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=/home/ryan/repos/Hexapod

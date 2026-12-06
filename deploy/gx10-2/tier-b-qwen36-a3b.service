@@ -103,6 +103,9 @@ ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen36-a3b
 # --scheduling-policy priority: brief 457 (8) restores the 4B unit's flag, lost
 # in the 35B swap. Without it the engine serves first come, first served and
 # ignores each request's `priority`; warm_loop.py:52-54 relies on it.
+# NOTHING LEAVES THE TWO BOXES (brief 844). vLLM's usage-stats reporter is ON
+# by default and, under --network host, reaches the internet. Both of vLLM's
+# own documented switches are set: VLLM_NO_USAGE_STATS=1 and DO_NOT_TRACK=1.
 ExecStart=/usr/bin/docker run --rm --restart no \
     --name tier-b-qwen36-a3b \
     --gpus all --network host --ipc host \
@@ -110,6 +113,7 @@ ExecStart=/usr/bin/docker run --rm --restart no \
     --ulimit memlock=-1 --ulimit stack=67108864 \
     --memory 60g --memory-swap 60g \
     -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_NO_USAGE_STATS=1 -e DO_NOT_TRACK=1 \
     -e VLLM_API_KEY \
     -e HF_HOME=/root/.cache/huggingface \
     -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \

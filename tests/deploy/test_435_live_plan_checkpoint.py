@@ -55,6 +55,17 @@ def _sha(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
 
 
+def _pre_844(plan):
+    """The plan with 844's reviewed delta taken back out: the fixture predates
+    the two usage-stats keys, so today's plan introduces them and names them
+    under `env_introduced`; everything else must still be the pre-435 bytes."""
+    plan = copy.deepcopy(plan)
+    assert plan.pop("env_introduced") == lp.ENV_INTRODUCED
+    plan["payload"]["Env"] = [e for e in plan["payload"]["Env"]
+                              if e.split("=", 1)[0] not in lp.ENV_INTRODUCED]
+    return plan
+
+
 def _live(shape: str = "overrides-carried"):
     raw = json.loads(INSPECT.read_text())
     source = copy.deepcopy(raw[0] if isinstance(raw, list) else raw)
@@ -88,9 +99,10 @@ def _created(plan, source, image, cid="c" * 64):
 @pytest.mark.parametrize("shape", sorted(PRE_435))
 def test_435_the_nvfp4_plan_is_byte_identical_to_before(shape):
     source, image, image_id = _live(shape)
-    assert _sha(lp.make_plan(source, image, image_id, "fixture-owner")) == PRE_435[shape]
+    plan = lp.make_plan(source, image, image_id, "fixture-owner")
+    assert _sha(_pre_844(plan)) == PRE_435[shape]
     named = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="nvfp4-7c4f1bc1")
-    assert _sha(named) == PRE_435[shape], "naming the source's own checkpoint is no delta"
+    assert _sha(named) == _sha(plan), "naming the source's own checkpoint is no delta"
 
 
 def test_435_the_checkpoints_are_a_reviewed_table_of_both_fields():
