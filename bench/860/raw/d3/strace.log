@@ -1,0 +1,465 @@
+59    21:51:14.582498 execve("/home/ryan/build/llama.cpp-d3/build/bin/llama-server", ["/home/ryan/build/llama.cpp-d3/build/bin/llama-server", "--model", "/home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf", "--alias", "decision-d3-flash", "--host", "127.0.0.1", "--port", "18920", "--ctx-size", "4096", "--batch-size", "4096", "--ubatch-size", "4096", "--parallel", "1", "--flash-attn", "on", "--n-gpu-layers", "99", "--no-webui", "--log-prefix", "--log-timestamps"], 0xffffc0174ef0 /* 13 vars */) = 0
+59    21:51:14.582832 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libllama-server-impl.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.582907 newfstatat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+59    21:51:14.582933 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libllama-server-impl.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libllama-server-impl.so>
+59    21:51:14.583080 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583100 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583116 openat(AT_FDCWD</out/home>, "libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583134 openat(AT_FDCWD</out/home>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache>
+59    21:51:14.583190 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.33>
+59    21:51:14.583384 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583402 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583417 openat(AT_FDCWD</out/home>, "libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583434 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libgcc_s.so.1>
+59    21:51:14.583556 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583575 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583591 openat(AT_FDCWD</out/home>, "libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583607 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libc.so.6>
+59    21:51:14.583746 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libllama-common.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.583769 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libllama-common.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libllama-common.so.0.6.0>
+59    21:51:14.583982 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libmtmd.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584004 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libmtmd.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libmtmd.so.0.6.0>
+59    21:51:14.584197 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libllama.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584217 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libllama.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libllama.so.0.6.0>
+59    21:51:14.584385 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libggml.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584407 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libggml.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libggml.so.0.26.0>
+59    21:51:14.584536 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libggml-base.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584556 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libggml-base.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libggml-base.so.0.26.0>
+59    21:51:14.584686 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584704 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584720 openat(AT_FDCWD</out/home>, "libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584735 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libm.so.6>
+59    21:51:14.584861 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libggml-cpu.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.584881 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libggml-cpu.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libggml-cpu.so.0.26.0>
+59    21:51:14.585034 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libggml-cuda.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585053 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libggml-cuda.so.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/build/llama.cpp-d3/build/bin/libggml-cuda.so.0.26.0>
+59    21:51:14.585240 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libgomp.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585260 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libgomp.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libgomp.so.1>
+59    21:51:14.585397 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libcudart.so.13", O_RDONLY|O_CLOEXEC) = 3</usr/local/cuda-13.0/targets/sbsa-linux/lib/libcudart.so.13.0.96>
+59    21:51:14.585542 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libcublas.so.13", O_RDONLY|O_CLOEXEC) = 3</usr/local/cuda-13.0/targets/sbsa-linux/lib/libcublas.so.13.1.1.3>
+59    21:51:14.585675 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libcuda.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585694 openat(AT_FDCWD</out/home>, "/home/ryan/build/llama.cpp-d3/build/bin/libcuda.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585709 openat(AT_FDCWD</out/home>, "libcuda.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585725 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libcuda.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libcuda.so.580.173.02>
+59    21:51:14.585876 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libdl.so.2", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.585894 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libdl.so.2", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libdl.so.2>
+59    21:51:14.586012 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libpthread.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.586031 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libpthread.so.0", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libpthread.so.0>
+59    21:51:14.586149 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/librt.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.586168 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/librt.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/librt.so.1>
+59    21:51:14.586288 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libcublasLt.so.13", O_RDONLY|O_CLOEXEC) = 3</usr/local/cuda-13.0/targets/sbsa-linux/lib/libcublasLt.so.13.1.1.3>
+59    21:51:14.758370 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/possible", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/possible>
+60    21:51:14.768811 +++ exited with 0 +++
+59    21:51:14.770456 newfstatat(AT_FDCWD</out/home>, "/etc/llama.cpp/config.ini", 0xfffffcaeaf78, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.770533 newfstatat(AT_FDCWD</out/home>, "/out/home/.config/llama.cpp/config.ini", 0xfffffcaeaf78, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.771697 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/online>
+59    21:51:14.771781 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/online>
+59    21:51:14.771839 openat(AT_FDCWD</out/home>, "/proc/sys/vm/mmap_min_addr", O_RDONLY) = 3</proc/sys/vm/mmap_min_addr>
+59    21:51:14.771911 openat(AT_FDCWD</out/home>, "/proc/cpuinfo", O_RDONLY) = 3</proc/cpuinfo>
+59    21:51:14.772086 openat(AT_FDCWD</out/home>, "/proc/self/maps", O_RDONLY) = 3</proc/59/maps>
+59    21:51:14.772350 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/online>
+59    21:51:14.772657 openat(AT_FDCWD</out/home>, "/proc/self/task/63/comm", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 8</proc/59/task/63/comm>
+59    21:51:14.772753 openat(AT_FDCWD</out/home>, "/dev/shm/cuda_injection_path_shm", O_RDWR|O_NOFOLLOW|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.772785 openat(AT_FDCWD</out/home>, "/out/home/.nv/nvidia-application-profile-globals-rc", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.772809 openat(AT_FDCWD</out/home>, "/out/home/.nv/nvidia-application-profiles-rc", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.772826 openat(AT_FDCWD</out/home>, "/out/home/.nv/nvidia-application-profiles-rc.d", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.772842 openat(AT_FDCWD</out/home>, "/etc/nvidia/nvidia-application-profiles-rc", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.772867 openat(AT_FDCWD</out/home>, "/etc/nvidia/nvidia-application-profiles-rc.d/", O_RDONLY) = 8</etc/nvidia/nvidia-application-profiles-rc.d>
+59    21:51:14.772918 openat(AT_FDCWD</out/home>, "/etc/nvidia/nvidia-application-profiles-rc.d/", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 8</etc/nvidia/nvidia-application-profiles-rc.d>
+59    21:51:14.773001 openat(AT_FDCWD</out/home>, "/etc/nvidia/nvidia-application-profiles-rc.d//10-container.conf", O_RDONLY) = 8</etc/nvidia/nvidia-application-profiles-rc.d/10-container.conf>
+59    21:51:14.773089 openat(AT_FDCWD</out/home>, "/usr/share/nvidia/nvidia-application-profiles-580.173.02-rc", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.773114 openat(AT_FDCWD</out/home>, "/usr/share/nvidia/nvidia-application-profiles-rc", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:14.773166 socket(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC, 0) = 8<UNIX:[372730189]>
+59    21:51:14.773251 connect(8<UNIX:[372730189]>, {sa_family=AF_UNIX, sun_path="/tmp/nvidia-mps/control"}, 26) = -1 ENOENT (No such file or directory)
+59    21:51:14.773514 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 8</proc/driver/nvidia/params>
+59    21:51:14.773581 newfstatat(AT_FDCWD</out/home>, "/dev/nvidiactl", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0xff), ...}, 0) = 0
+59    21:51:14.773624 newfstatat(AT_FDCWD</out/home>, "/dev/char/195:255", 0xfffffcae91d0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.773642 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae9260, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.773672 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 8</proc/driver/nvidia/params>
+59    21:51:14.773724 newfstatat(AT_FDCWD</out/home>, "/dev/nvidiactl", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0xff), ...}, 0) = 0
+59    21:51:14.773742 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR) = 8</dev/nvidiactl<char 195:255>>
+59    21:51:14.773777 openat(AT_FDCWD</out/home>, "/sys/devices/system/memory/block_size_bytes", O_RDONLY) = 9</sys/devices/system/memory/block_size_bytes>
+59    21:51:14.773852 newfstatat(AT_FDCWD</out/home>, "/proc/driver/nvidia/gpus/000f:01:00.0/numa_status", 0xfffffcae9520, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774043 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 8</proc/driver/nvidia/params>
+59    21:51:14.774095 newfstatat(AT_FDCWD</out/home>, "/dev/nvidiactl", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0xff), ...}, 0) = 0
+59    21:51:14.774134 newfstatat(AT_FDCWD</out/home>, "/dev/char/195:255", 0xfffffcae9780, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774150 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae9810, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774166 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 8</proc/driver/nvidia/params>
+59    21:51:14.774216 newfstatat(AT_FDCWD</out/home>, "/dev/nvidiactl", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0xff), ...}, 0) = 0
+59    21:51:14.774233 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR) = 8</dev/nvidiactl<char 195:255>>
+59    21:51:14.774261 openat(AT_FDCWD</out/home>, "/sys/devices/system/memory/block_size_bytes", O_RDONLY) = 9</sys/devices/system/memory/block_size_bytes>
+59    21:51:14.774326 newfstatat(AT_FDCWD</out/home>, "/proc/driver/nvidia/gpus/000f:01:00.0/numa_status", 0xfffffcae9ad0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774422 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 9</sys/devices/system/cpu/online>
+59    21:51:14.774464 openat(AT_FDCWD</out/home>, "/proc/self/status", O_RDONLY) = 9</proc/59/status>
+59    21:51:14.774538 openat(AT_FDCWD</out/home>, "/sys/devices/system/node", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 9</sys/devices/system/node>
+59    21:51:14.774587 openat(AT_FDCWD</out/home>, "/sys/devices/system/node/node0/cpumap", O_RDONLY) = 10</sys/devices/system/node/node0/cpumap>
+59    21:51:14.774714 openat(AT_FDCWD</out/home>, "/proc/devices", O_RDONLY) = 9</proc/devices>
+59    21:51:14.774799 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia-uvm", {st_mode=S_IFCHR|0666, st_rdev=makedev(0x1f2, 0), ...}, 0) = 0
+59    21:51:14.774817 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia-uvm", {st_mode=S_IFCHR|0666, st_rdev=makedev(0x1f2, 0), ...}, 0) = 0
+59    21:51:14.774856 newfstatat(AT_FDCWD</out/home>, "/dev/char/498:0", 0xfffffcae9ad0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774872 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae9cc0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.774887 openat(AT_FDCWD</out/home>, "/dev/nvidia-uvm", O_RDWR|O_CLOEXEC) = 9</dev/nvidia-uvm<char 498:0>>
+59    21:51:14.774919 openat(AT_FDCWD</out/home>, "/dev/nvidia-uvm", O_RDWR|O_CLOEXEC) = 10</dev/nvidia-uvm<char 498:0>>
+59    21:51:14.775091 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 11</proc/driver/nvidia/params>
+59    21:51:14.775144 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.775184 newfstatat(AT_FDCWD</out/home>, "/dev/char/195:0", 0xfffffcae69a0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.775200 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae6a30, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.775215 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 11</proc/driver/nvidia/params>
+59    21:51:14.775268 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.775287 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 11</dev/nvidia0<char 195:0>>
+59    21:51:14.775401 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 12</proc/driver/nvidia/params>
+59    21:51:14.775453 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.775493 newfstatat(AT_FDCWD</out/home>, "/dev/char/195:0", 0xfffffcae7bc0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.775510 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae7c50, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.775525 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 12</proc/driver/nvidia/params>
+59    21:51:14.775577 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.775594 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 12</dev/nvidia0<char 195:0>>
+59    21:51:14.777190 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 13</proc/driver/nvidia/params>
+59    21:51:14.777243 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.777283 newfstatat(AT_FDCWD</out/home>, "/dev/char/195:0", 0xfffffcae7bc0, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.777299 newfstatat(AT_FDCWD</out/home>, "/usr/bin/nvidia-modprobe", 0xfffffcae7c50, 0) = -1 ENOENT (No such file or directory)
+59    21:51:14.777314 openat(AT_FDCWD</out/home>, "/proc/driver/nvidia/params", O_RDONLY) = 13</proc/driver/nvidia/params>
+59    21:51:14.777365 newfstatat(AT_FDCWD</out/home>, "/dev/nvidia0", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xc3, 0), ...}, 0) = 0
+59    21:51:14.777382 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 13</dev/nvidia0<char 195:0>>
+59    21:51:14.782397 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 14</dev/nvidia0<char 195:0>>
+59    21:51:14.783932 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 15</dev/nvidia0<char 195:0>>
+59    21:51:14.784045 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 15</dev/nvidia0<char 195:0>>
+59    21:51:14.784144 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 15</dev/nvidiactl<char 195:255>>
+59    21:51:14.789221 openat(AT_FDCWD</out/home>, "/sys/bus/pci/devices/000f:01:00.0/numa_node", O_RDONLY) = 15</sys/devices/pci000f:00/000f:00:00.0/000f:01:00.0/numa_node>
+59    21:51:14.793798 newfstatat(AT_FDCWD</out/home>, "/proc/59/ns/pid", {st_mode=S_IFREG|0444, st_size=0, ...}, 0) = 0
+59    21:51:14.793829 newfstatat(AT_FDCWD</out/home>, "/proc/59/ns/pid", {st_mode=S_IFREG|0444, st_size=0, ...}, 0) = 0
+59    21:51:14.793850 socket(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC, 0) = 15<UNIX:[372730194]>
+59    21:51:14.793886 bind(15<UNIX:[372730194]>, {sa_family=AF_UNIX, sun_path=@"cuda-uvmfd-4026533906-59\0"}, 28) = 0
+59    21:51:14.793946 openat(AT_FDCWD</out/home>, "/usr/local/cuda/targets/sbsa-linux/lib/libnvcuextend.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.793974 openat(AT_FDCWD</out/home>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 16</etc/ld.so.cache>
+59    21:51:14.794034 openat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/libnvcuextend.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.794060 newfstatat(AT_FDCWD</out/home>, "/lib/aarch64-linux-gnu/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+59    21:51:14.794078 openat(AT_FDCWD</out/home>, "/usr/lib/aarch64-linux-gnu/libnvcuextend.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.794092 newfstatat(AT_FDCWD</out/home>, "/usr/lib/aarch64-linux-gnu/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+59    21:51:14.794108 openat(AT_FDCWD</out/home>, "/lib/libnvcuextend.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.794131 newfstatat(AT_FDCWD</out/home>, "/lib/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+59    21:51:14.794147 openat(AT_FDCWD</out/home>, "/usr/lib/libnvcuextend.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:14.794163 newfstatat(AT_FDCWD</out/home>, "/usr/lib/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+59    21:51:14.805825 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.806005 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.814206 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.818157 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.827090 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.836895 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.846329 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.855933 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.863395 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.872523 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 17</dev/nvidiactl<char 195:255>>
+59    21:51:14.942815 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 17</dev/nvidia0<char 195:0>>
+59    21:51:14.949930 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 19</dev/nvidiactl<char 195:255>>
+59    21:51:14.954546 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 19</dev/nvidiactl<char 195:255>>
+59    21:51:14.960572 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 19</dev/nvidiactl<char 195:255>>
+59    21:51:14.964343 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 19</dev/nvidiactl<char 195:255>>
+59    21:51:14.984998 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 19</dev/nvidia0<char 195:0>>
+59    21:51:15.003911 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 22</dev/nvidiactl<char 195:255>>
+59    21:51:15.004548 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 22</dev/nvidiactl<char 195:255>>
+59    21:51:15.010950 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 22</dev/nvidiactl<char 195:255>>
+59    21:51:15.018363 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 22</dev/nvidiactl<char 195:255>>
+59    21:51:15.029195 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 22</dev/nvidiactl<char 195:255>>
+59    21:51:15.033187 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 22</dev/nvidia0<char 195:0>>
+59    21:51:15.034692 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 24</dev/nvidia0<char 195:0>>
+59    21:51:15.036266 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 26</dev/nvidia0<char 195:0>>
+59    21:51:15.038193 openat(AT_FDCWD</out/home>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 28</dev/nvidia0<char 195:0>>
+59    21:51:15.049567 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:15.050343 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 30</sys/devices/system/cpu/online>
+59    21:51:15.050484 openat(AT_FDCWD</out/home>, "/proc/self/task/64/comm", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 30</proc/59/task/64/comm>
+59    21:51:15.054514 openat(AT_FDCWD</out/home>, "/proc/cpuinfo", O_RDONLY) = 32</proc/cpuinfo>
+59    21:51:15.056336 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu0/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu0/topology/thread_siblings>
+59    21:51:15.056536 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu1/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu1/topology/thread_siblings>
+59    21:51:15.056617 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu2/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu2/topology/thread_siblings>
+59    21:51:15.056700 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu3/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu3/topology/thread_siblings>
+59    21:51:15.056765 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu4/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu4/topology/thread_siblings>
+59    21:51:15.056825 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu5/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu5/topology/thread_siblings>
+59    21:51:15.056886 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu6/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu6/topology/thread_siblings>
+59    21:51:15.056950 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu7/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu7/topology/thread_siblings>
+59    21:51:15.057008 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu8/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu8/topology/thread_siblings>
+59    21:51:15.057068 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu9/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu9/topology/thread_siblings>
+59    21:51:15.057129 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu10/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu10/topology/thread_siblings>
+59    21:51:15.057189 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu11/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu11/topology/thread_siblings>
+59    21:51:15.057251 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu12/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu12/topology/thread_siblings>
+59    21:51:15.057313 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu13/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu13/topology/thread_siblings>
+59    21:51:15.057375 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu14/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu14/topology/thread_siblings>
+59    21:51:15.057435 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu15/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu15/topology/thread_siblings>
+59    21:51:15.057499 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu16/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu16/topology/thread_siblings>
+59    21:51:15.057558 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu17/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu17/topology/thread_siblings>
+59    21:51:15.057618 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu18/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu18/topology/thread_siblings>
+59    21:51:15.057688 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu19/topology/thread_siblings", O_RDONLY) = 32</sys/devices/system/cpu/cpu19/topology/thread_siblings>
+59    21:51:15.057747 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/cpu20/topology/thread_siblings", O_RDONLY) = -1 ENOENT (No such file or directory)
+59    21:51:15.058265 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 32</sys/devices/system/cpu/online>
+59    21:51:15.058437 socket(AF_INET, SOCK_STREAM|SOCK_CLOEXEC, IPPROTO_TCP) = 32<TCP:[372653635]>
+59    21:51:15.063416 bind(32<TCP:[372653635]>, {sa_family=AF_INET, sin_port=htons(18920), sin_addr=inet_addr("127.0.0.1")}, 16) = 0
+59    21:51:15.074578 openat(AT_FDCWD</out/home>, "/home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf", O_RDONLY) = 34</home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf>
+59    21:51:15.174370 openat(AT_FDCWD</out/home>, "/home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf", O_RDONLY) = 34</home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf>
+59    21:51:15.215832 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+59    21:51:15.462126 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+59    21:51:15.462464 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+59    21:51:15.464673 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+59    21:51:15.464811 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+59    21:51:15.496331 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 34</proc/meminfo>
+59    21:51:15.496510 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 34</proc/meminfo>
+59    21:51:15.557749 openat(AT_FDCWD</out/home>, "/home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf", O_RDONLY) = 34</home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf>
+59    21:51:15.622699 openat(AT_FDCWD</out/home>, "/home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf", O_RDONLY) = 34</home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf>
+59    21:51:15.655028 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 35</proc/meminfo>
+65    21:51:15.768043 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58194]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+59    21:51:15.846242 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+59    21:51:15.847506 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+59    21:51:15.847770 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+59    21:51:15.849440 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+59    21:51:16.124542 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+59    21:51:16.439572 openat(AT_FDCWD</out/home>, "/proc/meminfo", O_RDONLY) = 33</proc/meminfo>
+68    21:51:16.775785 sendto(35<TCP:[127.0.0.1:18920->127.0.0.1:58210]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+66    21:51:17.782296 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58224]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+67    21:51:18.789628 sendto(35<TCP:[127.0.0.1:18920->127.0.0.1:58238]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+70    21:51:19.797587 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58246]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+69    21:51:20.805132 openat(AT_FDCWD</out/home>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 36</sys/devices/system/cpu/online>
+69    21:51:20.807314 sendto(35<TCP:[127.0.0.1:18920->127.0.0.1:58256]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+71    21:51:21.820453 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58270]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+72    21:51:22.827270 sendto(35<TCP:[127.0.0.1:18920->127.0.0.1:36548]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+73    21:51:23.834322 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:36558]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+74    21:51:24.842278 sendto(35<TCP:[127.0.0.1:18920->127.0.0.1:36570]>, "HTTP/1.1 503 Service Unavailable\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 75\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"Loading"..., 247, 0, NULL, 0) = 247
+59    21:51:25.639995 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:25.640204 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:51:25.851399 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:36574]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 15\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"status\":\"ok\"}", 183, 0, NULL, 0) = 183
+75    21:51:25.857194 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:51:25.857258 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+59    21:51:26.011592 openat(AT_FDCWD</out/home>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 35</dev/nvidiactl<char 195:255>>
+75    21:51:27.431430 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:36574]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 689\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 858, 0, NULL, 0) = 858
+76    21:51:37.434806 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:51:37.435112 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:51:38.836948 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:57902]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 681\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 850, 0, NULL, 0) = 850
+77    21:51:48.846630 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:51:48.847173 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:51:51.068058 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:42510]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 700\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 869, 0, NULL, 0) = 869
+78    21:52:01.076557 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:52:01.076946 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:52:02.565648 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:39768]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 690\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 859, 0, NULL, 0) = 859
+79    21:52:12.573918 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:52:12.574034 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:52:14.025223 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:40792]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 697\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 866, 0, NULL, 0) = 866
+80    21:52:24.033087 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:52:24.033497 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:52:25.460469 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:45558]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 680\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 849, 0, NULL, 0) = 849
+81    21:52:35.470136 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:52:35.470274 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:52:36.876047 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:47338]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 679\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 848, 0, NULL, 0) = 848
+82    21:52:46.888445 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    21:52:46.888821 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    21:52:48.334428 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:41158]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 678\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 847, 0, NULL, 0) = 847
+83    21:52:58.341647 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    21:52:58.341812 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    21:52:59.775890 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:39210]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 695\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 864, 0, NULL, 0) = 864
+65    21:53:09.785204 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    21:53:09.785553 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    21:53:11.258066 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:38994]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 675\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 844, 0, NULL, 0) = 844
+68    21:53:21.266490 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    21:53:21.266720 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    21:53:22.669172 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:38680]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 689\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 858, 0, NULL, 0) = 858
+66    21:53:32.678951 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    21:53:32.679600 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    21:53:34.097513 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:53920]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 692\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 861, 0, NULL, 0) = 861
+67    21:53:44.105085 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    21:53:44.105230 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    21:53:45.513604 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:45814]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+70    21:53:55.521613 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    21:53:55.521838 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    21:53:56.979043 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:47306]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 694\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 863, 0, NULL, 0) = 863
+69    21:54:06.988665 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    21:54:06.988828 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    21:54:08.433729 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:52704]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 690\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 859, 0, NULL, 0) = 859
+71    21:54:18.441466 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    21:54:18.441592 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    21:54:19.855704 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:41324]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 686\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 855, 0, NULL, 0) = 855
+72    21:54:29.867252 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    21:54:29.867627 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    21:54:31.269510 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:39912]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 675\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 844, 0, NULL, 0) = 844
+73    21:54:41.277831 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    21:54:41.278318 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    21:54:42.729415 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:53568]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 675\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 844, 0, NULL, 0) = 844
+74    21:54:52.736599 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    21:54:52.737127 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    21:54:54.171668 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:57908]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 705\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 874, 0, NULL, 0) = 874
+75    21:55:04.179621 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:55:04.179846 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:55:05.577405 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:37678]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 695\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 864, 0, NULL, 0) = 864
+76    21:55:15.584757 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:55:15.584865 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:55:17.022040 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:39528]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 674\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 843, 0, NULL, 0) = 843
+77    21:55:27.029491 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:55:27.029593 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:55:28.426041 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:43550]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 671\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 840, 0, NULL, 0) = 840
+78    21:55:38.433964 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:55:38.434071 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:55:39.864020 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:48430]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 702\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 871, 0, NULL, 0) = 871
+79    21:55:49.872085 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:55:49.872424 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:55:51.283726 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:59296]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+80    21:56:01.292391 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:56:01.292618 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:56:02.716185 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:35704]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 687\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 856, 0, NULL, 0) = 856
+81    21:56:12.723025 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:56:12.723219 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:56:14.142227 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:52054]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 678\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 847, 0, NULL, 0) = 847
+82    21:56:24.150671 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    21:56:24.151216 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    21:56:25.546848 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58352]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+83    21:56:35.555436 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    21:56:35.555802 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    21:56:37.004015 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:40088]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 702\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 871, 0, NULL, 0) = 871
+65    21:56:47.015071 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    21:56:47.015706 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    21:56:48.418720 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58294]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 703\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 872, 0, NULL, 0) = 872
+68    21:56:58.426759 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    21:56:58.427178 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    21:56:59.839010 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:52380]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 680\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 849, 0, NULL, 0) = 849
+66    21:57:09.846472 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    21:57:09.846612 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    21:57:11.278944 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:45554]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 683\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 852, 0, NULL, 0) = 852
+67    21:57:21.287390 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    21:57:21.287606 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    21:57:22.724854 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:47524]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+70    21:57:32.732609 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    21:57:32.732820 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    21:57:34.169495 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:37662]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 694\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 863, 0, NULL, 0) = 863
+69    21:57:44.178007 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    21:57:44.178126 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    21:57:45.595045 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:56704]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 681\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 850, 0, NULL, 0) = 850
+71    21:57:55.603536 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    21:57:55.604015 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    21:57:57.032356 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:38956]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 691\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 860, 0, NULL, 0) = 860
+72    21:58:07.040263 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    21:58:07.040392 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    21:58:08.450410 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:54040]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 686\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 855, 0, NULL, 0) = 855
+73    21:58:18.457413 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    21:58:18.457628 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    21:58:19.902968 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:45940]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 674\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 843, 0, NULL, 0) = 843
+74    21:58:29.911912 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    21:58:29.912235 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    21:58:31.354654 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:59878]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 705\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 874, 0, NULL, 0) = 874
+75    21:58:41.364187 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:58:41.364690 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    21:58:44.169592 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:50288]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+76    21:58:54.181075 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:58:54.181287 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    21:58:55.594756 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:56000]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 676\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 845, 0, NULL, 0) = 845
+77    21:59:05.602107 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:59:05.602302 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    21:59:07.002489 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:43868]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+78    21:59:17.011435 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:59:17.011654 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    21:59:18.386722 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:46972]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 687\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 856, 0, NULL, 0) = 856
+79    21:59:28.394624 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:59:28.394737 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    21:59:29.823543 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:60934]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+80    21:59:39.831841 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:59:39.832191 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    21:59:41.259747 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:51280]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 684\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 853, 0, NULL, 0) = 853
+81    21:59:51.266989 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:59:51.267197 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    21:59:52.669803 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:39940]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+82    22:00:02.677078 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    22:00:02.677306 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    22:00:04.078054 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:47406]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 691\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 860, 0, NULL, 0) = 860
+83    22:00:14.086371 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    22:00:14.086497 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    22:00:15.511216 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:60444]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 699\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 868, 0, NULL, 0) = 868
+65    22:00:25.518541 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    22:00:25.518904 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    22:00:26.943476 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:53848]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 681\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 850, 0, NULL, 0) = 850
+68    22:00:36.951071 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    22:00:36.951208 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    22:00:38.357097 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:46840]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 705\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 874, 0, NULL, 0) = 874
+66    22:00:48.366875 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    22:00:48.367307 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    22:00:49.790565 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:51182]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 694\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 863, 0, NULL, 0) = 863
+67    22:00:59.797426 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    22:00:59.797563 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    22:01:01.202780 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:44686]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 679\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 848, 0, NULL, 0) = 848
+70    22:01:11.211616 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    22:01:11.211715 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    22:01:12.621743 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:38750]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 681\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 850, 0, NULL, 0) = 850
+69    22:01:22.629934 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    22:01:22.630159 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    22:01:24.062780 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:51654]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 703\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 872, 0, NULL, 0) = 872
+71    22:01:34.073435 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    22:01:34.074037 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    22:01:35.510802 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:36276]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 678\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 847, 0, NULL, 0) = 847
+72    22:01:45.517203 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    22:01:45.517307 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    22:01:46.921099 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:54380]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 689\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 858, 0, NULL, 0) = 858
+73    22:01:56.929181 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    22:01:56.929322 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    22:01:58.329477 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:43766]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 702\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 871, 0, NULL, 0) = 871
+74    22:02:08.336853 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    22:02:08.336992 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    22:02:09.789458 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58174]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 706\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 875, 0, NULL, 0) = 875
+75    22:02:19.797658 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    22:02:19.798108 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    22:02:21.223510 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:36122]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 701\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 870, 0, NULL, 0) = 870
+76    22:02:31.230700 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    22:02:31.230847 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    22:02:32.688810 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:37402]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+77    22:02:42.698252 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    22:02:42.698386 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    22:02:44.143301 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:39774]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 695\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 864, 0, NULL, 0) = 864
+78    22:02:54.152535 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    22:02:54.152921 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+78    22:02:55.570830 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:59004]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 687\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 856, 0, NULL, 0) = 856
+79    22:03:05.579378 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    22:03:05.579739 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+79    22:03:07.051801 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:44916]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+80    22:03:17.061672 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    22:03:17.061820 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+80    22:03:18.528922 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:43748]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 681\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 850, 0, NULL, 0) = 850
+81    22:03:28.537774 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    22:03:28.537987 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+81    22:03:30.076365 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:58480]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 679\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 848, 0, NULL, 0) = 848
+82    22:03:40.086428 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    22:03:40.086819 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+82    22:03:41.513296 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:49574]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 675\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 844, 0, NULL, 0) = 844
+83    22:03:51.522770 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    22:03:51.522866 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+83    22:03:52.943317 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:42498]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 676\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 845, 0, NULL, 0) = 845
+65    22:04:02.953220 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    22:04:02.953677 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+65    22:04:04.468517 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:39226]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 693\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 862, 0, NULL, 0) = 862
+68    22:04:14.478051 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    22:04:14.478415 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+68    22:04:15.883066 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:55090]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 702\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 871, 0, NULL, 0) = 871
+66    22:04:25.892308 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    22:04:25.892780 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+66    22:04:27.300029 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:51938]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 687\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 856, 0, NULL, 0) = 856
+67    22:04:37.309521 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    22:04:37.309744 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+67    22:04:38.720377 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:56680]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 682\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 851, 0, NULL, 0) = 851
+70    22:04:48.729082 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    22:04:48.729334 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+70    22:04:50.154409 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:52532]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 691\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 860, 0, NULL, 0) = 860
+69    22:05:00.163087 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    22:05:00.163229 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+69    22:05:01.581120 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:44546]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 676\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 845, 0, NULL, 0) = 845
+71    22:05:11.590025 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    22:05:11.590587 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+71    22:05:13.020394 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:47346]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 691\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 860, 0, NULL, 0) = 860
+72    22:05:23.027317 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    22:05:23.027560 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+72    22:05:24.965815 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:60256]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 683\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 852, 0, NULL, 0) = 852
+73    22:05:34.975062 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    22:05:34.975198 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+73    22:05:36.371027 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:54062]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 683\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 852, 0, NULL, 0) = 852
+74    22:05:46.377608 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    22:05:46.377720 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+74    22:05:47.807247 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:51584]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 688\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 857, 0, NULL, 0) = 857
+75    22:05:57.814770 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    22:05:57.814985 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+75    22:05:59.233440 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:58316]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 696\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 865, 0, NULL, 0) = 865
+76    22:06:09.240218 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    22:06:09.240329 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+76    22:06:10.647295 sendto(34<TCP:[127.0.0.1:18920->127.0.0.1:42112]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 686\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 855, 0, NULL, 0) = 855
+77    22:06:20.653450 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    22:06:20.653579 openat(AT_FDCWD</out/home>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+77    22:06:22.064573 sendto(33<TCP:[127.0.0.1:18920->127.0.0.1:37792]>, "HTTP/1.1 200 OK\r\nServer: llama.cpp\r\nAccess-Control-Allow-Origin: \r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 686\r\nKeep-Alive: timeout=5, max=100\r\n\r\n{\"choices\":[{\"finish_reason\":\"l"..., 855, 0, NULL, 0) = 855
