@@ -500,3 +500,87 @@ systemd-run --user --unit=hexapod-d9d10-policy --collect ... boot_actor.py \
 python3 "$tool/live_plan.py" rollback-rename --plan "$record/plan.json" --receipt "$record/candidate.json"
 systemd-run --user --unit=hexapod-d9d10-rollback --collect ... boot_actor.py --rollback ...
 ```
+
+## 2026-12-05: two environment keys introduced, vLLM's usage reports off (brief 844)
+
+**Nothing leaves the two boxes.** vLLM's usage-stats reporter is on by default
+and the engine runs under host networking, so it has been sending reports.
+vLLM documents two off switches, `VLLM_NO_USAGE_STATS=1` and `DO_NOT_TRACK=1`,
+and the engine gets both. `ENV_ALLOW` carries them. They are also in
+`live_plan.ENV_INTRODUCED`, the one reviewed exception to "required environment
+absent". Every other allowlisted key must already be on the live container,
+which makes a new key impossible to add. If the source lacks a key in
+`ENV_INTRODUCED`, `make_plan` puts it in the payload at exactly that value and
+records it under `env_introduced`. `capture` prints it as `Introduced
+environment (844): ...`. If the source has the key, it must have that value (the
+ordinary drift check). `compare_candidate` expects the introduced keys only as
+the plan names them, refuses a plan that introduces anything outside the table,
+and refuses one that introduces a key the baseline already has. Nothing else is
+loosened. After the recreate, the source has both keys and the next plan
+introduces nothing. `SUCCESSOR_SPECS['gemma4'].env` also has both keys. Tests:
+`tests/rules/test_844_engines_send_no_usage_reports.py`.
+
+The recreate uses the 435 route with no `--checkpoint`, because the live
+`(Cmd[0], table)` pair is already a reviewed row. Run it on gx10-1, from a
+checkout at the landed revision:
+
+```sh
+set -euo pipefail
+repo=/home/ryan/Repos/Hexapod
+tool="$repo/deploy/model-performance-d9d10"
+record="/home/ryan/bench-archive/model-performance-d9d10/844-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$record"; chmod 700 "$record"
+: "${owner_verified_image:?the live qwen38-flash image id, sha256:d464f3b466fa...}"
+python3 "$tool/live_plan.py" capture --expected-image "$owner_verified_image" \
+  --out "$record/plan.json"          # prints: Introduced environment (844): DO_NOT_TRACK=1, VLLM_NO_USAGE_STATS=1.
+python3 "$tool/live_plan.py" create-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+python3 "$tool/live_plan.py" check-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+old_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_id"])' "$record/plan.json")"
+new_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["candidate_id"])' "$record/candidate.json")"
+# THE RESTORE GUARD, ARMED BEFORE THE STOP. Its body is "Rollback, by retained
+# identity" above, as the tool's own verbs. It fires unless it is disarmed after
+# /v1/models 200. 45 min is more than the policy unit's RuntimeMaxSec (1500 s) plus
+# 371's measured outage (617 s).
+cat > "$record/restore.sh" <<GUARD
+#!/bin/sh
+systemctl --user stop hexapod-d9d10-policy.service
+systemctl --user stop hexapod-memwatch-qwen38-flash.service
+docker stop -t 30 $new_id
+python3 $tool/live_plan.py rollback-rename --plan $record/plan.json --receipt $record/candidate.json || exit 1
+exec systemd-run --user --unit=hexapod-d9d10-rollback --collect \
+  --service-type=exec --expand-environment=no \
+  --property=RuntimeMaxSec=1500s --property=TimeoutStopSec=45s --property=MemoryMax=256M \
+  --property=StandardOutput=append:$record/rollback-policy.log \
+  --property=StandardError=append:$record/rollback-policy.log \
+  /usr/bin/python3 $tool/boot_actor.py --rollback \
+  --plan $record/plan.json --receipt $record/candidate.json --log-dir $record
+GUARD
+chmod 700 "$record/restore.sh"
+systemd-run --user --on-active=45min --unit=hexapod-tier-a-restore-844 \
+  --timer-property=AccuracySec=1s /bin/sh "$record/restore.sh"
+systemctl --user list-timers hexapod-tier-a-restore-844.timer --no-pager   # must list it; else stop here
+# inside the window: re-prove, stop memwatch through its unit, then the tool's cutover
+python3 "$tool/live_plan.py" check-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+systemctl --user stop hexapod-memwatch-qwen38-flash.service
+python3 "$tool/live_plan.py" cutover --plan "$record/plan.json" --receipt "$record/candidate.json"
+systemd-run --user --unit=hexapod-d9d10-policy --collect \
+  --service-type=exec --expand-environment=no \
+  --property=RuntimeMaxSec=1500s --property=TimeoutStopSec=45s --property=MemoryMax=256M \
+  --property=StandardOutput=append:"$record/policy.log" \
+  --property=StandardError=append:"$record/policy.log" \
+  /usr/bin/python3 "$tool/boot_actor.py" \
+  --plan "$record/plan.json" --receipt "$record/candidate.json" --log-dir "$record"
+# after the policy log's "SERVE observed /v1/models 200 ... unless-stopped readback passed":
+systemctl --user stop hexapod-tier-a-restore-844.timer
+```
+
+To read it back, check that `docker inspect qwen38-flash` has both names. Read
+one name per call, never the whole list:
+`docker inspect --format '{{range .Config.Env}}{{if eq . "DO_NOT_TRACK=1"}}{{.}}{{end}}{{end}}' qwen38-flash`,
+then the same for `VLLM_NO_USAGE_STATS=1`. Check
+that `/health` engine verification reads `verified`. Check that
+`qwen38-flash-rollback-<old12>` exists and is stopped. Nothing is removed. The
+restore script names the policy and memwatch units, a container id and the
+tool's verbs. It never names an argv pattern. If the cutover never ran, the
+renames refuse and the script exits before any start. The baseline then keeps
+running as it was.
