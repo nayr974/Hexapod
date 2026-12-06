@@ -1,0 +1,7 @@
+quantization_config.act_per_tensor: fp8=false | base="<absent>"
+quantization_config.activation_scheme: fp8="dynamic" | base="<absent>"
+quantization_config.modules_to_convert: fp8=["ple.ple_embedding.ngram_embedding"] | base="<absent>"
+quantization_config.modules_to_not_convert: fp8=["lm_head", "model.language_model.embed_tokens", "model.language_model.hyper_connection_mixer.input_mix_weight_down", "model.language_model.hyper_connection_mixer.input_mix_weight_up", "model.language_model.layers.0.attn_hyper_connection.block_inject_weight", "model.language_model.layers.0.attn_hyper_connection.input_mix_weight_down", "model.language_model.layers.0.attn_hyper_connection.input_mix_weight_up", "model.language_model.layers.0.linear_attn.conv1d", "model.language_model.layers.0.linear_attn.in_proj_a", "model.language_model.layers.0.linear_attn.in_proj_b", "model.language_model.laye ...len 47594 | base="<absent>"
+quantization_config.quant_method: fp8="fp8" | base="<absent>"
+quantization_config.weight_block_size: fp8=[128, 128] | base="<absent>"
+quantization_config.weight_per_tensor: fp8=false | base="<absent>"
