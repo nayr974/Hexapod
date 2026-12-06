@@ -55,6 +55,7 @@ from mind import people_expiry as _people_expiry
 from mind import prices as _mind_prices
 
 from ..gateway_voice import second_pass as _second_pass
+from ..social import doubt as _doubt
 from ..social import unmute_evidence as _unmute_evidence
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
@@ -326,6 +327,18 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_unmute_evidence.UNMUTE_HALF_LIFE_MAX_S,
         description=_unmute_evidence.UNMUTE_HALF_LIFE_DESCRIPTION,
     ),
+    #: --- BRIEF 843c: how many of his lines in a row that do not fit the
+    #: conversation, with nothing direct for them, close it. Read by the
+    #: addressing gate from the store at each line it weighs: live with no
+    #: applier.
+    _spec(
+        _doubt.DOUBT_LINES_KNOB,
+        type="int",
+        value=_doubt.DOUBT_LINES,
+        min=_doubt.DOUBT_LINES_MIN,
+        max=_doubt.DOUBT_LINES_MAX,
+        description=_doubt.DOUBT_LINES_DESCRIPTION,
+    ),
     #: --- BRIEF 826: the days after which a person row nobody named is
     #: retired by the nightly (`mind.people_expiry`). Read by the leg from the
     #: store at each night's run, so a write is live with no applier.
@@ -378,10 +391,12 @@ READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
 #: input type at the boundary, CLAUDE.md), not the catalogue's 422: nothing
 #: is stored.
 REFUSED_AS_400: frozenset[str] = frozenset(
-    {_second_pass.FIRST_STANDS_KNOB, _unmute_evidence.UNMUTE_HALF_LIFE_KNOB})
+    {_second_pass.FIRST_STANDS_KNOB, _unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
+     _doubt.DOUBT_LINES_KNOB})
 #: BRIEF 801: the knobs the addressing gate reads from the store itself, at
 #: each line it weighs: live with no applier.
-READ_BY_THE_GATE: frozenset[str] = frozenset({_unmute_evidence.UNMUTE_HALF_LIFE_KNOB})
+READ_BY_THE_GATE: frozenset[str] = frozenset({_unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
+                                              _doubt.DOUBT_LINES_KNOB})
 
 
 # ------------------------------------------------------------------ appliers
