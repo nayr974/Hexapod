@@ -190,6 +190,9 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/yardstick/gestures/start"),
     ("POST", "/api/yardstick/gestures/mark"),
     ("POST", "/api/yardstick/gestures/stop"),
+    # BRIEF 833: the blind pairs.
+    ("GET", "/api/yardstick/pairs"),
+    ("POST", "/api/yardstick/pairs/answer"),
 )
 
 #: The contract writes `POST /api/speakers/{id}/relabel`; FastAPI names the

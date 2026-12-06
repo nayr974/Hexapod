@@ -10209,8 +10209,8 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
 //: new row. Only the description is shown of the readings: the rest are the
 //: first candidate, kept on the row and not put before him.
 VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root) {
-  const head = card("Yardstick"), clipCard = card("Clip"), gCard = card("Gestures");
-  root.appendChild(head); root.appendChild(clipCard); root.appendChild(gCard);
+  const head = card("Yardstick"), clipCard = card("Clip"), pCard = card("Blind pairs"), gCard = card("Gestures");
+  root.appendChild(head); root.appendChild(clipCard); root.appendChild(pCard); root.appendChild(gCard);
   let data = null, order = [], at = 0, q = 0, ans = null, shown = 0, playing = null, gone = false;
   const ALLQ = [["people", "How many people", false], ["who", "Who", true], ["doing", "Doing what", false],
     ["interruptible", "Free, partly or occupied", false], ["description", "The description", false]];
@@ -10422,6 +10422,70 @@ VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root)
       el("p", { class: "dim" }, (g.returned || 0) + " of " + (g.total || 0) + " sessions"),
       sessionsTable());
   };
+  //: BRIEF 833: 787's blind description pairs, one clip at a time. The brain
+  //: serves only the pairs whose two texts differ, each side already placed
+  //: left or right per pair; no arm name reaches the page. Four answers and an
+  //: optional note; each is one `yardstick.pair` row with the arms resolved by
+  //: the brain. The tally by arm comes only when all are answered or he asks.
+  let pd = null, pAt = 0, pShown = 0;
+  const pNote = el("input", { type: "text", maxlength: "280", placeholder: "a note (optional)" });
+  const P_WORDS = { left: "left better", right: "right better", same: "same", both_wrong: "both wrong" };
+  const pLoad = async tally => {
+    try { pd = await api("/api/yardstick/pairs" + (tally ? qs({ tally: 1 }) : "")); } catch (e) { fail(pCard, e); return; }
+    const first = (pd.pairs || []).findIndex(x => !x.answer);
+    pAt = first < 0 ? 0 : first; pShown = 0; pNote.value = "";
+    pDraw();
+  };
+  const pMove = d => { pAt = Math.max(0, Math.min(pd.pairs.length - 1, pAt + d)); pShown = 0; pNote.value = ""; pDraw(); };
+  const pSend = async answer => {
+    const x = pd.pairs[pAt];
+    try {
+      const r = await postJson("/api/yardstick/pairs/answer", { pair: x.pair, answer, note: pNote.value.trim() || null });
+      x.answer = r.answer; x.note = r.note; pd.progress = r.progress;
+    } catch (e) { fail(pCard, e); return; }
+    if (pd.progress.left === 0) return pLoad(false);
+    const next = pd.pairs.findIndex((y, i) => i > pAt && !y.answer);
+    pAt = next < 0 ? Math.max(0, pd.pairs.findIndex(y => !y.answer)) : next; pShown = 0; pNote.value = "";
+    pDraw();
+  };
+  //: one row per arm against the current path, which is named in its column
+  const pTally = t => {
+    const cols = ["arm", "pairs", "answered", "it better", t.current + " better", "same", "both wrong"];
+    const keys = [null, "pairs", "answered", "better", "current_better", "same", "both_wrong"];
+    return table(cols, Object.entries(t.arms || {}), ([arm, c], col) => col === "arm"
+      ? el("td", { class: "mono" }, arm) : el("td", null, String(c[keys[cols.indexOf(col)]])));
+  };
+  const pDraw = () => {
+    if (gone || !pd) return;
+    if (!pd.available) return fill(pCard, el("p", { class: "dim" }, pd.why || "the pairs are not here yet"));
+    const p = pd.progress || {};
+    const tail = [el("p", { class: "dim" }, p.answered + " of " + p.total + " answered"),
+      pd.tally ? pTally(pd.tally) : el("button", { onclick: () => pLoad(true) }, "show the tally now")];
+    if (!pd.pairs.length) return fill(pCard, ...tail);
+    const x = pd.pairs[pAt], n = x.frames || 0;
+    const fig = el("figure", { class: "mint" }, el("div", { class: "dim2" }, n ? "loading…" : "no frame of this clip is in the frozen sample"));
+    if (n) apiBlob("/api/yardstick/frame" + qs({ clip: x.clip, n: pShown })).then(got => {
+      const url = URL.createObjectURL(got.blob);
+      const img = el("img", { src: url, alt: "frame " + (pShown + 1) + " of " + n, style: "max-width:40rem;max-height:30rem" });
+      img.addEventListener("load", () => URL.revokeObjectURL(url));
+      img.addEventListener("error", () => URL.revokeObjectURL(url));
+      fig.replaceChildren(img, el("figcaption", { class: "dim2" }, "frame " + (pShown + 1) + " of " + n));
+    }).catch(e => fig.replaceChildren(el("p", { class: "dim" }, errText(e))));
+    const side = (word, text) => el("div", { style: "flex:1;min-width:14rem;white-space:pre-wrap" }, el("strong", null, word), el("p", null, text));
+    fill(pCard,
+      el("p", { class: "dim mono" }, (pAt + 1) + " / " + pd.pairs.length + " · " + x.pair + " · " + x.clip
+        + (x.answer ? " · answered: " + P_WORDS[x.answer] : "")),
+      fig,
+      n > 1 ? el("div", { class: "row" },
+        el("button", { onclick: () => { pShown = (pShown + n - 1) % n; pDraw(); } }, "‹ frame"),
+        el("button", { onclick: () => { pShown = (pShown + 1) % n; pDraw(); } }, "frame ›")) : null,
+      el("div", { class: "row", style: "align-items:flex-start;gap:1rem" }, side("Left", x.left), side("Right", x.right)),
+      el("div", { class: "row" }, (pd.answers || []).map(a => el("button", { class: x.answer === a ? "p" : "",
+        onclick: () => pSend(a) }, P_WORDS[a] || a)), " ", pNote),
+      el("div", { class: "row" }, el("button", { onclick: () => pMove(-1) }, "← back"), el("button", { onclick: () => pMove(1) }, "next →")),
+      ...tail);
+  };
+  pLoad(false);
   gLoad();
   document.addEventListener("keydown", onKey);
   load();

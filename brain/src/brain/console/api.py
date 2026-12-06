@@ -59,6 +59,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from ..turn import word_bias as wbcore
 from . import (
+    blind_pairs,
     domain_views,
     gestures,
     ledger_views,
@@ -2925,6 +2926,58 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                                    writer=WRITER)
             return {"row": rid, "label": row,
                     "progress": yardstick.progress(sample, yardstick.labels(api.store))}
+
+        return await asyncio.to_thread(write)
+
+    # ------------------------------------------ BRIEF 833: the blind pairs
+
+    def _pair_frames(loaded: dict[str, Any]) -> dict[str, int]:
+        clips = (yardstick.frozen(api.store) or {}).get("clips") or {}
+        return {p["clip"]: len((clips.get(p["clip"]) or {}).get("files") or ())
+                for p in loaded.get("pairs") or ()}
+
+    @router.get("/yardstick/pairs", summary="787's blind description pairs, one clip each")
+    async def yardstick_pairs(request: Request) -> dict[str, Any]:
+        """BRIEF 833: the served pairs (the two texts differ), left and right
+        flipped per pair server-side, with his newest answer to each; never an
+        arm name or the key. `?tally=1` asks for the tally by arm, which is
+        also answered once every pair is answered. Any other parameter, or
+        another value of `tally`, is a 400."""
+        api.authorize(request)
+        params = request.query_params
+        extra = sorted(k for k in params if k != "tally")
+        if extra:
+            raise ConsoleError(400, f"{extra[0]}: is not a parameter of the pairs",
+                               {"field": extra[0]})
+        raw = params.get("tally")
+        if raw is not None and raw not in ("0", "1"):
+            raise ConsoleError(400, "tally: must be 0 or 1", {"field": "tally", "got": raw[:16]})
+
+        def read() -> dict[str, Any]:
+            loaded = blind_pairs.load(api.yardstick_dir)
+            latest = blind_pairs.answers(api.store) if loaded.get("available") else {}
+            return blind_pairs.public(loaded, latest, _pair_frames(loaded),
+                                      want_tally=raw == "1")
+
+        return await asyncio.to_thread(read)
+
+    @router.post("/yardstick/pairs/answer", summary="his answer for one blind pair")
+    async def yardstick_pairs_answer(request: Request) -> dict[str, Any]:
+        """`{"pair", "answer": left|right|same|both_wrong, "note"?}`: one
+        `yardstick.pair` ledger row (source console), the arms resolved here
+        from the key and never sent back; a re-answer is a new row. A bad
+        field, an unknown pair or one whose texts are the same is a 400."""
+        api.authorize(request)
+        body = await _json_body_any(request)
+
+        def write() -> dict[str, Any]:
+            loaded = blind_pairs.load(api.yardstick_dir)
+            row = blind_pairs.validate_answer(body, loaded)
+            rid = api.store.append("ledger", {"source": blind_pairs.PAIR_SOURCE, "json": row},
+                                   writer=WRITER)
+            return {"row": rid, "pair": row["pair"], "answer": row["answer"],
+                    "note": row["note"],
+                    "progress": blind_pairs.progress(loaded, blind_pairs.answers(api.store))}
 
         return await asyncio.to_thread(write)
 
