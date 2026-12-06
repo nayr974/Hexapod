@@ -54,8 +54,12 @@ sightings are all before the cutoff), which the writer, appending to today's
 directory only, never touches; the collector's own two-day ring has usually
 removed them already.
 
-ONE `memory` LEDGER ROW A NIGHT (`objects.expired_unseen`) carries the counts
-by label, the kept counts by reason and referrer, and the crops removed. Each
+ONE LEDGER ROW A NIGHT (source `becoming`, event `objects.expired_unseen`, as
+826's `people.expired_unnamed` is a `people` row): the counts by label, the
+kept counts by reason and referrer, and the crops removed. `becoming` is not
+one of the four sources the recall index takes (migration 0024's trigger:
+`perception`, `integration`, `scheduler`, `memory`), so recall never surfaces
+it. Each
 delete is compare-and-delete against the row as read (`Store.delete_if`, the
 store's only delete): a sighting that lands between the read and the delete
 keeps the row. Idempotent: the second run finds nothing to delete.
@@ -63,7 +67,16 @@ keeps the row. Idempotent: the second run finds nothing to delete.
 THE FIRST RUN IS NOT THE NIGHT'S: about 375k rows, a bulk write to gx10-1's
 NVMe, done once by hand with the engine down
 (`tools/repair_831_object_expiry.py`). A night whose plan exceeds
-`NIGHT_MAX` deletes nothing and its ledger row says `refused: "bulk"`.
+`NIGHT_MAX` deletes nothing, logs a WARNING, and its ledger row says
+`refused: "bulk"` (the console's Objects card draws the line).
+
+A DELETED ROW NEVER MAKES ITS LABEL NEW. Before a row is deleted its label's
+first and last sighting are folded into one kept record, the `state` row
+`mind.objects.label_seen` (`LABEL_SEEN`: label -> `{first_ts, last_seen,
+deleted}`); `residents.label_held_before` and `label_last_seen` read the later
+of that record and `entities`, so the moment arms no "new to the room"
+curiosity for a label whose rows are all gone. The names row has no place for
+it: it is perception's, keyed by thing, rebuilt from its live model.
 """
 
 from __future__ import annotations
@@ -80,14 +93,14 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .common import DEFAULT_TZ, StoreLike, append_ledger, epoch, iso
+from .common import DEFAULT_TZ, StoreLike, append_ledger, epoch, iso, state_key
 from .daynotes import NOTE_DAY_START_HOUR, note_day_bounds
 
 log = logging.getLogger("mind.objects_expiry")
 
 LEG = "objects_expiry"
 WRITER = "mind.objects_expiry"
-LEDGER_SOURCE = "memory"
+LEDGER_SOURCE = "becoming"
 LEDGER_EVENT = "objects.expired_unseen"
 
 #: `perception.objects.ENTITY_KIND` and `KEY_PREFIX`, spelled again because
@@ -111,6 +124,11 @@ EXPIRE_DAYS_DESCRIPTION = (
     "referred to by nothing, is DELETED by the nightly with its crops. A thing "
     "seen again on another day is never deleted. 7 as first set. Read at the "
     "next night.")
+
+#: The kept per-label record (`state.mind.objects.label_seen`).
+LABEL_SEEN = "objects.label_seen"
+#: Compare-and-set attempts on it.
+LABEL_SEEN_ATTEMPTS = 4
 
 #: Deletes per transaction.
 CHUNK = 500
@@ -338,6 +356,69 @@ def drop_crops(root: pathlib.Path, keys: Iterable[str], cutoff: float, *,
     return out
 
 
+def fold(record: Mapping[str, Any] | None, rows: Iterable[Mapping[str, Any]],
+         deleted: Mapping[str, int] | None = None) -> dict[str, Any]:
+    """`record` with each row's label's first (`ts`) and last (`last_seen`)
+    sighting folded in, and `deleted` added to its labels' counts. PURE."""
+    labels: dict[str, dict[str, Any]] = {}
+    old = (record or {}).get("labels") if isinstance(record, Mapping) else None
+    for label, rec in (old or {}).items():
+        if isinstance(rec, Mapping):
+            labels[str(label)] = dict(rec)
+    for row in rows:
+        label = str(row.get("label") or "")
+        if not label:
+            continue
+        rec = labels.setdefault(label, {"first_ts": None, "last_seen": None, "deleted": 0})
+        first, last = epoch(row.get("ts")), epoch(row.get("last_seen"))
+        have_first, have_last = epoch(rec.get("first_ts")), epoch(rec.get("last_seen"))
+        if first is not None and (have_first is None or first < have_first):
+            rec["first_ts"] = iso(first)
+        last = last if last is not None else first
+        if last is not None and (have_last is None or last > have_last):
+            rec["last_seen"] = iso(last)
+    for label, n in (deleted or {}).items():
+        if label in labels:
+            labels[label]["deleted"] = int(labels[label].get("deleted") or 0) + int(n)
+    return {"labels": dict(sorted(labels.items()))}
+
+
+def label_seen(store: StoreLike) -> dict[str, Any] | None:
+    """The kept record's payload, or None. Raises when unreadable."""
+    row = store.get("state", state_key(LABEL_SEEN))
+    body = _body(row) if isinstance(row, Mapping) else None
+    return body if isinstance(body, dict) else None
+
+
+def label_span(record: Mapping[str, Any] | None, label: str
+               ) -> tuple[float | None, float | None]:
+    """`(first, last)` epochs of a label in the kept record, else `(None, None)`."""
+    labels = record.get("labels") if isinstance(record, Mapping) else None
+    rec = labels.get(label) if isinstance(labels, Mapping) else None
+    if not isinstance(rec, Mapping):
+        return None, None
+    return epoch(rec.get("first_ts")), epoch(rec.get("last_seen"))
+
+
+def _fold_into(store: StoreLike, rows: list[dict[str, Any]],
+               deleted: Mapping[str, int] | None = None) -> None:
+    """Fold into the kept record by compare-and-set; raises if it never lands,
+    so nothing is deleted whose label was not kept."""
+    key = state_key(LABEL_SEEN)
+    for _ in range(LABEL_SEEN_ATTEMPTS):
+        row = store.get("state", key)
+        before = _body(row) if isinstance(row, Mapping) else None
+        after = fold(before if isinstance(before, Mapping) else None, rows, deleted)
+        set_if = getattr(store, "set_if", None)
+        if not callable(set_if):
+            store.set("state", key, {"json": after}, writer=WRITER)
+            return
+        expect = None if row is None else {"json": row.get("json")}
+        if set_if("state", key, {"json": after}, expect=expect, writer=WRITER):
+            return
+    raise RuntimeError(f"{key} moved {LABEL_SEEN_ATTEMPTS} times: nothing was deleted")
+
+
 def _delete(store: StoreLike, rows: list[dict[str, Any]]) -> list[str]:
     """Compare-and-delete in chunks: `ts` and `last_seen` as read."""
     delete_if = getattr(store, "delete_if", None)
@@ -377,12 +458,19 @@ def nightly(store: StoreLike, digest: Any, day: _dt.date, *,
     if found["would_delete"] > NIGHT_MAX:
         out["refused"] = "bulk"
         out["would_delete"] = found["would_delete"]
-        out["why"] = ("more than the night's bound: the first run is "
-                      "tools/repair_831_object_expiry.py's, by hand")
-    else:
+        out["night_max"] = NIGHT_MAX
+        out["why"] = ("more than the night's bound: the backlog is "
+                      "tools/repair_831_object_expiry.py's, by hand, engine down")
+        log.warning("objects_expiry: %d rows past the setting are more than the "
+                    "night's bound of %d; nothing was deleted (the backlog is "
+                    "tools/repair_831_object_expiry.py's)", found["would_delete"], NIGHT_MAX)
+    elif found["delete"]:
+        #: The labels are kept BEFORE any row goes.
+        _fold_into(store, found["delete"])
         gone = set(_delete(store, found["delete"]))
         labels = Counter(str(r.get("label") or "") for r in found["delete"]
                          if str(r["key"]) in gone)
+        _fold_into(store, [], dict(labels))
         out["deleted"] = len(gone)
         out["by_label"] = dict(labels.most_common())
         out["moved"] = found["would_delete"] - len(gone)
@@ -407,5 +495,6 @@ def register_faculties() -> None:
 
 __all__ = ["CHUNK", "EXPIRE_DAYS", "EXPIRE_DAYS_DESCRIPTION", "EXPIRE_DAYS_KNOB",
            "EXPIRE_DAYS_MAX", "EXPIRE_DAYS_MIN", "KIND", "LEDGER_EVENT", "LEG",
-           "NIGHT_MAX", "cutoff_for", "drop_crops", "expire_days", "judge", "nightly",
-           "note_day_of", "plan", "referrers", "register_faculties"]
+           "LABEL_SEEN", "NIGHT_MAX", "cutoff_for", "drop_crops", "expire_days", "fold",
+           "judge", "label_seen", "label_span", "nightly", "note_day_of", "plan",
+           "referrers", "register_faculties"]

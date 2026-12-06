@@ -6122,6 +6122,20 @@ const objCell = (o, c) => {
   if (c === "bearing") return el("td", { class: "mono" }, isNum(o.map_bearing_deg) ? o.map_bearing_deg + "°" : "—");
   return el("td", { class: "dim" }, ageOr(o.last_seen_age_s));
 };
+//: BRIEF 831: the nightly object expiry's last night. A night that refused
+//: its backlog (more rows than its bound) is drawn as a warning: the backlog
+//: is the hand-run tool's, in an engine-down window.
+function expiryLine(x) {
+  if (!x) return null;
+  const n = v => (isNum(v) ? v.toLocaleString("en") : num(v));
+  if (x.refused) {
+    return el("p", { class: "note warn" }, "The object expiry of " + x.day + " deleted nothing: "
+      + n(x.would_delete) + " rows past the setting are more than the night's bound of "
+      + n(x.night_max) + ". The backlog is tools/repair_831_object_expiry.py's, by hand, engine down.");
+  }
+  return el("p", { class: "note" }, "The object expiry of " + x.day + " deleted "
+    + n(x.deleted) + (x.first_run ? " (the first run, by hand)." : " never-seen-again rows."));
+}
 function objectsBody(r) {
   const rows = (r && r.objects) || [];
   const old = o => !o.in_view && !(isNum(o.last_seen_age_s) && o.last_seen_age_s <= OLD_OBJECT_S);
@@ -6133,6 +6147,7 @@ function objectsBody(r) {
     el("p", { class: "note" + (r.truncated ? " warn" : "") }, n(r.returned) + " of " + n(r.total)
       + " objects the store holds" + (r.cap && r.cap.capped ? " (or more: the read stops at " + n(r.cap.value) + ")" : "")
       + ", in view first, then the newest seen. " + rows.filter(o => o.in_view).length + " in view now."),
+    expiryLine(r.expiry),
     table(OBJ_COLS, now, objCell),
     gone.length ? el("details", { class: "blk" },
       el("summary", null, gone.length + " not seen for over a day"), table(OBJ_COLS, gone, objCell)) : null,
