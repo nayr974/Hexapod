@@ -27,6 +27,12 @@ and the line minted as before. Now:
   (`HeldVectors.cosine`). A first build after a cold start is the keeper's,
   never inside a caller's deadline: until a line is held it is not compared.
 
+**BRIEF 854b: A REPEAT IS THE SAME QUESTION.** A line with a producer's
+head ("About <topic>: ", "To ask him about <topic>: ", `page_cards.question_for`)
+also holds its question without the head (`<key>#question`, same table, same
+keeper), and a call embeds a new prefixed line's question beside it;
+`curiosity.repeat_of` needs both cosines at the bar.
+
 Where it runs: loom, reverie and preoccupation (`reflective._pass_once`,
 between the reply and `apply`, onto the pass's `lines`), and the inner
 life's WONDER lines (`inner_life`, before `apply_effects`). No vector (no
@@ -57,6 +63,8 @@ HELD_DEADLINE_S = 30.0
 #: BRIEF 854: the kept vectors' rows in `memory_vectors`: `agenda:<curiosity key>`.
 KEY_PREFIX = "agenda:"
 WRITER = "brain.mind_loop.line_repeat"
+#: BRIEF 854b: a prefixed line's second vector, its question without the head.
+QUESTION_SUFFIX = "#question"
 #: The vectors a call made for its own lines, kept so the keeper takes the
 #: minted item's vector without an embed; at most this many, newest kept.
 FRESH_MAX = 64
@@ -77,7 +85,9 @@ def _kept_sql() -> tuple[str, tuple[str, str]]:
 
 def _held_rows(store: Any) -> dict[str, str]:
     """`{curiosity key: its line}` for every open row `repeat_of` may compare
-    (a glance and a merged row never are). One read (808's)."""
+    (a glance and a merged row never are). One read (808's). BRIEF 854b: a
+    line with a producer's head also holds its question without it, under
+    `<key>#question` (`curiosity.question_of`)."""
     from mind.topics import MERGED_INTO_FIELD
 
     out: dict[str, str] = {}
@@ -87,6 +97,9 @@ def _held_rows(store: Any) -> dict[str, str]:
         text = str(row.get("question") or "")
         if text.strip():
             out[str(key)] = text
+            asked = curiosity.question_of(text)
+            if asked != text and asked.strip():
+                out[f"{key}{QUESTION_SUFFIX}"] = asked
     return out
 
 
@@ -421,6 +434,11 @@ async def line_vectors(store: Any, gateway: Any, lines: Iterable[Any], *,
     embed = getattr(gateway, "embed", None)
     if not kept or embed is None:
         return None
+    #: BRIEF 854b: a prefixed line's question without its head, beside it.
+    for line in list(kept):
+        asked = curiosity.question_of(line)
+        if asked != line and asked.strip() and asked not in kept:
+            kept.append(asked)
     try:
         import numpy as np
 

@@ -521,6 +521,25 @@ def near_open(store: StoreLike, question: str, *, now: float,
 #: higher bar because a wrong join loses a line (bench/697c/bar697c.json).
 LINE_REPEAT_BAR = 0.87
 WHY_REPEAT = "a repeat of an open item's line"
+#: **BRIEF 854b: A REPEAT IS THE SAME QUESTION.** A page's gap is minted as
+#: "About <topic>: <question>" (or "To ask him about <topic>: <statement>",
+#: `page_cards.question_for`, the only producer of a fixed head on an
+#: agenda line), and the head alone lifts two different questions on one
+#: topic past the bar (855's dry run: 45 of 71 merges were "About Mussolini's
+#: Racial Laws: which clauses..." against "...: legal status after 1944?").
+#: Two lines are repeats only when the whole lines AND the lines with their
+#: head removed (`question_of`) are both at or over the same bar. A line with
+#: no head is its own question: judged as before. The head is cut at its
+#: FIRST ": " (a topic name with a colon in it, "Magic: The Gathering", keeps
+#: the rest of its name; the question's own words are never cut).
+LINE_HEAD_RE = re.compile(r"^(?:About|To ask him about) [^?\n]{1,120}?: (?=\S)")
+
+
+def question_of(line: str) -> str:
+    """854b: `line` without its producer's fixed head, or `line` itself."""
+    text = str(line or "")
+    found = LINE_HEAD_RE.match(text)
+    return text[found.end():] if found else text
 
 
 def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -555,19 +574,30 @@ def repeat_of(store: StoreLike, line: str, vectors: Mapping[str, Sequence[float]
         if expires is not None and now >= expires:
             continue
         question = str(row.get("question") or "")
-        if callable(cosine):
-            got = cosine(str(line or ""), question)
-            if got is None:
+        score = _line_cosine(vectors, cosine, str(line or ""), question)
+        if score is None or score < LINE_REPEAT_BAR:
+            continue
+        #: BRIEF 854b: and the questions without their heads, at the same bar
+        #: (no second vector, no repeat judged).
+        mine_q, theirs_q = question_of(str(line or "")), question_of(question)
+        if (mine_q, theirs_q) != (str(line or ""), question):
+            asked = _line_cosine(vectors, cosine, mine_q, theirs_q)
+            if asked is None or asked < LINE_REPEAT_BAR:
                 continue
-            score = float(got)
-        else:
-            theirs = (vectors or {}).get(question)
-            if not theirs:
-                continue
-            score = _cosine(mine, theirs)
-        if score >= LINE_REPEAT_BAR and (best is None or score > best[1]):
+        if best is None or score > best[1]:
             best = (key, score, question)
     return best
+
+
+def _line_cosine(vectors: Mapping[str, Sequence[float]] | None, cosine: Any, a: str,
+                 b: str) -> float | None:
+    if callable(cosine):
+        got = cosine(a, b)
+        return None if got is None else float(got)
+    va, vb = (vectors or {}).get(a), (vectors or {}).get(b)
+    if va is None or vb is None or len(va) == 0 or len(vb) == 0:
+        return None
+    return _cosine(va, vb)
 
 
 def open_lines(store: StoreLike, now: float) -> list[str]:
@@ -2032,6 +2062,7 @@ def _warm(people: Any, about: str, warm: float) -> None:
 __all__ = [
     "ASK_ANSWERED_EVENT",
     "ASK_ANSWERED_FIELD",
+    "LINE_HEAD_RE",
     "LINE_REPEAT_BAR",
     "ask_answered",
     "put_and_answered",
@@ -2044,6 +2075,7 @@ __all__ = [
     "told_to_him",
     "WHY_REPEAT",
     "open_lines",
+    "question_of",
     "repeat_of",
     "ACTIVE_CAP",
     "DURABLE_OFFERED_PER_TICK",
