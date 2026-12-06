@@ -7157,6 +7157,16 @@ class RunEngine:
             )
         except Exception:
             log.exception("the tool_calls row for %s was not stored", call.name)
+        if result.error and not getattr(result, "refused_read_only", False):
+            #: BRIEF 848 (3): a tool call that failed is felt, as the mirror
+            #: of a resolved curiosity's emote, under its own cause.
+            try:
+                from mind import mood as _mood
+
+                _mood.felt_row(self.store, time.time(), *_mood.TOOL_FAILED, source="tool_calls",
+                               cause=f"self:{result.name} failed")
+            except Exception:
+                log.debug("the failed tool call was not felt", exc_info=True)
 
     def _record_echo_guard(self, run: Run) -> None:
         """TASK 360 item 4: the post-tool re-say guard's verdict, once per turn.

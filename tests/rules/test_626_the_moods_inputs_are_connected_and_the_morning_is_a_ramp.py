@@ -33,6 +33,9 @@ from mind import curiosity, goals, mood, music, people
 
 TICK_S = 900.0  # the mood tick's schedule (`jobs.yaml:35`), walked here
 EXACT = 1e-9
+#: BRIEF 848 (3): what three minutes of an empty room take off a soft-added arousal
+#: nudge (`mood.alone_flat` lowers the baseline the saturating add reads).
+ALONE_HAIR = 1e-3
 PLAN = ["what it is about and the feeling", "a first draft", "a revision"]
 
 
@@ -102,7 +105,8 @@ def test_AN_ARRIVAL_MOVES_THE_MOOD_BY_ITS_PRESET(tmp_path, warmth, preset):
     dv, da = mood.PRESET_NUDGES[preset]
     came, twin = moved["came"], moved["twin"]
     assert came["slow_valence"] - twin["slow_valence"] == pytest.approx(dv, abs=EXACT)
-    assert came["slow_arousal"] - twin["slow_arousal"] == pytest.approx(da, abs=EXACT)
+    #: BRIEF 848 (3): an empty room a minute is a hair flatter (`mood.alone_flat`).
+    assert came["slow_arousal"] - twin["slow_arousal"] == pytest.approx(da, abs=ALONE_HAIR)
     tag, strength = mood.ARRIVAL_EPISODES[preset]
     if preset == "arrival_cool":
         #: A cool face in the room is also rule 42's `focused` 0.2, which
@@ -143,7 +147,7 @@ def test_A_TRACK_STARTING_MOVES_THE_MOOD_BY_ITS_TASTE_CHARGE(tmp_path):
     assert moved["changed"]["slow_valence"] - moved["same"]["slow_valence"] == pytest.approx(
         charge * mood.MUSIC_V_GAIN, abs=EXACT)
     assert moved["changed"]["slow_arousal"] - moved["same"]["slow_arousal"] == pytest.approx(
-        charge * mood.MUSIC_A_GAIN, abs=EXACT)
+        charge * mood.MUSIC_A_GAIN, abs=ALONE_HAIR)  # BRIEF 848 (3): the room is empty
     assert asked == ["The Smile — Bending Hectic"]
 
 
@@ -172,7 +176,8 @@ def test_A_RESOLVED_CURIOSITY_MOVES_THE_MOOD_BY_ITS_NUDGE(store):
     after = _row(store)
     dv, da = curiosity.RESOLVE_MOOD
     assert after["slow_valence"] - before["slow_valence"] == pytest.approx(dv, abs=EXACT)
-    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=EXACT)
+    #: BRIEF 848 (3): the room is empty, its arousal baseline a hair flatter.
+    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=ALONE_HAIR)
     tag, strength = curiosity.RESOLVE_EMOTE
     assert after["episodes"][tag]["intensity"] == pytest.approx(strength)
 
@@ -203,7 +208,8 @@ def test_A_FINISHED_GOAL_MOVES_THE_MOOD_AND_A_STEP_EMOTES(store):
     after = _row(store)
     dv, da = goals.DONE_NUDGE
     assert after["slow_valence"] - before["slow_valence"] == pytest.approx(dv, abs=EXACT)
-    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=EXACT)
+    #: BRIEF 848 (3): the room is empty, its arousal baseline a hair flatter.
+    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=ALONE_HAIR)
 
 
 # ------------------------------------------------------------------ the morning

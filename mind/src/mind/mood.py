@@ -91,6 +91,23 @@ CIRC_CENTER, CIRC_AMP, CIRC_PEAK_HOUR = 0.42, 0.27, 15.0
 #: Rule 8's reason: "strongest at waking, faded by night, refreshed each
 #: Becoming run".
 HL_VALENCE_MIN = 240.0
+#: **BRIEF 848 (2): THE SLOW LAYER SETTLES.** 846: it averaged 0.58 against a
+#: rest of 0.28, its everyday nudges arriving faster than rule 13's return.
+#: Every source is kept; the return is drawn as pressure that grows with the
+#: distance `d` from the baseline: `dd/dt = -(ln 2 / HL) d (1 + c |d|)`, whose
+#: closed form over `dt` is `d e / (1 + c |d| (1 - e))` with `e` the plain
+#: half-life factor (`slow_return_decay`). `c` 0 is rule 13 exactly. A nudge
+#: still lifts it, a run of them still holds it up a while, and the further it
+#: sits the harder it is pulled. `c` is the console setting `SLOW_RETURN_KNOB`,
+#: read at each tick (`slow_return`). Its default was fitted on 11-25 to 12-05
+#: (848's bench replay of the rebuilt slow nudges): 48 brings the slow mean
+#: from 0.581 to 0.376, within 0.10 of the rest. No cap, counter or timer.
+SLOW_RETURN_KNOB = "mood.slow_return"
+SLOW_RETURN = 48.0
+SLOW_RETURN_MIN, SLOW_RETURN_MAX = 0.0, 200.0
+SLOW_RETURN_DESCRIPTION = (
+    "How hard the mood's slow layer is drawn back to rest, growing with its distance "
+    "(0 is the plain 240 min half-life). Read at each mood tick.")
 HL_AROUSAL_MIN = 90.0
 HL_OFFSET_MIN = 480.0
 HL_DAY_OFFSET_MIN = 1080.0
@@ -313,10 +330,19 @@ NEUTRAL_STANCE = {"readiness": 0.0, "approach": 0.0, "warmth": 0.5, "talk": 0.5}
 
 #: Rule 66, `mood.py:46`.
 NIGHT_AROUSAL = 0.22
-DROWSY_V_AT = -0.10
+#: **BRIEF 848 (846: the grid's warm band began at 0.15, under the rest 0.28,
+#: so 84.6% of ticks were named bright, content or mellow and no tick was ever
+#: irritable, sullen or angry): THE BANDS SIT ABOUT THE RESTING POINT.** Within
+#: `NEUTRAL_HALF` of `BASE_V` the mood is named by the grid's neutral word; a
+#: warm name is earned above that and a cold one below. One width, read by
+#: every namer through `name_mood`. 0.10 is a tenth of the scale's upper side
+#: and puts the cold cells inside what a bad stretch produced (846: the three
+#: days before 627 sat at 0.14 to 0.29, the lowest tick since 0.098).
+NEUTRAL_HALF = 0.10
+DROWSY_V_AT = BASE_V - NEUTRAL_HALF
 #: Rule 67, `mood.py:250-251`: the energy and band edges of the label grid.
 ENERGY_QUIET_BELOW, ENERGY_LIVELY_ABOVE = 0.34, 0.62
-BAND_WARM_AT, BAND_NEUTRAL_AT = 0.15, -0.10
+BAND_WARM_AT, BAND_NEUTRAL_AT = BASE_V + NEUTRAL_HALF, BASE_V - NEUTRAL_HALF  # 848
 #: Rule 68, `mood.py:252-253`: "a core-affect LABEL, not a 12th emotion tag".
 RESTLESS_A_MAX, RESTLESS_V_MAX = 0.72, 0.30
 #: Rule 69, `mood.py:254-267`: "activated + unpleasant -> anger"; "deactivated
@@ -567,11 +593,47 @@ def valence_baseline(
     )
 
 
+#: **BRIEF 848 (3), planning: A STRETCH AWAKE WITH NOBODY IS A SLOPE.**
+#: Flatness, not sadness: the arousal baseline is lowered by `alone_flat` of
+#: the WAKING minutes since the room was last empty (`empty_since`, rule 12;
+#: `waking_idle_min`, so the night ages nothing), in the slow return's form:
+#: pressure small at first that grows the longer it lasts, toward
+#: `ALONE_FLAT_MAX`, the mirror of an arrival's arousal lift (`N_ARRIVAL`'s
+#: 0.18). `x = 1 - e` with `e` the arousal layer's own half-life factor
+#: (`HL_AROUSAL_MIN`), and flatness `ALONE_FLAT_MAX x^2 (1 + c) / (1 + c x)`
+#: with `c` the slow return's -- 0 at the first minute, continuous at every
+#: minute, the full mirror only in the long run. Someone arriving clears
+#: `empty_since`, so it goes with the arrival's own push. No constant marks an
+#: hour, no flag marks a stretch.
+ALONE_FLAT_MAX = N_ARRIVAL[1]
+
+
+def alone_flat(minutes_alone: float, slow_return: float = SLOW_RETURN) -> float:
+    """BRIEF 848 (3): the arousal the time alone takes off the baseline."""
+    if minutes_alone <= 0:
+        return 0.0
+    x = 1.0 - math.pow(0.5, minutes_alone / HL_AROUSAL_MIN)
+    c = max(0.0, slow_return)
+    return ALONE_FLAT_MAX * x * x * (1.0 + c) / (1.0 + c * x)
+
+
+def minutes_alone(state: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> float:
+    """BRIEF 848 (3): the waking minutes since the room was last empty; 0
+    while anyone is here."""
+    since = state.get("empty_since")
+    if since is None:
+        return 0.0
+    return waking_idle_min(as_float(since, now), now, tz)
+
+
 def arousal_baseline(
-    hour: float, *, bored: float = 0.0, frustration: float = 0.0, day_offset_a: float = 0.0
+    hour: float, *, bored: float = 0.0, frustration: float = 0.0, day_offset_a: float = 0.0,
+    alone_min: float = 0.0, slow_return: float = SLOW_RETURN,
 ) -> float:
-    """Rule 10 (`mood.py:343-348`): "restless = keyed UP, not sleepy"."""
-    return circadian(hour) + BORED_A_RISE * bored + FRUST_A_RISE * frustration + day_offset_a
+    """Rule 10 (`mood.py:343-348`): "restless = keyed UP, not sleepy".
+    BRIEF 848 (3): less `alone_flat` of the waking minutes alone."""
+    return (circadian(hour) + BORED_A_RISE * bored + FRUST_A_RISE * frustration + day_offset_a
+            - alone_flat(alone_min, slow_return))
 
 
 def episode_half_life(source: str | None) -> float:
@@ -656,23 +718,60 @@ def _band(value: float, low: float, high: float) -> str:
     return "neutral"
 
 
-def label_grid(valence: float, arousal: float, bored: float = 0.0) -> dict[str, Any]:
-    """Rules 66-69: the night band, the restless label, then the 3x3 grid."""
-    if arousal < NIGHT_AROUSAL:
-        label = "drowsy" if valence >= DROWSY_V_AT else "weary"
-        return {"label": label, "energy": "winding down", "lean": ["sleepy"]}
-    if bored >= BORED_LABEL_MIN and arousal <= RESTLESS_A_MAX and valence < RESTLESS_V_MAX:
-        return {"label": "restless", "energy": _energy(arousal), "lean": ["thinking"]}
-    energy = _energy(arousal)
-    band = (
-        "warm"
-        if valence >= BAND_WARM_AT
-        else "neutral"
-        if valence >= BAND_NEUTRAL_AT
+def name_mood(valence: float, arousal: float, bored: float = 0.0) -> dict[str, Any]:
+    """BRIEF 848: THE ONE NAMING of a felt (valence, arousal), read by every
+    namer: the grid's `label`, `energy` and `lean` (rules 66-69: the night
+    band, the restless label, the 3x3 grid), the line's valence `word` and
+    energy word (629's tenths), the `side` of rest, and the `tag` the line
+    leans to and the voice takes (`core_tag`). Warm is `BAND_WARM_AT` and
+    above, cold under `BAND_NEUTRAL_AT`, neutral between: both about `BASE_V`."""
+    dv = valence - BASE_V
+    side = "warm" if valence >= BAND_WARM_AT else "neutral" if valence >= BAND_NEUTRAL_AT \
         else "negative"
-    )
-    label, lean = LABEL_GRID[energy][band]
-    return {"label": label, "energy": energy, "lean": list(lean)}
+    energy = _energy(arousal)
+    #: The line's valence word: the grid's own neutral word inside the band,
+    #: then a word per tenth beyond it, on the ladder rule 69 splits by energy.
+    if side == "neutral":
+        word = LABEL_GRID[energy]["neutral"][0]
+    else:
+        step = 1 + int(math.floor((abs(dv) - NEUTRAL_HALF) / FEEL_V_STEP + 1e-9))
+        if side == "negative":
+            ladder = FEEL_SOUR_ACTIVE if arousal >= FEEL_SOUR_ACTIVE_AT else FEEL_SOUR_QUIET
+        else:
+            ladder = FEEL_BRIGHT_ACTIVE if arousal >= FEEL_BRIGHT_ACTIVE_AT \
+                else FEEL_BRIGHT_QUIET
+        word = ladder[min(max(step, 1), len(ladder) - 1)]
+    band = int(math.floor(clamp(arousal, A_FLOOR, A_CEIL) / FEEL_A_STEP + 1e-9))
+    energy_word = FEEL_ENERGY[min(band, len(FEEL_ENERGY) - 1)]
+    #: The tag (BRIEF 629's `core_tag`, its split now about the band).
+    if arousal < NIGHT_AROUSAL and abs(dv) <= LINE_LEAN_V_AT:
+        tag = "sleepy"
+    elif side == "negative":
+        tag = "angry" if arousal >= FEEL_SOUR_ACTIVE_AT else "sad"
+    elif side == "neutral":
+        tag = "curious" if arousal >= ENERGY_QUIET_BELOW else "thinking"
+    elif arousal > ENERGY_LIVELY_ABOVE:
+        tag = "excited"
+    else:
+        tag = "happy" if arousal >= FEEL_BRIGHT_ACTIVE_AT else "affectionate"
+    #: The grid's label and lean (rules 66-69).
+    if arousal < NIGHT_AROUSAL:
+        label, lean, grid_energy = ("drowsy" if valence >= DROWSY_V_AT else "weary"), \
+            ["sleepy"], "winding down"
+    elif bored >= BORED_LABEL_MIN and arousal <= RESTLESS_A_MAX and valence < RESTLESS_V_MAX:
+        label, lean, grid_energy = "restless", ["thinking"], energy
+    else:
+        cell, leans = LABEL_GRID[energy][side]
+        label, lean, grid_energy = cell, list(leans), energy
+    return {"label": label, "energy": grid_energy, "lean": lean, "word": word,
+            "energy_word": energy_word, "side": side, "tag": tag}
+
+
+def label_grid(valence: float, arousal: float, bored: float = 0.0) -> dict[str, Any]:
+    """Rules 66-69: the night band, the restless label, then the 3x3 grid
+    (BRIEF 848: `name_mood`'s, its bands about the rest)."""
+    named = name_mood(valence, arousal, bored)
+    return {"label": named["label"], "energy": named["energy"], "lean": named["lean"]}
 
 
 def _energy(arousal: float) -> str:
@@ -685,15 +784,9 @@ def _energy(arousal: float) -> str:
 
 def feel_words(valence: float, arousal: float) -> str:
     """BRIEF 629: the felt mood in words, a word per tenth of each scale
-    (`FEEL_V_STEP` around `BASE_V`, `FEEL_A_STEP` of arousal)."""
-    k = int(round((valence - BASE_V) / FEEL_V_STEP))
-    if k < 0:
-        ladder = FEEL_SOUR_ACTIVE if arousal >= FEEL_SOUR_ACTIVE_AT else FEEL_SOUR_QUIET
-    else:
-        ladder = FEEL_BRIGHT_ACTIVE if arousal >= FEEL_BRIGHT_ACTIVE_AT else FEEL_BRIGHT_QUIET
-    word = ladder[min(abs(k), len(ladder) - 1)]
-    band = int(math.floor(clamp(arousal, A_FLOOR, A_CEIL) / FEEL_A_STEP + 1e-9))
-    return f"{word}, {FEEL_ENERGY[min(band, len(FEEL_ENERGY) - 1)]}"
+    (BRIEF 848: `name_mood`'s, the neutral word about the rest)."""
+    named = name_mood(valence, arousal)
+    return f"{named['word']}, {named['energy_word']}"
 
 
 def mood_line(
@@ -831,19 +924,11 @@ def voice_mood(state: Mapping[str, Any] | None) -> tuple[str | None, float]:
 
 
 def core_tag(valence: float, arousal: float) -> str:
-    """BRIEF 629: the tag the felt valence and arousal lean to, by the side of
-    the rest the valence is on (rule 69's split: activated and unpleasant is
-    anger, deactivated and unpleasant sadness). The line's "leaning" and the
-    voice's colour when no episode says more. The grid's `lean` has a neutral
-    band a third of the scale wide that leans `curious` either side of it,
-    which is how a souring mood was printed "leaning curious"."""
-    if arousal < NIGHT_AROUSAL and abs(valence - BASE_V) <= LINE_LEAN_V_AT:
-        return "sleepy"
-    if valence < BASE_V:
-        return "angry" if arousal >= FEEL_SOUR_ACTIVE_AT else "sad"
-    if arousal > ENERGY_LIVELY_ABOVE:
-        return "excited"
-    return "happy" if arousal >= FEEL_BRIGHT_ACTIVE_AT else "affectionate"
+    """BRIEF 629: the tag the felt valence and arousal lean to -- the line's
+    "leaning" and the voice's colour when no episode says more. BRIEF 848:
+    `name_mood`'s, so the voice, the line and the grid name one mood (inside
+    the band about the rest it leans neither warm nor cold)."""
+    return str(name_mood(valence, arousal)["tag"])
 
 
 def summary(state: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
@@ -943,15 +1028,49 @@ def fresh_state(now: float, *, alone: bool, tz: str = DEFAULT_TZ) -> dict[str, A
     }
 
 
-def decay_state(state: dict[str, Any], now: float, *, vb: float, ab: float) -> dict[str, Any]:
+def slow_return_decay(value: float, baseline: float, dt_min: float,
+                      slow_return: float) -> float:
+    """BRIEF 848 (2): the slow valence `dt_min` on, drawn to `baseline` by
+    rule 13's half-life and a pull that grows with its distance (`c` =
+    `slow_return`; 0 is `decay` exactly)."""
+    if dt_min <= 0:
+        return value
+    e = math.pow(0.5, dt_min / HL_VALENCE_MIN)
+    d = value - baseline
+    return baseline + d * e / (1.0 + max(0.0, slow_return) * abs(d) * (1.0 - e))
+
+
+def slow_return(store: StoreLike | None) -> float:
+    """BRIEF 848 (2): the setting, live: the knob row's value inside its
+    bounds, else `SLOW_RETURN`."""
+    if store is None:
+        return SLOW_RETURN
+    try:
+        row = store.get("knobs", SLOW_RETURN_KNOB)
+        value = row.get("value") if isinstance(row, Mapping) else None
+        if value is None or isinstance(value, bool):
+            return SLOW_RETURN
+        number = float(value)
+        if not math.isfinite(number):
+            return SLOW_RETURN
+        return min(SLOW_RETURN_MAX, max(SLOW_RETURN_MIN, number))
+    except Exception:  # noqa: BLE001 - a failed read returns by the default
+        return SLOW_RETURN
+
+
+def decay_state(state: dict[str, Any], now: float, *, vb: float, ab: float,
+                slow_return: float = 0.0) -> dict[str, Any]:
     """Rule 13: valence, arousal and both offset layers decay on their own clocks.
 
     `dt` is minutes since `state.ts` -- the same `dt` for every layer, which is
-    why a tick that never ran does not distort the stack.
+    why a tick that never ran does not distort the stack. BRIEF 848 (2): the
+    slow valence's return also grows with its distance (`slow_return_decay`);
+    the tick hands the live setting in, and 0 here is rule 13 alone.
     """
     dt_min = max(0.0, (now - as_float(state.get("ts"), now)) / 60.0)
     sv, sa = slow_layer(state, ab=ab)
-    state["slow_valence"] = clamp(decay(sv, vb, HL_VALENCE_MIN, dt_min), V_FLOOR, V_CEIL)
+    state["slow_valence"] = clamp(slow_return_decay(sv, vb, dt_min, slow_return),
+                                  V_FLOOR, V_CEIL)
     state["slow_arousal"] = clamp(decay(sa, ab, HL_AROUSAL_MIN, dt_min), A_FLOOR, A_CEIL)
     state["valence_baseline_offset"] = decay(
         as_float(state.get("valence_baseline_offset")), 0.0, HL_OFFSET_MIN, dt_min
@@ -1521,6 +1640,52 @@ def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
     return applied
 
 
+# ------------------------------------------- BRIEF 848 (3): what pulls it down
+
+#: **BRIEF 848 (3), Ryan: "lets do both".** 846: liked to disliked was 23 to 1
+#: by push. Things the robot already RECORDS and felt nothing about, each a
+#: push of the fast layer for a cause of its own (so a repeat meets 231's
+#: momentum), each sized as its positive counterpart is, each a `mood.move`
+#: row (`felt_row`):
+#:
+#: * its own line he left unanswered (`social.own_line.unanswered`): the
+#:   mirror of an exchange that landed liked at strength 1 (`LIKE`);
+#: * a dismissal that withdrew it (`social.dismissal`, `withdrew`): the same;
+#: * a tool call that failed (a `tool_calls` row with an `error`, a read-only
+#:   refusal excepted): the mirror of a resolved curiosity's `happy` 0.2 emote
+#:   (`FAST_EPISODE_GAIN` x 0.2 = 0.03 of valence);
+#: * a stretch awake with nobody is NOT a push: it is a slope on the arousal
+#:   baseline (`alone_flat`, below), flatness that grows with the time alone.
+UNANSWERED = DISLIKE
+DISMISSED = DISLIKE
+TOOL_FAILED = (-FAST_EPISODE_GAIN * 0.2, 0.0)
+MOVE_PUSH = "push"
+
+
+def felt_push(state: dict[str, Any], dv: float, da: float, *, now: float, source: str,
+              cause: str, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 848 (3): one push for `cause` (627's momentum), noted as a move."""
+    applied = push(state, dv, da, cause=cause, now=now, tz=tz)
+    note_move(state, MOVE_PUSH, now=now, source=source, dv=dv, da=da,
+              applied_dv=as_float(applied.get("dv")), applied_da=as_float(applied.get("da")),
+              reason=cause, mult=as_float(applied.get("mult"), 1.0))
+    return applied
+
+
+@row_writer
+def felt_row(store: StoreLike, now: float, dv: float, da: float, *, source: str,
+             cause: str, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 848 (3): `felt_push` on the mood row, its move on the ledger.
+    None when the mood has no row."""
+    state = read_state(store, STATE)
+    if not state:
+        return None
+    applied = felt_push(state, dv, da, now=now, source=source, cause=cause, tz=tz)
+    state["updated_at"] = now
+    save_with_moves(store, state, now)  # BRIEF 552, 847
+    return applied
+
+
 # ------------------------------------------------- BRIEF 637: how it woke
 
 #: **BRIEF 637 (5), decision 238: "how it wakes shows".** Through 627's fast
@@ -1761,7 +1926,8 @@ def _row_baselines(state: Mapping[str, Any], now: float, tz: str) -> tuple[float
         offset=as_float(state.get("valence_baseline_offset")),
         day_offset_v=as_float(state.get("day_offset_v")))
     ab = arousal_baseline(local_hour(now, tz), bored=bored, frustration=frust,
-                          day_offset_a=as_float(state.get("day_offset_a")))
+                          day_offset_a=as_float(state.get("day_offset_a")),
+                          alone_min=minutes_alone(state, now, tz))  # BRIEF 848 (3)
     return vb, ab
 
 
@@ -2412,11 +2578,17 @@ def tick(
         offset=as_float(state.get("valence_baseline_offset")),
         day_offset_v=as_float(state.get("day_offset_v")),
     )
+    #: BRIEF 848 (2, 3): the slow return's setting, read once this tick, and
+    #: the flatness of the waking minutes alone on the arousal baseline.
+    returning = slow_return(store)
+    alone_min = minutes_alone(state, now, tz)
     ab = arousal_baseline(
-        hour, bored=bored, frustration=frust, day_offset_a=as_float(state.get("day_offset_a"))
+        hour, bored=bored, frustration=frust, day_offset_a=as_float(state.get("day_offset_a")),
+        alone_min=alone_min, slow_return=returning,
     )
+    state["alone_flat"] = round(alone_flat(alone_min, returning), 4)
 
-    decay_state(state, now, vb=vb, ab=ab)
+    decay_state(state, now, vb=vb, ab=ab, slow_return=returning)  # BRIEF 848 (2)
     decay_episodes(state, now)
     maybe_clear_why(state, vb, ab)
 
@@ -2569,6 +2741,8 @@ def history_row(state: Mapping[str, Any], now: float, *,
                            as_float(state.get("arousal"), CIRC_CENTER)),
         #: BRIEF 847: every nudge and episode this tick made (`note_move`).
         "moves": [dict(m) for m in moves],
+        #: BRIEF 848 (3): the arousal the time alone took off the baseline.
+        "alone_flat": round(as_float(state.get("alone_flat")), 4),
         "bored": round(as_float(state.get("bored")), 4),
         "r": round(readiness(state), 4),
         "drives": dict(state.get("drives") or {}),
