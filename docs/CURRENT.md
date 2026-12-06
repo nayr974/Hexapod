@@ -4365,7 +4365,20 @@ outside the window, 24 off-subject, 5 its own name misheard): 843b (the rollback
 QUESTIONS under one "About <topic>: " prefix (855's dry run: about 45 of 71 merges wrong; nothing applied): 854b, then
 855's new dry run to the planning session. DECISION 366 (a greeting with its own finding: wanted, not always; nothing
 built). Recorded 2026-12-06 17:21Z.
-Next: 843b (the rollback) -> 843c (doubt over several unfitting lines) -> 854b (the topic prefix is not the question) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 843b d038de22b (GREEN 18:21:12Z on the third land: RED 17:39:23Z on two censuses, test_335's ruling
+inputs and the swallow-sites count, then REFUSED 18:10:41Z after 600 s behind 851's reproductions), LIVE 18:21:28Z
+(first minute WARNING 0, ERROR 0): the rollback (incidents.md: 843 was live 08:07:54Z to 18:21:28Z). `addressing.
+step_voice` / `_in_open` admit; the only refusals are `called_known` and `second_voice` (only with more than one person
+present: alone, the diarizer's speaker_2 had refused ten of his own lines); `step_speech_ended` restarts the window at a
+cut; `social/known_names.py`. Replays on the landed tree: his 745 lines, none refused by the rule (44 fall after a strict
+94 s close; all 745 admitted with the live gate's own close times); the game hour 25 of 387. 843c BUILT (8d9a8578a;
+default `hearing.doubt_lines` 4: level 3 closes one real conversation wrongly, level 2 thirteen), next. NOT FOLLOWED:
+`becoming.refused_by_843` still marks days before 12-06 by 843's old rule. 851 BUILT (3533f992a, FULL, held): THE 139 IS
+onnxruntime 1.29.0: its telemetry collector (Microsoft 1DS) regex-scans /proc/self/cmdline and overflows a thread's
+8 MiB stack at 64 KB of argv or more (the night shards carry 499 paths); the shards take their file list by pytest
+@file. THE SAME LIBRARY reads /etc/machine-id and carries HTTP POST strings; whether it sends is unchecked, and the brain
+and perception run onnxruntime in process: brief 857. Recorded 2026-12-06 18:23Z.
+Next: 843c (doubt over several unfitting lines) -> 854b (the topic prefix is not the question) -> 857 (onnxruntime's telemetry: proven off) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
