@@ -27,7 +27,20 @@ def _io_class() -> str:
     return out.strip().split(":", 1)[0]
 
 
+def _expand(argv: list[str]) -> list[str]:
+    """pytest's `@file` (851: a shard's files come in an args file, one per
+    line), so the stub reads the list the driver hands it as pytest does."""
+    out: list[str] = []
+    for a in argv:
+        if a.startswith("@"):
+            out += pathlib.Path(a[1:]).read_text(encoding="utf-8").splitlines()
+        else:
+            out.append(a)
+    return out
+
+
 def main(argv: list[str]) -> int:
+    argv = _expand(argv)
     files = [a for a in argv if a.endswith(".py")]
     report = os.environ["PYTEST_SHARD_REPORT"]
     names = {pathlib.Path(f).name: str(pathlib.Path(f).resolve()) for f in files}

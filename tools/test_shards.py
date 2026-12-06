@@ -415,6 +415,39 @@ def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path,
     return env
 
 
+#: ---- BRIEF 851: A SHARD'S FILES GO TO PYTEST IN AN ARGS FILE, NEVER ON ITS ARGV.
+#: The 12-06 nightly's night clock arm (2 shards, 499 files each, every file by
+#: its absolute path: ~45 KB of argv) died twice with exit 139, no fault-handler
+#: trace, no kernel line. Reproduced on gx10-2 WITHOUT any clock shift: under gdb
+#: the SIGSEGV is in onnxruntime 1.29.0's `onnxruntime_pybind11_state` .so, a
+#: three-frame recursion (libstdc++ `std::regex`'s backtracking executor) that
+#: ran the whole 8 MiB stack of the thread building bge-small's session
+#: (`tests/contract/test_model_gateway_embed.py`). The .so's bundled 1DS
+#: telemetry collector reads `/proc/self/cmdline` and matches `(.*)[ ]*.*[` over
+#: it; the depth grows with the command line. Measured, one session built in a
+#: thread: argv 32 KB exit 0, 64 KB exit -11, `disable_telemetry_events()` or
+#: not. The other arms ran 3 shards (~30 KB) and `make test` 12, so only the
+#: night arm crossed it. A stack overflow in a non-main thread has no alternate
+#: stack for the fault handler, hence no trace. So the list goes in a file
+#: (pytest's `@file`, one argument per line, pytest >= 8.2) and the argv stays
+#: under `ARGV_CEILING` whatever the shard holds (tests/test_851_shard_argv.py).
+ARGV_CEILING = 16 * 1024
+
+
+def shard_args(room: pathlib.Path, files: list[str]) -> list[str]:
+    """The `@file` argument that hands `files` to pytest: one path per line in
+    `room/files.args`. The argv keeps one short argument however many files."""
+    room.mkdir(parents=True, exist_ok=True)
+    listing = room / "files.args"
+    listing.write_text("".join(f"{f}\n" for f in files), encoding="utf-8")
+    return [f"@{listing}"]
+
+
+def argv_bytes(cmd: list[str]) -> int:
+    """What `/proc/<pid>/cmdline` holds for `cmd`: each argument and its NUL."""
+    return sum(len(os.fsencode(a)) + 1 for a in cmd)
+
+
 def _read(path: pathlib.Path) -> dict | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -583,7 +616,9 @@ def main(argv: list[str]) -> int:
             #: each file by its REAL path (the baseline's), never its nodeid name:
             #: a path outside the rootdir does not resolve from the nodeid.
             real = [base.get("paths", {}).get(f, f) for f in files]
-            cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
+            #: 851: the files in an args file, never on the argv (`shard_args`)
+            cmd = (runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"]
+                   + shard_args(room, real))
             env = room_env(os.environ, room, report, setenv)
             handed = sum(counts[f] for f in files)
             if k == args.drop_shard:
