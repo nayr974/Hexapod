@@ -1,0 +1,68 @@
+## connect (mark, destination, result): count first
+  ('tensorrt', '/tmp/nvidia-mps/control', '-1 ENOENT (No such file or directory)') 1 21:20:05.935497
+## send* (mark, fd): none
+## socket (mark, family): {('tensorrt', 'AF_UNIX'): 2}
+## execve (mark, path, argv, result): count first
+  ('start', '/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12', '"/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12", "/bench/venv_bench.py", "/plan/model.', '0') 1 21:20:05.717913
+  ('tensorrt', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '0') 1 21:20:05.911033
+  ('tensorrt', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '0') 1 21:20:05.912374
+## opened outside the given trees (mark, path): count
+  ('loop', '/etc/ssl/openssl.cnf') 1
+  ('loop', '/proc/cpuinfo') 1
+  ('loop', '/sys/fs/cgroup/cpu.max') 1
+  ('numpy', '/etc/ld.so.cache') 1
+  ('numpy', '/lib/aarch64-linux-gnu/libgcc_s.so.1') 1
+  ('numpy', '/lib/aarch64-linux-gnu/libstdc++.so.6') 1
+  ('numpy', '/lib/aarch64-linux-gnu/libz.so.1') 1
+  ('sqlite_vec', '/dev/urandom') 1
+  ('start', '/etc/ld.so.cache') 1
+  ('start', '/lib/aarch64-linux-gnu/libc.so.6') 1
+  ('start', '/lib/aarch64-linux-gnu/libdl.so.2') 1
+  ('start', '/lib/aarch64-linux-gnu/libm.so.6') 1
+  ('start', '/lib/aarch64-linux-gnu/libpthread.so.0') 1
+  ('start', '/lib/aarch64-linux-gnu/librt.so.1') 1
+  ('start', '/lib/aarch64-linux-gnu/libutil.so.1') 1
+  ('start', '/usr/lib/aarch64-linux-gnu/gconv/gconv-modules.cache') 1
+  ('start', '/usr/lib/locale/C.utf8/LC_CTYPE') 1
+  ('tensorrt', '/dev/null') 1
+  ('tensorrt', '/etc/ld.so.cache') 5
+  ('tensorrt', '/etc/nvidia/nvidia-application-profiles-rc.d/') 2
+  ('tensorrt', '/etc/nvidia/nvidia-application-profiles-rc.d//10-container.conf') 1
+  ('tensorrt', '/lib/aarch64-linux-gnu/libc.so.6') 1
+  ('tensorrt', '/lib/aarch64-linux-gnu/libcuda.so.1') 1
+  ('tensorrt', '/proc/cpuinfo') 1
+  ('tensorrt', '/proc/devices') 1
+  ('tensorrt', '/proc/driver/nvidia/params') 10
+  ('tensorrt', '/proc/sys/vm/mmap_min_addr') 1
+  ('tensorrt', '/sbin/ldconfig') 1
+  ('tensorrt', '/sys/bus/pci/devices/000f:01:00.0/numa_node') 1
+  ('tensorrt', '/sys/devices/system/memory/block_size_bytes') 2
+  ('tensorrt', '/sys/devices/system/node') 1
+  ('tensorrt', '/sys/devices/system/node/node0/cpumap') 1
+  ('tensorrt', '/usr/local/cuda/lib64/libnvrtc.so.13') 1
+## failed opens outside the trees: distinct paths 33
+  ('start', '/usr/local/nvidia/lib/libpthread.so.0') 1
+  ('start', '/usr/local/nvidia/lib64/libpthread.so.0') 1
+  ('start', '/usr/local/cuda/lib64/libpthread.so.0') 1
+  ('start', '/usr/local/cuda/lib64/libdl.so.2') 1
+  ('start', '/usr/local/cuda/lib64/libutil.so.1') 1
+  ('start', '/usr/local/cuda/lib64/libm.so.6') 1
+  ('start', '/usr/local/cuda/lib64/librt.so.1') 1
+  ('start', '/usr/local/cuda/lib64/libc.so.6') 1
+  ('start', '/usr/lib/locale/locale-archive') 1
+  ('start', '/usr/share/locale/locale.alias') 1
+  ('start', '/usr/lib/locale/C.UTF-8/LC_CTYPE') 1
+  ('start', '/etc/localtime') 1
+  ('numpy', '/usr/local/cuda/lib64/libstdc++.so.6') 1
+  ('numpy', '/usr/local/cuda/lib64/libgcc_s.so.1') 1
+  ('numpy', '/usr/local/cuda/lib64/libz.so.1') 1
+  ('cv2', '/proc/sys/crypto/fips_enabled') 1
+  ('tensorrt', '/usr/local/cuda/lib64/libcuda.so.1') 1
+  ('tensorrt', '/dev/shm/cuda_injection_path_shm') 1
+  ('tensorrt', '/etc/nvidia/nvidia-application-profiles-rc') 1
+  ('tensorrt', '/usr/share/nvidia/nvidia-application-profiles-580.173.02-rc') 1
+  ('tensorrt', '/usr/share/nvidia/nvidia-application-profiles-rc') 1
+  ('tensorrt', '/usr/local/cuda/lib64/libnvcuextend.so') 1
+  ('tensorrt', '/lib/aarch64-linux-gnu/libnvcuextend.so') 1
+  ('tensorrt', '/usr/lib/aarch64-linux-gnu/libnvcuextend.so') 1
+  ('tensorrt', '/lib/libnvcuextend.so') 1

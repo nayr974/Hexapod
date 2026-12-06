@@ -1,0 +1,126 @@
+## connect (mark, destination, result): count first
+  ('start', '/tmp/nvidia-mps/control', '-1 ENOENT (No such file or directory)') 2 22:07:00.756315
+  ('start', '/var/run/nscd/socket', '-1 ENOENT (No such file or directory)') 4 22:07:00.694134
+## send* (mark, fd): none
+## socket (mark, family): {('start', 'AF_INET6'): 1, ('start', 'AF_UNIX'): 8, ('start', 'AF_INET'): 1}
+## execve (mark, path, argv, result): count first
+  ('start', '/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713646
+  ('start', '/bin/sh', '"/bin/sh", "-c", "sox -h"', '0') 1 22:07:03.484366
+  ('start', '/opt/venv/bin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163511
+  ('start', '/opt/venv/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713207
+  ('start', '/opt/venv/bin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.043846
+  ('start', '/opt/venv/bin/python3', '"/opt/venv/bin/python3", "/opt/venv/lib/python3.12/site-packages/torch/_inductor/compile_worker/__main__.py", "--pickler', '0') 1 22:07:31.698865
+  ('start', '/opt/venv/bin/python3', '"python3", "/srv/run_server.py", "--model", "/hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b25438912233218', '0') 1 22:06:55.569955
+  ('start', '/opt/venv/bin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514547
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "--version"', '0') 18 22:07:27.944328
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', '0') 78 22:07:28.052375
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp2zpy3bbj.pt') 1 22:07:33.090399
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp40018kqo.pt') 1 22:07:33.765619
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp4s2sd9oq.pt') 1 22:07:32.730969
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp61ag7b00.pt') 1 22:07:34.923999
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp7_cowc4g.pt') 1 22:07:34.641121
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp9tj1soh1.pt') 1 22:07:33.689989
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmp_zd8qu9o.pt') 1 22:07:33.019230
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpca29ppvc.pt') 1 22:07:33.313130
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpgay1qrgt.pt') 1 22:07:33.942609
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmphiwtydma.pt') 1 22:07:32.590763
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmphyfoa55o.pt') 1 22:07:34.682037
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpkpxzr8c8.pt') 1 22:07:32.661890
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpnm_b3t9b.pt') 1 22:07:33.605128
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpo0f0jvbc.pt') 1 22:07:32.940982
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpp9jqi415.pt') 1 22:07:33.354439
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmppmx46ct3.pt') 1 22:07:32.381386
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpqjfzz5mz.pt') 1 22:07:32.805801
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpsjb45m_a.pt') 1 22:07:35.000280
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpup2xgzbg.pt') 1 22:07:34.079955
+  ('start', '/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell', '"/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell", "-lineinfo", "-v", "--regAllocOptLe', 'sm_121a", "/tmp/tmpwludl2ei.pt') 1 22:07:34.156565
+  ('start', '/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713603
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '0') 3 22:06:56.432061
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '0') 2 22:06:56.433329
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '199   22:07:32.240751 execve("') 1 22:07:32.240751
+  ('start', '/usr/bin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '0') 1 22:07:27.163758
+  ('start', '/usr/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713549
+  ('start', '/usr/bin/gcc', '"/usr/bin/gcc", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/driver.c", "-O3", "-shared", "-fPIC", "-W', '0') 1 22:07:26.718781
+  ('start', '/usr/bin/ld', '"/usr/bin/ld", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "-plugin-opt=/usr/libexec/gcc/aarch6', '0') 1 22:07:27.185098
+  ('start', '/usr/bin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '0') 1 22:07:32.044106
+  ('start', '/usr/bin/sox', '"sox", "-h"', '0') 2 22:07:03.485795
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/cc1', '"/usr/libexec/gcc/aarch64-linux-gnu/13/cc1", "-quiet", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvi', '0') 1 22:07:26.722889
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/collect2', '"/usr/libexec/gcc/aarch64-linux-gnu/13/collect2", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "', '0') 1 22:07:27.180646
+  ('start', '/usr/local/bin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163688
+  ('start', '/usr/local/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713461
+  ('start', '/usr/local/bin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.044052
+  ('start', '/usr/local/bin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514710
+  ('start', '/usr/local/cuda/bin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163601
+  ('start', '/usr/local/cuda/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713376
+  ('start', '/usr/local/cuda/bin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.043989
+  ('start', '/usr/local/cuda/bin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514653
+  ('start', '/usr/local/nvidia/bin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163568
+  ('start', '/usr/local/nvidia/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713332
+  ('start', '/usr/local/nvidia/bin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.043961
+  ('start', '/usr/local/nvidia/bin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514620
+  ('start', '/usr/local/sbin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163646
+  ('start', '/usr/local/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713420
+  ('start', '/usr/local/sbin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.044024
+  ('start', '/usr/local/sbin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514688
+  ('start', '/usr/sbin/as', '"as", "-I", "/opt/venv/lib/python3.12/site-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpk59a6ghu", "-I", "/u', '-1 ENOENT (No such file or dir') 1 22:07:27.163724
+  ('start', '/usr/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 1 22:07:26.713499
+  ('start', '/usr/sbin/nvidia-smi', '"nvidia-smi", "-i", "0", "--query-gpu=clocks.max.sm", "--format=csv,noheader,nounits"', '-1 ENOENT (No such file or dir') 1 22:07:32.044078
+  ('start', '/usr/sbin/sox', '"sox", "-h"', '-1 ENOENT (No such file or dir') 1 22:07:03.514731
+## opened outside the given trees (mark, path): count
+  ('start', '/dev/null') 25
+  ('start', '/dev/urandom') 2
+  ('start', '/etc/ld.so.cache') 191
+  ('start', '/etc/localtime') 2
+  ('start', '/etc/nsswitch.conf') 2
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d/') 4
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d//10-container.conf') 2
+  ('start', '/etc/os-release') 1
+  ('start', '/etc/passwd') 3
+  ('start', '/proc/cpuinfo') 16
+  ('start', '/proc/devices') 12
+  ('start', '/proc/driver/nvidia/capabilities/mig/config') 6
+  ('start', '/proc/driver/nvidia/capabilities/mig/monitor') 6
+  ('start', '/proc/driver/nvidia/params') 36
+  ('start', '/proc/mounts') 1
+  ('start', '/proc/stat') 3
+  ('start', '/proc/sys/kernel/random/boot_id') 2
+  ('start', '/proc/sys/vm/mmap_min_addr') 6
+  ('start', '/proc/sys/vm/overcommit_memory') 2
+  ('start', '/proc/version_signature') 1
+  ('start', '/sbin/ldconfig') 3
+  ('start', '/sys/bus/pci/devices/000f:01:00.0/numa_node') 2
+  ('start', '/sys/class/accel') 1
+  ('start', '/sys/class/drm') 1
+  ('start', '/sys/class/drm/card0/device/device') 1
+  ('start', '/sys/class/drm/card0/device/vendor') 1
+  ('start', '/sys/devices/system/memory/block_size_bytes') 6
+  ('start', '/sys/devices/system/node') 4
+  ('start', '/sys/devices/system/node/node0/cpumap') 4
+  ('start', '/sys/fs/cgroup/cpu.max') 1
+  ('start', '/usr/share/zoneinfo/UTC') 1
+## failed opens outside the trees: distinct paths 149
+  ('start', '/usr/local/nvidia/lib64/libpthread.so.0') 108
+  ('start', '/usr/local/nvidia/lib/libpthread.so.0') 103
+  ('start', '/usr/share/locale/locale.alias') 8
+  ('start', '/usr/local/nvidia/lib/libc.so.6') 4
+  ('start', '/usr/local/nvidia/lib64/libc.so.6') 4
+  ('start', '/usr/local/nvidia/lib/libm.so.6') 2
+  ('start', '/usr/local/nvidia/lib64/libm.so.6') 2
+  ('start', '/usr/bin/python3.12._pth') 2
+  ('start', '/usr/bin/pybuilddir.txt') 2
+  ('start', '/proc/sys/crypto/fips_enabled') 2
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc') 2
+  ('start', '/usr/share/nvidia/nvidia-application-profiles-580.173.02-rc') 2
+  ('start', '/usr/share/nvidia/nvidia-application-profiles-rc') 2
+  ('start', '/usr/local/nvidia/lib/libsox.so.3') 2
+  ('start', '/usr/local/nvidia/lib64/libsox.so.3') 2
+  ('start', 'libgcc_s.so.1') 2
+  ('start', '/usr/local/nvidia/lib/libisl.so.23') 1
+  ('start', '/usr/local/nvidia/lib64/libisl.so.23') 1
+  ('start', '/usr/local/include/stdc-predef.h') 1
+  ('start', '/usr/local/include/stdlib.h') 1
+  ('start', '/usr/local/include/bits/libc-header-start.h') 1
+  ('start', '/usr/local/include/features.h') 1
+  ('start', '/usr/local/include/features-time64.h') 1
+  ('start', '/usr/local/include/bits/wordsize.h') 1
+  ('start', '/usr/local/include/bits/timesize.h') 1

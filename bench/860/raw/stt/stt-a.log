@@ -1,0 +1,3 @@
+[nemo-speech] serve session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0 diarization=on
+[asr] mode=streaming head=rnnt left=70 center=1 right=6 attention=77 encoder-frames step=560ms

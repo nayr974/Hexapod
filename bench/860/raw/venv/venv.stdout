@@ -1,0 +1,8 @@
+1796592005.736 MARK numpy
+1796592005.791 MARK tokenizers
+1796592005.808 MARK sqlite_vec
+1796592005.815 MARK cv2
+1796592005.839 MARK tensorrt
+1796592006.295 MARK loop
+versions numpy 2.5.2 cv2 5.0.0 trt 11.3.0.99 sqlite_vec 0.1.9
+runs 760 seconds 900.9
