@@ -600,13 +600,14 @@ def test_stance_staleness_constant():
         (-0.2, 0.1, 0.0, "weary", "winding down", "sleepy"),
         (0.2, 0.5, 0.5, "restless", "moderate", "thinking"),
         (0.5, 0.7, 0.0, "bright", "lively", "excited"),
-        (0.0, 0.7, 0.0, "alert", "lively", "curious"),
+        #: BRIEF 848: the neutral cells sit about the rest (`BASE_V`), not below it.
+        (0.28, 0.7, 0.0, "alert", "lively", "curious"),
         (-0.3, 0.7, 0.0, "angry", "lively", "angry"),
         (0.5, 0.5, 0.0, "content", "moderate", "happy"),
-        (0.0, 0.5, 0.0, "steady", "moderate", "curious"),
+        (0.28, 0.5, 0.0, "steady", "moderate", "curious"),
         (-0.3, 0.5, 0.0, "irritable", "moderate", "angry"),
         (0.5, 0.3, 0.0, "mellow", "quiet", "affectionate"),
-        (0.0, 0.3, 0.0, "subdued", "quiet", "thinking"),
+        (0.28, 0.3, 0.0, "subdued", "quiet", "thinking"),
         (-0.3, 0.3, 0.0, "sullen", "quiet", "sad"),
     ],
 )
@@ -628,22 +629,22 @@ def test_restless_needs_all_three_conditions():
     [
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why=None, episode=("happy", "a good morning")),
-         "Mood: happy — a good morning; underneath, content, awake"),
+         "Mood: happy — a good morning; underneath, steady, awake"),
         (dict(valence=0.6, arousal=0.5, label="content", energy="moderate", lean=["happy"],
               why=None, episode=("happy", None)),
          "Mood: happy; underneath, happy, awake"),
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why="", episode=None),
-         "Mood: content, awake"),
+         "Mood: steady, awake"),  # BRIEF 848: at rest, the neutral word
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why="nothing's pulling at me", episode=None),
-         "Mood: content, awake — nothing's pulling at me"),
+         "Mood: steady, awake — nothing's pulling at me"),
         (dict(valence=0.7, arousal=0.5, label="content", energy="moderate", lean=["happy"],
               why=None, episode=None),
          "Mood: bright, awake (leaning happy)"),
         (dict(valence=0.28, arousal=0.1, label="drowsy", energy="winding down", lean=["sleepy"],
               why=None, episode=None),
-         "Mood: content, drowsy (leaning sleepy)"),
+         "Mood: subdued, drowsy (leaning sleepy)"),
     ],
 )
 def test_mood_line(kwargs, expected):
@@ -697,7 +698,7 @@ def test_tick_writes_the_state_row_and_the_history_ledger(store):
     assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r",
                             "drives", "circadian_mult", "growth_sources",
                             "v_slow", "a_slow", "v_fast", "a_fast",
-                            "word", "feel", "moves"}
+                            "word", "feel", "moves", "alone_flat"}  # 848 (3)
     assert payload["circadian_mult"] is None, payload["circadian_mult"]
     assert payload["growth_sources"] is None, payload["growth_sources"]
     assert payload["drives"] == {"social": 0.4}
