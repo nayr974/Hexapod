@@ -152,6 +152,71 @@ def _head_pulls_view(probe: dict) -> dict:
             for ch, (w, tg) in sorted(probe[voice].items()) if ch in names
         }
     return out
+
+
+class SpeechMotionWatch:
+    """BRIEF 840: one INFO line per stretch of speech motion, in the journal.
+
+    The 5 s `vector-motion` line samples the amplitude once per five seconds,
+    so a 3 s reply can fall between two samples and read as no motion at all.
+    This line answers "what was the head sent while it spoke" per reply: the
+    stretch's length, its peak amplitude, the peak roll and height offsets the
+    wobble added to the integrator's output, and the range of the head roll and height actually
+    SENT (after the send limiter) across it. A stretch opens on the first tick
+    with an amplitude over the wobble's threshold or an offset applied, and
+    closes on the first tick with neither (the level and the voice's eased
+    amplitude both fall to exactly 0.0 at their floors). Counts only;
+    never raises into the tick.
+    """
+
+    __slots__ = ("active", "since", "ticks", "peak_amp", "peak_roll", "peak_z",
+                 "roll_lo", "roll_hi", "z_lo", "z_hi", "stretches")
+
+    def __init__(self) -> None:
+        self.active = False
+        self.stretches = 0
+        self._reset(0.0)
+
+    def _reset(self, t: float) -> None:
+        self.since = t
+        self.ticks = 0
+        self.peak_amp = 0.0
+        self.peak_roll = 0.0
+        self.peak_z = 0.0
+        self.roll_lo = self.z_lo = math.inf
+        self.roll_hi = self.z_hi = -math.inf
+
+    def note(self, amp: float, offsets: tuple[float, float],
+             sent_roll: float, sent_z: float, t: float) -> None:
+        moving = amp >= 1e-4 or offsets[0] != 0.0 or offsets[1] != 0.0
+        if moving and not self.active:
+            self.active = True
+            self._reset(t)
+        if not self.active:
+            return
+        if moving:
+            self.ticks += 1
+            self.peak_amp = max(self.peak_amp, amp)
+            self.peak_roll = max(self.peak_roll, abs(offsets[0]))
+            self.peak_z = max(self.peak_z, abs(offsets[1]))
+        self.roll_lo = min(self.roll_lo, sent_roll)
+        self.roll_hi = max(self.roll_hi, sent_roll)
+        self.z_lo = min(self.z_lo, sent_z)
+        self.z_hi = max(self.z_hi, sent_z)
+        if not moving:
+            self.active = False
+            self.stretches += 1
+            logger.info(
+                "speech-motion: stretch %d, %.2fs, %d ticks; peak amp %.3f; "
+                "peak offset roll %.1f deg, tz %.1f mm; sent roll %.1f..%.1f deg, "
+                "tz %.1f..%.1f mm",
+                self.stretches, t - self.since, self.ticks, self.peak_amp,
+                math.degrees(self.peak_roll), self.peak_z * 1000.0,
+                math.degrees(self.roll_lo), math.degrees(self.roll_hi),
+                self.z_lo * 1000.0, self.z_hi * 1000.0,
+            )
+
+
 _CHANNEL_QUIET_ATOLS: tuple[float, ...] = (
     _HEAD_ATOL, _HEAD_ATOL, _HEAD_ATOL,    # head.tx / ty / tz
     _HEAD_ATOL, _HEAD_ATOL, _HEAD_ATOL,    # head.roll / pitch / yaw
@@ -383,13 +448,16 @@ class MovementManager:
         # shared-memory slot once per tick via `_amplitude_source`
         # (T1.2). Replaces the `EvtWobbleAmplitude` event the audio
         # coordinator used to forward. `set_amplitude_source` wires
-        # the getter; NOTHING IN THIS PACKAGE CALLS IT (no audio in the
-        # body shell), so this stays None and every tick reads 0.0 — the
-        # wobble voice is silent by construction here, not by tuning.
-        # (Audited 2026-09-15.)
+        # the getter. BRIEF 840, body 0.8.33: `BodyShell` now calls it
+        # with `AudioService.speech_amplitude`; from the lift (task 38
+        # D.1) to 0.8.32 nothing did, this stayed None and the wobble
+        # read 0.0 on every reply. None still means no audio service
+        # (`BODY_AUDIO` off, or a test), and every tick then reads 0.0.
         # No lock: the source is a plain `RawValue.value` read, which
         # is atomic, and the tick thread is its only hot reader.
         self._amplitude_source: Any | None = None
+        #: BRIEF 840: one line per spoken stretch, what the head was sent.
+        self._speech_motion = SpeechMotionWatch()
 
         # Tick loop control.
         self._stop_event = threading.Event()
@@ -596,8 +664,9 @@ class MovementManager:
         which reads the audio subprocess's shared-memory slot. The
         tick thread samples it once per tick via `_sample_amplitude`.
         In the old app this was called once at startup before `start()`;
-        IN THIS PACKAGE ONLY A TEST CALLS IT, so the tick reads 0.0. A
-        plain attribute assignment is atomic enough either way.
+        here `BodyShell.__init__` calls it once the audio service exists
+        (brief 840; until 0.8.33 nothing did). A plain attribute
+        assignment is atomic enough either way.
         """
         self._amplitude_source = source
 
@@ -1343,8 +1412,18 @@ class MovementManager:
         leased = frozenset(i for i, row in budget_rows.items()
                            if row.leased_ticks > self._lease_seen.get(i, 0))
         self._lease_seen = {i: row.leased_ticks for i, row in budget_rows.items()}
-        self._sent = self._limiter.apply(
-            [ch.p for ch in self.channels], dt, current_time, leased)
+        # BRIEF 840: the speech motion rides ON the integrator's output. The
+        # wobble voice put nothing on the bus; its offsets are added here, so
+        # every voice's equilibrium (the mood, an emotion, the look) is the
+        # base it moves about, and the limiter below bounds the sum.
+        positions = [ch.p for ch in self.channels]
+        roll_off, z_off = self._wobble_voice.last_offsets
+        positions[CH_HEAD_ROLL] += roll_off
+        positions[CH_HEAD_TZ] += z_off
+        self._sent = self._limiter.apply(positions, dt, current_time, leased)
+        self._speech_motion.note(amp, self._wobble_voice.last_offsets,
+                                 self._sent[CH_HEAD_ROLL], self._sent[CH_HEAD_TZ],
+                                 current_time)
         self._follow_countdown -= 1
         if self._follow_countdown <= 0:
             self._follow_countdown = FOLLOW_EVERY_TICKS

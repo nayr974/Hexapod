@@ -694,6 +694,14 @@ class BodyShell:
                 doa_factory=doa_factory,
                 on_listening=self._on_listening,
             )
+        if self.motion is not None and self.audio is not None:
+            # BRIEF 840, body 0.8.33: THE HEAD MOVES WHILE IT SPEAKS. The
+            # manager's amplitude source had no caller here since the motion
+            # code was lifted (task 38 D.1), so the speech wobble read 0.0 on
+            # every reply; the old app made this call at `RRRobot main.py:622`.
+            # Here, not in `_build_motion`: the motion is built before the
+            # audio service exists.
+            self.motion.set_amplitude_source(self.audio.speech_amplitude)
         if self.motion is not None:
             self.pose_out = PoseReporter(
                 self.motion,
