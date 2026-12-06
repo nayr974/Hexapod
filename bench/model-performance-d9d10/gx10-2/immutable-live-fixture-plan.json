@@ -21,7 +21,9 @@
       "HF_HOME=/root/.cache/huggingface",
       "VLLM_USE_V2_MODEL_RUNNER=1",
       "VLLM_HOST_IP=127.0.0.1",
-      "GLOO_SOCKET_IFNAME=lo"
+      "GLOO_SOCKET_IFNAME=lo",
+      "DO_NOT_TRACK=1",
+      "VLLM_NO_USAGE_STATS=1"
     ],
     "Entrypoint": [
       "vllm",
@@ -143,6 +145,10 @@
   },
   "expected_block": 1600,
   "note": "NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner",
+  "env_introduced": {
+    "DO_NOT_TRACK": "1",
+    "VLLM_NO_USAGE_STATS": "1"
+  },
   "files": {
     "fixture": "receipts"
   },
@@ -150,10 +156,10 @@
   "regenerated": {
     "note": "REGENERATED RECORD. Written by an explicit `check_live.py --regenerate`, which is the only path in this package that writes these files. The default run is read-only and compares; see record_gate.py. A record that says how it was made is still a record. `superseded_sha256` is the sha256 of the whole file this one replaced, bytes as they were on disk, so a reader holding a candidate predecessor can `sha256sum` it and match without consulting git; it is null only when there was no previous file.",
     "by": "deploy/model-performance-d9d10/check_live.py --regenerate",
-    "run": "gx10-2-20261105T213141Z-pid1761493",
-    "at": "2026-11-05T21:31:41Z",
+    "run": "gx10-2-20261206T080839Z-pid3983801",
+    "at": "2026-12-06T08:08:39Z",
     "box": "gx10-2",
-    "replaced": "2 differing key(s): /payload/HostConfig/LogConfig/Config/max-size, /payload/HostConfig/LogConfig/Config/max-file",
-    "superseded_sha256": "2c82565296e2064222c8096f8045411dd7abd791756a173c9a27c616bc551eb4"
+    "replaced": "2 differing key(s): /env_introduced, /payload/Env",
+    "superseded_sha256": "6e0aad5c4c7fd5285f00cd2ce3fbf4ee5e96add7dcf7e5131990e7fa9453bd0d"
   }
 }
