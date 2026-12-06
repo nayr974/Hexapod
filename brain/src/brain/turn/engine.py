@@ -307,6 +307,9 @@ OFFLINE_NOTICE = _canned.OFFLINE_NOTICE
 OFFLINE_ACK = _canned.OFFLINE_ACK
 OFFLINE_NOTICE_REASON = "offline-notice"
 OFFLINE_ACK_REASON = "offline-ack"
+#: BRIEF 849: `run.recovered` prefixes of a reply that stood in for one lost
+#: (534's line, 842's notice and acknowledgement); `retried:` was answered.
+LOST_RECOVERIES = ("lost_line:", "offline_notice:", "offline_ack:")
 #: The held words' size bound (characters, newest kept): a bound on bytes in
 #: the request, not a count deciding what is said.
 HELD_MAX_CHARS = 2000
@@ -5710,6 +5713,8 @@ class RunEngine:
             # delta count is still the honest "nothing reached the speaker",
             # which is what invariant 4 is defined on.
             run.text += withheld
+            if not declined:
+                run.withheld = True
         if released and not declined:
             #: BRIEF 692: a head the hold kept goes past the read-back guard
             #: as every delta does, and the stretch ends here, so it is judged.
@@ -8509,6 +8514,8 @@ class RunEngine:
         if not held:
             self._record_aborted(run, state, reason, origin)
         self._append_run_row(run, state)
+        if not held:
+            self._note_reply_lost(run, state)
         if session.active is run:
             session.active = None
             session.stream = None
@@ -8522,6 +8529,32 @@ class RunEngine:
         self._emit(session, run, frames.run_state(run.run_id, state.wire, reason), terminal=True)
         if promote:
             await self._promote(session)
+
+    def _note_reply_lost(self, run: Run, state: RunState) -> None:
+        """BRIEF 849: a reply of its own that did not reach him, for a reason
+        that is not his barge-in, at its terminal: `fault` (an ERROR, or 534's
+        lost line, or 842's offline notice or acknowledgement standing in) or
+        `withheld` (the remark hold's silent terminal). Runs that speak on his
+        session only (`REPLY_TRIGGERS`); an ABORTED run (a barge, a merge, a
+        preempt) and a decline the model chose write nothing. Never raises."""
+        if run.turn.trigger not in REPLY_TRIGGERS or state is RunState.ABORTED:
+            return
+        recovered = str(run.recovered or "")
+        if state is RunState.ERROR:
+            reason, cause = "fault", str(run.error or run.reason or "error")
+        elif recovered.startswith(LOST_RECOVERIES):
+            reason, cause = "fault", recovered
+        elif state is RunState.SILENT and run.withheld:
+            reason, cause = "withheld", str(run.reason or "check")
+        else:
+            return
+        try:
+            from ..mind_loop import felt_faults
+
+            felt_faults.reply_lost(self.store, run.run_id, reason, cause=cause,
+                                   trigger=run.turn.trigger, session_id=run.session_id)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.warning("the lost reply of %s was not recorded", run.run_id, exc_info=True)
 
     def _exchange_done(self, run: Run, state: RunState) -> None:
         """BRIEF 628: AT THE REPLY'S LAST TOKEN, the exchange to its appraisal.
