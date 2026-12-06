@@ -4054,6 +4054,17 @@ class GateStack:
             )
         except Exception:
             log.debug("social.dismissal row failed", exc_info=True)
+        if consumed:
+            #: BRIEF 848 (3): a dismissal that withdrew it is felt, as the
+            #: mirror of an exchange he liked, under its own cause.
+            try:
+                from mind import mood as _mood
+
+                who = (turn.speaker or "").strip().lower() or "someone"
+                _mood.felt_row(self.store, time.time(), *_mood.DISMISSED,
+                               source=rows_mod.DISMISSAL_EVENT, cause=f"{who}:sent it away")
+            except Exception:
+                log.debug("the dismissal was not felt", exc_info=True)
 
     def _addressing_apply(self, step: Any) -> None:
         """Take a `Step`: store the state, write its row, honour a withdrawal.

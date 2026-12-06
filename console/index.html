@@ -7032,6 +7032,8 @@ const DOMAINS = [
       ["Mood", withOver(Object.assign(stateRow("mind.mood"), {
         group: "Mood", view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
         gload: affectNow, under: moodUnder,
+        //: BRIEF 848 (2): how hard the slow layer is drawn back to rest.
+        knobs: ["mood.slow_return"],
         more: root => chartCards(root, "Feel", MOOD_LAYERS) }), o => glRows([
         ovRow(o, "feel", "emotion", "emotion"),
         ovRow(o, "feel", "valence", "valence", sign),

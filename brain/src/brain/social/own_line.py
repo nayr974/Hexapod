@@ -520,6 +520,17 @@ def _not_taken_up(store: Any, row: dict[str, Any], first: Mapping[str, Any], *,
         "agenda": str(row.get("agenda_ref") or ""), "by": by, "kind": kind,
         "counted_against_kind": counted,
         "assent": subject.assents(first.get("text"))}}, writer=WRITER)
+    if outcome == OUTCOME_UNANSWERED:
+        #: BRIEF 848 (3): its own line he left unanswered is felt, as the
+        #: mirror of an exchange he liked, under its own cause.
+        from mind import mood
+
+        who = str(row.get("who") or first.get("speaker") or "someone").strip().lower()
+        try:
+            mood.felt_row(store, at if at is not None else time.time(), *mood.UNANSWERED,
+                          source=EVENT_UNANSWERED, cause=f"{who or 'someone'}:left it unanswered")
+        except Exception:  # noqa: BLE001 - a feeling never costs the outcome
+            log.warning("own_line: the unanswered line was not felt", exc_info=True)
 
 
 def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:

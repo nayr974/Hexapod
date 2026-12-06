@@ -49,6 +49,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from mind import mood as _mood
 from mind import objects_expiry as _objects_expiry
 from mind import people_expiry as _people_expiry
 from mind import prices as _mind_prices
@@ -347,12 +348,24 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_objects_expiry.EXPIRE_DAYS_MAX,
         description=_objects_expiry.EXPIRE_DAYS_DESCRIPTION,
     ),
+    #: --- BRIEF 848 (2): how hard the mood's slow layer is drawn back to rest
+    #: (`mind.mood.slow_return_decay`). Read by the mood tick from the store
+    #: at each tick, so a write is live with no applier.
+    _spec(
+        _mood.SLOW_RETURN_KNOB,
+        type="float",
+        value=_mood.SLOW_RETURN,
+        min=_mood.SLOW_RETURN_MIN,
+        max=_mood.SLOW_RETURN_MAX,
+        description=_mood.SLOW_RETURN_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 #: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
 #: live with no applier.
-READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
+READ_BY_THE_MIND: frozenset[str] = frozenset(
+    {*(p.name for p in _mind_prices.SETTINGS), _mood.SLOW_RETURN_KNOB})  # BRIEF 848 (2)
 #: BRIEF 826: the knobs a nightly leg reads from the store itself, at each
 #: night's run: live with no applier.
 READ_BY_THE_NIGHT: frozenset[str] = frozenset({_people_expiry.EXPIRE_DAYS_KNOB,
