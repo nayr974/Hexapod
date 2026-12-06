@@ -632,9 +632,9 @@ class Run:
     #: BRIEF 842 (1): the words he said while Tier A was down, `(label, text)`
     #: oldest first, that this run's requests carry (`engine._held_note`).
     held_words: tuple[tuple[str, str], ...] = ()
-    #: BRIEF 849: the remark hold withheld this run's written line at its
-    #: terminal (`RemarkHold.flush`: its line check, its bound or a
-    #: follow-up's drop) -- the `reply.lost` `withheld` read at `_finalize`.
+    #: BRIEF 849, 849b: the remark hold's line checks REFUSED this run's
+    #: written line at its terminal (`RemarkHold.refused`; never the length
+    #: bound or an afterthought's drop) -- `reply.lost` `withheld` at `_finalize`.
     withheld: bool = False
     #: BRIEF 657: the latest request's own `completion_tokens` (None until its
     #: usage arrives), whether it ended on its bound, whether the run is in a

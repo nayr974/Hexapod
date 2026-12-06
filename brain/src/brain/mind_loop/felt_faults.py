@@ -8,8 +8,10 @@
   neither the store nor the mind.
 * `reply.lost`: one row at a run's terminal when a reply of its own did not
   reach him for a reason that is not his barge-in -- `fault` (the TTS or the
-  engine failed: a lost line, an offline line, an error) or `withheld` (its
-  own line check's silent terminal) -- with the run id. Once per run, whichever
+  engine failed: a lost line, an error; never inside a down spell, whose
+  notice and acks are the spell's own, 849b) or `withheld` (its line checks
+  refused the line, never the length bound or a dropped afterthought) --
+  with the run id. Once per run, whichever
   site sees it first (the engine's terminal, or the voice session's TTS drop).
 
 Each opening spell and each lost reply is a push of the mood's fast layer for

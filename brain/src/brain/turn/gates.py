@@ -2164,7 +2164,7 @@ class RemarkHold(SilenceHold):
     with no predicate speaks NOTHING, because no predicate is not a pass.
     """
 
-    __slots__ = ("check", "edit", "guard", "precheck", "run_id", "speak", "withheld")
+    __slots__ = ("check", "edit", "guard", "precheck", "refused", "run_id", "speak", "withheld")
 
     #: Read by `engine._flush_hold`: this hold is not flushed by a mid-run
     #: event. The ToolCallDelta branch flushes the ordinary head-hold on
@@ -2182,6 +2182,8 @@ class RemarkHold(SilenceHold):
         super().__init__(max_chars=0)
         self.speak = speak
         self.withheld = ""
+        #: BRIEF 849b: the line's checks refused the line at the terminal.
+        self.refused = False
         #: BRIEF 646: an afterthought follow-up's drop (`Afterthought.guard`),
         #: set by the engine on that run's hold only: the reply's text in, a
         #: reason out ("" speaks). None on every other remark.
@@ -2228,9 +2230,13 @@ class RemarkHold(SilenceHold):
         held, first = strip_first(held)
         if first:
             note_first(self.run_id)
-        if held and self._speakable(held) and not self._dropped(held) \
-                and not self._unspeakable(held):
-            return held, False
+        #: BRIEF 849b: the length bound and an afterthought's drop are
+        #: ordinary shaping; only the line's checks REFUSE a line it meant to
+        #: say (`refused`, read by the engine for `reply.lost` `withheld`).
+        if held and self._speakable(held) and not self._dropped(held):
+            if not self._unspeakable(held):
+                return held, False
+            self.refused = True
         self.withheld = held
         return "", False
 

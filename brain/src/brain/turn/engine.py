@@ -308,8 +308,9 @@ OFFLINE_ACK = _canned.OFFLINE_ACK
 OFFLINE_NOTICE_REASON = "offline-notice"
 OFFLINE_ACK_REASON = "offline-ack"
 #: BRIEF 849: `run.recovered` prefixes of a reply that stood in for one lost
-#: (534's line, 842's notice and acknowledgement); `retried:` was answered.
-LOST_RECOVERIES = ("lost_line:", "offline_notice:", "offline_ack:")
+#: (534's line); `retried:` was answered. BRIEF 849b: 842's notice and
+#: acknowledgement are the down spell's own behaviour, felt once as the spell.
+LOST_RECOVERIES = ("lost_line:",)
 #: The held words' size bound (characters, newest kept): a bound on bytes in
 #: the request, not a count deciding what is said.
 HELD_MAX_CHARS = 2000
@@ -3607,6 +3608,18 @@ class RunEngine:
         self._record_recovery(run, causes, retried=retried, why_not=why_not, outcome="line")
         return RunState.FINAL, LOST_LINE_REASON
 
+    def _tier_down(self, run: Run) -> bool:
+        """BRIEF 849b: the gateway's down spell holds for this run's tier
+        (`ModelGateway.engine_down`). False when it keeps no such state."""
+        reader = getattr(self.gateway, "engine_down", None)
+        if not callable(reader):
+            return False
+        try:
+            spell = reader(getattr(run, "tier", None) or self.tier)
+        except Exception:  # noqa: BLE001 - an unreadable state is not "down"
+            return False
+        return isinstance(spell, int) and not isinstance(spell, bool)
+
     def _engine_down_spell(self, run: Run) -> int | None:
         """BRIEF 842 (1): the gateway's down spell for this run's tier, when
         Tier A is KNOWN down -- its own state (`ModelGateway.engine_down`), a
@@ -5713,7 +5726,9 @@ class RunEngine:
             # delta count is still the honest "nothing reached the speaker",
             # which is what invariant 4 is defined on.
             run.text += withheld
-            if not declined:
+            if not declined and getattr(hold, "refused", False):
+                #: BRIEF 849b: refused by its line checks, not trimmed by the
+                #: length bound or dropped as an afterthought.
                 run.withheld = True
         if released and not declined:
             #: BRIEF 692: a head the hold kept goes past the read-back guard
@@ -8533,10 +8548,13 @@ class RunEngine:
     def _note_reply_lost(self, run: Run, state: RunState) -> None:
         """BRIEF 849: a reply of its own that did not reach him, for a reason
         that is not his barge-in, at its terminal: `fault` (an ERROR, or 534's
-        lost line, or 842's offline notice or acknowledgement standing in) or
-        `withheld` (the remark hold's silent terminal). Runs that speak on his
-        session only (`REPLY_TRIGGERS`); an ABORTED run (a barge, a merge, a
-        preempt) and a decline the model chose write nothing. Never raises."""
+        lost line standing in) or `withheld` (its line checks refused the line
+        at the remark hold's silent terminal). Runs that speak on his session
+        only (`REPLY_TRIGGERS`); an ABORTED run (a barge, a merge, a preempt)
+        and a decline the model chose write nothing. BRIEF 849b: inside a down
+        spell of the run's tier the spell is the one felt cause, so 842's
+        notice and acks, and any fault while the spell holds, write nothing.
+        Never raises."""
         if run.turn.trigger not in REPLY_TRIGGERS or state is RunState.ABORTED:
             return
         recovered = str(run.recovered or "")
@@ -8547,6 +8565,8 @@ class RunEngine:
         elif state is RunState.SILENT and run.withheld:
             reason, cause = "withheld", str(run.reason or "check")
         else:
+            return
+        if reason == "fault" and self._tier_down(run):
             return
         try:
             from ..mind_loop import felt_faults
