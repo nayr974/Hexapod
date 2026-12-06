@@ -2872,9 +2872,14 @@ class GateStack:
             question, unmute = await asyncio.gather(
                 self._question_floor(turn, room, wall),
                 self._unmute_evidence(turn, room, now, wall))
+        #: BRIEF 843b: who it knows by name, read only for a line that calls
+        #: somebody by name (`addressing.other_call`, pure, first), so a line
+        #: with no such call costs no read.
+        known = await self._known_names(turn, room)
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed, question=question,
-                                  room_word=room_word, unmute=unmute)
+                                  room_word=room_word, unmute=unmute,
+                                  known_names=known)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
         #: every turn that reached this gate -- including the ones the gate
@@ -3663,6 +3668,7 @@ class GateStack:
         question: tuple[bool, str, Mapping[str, Any]] | None = None,
         room_word: str | None = None,
         unmute: Mapping[str, Any] | None = None,
+        known_names: frozenset[str] | None = None,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
 
@@ -3708,7 +3714,7 @@ class GateStack:
                 room, wall, max_age_s=self.config.floor_n_present_fresh_s
             ).why
             before = self.addressing
-            from ..social.question_floor import WHY_NO_QUESTION, WHY_SPOKE, WHY_UNREAD
+            from ..social.question_floor import WHY_SPOKE
 
             floor_why = question[1] if (question and question[0]) else None
             step = mod.step_voice(
@@ -3752,12 +3758,15 @@ class GateStack:
                 #: 843: his gaze on the robot, the floor gate's own reading:
                 #: evidence of his own inside an open conversation.
                 gaze=gaze_on_robot(room, turn.speaker, wall),
-                #: 843 (P): the floor saw the robot's line and ruled this line
-                #: no answer to it (`answered`, `subject`, `other_speaker`,
-                #: `window`, ...); `no_question` and `unread` could not read
-                #: the line at all, and cannot tell.
-                not_an_answer=(question is not None and not question[0]
-                               and question[1] not in (WHY_NO_QUESTION, WHY_UNREAD)),
+                #: 843b: the people it knows by name; only a KNOWN person
+                #: called is evidence against him. The floor's reading of the
+                #: line (`answered`, `subject`, ...) refuses nothing since
+                #: 843b and rides the row as `question` for reading.
+                known_names=known_names,
+                #: 843b: a second voice is evidence against only in a room
+                #: holding more than one person (the floor gate's count).
+                n_present=n_present_from(
+                    room, wall, fresh_s=self.config.floor_n_present_fresh_s),
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3812,6 +3821,30 @@ class GateStack:
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return Ruling(False, "addressing:fail-open")
+
+    async def _known_names(
+        self, turn: Turn, room: Mapping[str, Any] | None
+    ) -> frozenset[str] | None:
+        """BRIEF 843b: the people the robot knows by name
+        (`social/known_names.read`, off the loop), read only when the line
+        calls somebody by name other than the robot (`addressing.other_call`).
+        None when there is no such call, the gate is OFF, or the read failed:
+        nobody known, so no name is evidence against him. Never raises."""
+        try:
+            if (self.config.addressing_mode == MODE_OFF or self.store is None
+                    or _addressing_mod().other_call(
+                        turn.text or "", self.config.all_names) is None):
+                return None
+            from ..social import known_names
+
+            return await asyncio.to_thread(
+                known_names.read, self.store, room=room,
+                robot_names=self.config.addressing_openers)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: who it knows was not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
 
     async def _question_floor(
         self, turn: Turn, room: Mapping[str, Any] | None, wall: float

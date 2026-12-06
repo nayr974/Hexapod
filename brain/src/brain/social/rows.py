@@ -678,43 +678,46 @@ ADDRESSING_WHY_RENEWED = "renewed"
 #: evidence of its own: overheard. 12-06 02:36Z to 03:36Z: 375 of 387 voice turns of
 #: a game's voice chat were admitted `open`, each reply renewing the window
 #: the next room line fell into.
+#: **843b: NO LONGER WRITTEN.** Inside OPEN a line is admitted unless there
+#: is evidence against it (`ADDRESSING_WHY_NAMES_ANOTHER`,
+#: `ADDRESSING_WHY_SECOND_VOICE`); kept so 843's rows of 12-06 still read.
 ADDRESSING_WHY_UNRENEWED = "unrenewed"
 #: **843: THE LINE CALLS SOMEBODY ELSE BY NAME** ("Can't hear you,
 #: Allison."): evidence against, read before everything but the robot's own
 #: name and a confirmed dismissal (`addressing.other_call`).
 ADDRESSING_WHY_NAMES_ANOTHER = "names-another"
+#: **BRIEF 843b: A SECOND VOICE IN AN OPEN CONVERSATION.** The conversation
+#: was opened with one diarizer tag and this line is another (`speaker_2`
+#: against `speaker_1`): evidence against, overheard
+#: (`addressing.second_voice`).
+ADDRESSING_WHY_SECOND_VOICE = "second-voice"
 ADDRESSING_WHYS: frozenset[str] = frozenset({
     ADDRESSING_WHY_IN_FLIGHT, ADDRESSING_WHY_OPEN, ADDRESSING_WHY_CLOSED,
     ADDRESSING_WHY_OVERHEARD, ADDRESSING_WHY_CANNOT_TELL,
     ADDRESSING_WHY_NO_WHO, ADDRESSING_WHY_NOBODY_VISIBLE,
     ADDRESSING_WHY_NAME_MENTIONED, ADDRESSING_WHY_RENEWED,
     ADDRESSING_WHY_UNRENEWED, ADDRESSING_WHY_NAMES_ANOTHER,
+    ADDRESSING_WHY_SECOND_VOICE,
 })
 
-#: **BRIEF 843: WHAT HOLDS AN OPEN CONVERSATION OPEN FOR HIS NEXT LINE.**
-#: `Addressing.renewal`, None outside OPEN:
+#: **BRIEF 843, AND SINCE 843b A RECORD THAT REFUSES NOTHING: WHO SPOKE
+#: LAST IN THIS OPEN CONVERSATION.** `Addressing.renewal`, None outside OPEN:
 #:
-#: * `his` -- the conversation has just opened (by any opener), or his
-#:   latest admitted line carried evidence of its own (the name, a question
-#:   of the robot's it answers, the unmute, his gaze). Until the robot
-#:   replies, his further lines are the same turn and are admitted.
-#: * `answer` -- a reply of the robot's to a `his` turn ran to its end: ONE
-#:   line of his is admitted on the window alone, as his answer to it.
-#: * `replied` -- the robot's line that ran to its end answered a line of his
-#:   that came in on the window alone (or was a remark of its own after
-#:   one): it keeps the window open only for a line that answers IT. The
-#:   question floor reads that (`spoke`, `question`: evidence of his own);
-#:   a line the floor reads as not its answer (another subject, another
-#:   voice, already answered, past its window) is overheard. A floor that
-#:   could not read the robot's line at all cannot tell, and lets it in.
-#: * `spent` -- that answer has been given, or the robot's last line kept no
-#:   window: it was not a reply to him (a canned fault line, an engine-down
-#:   notice, a withheld or silent run), or it was cut off by the room's next
-#:   line, or it was a remark of its own that never played to its end. Only
-#:   a line with evidence of its own is admitted.
+#: * `his` -- the conversation has just opened (by any opener), or a line of
+#:   his was admitted inside it;
+#: * `answer` -- the robot replied to him (a whole reply, or since 843b one
+#:   he cut off: his barge-in is him talking to it);
+#: * `replied` -- written by 843 only (a reply after a line on the window
+#:   alone); kept so its rows still read;
+#: * `spent` -- the robot's last line was not a reply to him (a canned fault
+#:   line, an engine-down notice, a withheld or silent run): it moved no
+#:   base, so the window runs from the last real reply.
 #:
-#: An OPEN state with None (one built before 843, or read back from a row) is
-#: read as `his`, the pre-843 behaviour. No counter and no timer.
+#: 843 refused a line on `spent` and on `replied` read off its subject;
+#: replayed over his 745 exchange lines of 11-29 to 12-06 that refused 156
+#: (20.9%) of them, and 843b removed both refusals (personality.md 3.2). The
+#: gate row carries the value (`detail.addressing.renewal`), which also
+#: tells `mind.becoming` a day was gated by 843 or after it.
 ADDRESSING_RENEWAL_HIS = "his"
 ADDRESSING_RENEWAL_ANSWER = "answer"
 ADDRESSING_RENEWAL_REPLIED = "replied"
@@ -725,8 +728,8 @@ ADDRESSING_RENEWALS: frozenset[str] = frozenset({
 })
 #: **843 (a): WHAT THE ROBOT'S LINE WAS, at its falling edge.** `reply` ran
 #: to its end and keeps the window open for his answer; `cut` was cancelled
-#: (the gateway's `reply_cancelled`, a barge) and renews nothing -- it
-#: leaves him only the one answer `his` already held; `not_a_reply` is no
+#: (the gateway's `reply_cancelled`, a barge) and since 843b is read as a
+#: reply, its window running from the moment it was cut; `not_a_reply` is no
 #: evidence a conversation is under way -- a canned fault line, 842's
 #: engine-down notice -- and opens and renews nothing. (A withheld or silent
 #: run has no falling edge; its END is `addressing.ended_without_reply`.)
@@ -1767,6 +1770,7 @@ __all__ = [
     "ADDRESSING_EVIDENCE_GAZE",
     "ADDRESSING_WHY_RENEWED",
     "ADDRESSING_WHY_UNRENEWED",
+    "ADDRESSING_WHY_SECOND_VOICE",
     "ADDRESSING_WHY_NAMES_ANOTHER",
     "ADDRESSING_SPOKE_BASE",
     "ADDRESSING_SPOKE_RUN",
