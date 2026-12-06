@@ -29,7 +29,6 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
-
 from brain.row_keys import (
     SPEAKING_REASON_CANCELLED,
     SPEAKING_REASON_DRAINED,
