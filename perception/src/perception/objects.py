@@ -458,6 +458,29 @@ def body_frame_yaw_deg(head_yaw_deg: float | None,
     return float(head_yaw_deg) - math.degrees(camera_bearing_rad)
 
 
+def head_pitch_down_deg(head: Any) -> float | None:
+    """BRIEF 832: the head pitch of a pose, in `elevation_deg`'s sense
+    (degrees, positive DOWN), or None when the pose has no pitch.
+
+    `head` is the `body_pose.FramePose` the yaw beside it came from -- the
+    SAME reading, so the pitch is the measured head's forward kinematics
+    interpolated to the instant its yaw was (or the sent pose's, marked
+    `source` `sent`, as the yaw is). Contract 3.5's `pitch_deg` is positive
+    UP, so the sign is turned here and only here. A pose with no pitch (or
+    a non-finite one) is None, never 0.0: `_in_place` then compares azimuth
+    alone, as with no pose. The pose row carries no roll (the body decomposes
+    yaw and pitch only, `body.motion.headframe.head_angles_from_matrix`), so
+    there is none to carry."""
+    pitch = None if head is None else getattr(head, "pitch_deg", None)
+    if pitch is None or isinstance(pitch, bool):
+        return None
+    try:
+        down = -float(pitch)
+    except (TypeError, ValueError):
+        return None
+    return down if math.isfinite(down) else None
+
+
 @dataclass
 class ObjectEntity:
     """One remembered object. rules 13, "Object entity (in memory)", minus the
@@ -535,7 +558,8 @@ class ObjectEntity:
     head_pose_source: str | None = None
     #: BRIEF 830c: the head PITCH that applied when `bbox` above was taken,
     #: degrees, positive DOWN (the sense of `elevation_deg`), or None when
-    #: the pose said no pitch -- which is every pose today (832 feeds it).
+    #: the pose said no pitch (832: `ObjectsStage` feeds the pose's pitch,
+    #: `head_pitch_down_deg`, from the reading the yaw came from).
     #: Set with the box and never apart from it, as `head_yaw_deg` is with
     #: the bearing; a place's height is compared only when both sides have it.
     head_pitch_deg: float | None = None
@@ -1127,8 +1151,8 @@ class ObjectModel:
         width and does not refuse). BRIEF 830b: the distance is ONE angle
         over azimuth and the box centre's elevation (`elevation_deg`, camera
         frame plus the head pitch), so one bearing at two heights is two
-        places -- only when BOTH sightings carry a head pitch (830c; none
-        does until 832 feeds it); otherwise, and for a row with no box,
+        places -- only when BOTH sightings carry a head pitch (830c; the
+        stage feeds it since 832); otherwise, and for a row with no box,
         azimuth alone. The name is
         the thing's label or a name it has already been called (768's
         reading of decision 330: never a join of two names by place).
@@ -1954,12 +1978,16 @@ class ObjectsStage:
         # TASK 151 STEP 3: the AGE comes too, and is recorded on whatever
         # entity the detection lands on. `entity_rows` no longer reads a pose
         # of its own, so this is the only place a pose enters an object row.
+        # BRIEF 832: the PITCH too, off the same `head` -- one reading, one
+        # instant, one source with the yaw -- so `_in_place` compares a
+        # place's height in the body frame and a nod moves nothing.
         head, head_age = self._head_pose(self._wall())
         self._view_head = None if head is None else (float(head.yaw_deg), self._wall())
         self.model.sight(found, now, (int(w), int(h)),
                          head_yaw_deg=None if head is None else head.yaw_deg,
                          head_pose_age_s=None if head is None else head_age,
-                         head_pose_source=None if head is None else head.source)
+                         head_pose_source=None if head is None else head.source,
+                         head_pitch_deg=head_pitch_down_deg(head))
         if found and any(e.last_seen == now and (len(e.names) > 1 or e.renames)
                          for e in self.model.entities.values()):
             #: BRIEF 731: a sighting moves the weight table (`_vote`'s
