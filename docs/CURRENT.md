@@ -4389,7 +4389,14 @@ for 364 of 387 turns, so doubt never builds there; the canned-line rule and the 
 brain WARNING 11 in the restart's own second (18:41:40.003 to .031: `mind.interests` / opinions / goals / ask_worth,
 the page rows and the price knobs "could not be read"), ERROR 0; the next restart's minute is read for a repeat.
 UNPROVEN. Recorded 2026-12-06 18:43Z.
-Next: 854b (the topic prefix is not the question) -> 857 (onnxruntime's telemetry: proven off) -> 855's new dry run -> 851 (the night arm's 139, a flaky test, the memwatch stop) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 854b with 855's tool 4e5efade6 (GREEN 18:48:52Z), LIVE 18:49:05Z (first minute WARNING 0, ERROR 0): a
+repeat needs the whole lines AND the lines without their minted head (`page_cards.question_for`'s "About <topic>: " and
+"To ask him about <topic>: ") at or above 0.87; a `#question` vector is held beside the whole one (988 whole, 407
+question vectors warm by 18:49:20Z). 854 had refused no line live. 855 APPLIED 18:50:36Z: 19 open items merged into
+their oldest twin (`merged_into`; ledger row 8923748 `agenda.repeats_merged`), 4 left by exception (Magic which format,
+Ghost in the Shell themes, John / John Martin, the hard-manager mishearing), nothing deleted. The eleven 18:41:40Z
+warnings were the old brain's reads after its store closed; not repeated. Recorded 2026-12-06 18:51Z.
+Next: 851 (the night arm's 139 is onnxruntime's telemetry collector; shards take @file; a flaky test; the memwatch stop; FULL) -> 857 (onnxruntime's telemetry: proven off) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
