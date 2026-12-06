@@ -140,6 +140,9 @@ CONTRACT_PATHS = {
     "/api/yardstick/gestures/start",
     "/api/yardstick/gestures/mark",
     "/api/yardstick/gestures/stop",
+    # BRIEF 833: the blind pairs.
+    "/api/yardstick/pairs",
+    "/api/yardstick/pairs/answer",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
     # called with a query string and the extraction above used to skip those.
@@ -4991,6 +4994,28 @@ def test_the_yardstick_page_asks_one_clip_at_a_time_and_writes_one_route(script:
     assert ('stop() { gone = true; stopPlay(); '
             'document.removeEventListener("keydown", onKey); }') in page
     assert "done()" in page and "p.done" in page, "the page shows how many are done"
+
+
+def test_the_yardstick_page_judges_the_blind_pairs_without_an_arm_name(script: str) -> None:
+    """BRIEF 833. The Blind pairs card: one pair at a time, the clip's frames
+    fetched behind the token from the frozen sample's route, the two texts
+    side by side as the brain placed them, four answers and an optional note
+    posted to one route; the tally only as the brain answers it (all answered,
+    or his "show the tally now"). The page holds no arm name: it reads none
+    from a pair and posts none."""
+    page = _view(script, "yardstick")
+    assert 'pCard = card("Blind pairs")' in page and "root.appendChild(pCard)" in page
+    assert page.count('api("/api/yardstick/pairs" + (tally ? qs({ tally: 1 }) : ""))') == 1
+    assert page.count('postJson("/api/yardstick/pairs/answer", '
+                      '{ pair: x.pair, answer, note: pNote.value.trim() || null })') == 1
+    assert 'apiBlob("/api/yardstick/frame" + qs({ clip: x.clip, n: pShown }))' in page
+    assert 'side("Left", x.left), side("Right", x.right)' in page
+    for word in ('left: "left better"', 'right: "right better"', 'same: "same"',
+                 'both_wrong: "both wrong"'):
+        assert word in page, word
+    assert '"show the tally now"' in page and "pd.tally ? pTally(pd.tally)" in page
+    assert "_arm" not in page and "pairs_key" not in page
+    assert 'maxlength: "280", placeholder: "a note (optional)"' in page
 
 
 def test_the_yardstick_page_runs_the_guided_gesture_session(script: str) -> None:
