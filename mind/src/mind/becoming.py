@@ -188,6 +188,32 @@ MODEL_TIMEOUT_S = 90.0
 COMPREHEND_MAX_TOKENS = 1600
 INTEGRATE_MAX_TOKENS = 400
 
+# --- the digest fits its day (BRIEF 850) -------------------------------------
+#
+# Note day 2026-12-05 had no digest: Tier A stopped at `finish_reason: length`
+# on its 1,600th output token (model_gateway row 2026-12-06T08:47:10.497Z,
+# prompt 53,164 tokens) and the cut JSON did not parse. So:
+#
+#   * the output budget is SIZED FROM THE REQUEST: `COMPREHEND_MAX_TOKENS` is
+#     its floor (every request up to `COMPREHEND_FREE_IN_TOKENS` is asked
+#     exactly as before), it grows by `COMPREHEND_OUT_PER_IN_TOKEN` per input
+#     token past that (bench/03's word arithmetic, `approx_tokens`), and stops
+#     at `COMPREHEND_MAX_TOKENS_CAP`;
+#   * a reply cut at that limit (`finish_reason == "length"` on a reply that
+#     did not parse) is never parsed as a whole: the day is asked IN PARTS,
+#     split at the day's own spans (a quiet gap of `SPAN_GAP_S` between two
+#     lines), a part still cut is split again, up to `MAX_SPLIT_DEPTH`, and
+#     the parts' digests are joined field by field (`join_digests`);
+#   * a leg that still cannot finish says why in its outcome, which the job
+#     row carries, and stays owed to the next night (`mind.nightly.owed_dates`).
+COMPREHEND_MAX_TOKENS_CAP = 4096
+COMPREHEND_FREE_IN_TOKENS = 16_000
+COMPREHEND_OUT_PER_IN_TOKEN = 1 / 24
+SPAN_GAP_S = 20 * 60.0
+MAX_SPLIT_DEPTH = 4
+#: Why a cut leg failed, at the head of its outcome's error.
+CUT_PREFIX = "cut at the length limit"
+
 # --- the comprehension's deadline, sized from its own corpus (F3) ----------
 #
 # The night of 2026-09-06 measured what 90 s means on this box: `becoming
@@ -760,7 +786,16 @@ def speech_mark(row: Mapping[str, Any]) -> str:
 
 
 def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
-    lines = []
+    return "\n".join(line for _, line in _turn_lines(rows, tz, cap))
+
+
+def _turn_lines(rows: Sequence[Mapping[str, Any]], tz: str,
+                cap: int) -> list[tuple[float | None, str]]:
+    """BRIEF 850: the day's log as `(epoch, line)` pairs, cut at `cap` exactly
+    where the joined text is (`_render_turns` is their join), so a digest asked
+    in parts is asked about the same text the whole one was."""
+    out: list[tuple[float | None, str]] = []
+    used = 0
     for row in rows:
         at = epoch(row.get("ts"))
         stamp = _dt.datetime.fromtimestamp(at, _tz(tz)).strftime("%H:%M") if at else "--:--"
@@ -768,8 +803,15 @@ def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
         text = " ".join(str(row.get("text") or "").split())
         if not text:
             continue
-        lines.append(f"{stamp} {who}: {text}{speech_mark(row)}")
-    return "\n".join(lines)[:cap]
+        line = f"{stamp} {who}: {text}{speech_mark(row)}"
+        room = cap - used - (1 if out else 0)
+        if room <= 0:
+            break
+        out.append((at, line[:room]))
+        used += len(line[:room]) + (1 if len(out) > 1 else 0)
+        if len(line) > room:
+            break
+    return out
 
 
 def _tz(tz: str) -> Any:
@@ -789,10 +831,14 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
     """
     today = _turns_for(store, target_date, tz)
     yesterday = _turns_for(store, target_date - _dt.timedelta(days=1), tz)
+    lines = _turn_lines(today, tz, LOG_CAP)
     return {
-        "today": _render_turns(today, tz, LOG_CAP),
+        "today": "\n".join(line for _, line in lines),
         "yesterday": _render_turns(yesterday, tz, PREV_LOG_CAP),
         "turns": len(today),
+        #: BRIEF 850: the same text, line by line with each line's time, what
+        #: a digest asked in parts splits by the day's own spans.
+        "lines": lines,
     }
 
 
@@ -1110,14 +1156,22 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
 
 
 def comprehend_messages(sections: Mapping[str, Any], target_date: _date,
-                        persona: str = "") -> list[dict[str, str]]:
-    """s4.3's prompt: the eight keys, and the six rules that shape them."""
+                        persona: str = "", *, part: str = "") -> list[dict[str, str]]:
+    """s4.3's prompt: the eight keys, and the six rules that shape them.
+
+    BRIEF 850: `part`, when given, names the stretch of the day this call is
+    about (`sections` then carry only that stretch's log): the other parts
+    are asked separately and joined, so this one writes only what it holds."""
     system = [
         "You are the robot, writing down what today was. Answer with bare JSON",
         f"carrying exactly these keys: {', '.join(SCHEMA_KEYS)}.",
         "",
         *(f"- {rule}" for rule in PROMPT_RULES),
     ]
+    if part:
+        system += ["", f"This is one part of the day, {part}. The other parts are written "
+                   "separately and joined to this one, so write only what this part holds, "
+                   "briefly."]
     if persona:
         system += ["", f"({persona}: write plainly, in no assumed voice.)"]
     return [
@@ -1308,31 +1362,19 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         return {"ok": True, "action": "thin day", "why": "the corpus is empty",
                 "date": target_date.isoformat()}
 
-    messages = comprehend_messages(sections, target_date, persona)
-    # F3: sized from this corpus, not the rules' 90 s constant, and streamed so
-    # the first delta marks the call past its prefill.
-    deadline = comprehend_deadline_s(messages, COMPREHEND_MAX_TOKENS)
-    payload, why = call_json(
-        digest,
-        messages,
-        DIGEST_SCHEMA,
-        schema_name="digest",
-        deadline_s=deadline,
-        max_tokens=COMPREHEND_MAX_TOKENS,
-        consumer="becoming.comprehend",
-        stream=True,
-        #: BRIEF 562: a held comprehend waits for the hold to lift and is
-        #: asked again, so the integrators after it run in the same window.
-        wait_held=True,
-    )
+    # BRIEF 850: the whole day first, its output budget sized from the
+    # request; a reply cut at that budget is asked again in parts.
+    payload, why, asked = comprehend(digest, sections, target_date, persona)
+    deadline = asked["deadline_s"]
     if payload is None:
         # s4.4: "Comprehension failure: no digest written, exit 1, nothing
         # integrated." The pool reads `ok: False` and every dependant records
         # the gap rather than skipping the night (D1).
         ledger(store, "comprehend_failed", {"date": target_date.isoformat(), "why": why,
-                                            "deadline_s": deadline})
+                                            "deadline_s": deadline, **_asked_fields(asked)})
         return {"ok": False, "action": "comprehend", "error": why,
-                "deadline_s": deadline, "date": target_date.isoformat()}
+                "deadline_s": deadline, "date": target_date.isoformat(),
+                **_asked_fields(asked)}
 
     built = Digest.coerce(payload, date=target_date.isoformat(), generated_at=now,
                           persona=persona)
@@ -1362,6 +1404,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
         "persona": persona,
         "turns": (sections.get("log") or {}).get("turns"),
+        **_asked_fields(asked),
     })
     _publish(digest, built)
     return {
@@ -1372,7 +1415,220 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         "persona": persona,
         "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
         "gaps": gaps,
+        **_asked_fields(asked),
     }
+
+
+# ------------------------------------------- the digest fits its day (850)
+
+
+def comprehend_max_tokens(messages: Sequence[Mapping[str, Any]] | str) -> int:
+    """BRIEF 850: the comprehension's output budget, SIZED FROM THE REQUEST.
+
+    `COMPREHEND_MAX_TOKENS` (the rules' 1,600) is the floor, so a day of up
+    to `COMPREHEND_FREE_IN_TOKENS` input is asked exactly as before; a longer
+    one gets `COMPREHEND_OUT_PER_IN_TOKEN` more per input token past that
+    (`approx_tokens`, the deadline's own arithmetic), up to
+    `COMPREHEND_MAX_TOKENS_CAP` (12-05's ~53,000-token request: ~3,100).
+    The deadline is then sized from this budget (`comprehend_deadline_s`),
+    so a longer answer is also given the time to be written."""
+    text = messages if isinstance(messages, str) else "\n".join(
+        str(m.get("content") or "") for m in messages)
+    past = max(0, approx_tokens(text) - COMPREHEND_FREE_IN_TOKENS)
+    grown = COMPREHEND_MAX_TOKENS + past * COMPREHEND_OUT_PER_IN_TOKEN
+    return int(min(COMPREHEND_MAX_TOKENS_CAP, max(COMPREHEND_MAX_TOKENS, round(grown))))
+
+
+def is_cut(detail: Mapping[str, Any]) -> bool:
+    """BRIEF 850: a reply the length limit cut, as `call_json`'s `detail`
+    says it: the model answered, the reply did not parse, and the engine's
+    `finish_reason` is `length`. Any other failure is not a cut."""
+    return bool(detail.get("parse")) and detail.get("finish_reason") == "length"
+
+
+def day_spans(lines: Sequence[tuple[float | None, str]], *,
+              gap_s: float = SPAN_GAP_S) -> list[int]:
+    """BRIEF 850: where the day's own spans begin, as indexes into `lines`
+    (never 0): a line that follows the one before it by `gap_s` or more
+    starts a new span. A line with no time joins the span it is in."""
+    starts: list[int] = []
+    last: float | None = None
+    for i, (at, _line) in enumerate(lines):
+        if at is None:
+            continue
+        if last is not None and i > 0 and at - last >= gap_s:
+            starts.append(i)
+        last = at
+    return starts
+
+
+def split_part(lines: Sequence[tuple[float | None, str]], *,
+               gap_s: float = SPAN_GAP_S) -> tuple[list, list] | None:
+    """BRIEF 850: one part of the day in two, at the span boundary nearest
+    the middle of its text; a part that is one span is cut at the line
+    nearest its middle. None for a part of one line, which cannot split."""
+    if len(lines) < 2:
+        return None
+    sizes = [len(line) + 1 for _, line in lines]
+    half = sum(sizes) / 2.0
+    before = [0]
+    for size in sizes:
+        before.append(before[-1] + size)
+    cuts = day_spans(lines, gap_s=gap_s) or list(range(1, len(lines)))
+    cut = min(cuts, key=lambda i: (abs(before[i] - half), i))
+    return list(lines[:cut]), list(lines[cut:])
+
+
+def part_label(lines: Sequence[tuple[float | None, str]], tz: str = DEFAULT_TZ) -> str:
+    """`from HH:MM to HH:MM`, the part's first and last line's local times."""
+    times = [at for at, _ in lines if at is not None]
+    if not times:
+        return f"{len(lines)} lines"
+    zone = _tz(tz)
+
+    def hhmm(at: float) -> str:
+        return _dt.datetime.fromtimestamp(at, zone).strftime("%H:%M")
+
+    return f"from {hhmm(times[0])} to {hhmm(times[-1])}"
+
+
+def _part_sections(sections: Mapping[str, Any], lines: Sequence[tuple[float | None, str]],
+                   *, first: bool) -> dict[str, Any]:
+    """The corpus with its log narrowed to one part. Yesterday's context is
+    carried by the day's first part only; every other section is whole."""
+    log_section = dict(sections.get("log") or {})
+    log_section["today"] = "\n".join(line for _, line in lines)
+    if not first:
+        log_section["yesterday"] = ""
+    return {**dict(sections), "log": log_section}
+
+
+def _ask(ctx: Any, messages: list[dict[str, str]], *, about: str = "",
+         wall_left: float | None = None) -> tuple[dict[str, Any] | None, str, dict[str, Any],
+                                                    float, int]:
+    """One comprehend call: the budget and the deadline sized from it."""
+    budget = comprehend_max_tokens(messages)
+    deadline = comprehend_deadline_s(messages, budget)
+    if wall_left is not None:
+        deadline = round(max(1.0, min(deadline, wall_left)), 1)
+    detail: dict[str, Any] = {}
+    payload, why = call_json(
+        ctx,
+        messages,
+        DIGEST_SCHEMA,
+        schema_name="digest",
+        deadline_s=deadline,
+        max_tokens=budget,
+        consumer="becoming.comprehend",
+        # F3: streamed so the first delta marks the call past its prefill.
+        stream=True,
+        detail=detail,
+        about=about,
+        #: BRIEF 562: a held comprehend waits for the hold to lift and is
+        #: asked again, so the integrators after it run in the same window.
+        wait_held=True,
+    )
+    return payload, why, detail, deadline, budget
+
+
+def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
+               persona: str = "", *, tz: str = DEFAULT_TZ,
+               wall_s: float = FACULTY_TIMEOUT_S - COMPREHEND_CAP_MARGIN_S,
+               ) -> tuple[dict[str, Any] | None, str, dict[str, Any]]:
+    """BRIEF 850: the day's digest, whole if it fits, else in parts.
+
+    `(payload, why, asked)`. The whole day is asked first. A reply CUT AT THE
+    LENGTH LIMIT (`is_cut`) is never parsed as a whole: the day's log is
+    split at its own spans (`split_part`), each part asked on its own (the
+    rest of the corpus whole), a part still cut split again up to
+    `MAX_SPLIT_DEPTH`, and the parts' digests joined in the day's order
+    (`join_digests`). Any other failure, a part that cannot split further, or
+    the leg's wall (`wall_s`, under the faculty's own kill) running out is
+    the leg's failure, and `why` says which, with the part's times."""
+    started = time.monotonic()
+    messages = comprehend_messages(sections, target_date, persona)
+    payload, why, detail, deadline, budget = _ask(ctx, messages)
+    asked: dict[str, Any] = {"deadline_s": deadline, "max_tokens": budget, "parts": 1,
+                             "cut": False, "calls": 1}
+    if payload is not None or not is_cut(detail):
+        return payload, why, asked
+    asked["cut"] = True
+    lines = list((sections.get("log") or {}).get("lines") or ())
+    first = lines[0] if lines else None
+    halves = split_part(lines)
+    if halves is None:
+        return None, (f"{CUT_PREFIX} ({budget} tokens) and the day's log cannot be split: "
+                      f"{why}"), asked
+    log.info("becoming: the digest of %s was cut at %d tokens; asking it in parts",
+             target_date, budget)
+    queue: list[tuple[list, int]] = [(halves[0], 1), (halves[1], 1)]
+    done: list[dict[str, Any]] = []
+    while queue:
+        part, depth = queue.pop(0)
+        label = part_label(part, tz)
+        left = wall_s - (time.monotonic() - started)
+        if left < COMPREHEND_FLOOR_S:
+            return None, (f"{CUT_PREFIX}: out of time with {len(done)} part(s) written and "
+                          f"{len(queue) + 1} owed (next {label})"), asked
+        part_messages = comprehend_messages(
+            _part_sections(sections, part, first=bool(part) and part[0] is first),
+            target_date, persona, part=label)
+        payload, why, detail, deadline, budget = _ask(
+            ctx, part_messages, about=f"part {label}", wall_left=left)
+        asked["calls"] += 1
+        asked["deadline_s"] = max(asked["deadline_s"], deadline)
+        if payload is not None:
+            done.append(payload)
+            continue
+        halves = split_part(part) if is_cut(detail) and depth < MAX_SPLIT_DEPTH else None
+        if halves is None:
+            head = (f"{CUT_PREFIX}: the part {label} was still cut at {budget} tokens"
+                    if is_cut(detail) else f"the part {label} failed")
+            return None, f"{head} after {depth} split(s): {why}", asked
+        queue[:0] = [(halves[0], depth + 1), (halves[1], depth + 1)]
+    asked["parts"] = len(done)
+    return join_digests(done), "", asked
+
+
+def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """BRIEF 850: the parts' digests as one, in the day's order. Text fields
+    are joined, lists concatenated without repeats, and `people` merged by
+    name (their notes joined). `Digest.coerce` caps the result as it caps
+    any digest."""
+    out: dict[str, Any] = {}
+    props = DIGEST_SCHEMA["properties"]
+    for key in SCHEMA_KEYS:
+        values = [p.get(key) for p in parts if isinstance(p, Mapping) and p.get(key)]
+        if key == "people":
+            merged: dict[str, dict[str, str]] = {}
+            for value in values:
+                for person in value if isinstance(value, list) else ():
+                    if not isinstance(person, Mapping) or not str(person.get("name") or ""):
+                        continue
+                    name = str(person["name"]).strip()
+                    note = str(person.get("note") or "").strip()
+                    have = merged.setdefault(name.casefold(), {"name": name, "note": ""})
+                    if note and note not in have["note"]:
+                        have["note"] = f"{have['note']} {note}".strip()
+            out[key] = list(merged.values())
+        elif (props.get(key) or {}).get("type") == "array":
+            seen: set[str] = set()
+            items: list[Any] = []
+            for value in values:
+                for item in value if isinstance(value, list) else [value]:
+                    mark = " ".join(str(item).split()).casefold()
+                    if mark and mark not in seen:
+                        seen.add(mark)
+                        items.append(item)
+            out[key] = items
+        else:
+            out[key] = " ".join(" ".join(str(v).split()) for v in values)
+    return out
+
+
+def _asked_fields(asked: Mapping[str, Any]) -> dict[str, Any]:
+    """What the outcome and the ledger row say of how the digest was asked."""
+    return {k: asked[k] for k in ("max_tokens", "parts", "cut", "calls") if k in asked}
 
 
 def _publish(ctx: Any, built: Digest) -> None:
@@ -2616,6 +2872,7 @@ __all__ = [
     "COMPREHEND_CAP_MARGIN_S",
     "COMPREHEND_FLOOR_S",
     "COMPREHEND_MAX_TOKENS",
+    "COMPREHEND_MAX_TOKENS_CAP",
     "COMPREHEND_S_PER_INPUT_TOKEN",
     "COMPREHEND_S_PER_OUTPUT_TOKEN",
     "DEADLINE_ENV",
@@ -2625,7 +2882,13 @@ __all__ = [
     "RUN_ORDER",
     "STATE",
     "call_json",
+    "comprehend",
+    "comprehend_max_tokens",
     "comprehend_messages",
+    "day_spans",
+    "is_cut",
+    "join_digests",
+    "split_part",
     "corpus_is_empty",
     "day_bounds",
     "gather_corpus",
