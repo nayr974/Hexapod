@@ -153,7 +153,7 @@ def test_a_pass_that_spoke_instead_is_no_pass_on_the_ask(store):
     gateway = mull(store, SLIP, now, wants=[want])
     sent = " ".join(str(m.get("content")) for m in gateway.requests[0].messages)
     assert "Never say you will look something up" in sent
-    assert "at least one REFLECT line" in sent
+    assert "Write a REFLECT line on where your thinking stands" in sent
     got = asked.by_key(store, asked.key_of(item))
     assert got["passes"] == 0 and got["slips"] == 1
     assert dict(il.held_wants(store, now))[want] > MULL_FLOOR, "its want is not reset"

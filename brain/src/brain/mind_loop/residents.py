@@ -564,7 +564,7 @@ ASKED_SUBJECT_SCHEMA: dict[str, Any] = {
 ASKED_SUBJECT_SYSTEM = (
     "He asked a small robot to think something over. His words were often vague "
     "(\"think about it\", \"just think it over\"); the exchange says what he meant. "
-    "Name it in ONE short line of at most fifteen words, about the robot in the third "
+    "Name it in ONE short line, about the robot in the third "
     "person, the thing and his reason if he gave one -- for example \"a new name for "
     "itself, since thousands of kits are called Reachy\". Only what the exchange "
     "says; never invent. If it names nothing he asked it to think over, answer an "
@@ -594,15 +594,17 @@ async def derive_asked_subjects(store: Any, gateway: Any, now: float, *, tier: s
                 + (f"His reason: {item.get('why')}\n" if item.get("why") else "")
                 + f"The exchange:\n{exchange}")
 
-        def make(text: str = text) -> Any:
-            return gateway.complete_json(JsonRequest(
-                tier=tier, priority=1, deadline_s=ASKED_SUBJECT_TIMEOUT_S,
-                messages=[{"role": "system", "content": ASKED_SUBJECT_SYSTEM},
-                          {"role": "user", "content": text}],
-                schema=ASKED_SUBJECT_SCHEMA, schema_name="asked_subject",
-                max_tokens=ASKED_SUBJECT_MAX_TOKENS,
-                **_sampling.request_kwargs(_sampling.JUDGING),
-                tags={"consumer": "mind.asked_subject"}))
+        request = JsonRequest(
+            tier=tier, priority=1, deadline_s=ASKED_SUBJECT_TIMEOUT_S,
+            messages=[{"role": "system", "content": ASKED_SUBJECT_SYSTEM},
+                      {"role": "user", "content": text}],
+            schema=ASKED_SUBJECT_SCHEMA, schema_name="asked_subject",
+            max_tokens=ASKED_SUBJECT_MAX_TOKENS,
+            **_sampling.request_kwargs(_sampling.JUDGING),
+            tags={"consumer": "mind.asked_subject"})
+
+        def make(request: Any = request) -> Any:
+            return gateway.complete_json(request)
 
         try:
             if call is not None:

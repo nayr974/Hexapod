@@ -555,7 +555,7 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
             f"{_age_words(item.get('asked_at'), now)}.{where} {have} "
             "Think it through now, on your own; nobody is waiting on an answer. "
             "Never say you will look something up: call the tool, or write your lines -- "
-            "a sentence about what you are going to do is lost. Write at least one "
+            "a sentence about what you are going to do is lost. Write a "
             "REFLECT line on where your thinking stands now, even unfinished. "
             "Keep what you come to as REFLECT lines. If facts would help, look them up "
             f"with your tools and keep each as DETAIL {key} | what you found | its source. "
