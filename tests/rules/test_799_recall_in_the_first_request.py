@@ -453,7 +453,8 @@ async def test_the_warm_reads_seek_their_indexes(tmp_path):
         refreshes = _reads(store, warm.refresh)
         ledger = [s for s in loads + refreshes if '"ledger"' in s]
         state = [s for s in loads if '"state"' in s]
-        assert len(ledger) == 2 and len(state) == 3, (ledger, state)
+        #: BRIEF 859: the fourth `state` read is his asks' one row.
+        assert len(ledger) == 2 and len(state) == 4, (ledger, state)
         for sql in ledger:
             plan = _plan(store, sql)
             assert "USING INDEX ledger_source_event_id" in plan, plan

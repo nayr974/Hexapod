@@ -377,7 +377,8 @@ async def test_every_boot_read_is_one_statement_planned_as_meant(tmp_path):
         by_table = {t: [s for s in loads if f'"{t}"' in s]
                     for t in ("state", "ledger", "memory_vectors", "embeddings")}
         assert {t: len(v) for t, v in by_table.items()} == {
-            "state": 3, "ledger": 1, "memory_vectors": 1, "embeddings": 1}, loads
+            #: BRIEF 859: the fourth `state` read is his asks' one row.
+            "state": 4, "ledger": 1, "memory_vectors": 1, "embeddings": 1}, loads
         for sql in loads:
             assert "_GROUP_ARRAY(" in sql.upper(), f"one row, not one per item: {sql}"
         for sql in by_table["state"]:

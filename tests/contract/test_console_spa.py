@@ -1752,7 +1752,8 @@ GROUPS = {
         "What it wants to say": ["Agenda", "Speaking up", "What he answers"],
         "Thinking now": ["Decisions", "Its own thinking", "Noticed", "Preoccupation"],
         "Questions and research": ["Questions for him", "Curiosities", "Reverie", "Realizations"],
-        "Goals and beliefs": ["Goals", "Beliefs", "Intentions", "Tasks"],
+        #: BRIEF 859 (4): his asks, beside its goals.
+        "Goals and beliefs": ["Goals", "Asked of it", "Beliefs", "Intentions", "Tasks"],
         "Habits and expectation": ["Rituals", "Its own activities", "Rhythm", "Expectation"],
         "What it works from": ["What it was told", "Kinds of thought"],
     },
@@ -1806,7 +1807,8 @@ def test_every_section_names_its_group_and_every_group_its_sections(script: str)
     for domain, rows in sections.items():
         grouped = [t for titles in groups[domain].values() for t in titles]
         assert sorted(grouped) == sorted(t for t, _ in rows), domain
-    assert sum(len(rows) for rows in sections.values()) == 62
+    #: BRIEF 859 (4): "Asked of it" is the sixty-third.
+    assert sum(len(rows) for rows in sections.values()) == 63
 
 
 def test_a_group_widget_holds_a_link_for_each_of_its_pages(script: str, source: str) -> None:

@@ -696,6 +696,16 @@ two seed rituals for a store that holds none). No parameter is new; `limit`
 is refused out of range as it always was (422, this route's `_int_param`).
 Off the event loop.
 
+### His asks (brief 859)
+
+`asked` is served on the same route from `mind.asked` (`mind/asked.py`): what
+he asked the robot to think over, the newest first, each item keyed by its id
+(`t<turn id>`). `text` is what he asked, in his words; the `sentence` is when,
+what, and where it stands. Each item adds `state` (`open`, `has_something`,
+`told`, `dropped`), `passes`, `asked_age_s`, `turns` (his turns that asked
+it), `by` (`think_over` or `backstop`), `has` (what it came to) and
+`ran_out`. No `summary`.
+
 ### `/api/runs` gains two derived fields (task 112 B.3)
 
 `trigger` — the user turn's `source` (`voice`, `web`, `overheard`) joined on

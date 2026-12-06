@@ -1603,6 +1603,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
 
     if name.startswith(interests.KEY_PREFIX):
         return truncate(interests.note(store, name), int(limit))
+    #: BRIEF 859: WHAT HE ASKED IT TO THINK OVER, and what it came to.
+    from . import asked
+
+    if name.startswith(asked.KEY_PREFIX):
+        return truncate(asked.note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

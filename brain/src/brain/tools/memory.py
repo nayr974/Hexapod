@@ -2540,6 +2540,35 @@ CURIOSITY_PARAMETERS: Mapping[str, Any] = {
     "additionalProperties": False,
 }
 
+#: BRIEF 859: HE ASKED IT TO THINK SOMETHING OVER (`mind.asked`). A long-tail
+#: ask, not a thing to answer now; kept always, worked on between talks ahead
+#: of its own wondering, and brought back to him marked as what he asked.
+THINK_OVER_TOOL = "think_over"
+THINK_OVER_DESCRIPTION = (
+    "Keep something he asked you to think over, mull, look into, work out or get "
+    "back to him on over time -- a long-tail ask, not a question to answer now (a "
+    "fact you can give now, give now). It is kept, you work on it between "
+    "conversations, and you bring back what you came to. Say you will think it "
+    "over only after this returned ok. `what` is the thing in his words; `why` "
+    "if he gave one. If he takes one back ('never mind that'), call it with "
+    "`drop` true and `what` naming it."
+)
+THINK_OVER_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "what": {"type": "string",
+                 "description": "What he asked you to think over, in his words."},
+        "why": {"type": "string", "description": "His reason, if he gave one."},
+        "drop": {"type": "boolean",
+                 "description": "True when he takes it back ('never mind that')."},
+    },
+    "required": ["what"],
+    "additionalProperties": False,
+}
+THINK_OVER_KEPT = "kept: you will think it over, and bring back what you come to."
+THINK_OVER_DROPPED = "dropped: you will not think about it any more."
+THINK_OVER_NONE = "there is nothing he asked you to think over that this names"
+
 
 #: BRIEF 641 (3): A LOOKUP FOR GOING DEEPER, read-only, for his follow-ups
 #: after he asked what is on its mind ("what else?", "what did you find out
@@ -3188,6 +3217,52 @@ def build(config: ToolsConfig) -> list[Tool]:
             "note": "noted as an open question.",
         }
 
+    async def think_over(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 859 (1): his long-tail ask, kept (`mind.asked.ask`) citing the
+        turn this run answers; or, with `drop`, the one he took back."""
+        from mind import asked as mind_asked
+
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, THINK_OVER_PARAMETERS["properties"])
+            what = _text(arguments, "what")
+            why = _text(arguments, "why", required=False)
+            dropping = _bool(arguments, "drop")
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        run_id = str(ctx.run_id or "")
+
+        def work() -> dict[str, Any]:
+            turn = None
+            if run_id:
+                rows = ctx.store.query("turns", where={"run_id": run_id, "role": "user"},
+                                       order="id desc", limit=1)
+                turn = rows[0].get("id") if rows else None
+            now = time.time()
+            if dropping:
+                item = mind_asked.drop(ctx.store, what=what, why=why or "", now=now,
+                                       turn=turn)
+                if item is None:
+                    return {"ok": False, "status": "refused", "error": THINK_OVER_NONE}
+                return {"ok": True, "key": mind_asked.key_of(item), "status": "dropped",
+                        "note": THINK_OVER_DROPPED}
+            outcome, item = mind_asked.ask(ctx.store, what=what, why=why or "", turn=turn,
+                                           run_id=run_id, session=str(ctx.session_id or ""),
+                                           now=now, by=mind_asked.BY_TOOL)
+            if item is None:
+                return {"ok": False, "error": "could not keep that"}
+            return {"ok": True, "key": mind_asked.key_of(item), "status": outcome,
+                    "note": THINK_OVER_KEPT}
+
+        try:
+            return await asyncio.to_thread(work)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("think_over could not keep %r", what, exc_info=True)
+            return {"ok": False, "error": f"could not keep that: {type(exc).__name__}: {exc}"}
+
     # 5 s each: a keyed `set` plus an `append` is two single-statement commits
     # on local NVMe. The budget is a backstop against a locked database, not a
     # working allowance.
@@ -3689,6 +3764,16 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=CURIOSITY_DESCRIPTION,
             parameters=CURIOSITY_PARAMETERS,
             executor=note_curiosity,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 859 (1). A write (`state.mind.asked`), quiet like the others.
+        Tool(
+            name=THINK_OVER_TOOL,
+            description=THINK_OVER_DESCRIPTION,
+            parameters=THINK_OVER_PARAMETERS,
+            executor=think_over,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,

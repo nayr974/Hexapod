@@ -2503,6 +2503,29 @@ def topic_trigger(topic: str, why: str = "", card: str = "") -> Trigger:
                    f"{observation}\n{card}" if card else observation, {})
 
 
+def choose_work(topic: dict[str, Any] | None,
+                asked: dict[str, Any] | None) -> dict[str, Any] | None:
+    """BRIEF 859 (2): the mull's work: his ask when its weighted standing is at
+    least the topic's strength, else the topic. PURE."""
+    if asked is None:
+        return topic
+    if topic is None or float(asked.get("strength") or 0.0) >= float(
+            topic.get("strength") or 0.0):
+        return asked
+    return topic
+
+
+def asked_trigger(store: Any, work: Mapping[str, Any], *, now: float) -> Trigger:
+    """BRIEF 859 (2): the quiet pass on his ask. `TRIGGER_QUIET`, as 354's
+    chosen topic is: the same pass and budget (the reading pass's when the
+    room is quiet), its observation his ask (`asked.pass_observation`)."""
+    from mind import asked as mind_asked
+
+    key = str(work.get("key") or "")
+    observation = mind_asked.pass_observation(store, key, now=now) or QUIET_OBSERVATION
+    return Trigger(TRIGGER_QUIET, f"his ask {key}", observation, {})
+
+
 def research_budget(r: Readings) -> bool:
     """Is this a pass nothing is waiting on? Task 258 step 1.
 
@@ -3052,6 +3075,13 @@ def shown_turns(store: Any, *, now: float, session_id: str = "reachy") -> list[i
         return []
 
 
+def _asked_key(key: object) -> bool:
+    """BRIEF 859: does a line's key name one of his asks (`mind.asked`)?"""
+    from mind.asked import is_key
+
+    return is_key(str(key or "").strip())
+
+
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
                   session_id: str = "reachy", run_id: str = "",
@@ -3355,6 +3385,18 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                                event=event, run_id=str(run_id or ""),
                                trigger=str(trigger or "")):
                 drop("idea_not_written")
+                continue
+        elif kind in ("RESOLVE", "DETAIL") and _asked_key(effect.get("key")):
+            #: BRIEF 859 (2): A LINE ON HIS ASK is kept on it: a DETAIL as a
+            #: note with its source, a RESOLVE as what it came to (a thought
+            #: of its own, so its text stands where a source would).
+            from mind import asked as mind_asked
+
+            if not mind_asked.on_line(store, str(effect.get("key") or ""), kind=kind,
+                                      text=str(effect.get("text") or ""),
+                                      source=str(effect.get("source") or ""),
+                                      run_id=str(run_id or ""), now=now):
+                drop("asked_no_such_item")
                 continue
         elif kind == "RESOLVE":
             if resolve_source(store, effect.get("source")) is None:
@@ -5217,6 +5259,12 @@ class InnerLife:
         #: A conversation's end is fresh material and is left alone.
         work = (None if trigger is not None and trigger.kind == TRIGGER_ENDED
                 else self._topic_to_work(at))
+        #: **BRIEF 859 (2): HIS ASK STANDS AHEAD OF ITS OWN WONDERING.** An open
+        #: ask of his is weighed against the topic by its weighted standing
+        #: (`asked.ASKED_WEIGHT`): a weight, not a quota -- the offer pressure
+        #: still passes it over for a while after each pass.
+        if trigger is None or trigger.kind != TRIGGER_ENDED:
+            work = choose_work(work, self._asked_to_work(at))
         armed_value: Any = None
         if trigger is None:
             #: **BRIEF 370: THE IDLE TICK ALSO WORKS THE OPEN GOAL.** Nothing
@@ -5231,7 +5279,8 @@ class InnerLife:
             stepped = await self._idle_goal_step(at, work)
             if stepped is not None:
                 return stepped
-            trigger = (topic_trigger(_topic_named(work), f"working {work['key']}")
+            trigger = (asked_trigger(self.store, work, now=at) if work and work.get("asked")
+                       else topic_trigger(_topic_named(work), f"working {work['key']}")
                        if work else quiet_trigger(readings.restless))
             offer = work
         else:
@@ -5242,10 +5291,13 @@ class InnerLife:
             cursor = _disarm(store, cursor, trigger)
             offer = work
             if work:
+                from mind import asked as mind_asked
+
+                line = (mind_asked.work_line(str(work["key"]), str(work.get("question") or ""))
+                        if work.get("asked") else TOPIC_WORK_LINE.format(
+                            topic=_topic_named(work)))
                 trigger = Trigger(trigger.kind, trigger.why,
-                                  trigger.observation + "\n" + TOPIC_WORK_LINE.format(
-                                      topic=_topic_named(work)),
-                                  trigger.cursor)
+                                  trigger.observation + "\n" + line, trigger.cursor)
         if trigger.kind == TRIGGER_ENDED and not self._his_turn_in_the_conversation(at):
             #: **A CONVERSATION WITH NONE OF HIS TURNS IS NOT ONE** (task 220
             #: step 2b). The arming is SPENT above, deliberately: leaving it
@@ -5266,7 +5318,18 @@ class InnerLife:
         got = await self._pass(trigger, now=at,
                                research=research_budget(readings),
                                readings=readings, offer=offer)
-        if offer and offer.get("key") and got.get("run_id") is not None:
+        if offer and offer.get("asked") and got.get("run_id") is not None:
+            #: BRIEF 859 (2): the pass on his ask is counted on it, and when the
+            #: pass was wholly his ask, what it kept is the item's.
+            from mind import asked as mind_asked
+
+            whole = armed_value is None
+            await asyncio.to_thread(
+                mind_asked.note_pass, store, str(offer["key"]),
+                run_id=str(got.get("run_id") or ""),
+                noted=list(got.get("noted") or ()) if whole else (),
+                gist=str(got.get("gist") or "") if whole else "", now=at)
+        elif offer and offer.get("key") and got.get("run_id") is not None:
             #: BRIEF 712 (1): A PASS THAT WORKED A TOPIC AND WROTE NOTHING ON IT
             #: is a pass that found nothing new (its DETAILs are noted by
             #: `topics.note_work` under the same pass id, `round(at, 3)`).
@@ -5349,6 +5412,20 @@ class InnerLife:
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced")),
                 "discharged": False, "run_id": None}
+
+    def _asked_to_work(self, now: float) -> dict[str, Any] | None:
+        """BRIEF 859 (2): `mind.asked.next_to_work`, passed over by the same
+        offer pressure as a topic. Never raises into the pass."""
+        from mind import asked as mind_asked
+
+        offers = self._offers()
+        try:
+            return mind_asked.next_to_work(
+                self.store, now,
+                skip=lambda key, strength: offered_recently(offers, key, strength, now=now))
+        except Exception:  # noqa: BLE001 - a missed pick is the old pass
+            log.warning("inner_life: his asks could not be read", exc_info=True)
+            return None
 
     def _topic_to_work(self, now: float) -> dict[str, str] | None:
         """369: `mind.topics.next_to_work`, never raising into the pass.

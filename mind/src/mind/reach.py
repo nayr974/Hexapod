@@ -530,7 +530,9 @@ def context(store: StoreLike, *, now: float, session: str | None = None) -> Cont
 #: (`brain.social.perform`) marks a spoken one told through `told` below and
 #: drops its item.
 TOLD_ONCE: dict[str, str] = {"found": "mind.found", "followup": "mind.followups",
-                             "feed": "mind.feed", "interest": "mind.interests"}
+                             "feed": "mind.feed", "interest": "mind.interests",
+                             #: BRIEF 859: his ask, brought back once and closed.
+                             "asked": "mind.asked"}
 #: The row each producer's note is read from, by its items' `store_key`
 #: prefix: the gate holds that read ahead of its tick
 #: (`brain.social.moment.Gate._hold_offer_notes`), so pricing one of these
@@ -539,7 +541,9 @@ NOTE_ROWS: dict[str, str] = {"found.": "mind.found", "followup.": "mind.followup
                              "feed.": "mind.feed",
                              #: BRIEF 752: an interest's note, or a taste's.
                              "interest.": "mind.interests",
-                             "interest.taste.": "mind.opinions"}
+                             "interest.taste.": "mind.opinions",
+                             #: BRIEF 859: his ask's note (`asked.note`).
+                             "asked.": "mind.asked"}
 
 
 def told(store: StoreLike, origin: str, key: str, *, now: float) -> bool:

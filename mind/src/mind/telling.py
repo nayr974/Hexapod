@@ -901,6 +901,11 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(interests.KEY_PREFIX):
         return interests.grounds(store, key)
+    #: BRIEF 859: his ask: the turns of his that asked it, and what it came to.
+    from . import asked
+
+    if key.startswith(asked.KEY_PREFIX):
+        return asked.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:
