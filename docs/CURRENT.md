@@ -4432,7 +4432,18 @@ of it" beside Goals. HIS ASK OF 19:29Z IS SEEDED by the backstop's own route (`t
 his turn verbatim ("...I was wondering if you might think about it."; "a new name" is only in its kept context); an
 open ask wins the pick once a mull runs but does not cause one; "never mind" has no backstop. UNPROVEN until its first
 pass and its telling. Recorded 2026-12-06 21:16Z.
-Next: 859b (an open ask causes its own pass, reads as its subject, and can be dropped by his word) -> 860 (one pass over the unread native libraries) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 859b 6ed05fec4 (GREEN 22:17:00Z), LIVE 22:17:17Z (brain WARNING 1, a 227 ms hold in the old process;
+perception WARNING 2; ERROR 0): an open ask is a want of the mull in its own right (`asked.held_wants`, growing with the
+time since the ask or its last counted pass; his voice still cancels); the item carries a `subject` (one ambient Tier B
+call at the backstop, or the tool's argument), used by the state line, the agenda note and the console; his withdrawal
+is caught by the backstop when exactly one open ask matches, else nothing is dropped and his next request tells the
+reply to ask which. t55029: subject "a new name for itself, since thousands of kits are called Reachy"; ITS FIRST PASS
+(21:16:32Z) KEPT NOTHING: the model answered with a sentence of intent and stopped (`spoke_instead`); such a pass is now
+a slip, not a pass, its want not reset, and the ask's prompt asks for a REFLECT line even if unfinished. DECISION 370
+(his answers to the open list): 840 proven; the FP8 checkpoint deleted on his word (in hand); 861 briefed (a hand on
+the mouse is not occupied; scored on his labels); a mood read owed 12-07 about 19:00Z; the fitted gesture arm waits
+for his second pass. Recorded 2026-12-06 22:19Z.
+Next: 860 (one pass over the unread native libraries) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
