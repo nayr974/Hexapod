@@ -487,11 +487,12 @@ def test_288_G_A_LADDER_THAT_DELIVERS_LESS_AS_IT_GOES_DEEPER_STILL_LANDS():
     enough" does not grow with the depth, and the ladder takes the first depth
     whose WINDOW PARSES rather than the first that looks deep enough.
     """
-    from brain.engine_boot import TAIL_DEPTHS, read_boot
+    from brain.engine_boot import read_boot
+    from brain.log_end import END_WALK_DEPTHS
 
     started = NEW_BOOT + ":00.000000000Z"
     inner = _docker_double(started)
-    collapse_at = TAIL_DEPTHS[-1]
+    collapse_at = END_WALK_DEPTHS[-1]
 
     def run(argv, **kw):
         if argv[1] == "logs" and "--tail" in argv:

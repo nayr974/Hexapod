@@ -5,8 +5,8 @@ WHAT IT DOES AND DOES NOT DO. It reads five clauses in ONE call and prints
 them, then exits 0 on OPEN and NON-ZERO on SHUT. It restarts nothing, stops
 nothing, and writes nothing: the store is opened read-only
 (`sqlite3.connect("file:...?mode=ro", uri=True)`) and the only other I/O is
-three HTTP GETs, two `docker inspect` reads and two bounded `docker logs`
-reads.
+three HTTP GETs, two `docker inspect` reads and the bounded `docker logs
+--tail` reads of the end walk (836).
 CLAUDE.md, "A gate's verdict GATES": the caller puts this command in front of
 `systemctl` with `&&`, so a SHUT stops the chain on THIS command's exit status
 and never on some other command's. It does NOT read `git status`; a restart
@@ -110,18 +110,17 @@ CLAUSE 2 -- no engine-side ERROR run since the engine last began SERVING.
     A CLAUSE THAT CANNOT BE EVALUATED IS NOT A CLAUSE THAT PASSED. If the
     serve line cannot be established, clause 2 is FAILED and the gate is SHUT.
 
-    TASK 294: AND THE SERVE LINE IS READ THE WAY THE BRAIN READS THE BOOT --
-    A TAIL LADDER WITH THE TIME FILTER APPLIED HERE, NEVER `--since` ALONE.
-    `find_serve_line` below carries the whole measurement. The short form:
-    on this container every `--since` window after the 2026-10-24T10:00:33Z
-    power-cut line returns ZERO entries, so the serve line was UNMEASURED on
-    every read, the clause fell back to `StartedAt` 2.8 days earlier, and two
-    ERROR runs from the engine's own cold load (16872 and 16874, 2026-10-26
-    T05:05:5xZ, 63 s BEFORE that boot's serve line at 05:06:56.590Z) shut the
-    gate three times in three days and had to be ruled an exception three
-    times. The fallback is still there and is still right when the serve line
-    is genuinely absent; what 294 changes is that an absent serve line now
-    means the LADDER could not find it either.
+    836: THE SERVE LINE IS READ FROM THE END OF THE LOG, BY THE BRAIN'S OWN
+    READER (`brain/src/brain/log_end.py`, loaded by path). 294's tail ladder
+    and 273's `--since` slices read the log FORWARD through docker, which
+    stops at a torn entry: after the 2026-12-06 power cut every `--since` read
+    returned 0 entries and every rung deeper than the post-tear file
+    collapsed to the far side of the tear, so whenever the serve line sat
+    further back than the shallow rungs reach the gate read it ABSENT.
+    `find_serve_line` carries the detail.
+    The StartedAt fallback (273) is unchanged and still right when the serve
+    line is genuinely absent; the note now says whether that absence was
+    MEASURED (the walk reached StartedAt) or BLIND.
 
 CLAUSE 3 -- Tier A answers `/v1/models` 200, AT THE PORT THE ENGINE IS SERVING
 ON.
@@ -588,35 +587,31 @@ def _engine_pin():
 #: The uvicorn/vLLM line that means the routes are being served.
 SERVE_PATTERN = "Application startup complete"
 
-#: ========== TASK 294: THE TAIL IS A LADDER, AND THE DEPTHS ARE THE BRAIN'S
+#: ========== 836: THE SERVE LINE IS READ BY THE BRAIN'S OWN END WALK
 #:
-#: Copied VERBATIM from `brain/src/brain/engine_boot.py`'s `TAIL_DEPTHS` (288),
-#: not imported: this file imports nothing from `brain/` and
-#: `tests/test_quiet_gate.py::test_the_gate_imports_nothing_from_brain` pins
-#: that. The arrangement for a name both components spell is this file's
-#: standing one -- "THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT" -- and
-#: `test_294_F` imports that module and asserts the two tuples EQUAL, the same
-#: way `tests/rules/test_social_tts_probe.py` holds `probe()` and the brain's
-#: TTS probe together (task 143 item 1).
-#:
-#: WHY A LADDER AND NOT ONE DEEPER NUMBER. Coverage is NOT MONOTONE in the
-#: depth on this container, measured here 2026-10-29T02:48:45Z by driving
-#: `_read_log_slice` itself against the live Qwen container:
-#:
-#:   tail   4,000:   4,000 entries  2026-10-29T01:20:24Z..now   0 serve lines
-#:   tail   5,000:   5,000 entries  2026-10-29T00:28:53Z..now   0 serve lines
-#:   tail  40,000:  40,000 entries  2026-10-28T01:05:54Z..now   0 serve lines
-#:   tail 120,000: 120,394 entries  2026-10-25T06:57:01Z..now   6, ONE of them
-#:                 in [StartedAt, now]: 2026-10-26T05:06:56.590Z
-#:   tail 200,000:  63,722 entries  2026-10-22T17:58:47Z..
-#:                 2026-10-24T10:00:33.376Z  4, NONE in [StartedAt, now]
-#:
-#: The DEEPEST read is BLIND: it lands in the older rotated file and stops at
-#: the power-cut instant, 2.03 days before this container's `StartedAt`. So
-#: the first rung that FINDS A SERVE LINE wins, never the deepest and never a
-#: pool across rungs -- and the window filter below is what keeps the four
-#: pre-StartedAt serve lines at depth 200,000 from being read as this engine's.
-SERVE_TAIL_DEPTHS: tuple[int, ...] = (5_000, 40_000, 120_000, 200_000)
+#: 294 copied the brain's `TAIL_DEPTHS` here and a test held the two equal.
+#: 835 replaced the brain's ladder with the END WALK after the 2026-12-06 torn
+#: entry blinded it, and the copy here stayed blind (see `find_serve_line`).
+#: So the gate now reads with THE SAME CODE, not a copy: the one file
+#: `brain/src/brain/log_end.py`, loaded BY PATH the way `tools/engine_pin.py`
+#: is. That is not an import of the `brain` package -- no `brain/__init__`, no
+#: dependency of the brain's runs -- and `log_end.py` imports the standard
+#: library alone, which `tests/rules/test_836_the_quiet_gate_reads_past_a_torn_log.py`
+#: pins, so a half-applied refactor elsewhere in `brain/` cannot stop it
+#: loading. A load that fails anyway is a FAILED clause 2 with its reason.
+_LOG_END_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             "brain", "src", "brain", "log_end.py")
+
+
+def _log_end():
+    """`brain/src/brain/log_end.py` as a module, loaded by path."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("log_end_for_quiet_gate", _LOG_END_PATH)
+    if spec is None or spec.loader is None:      # pragma: no cover
+        raise ImportError(_LOG_END_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 #: `brain/src/brain/store/schema.sql:47`, the `turns.role` CHECK, verbatim.
 TURN_ROLES = ("user", "assistant", "system")
@@ -1223,172 +1218,90 @@ def clause5(db: sqlite3.Connection, at: dt.datetime,
 
 
 def _docker(args: list[str], timeout: float) -> tuple[int, str, str]:
+    #: 836: `errors="replace"`. The torn entry of 2026-12-06 can hand back
+    #: bytes that are not UTF-8; strict decoding raised `UnicodeDecodeError`
+    #: out of `subprocess.run`, which no caller here catches. Replaced bytes
+    #: become U+FFFD, and `log_end.end_window` skips and counts that line.
     p = subprocess.run(
-        ["docker", *args], capture_output=True, text=True, timeout=timeout, check=False
+        ["docker", *args], capture_output=True, text=True, errors="replace",
+        timeout=timeout, check=False,
     )
     return p.returncode, p.stdout, p.stderr
-
-
-def _read_log_slice(args: list[str], timeout: float) -> dict[str, Any]:
-    """ONE bounded `docker logs` read, reported with its OWN COVERAGE.
-
-    **THE LINE COUNT AND THE STAMP RANGE, not only the matches (273).** The
-    first version collected serve-pattern matches and nothing else, so a slice
-    that returned NO LINES AT ALL and a slice that returned thousands with no
-    match were the same reading -- the empty instrument, in the one function
-    whose answer bounds clause 2. Measured on gx10-1 2026-10-24T21:2xZ, that is
-    not hypothetical: `docker logs --since <anything>` on the Qwen container
-    returns ZERO entries (rc 0, both streams empty, driven for
-    `--since 1h`, `--since 3h` and three spellings of StartedAt) while
-    `--tail 4000` returns 4,000 entries spanning 19:34:57Z..21:27:20Z. The
-    boot slice below has therefore been contributing NOTHING on this box, and
-    the old note said "no serve line in the boot slice or the last N lines" --
-    a sentence about a window one of whose halves was never read.
-
-    BOTH STREAMS, because the serve line is uvicorn's and arrives on the
-    container's STDERR (measured: all four serve lines in the last 64,000
-    entries are on stderr, 503 entries against stdout's 55,062).
-
-    NO LOG LINE IS RETURNED OR PRINTED: only leading TIMESTAMPS leave here.
-    """
-    try:
-        rc, out, err = _docker(args, timeout)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return {"ok": False, "error": f"docker logs unavailable: {type(exc).__name__}"}
-    if rc != 0:
-        return {"ok": False, "error": f"docker logs exit {rc}: {err.strip()[:120]}"}
-    stamps: list[str] = []
-    serves: list[str] = []
-    lines = 0
-    for line in (out + err).splitlines():
-        if not line.strip():
-            continue
-        lines += 1
-        head = line.split(" ", 1)[0]
-        try:
-            ts = normalise_store_ts(head)
-        except ValueError:
-            continue
-        stamps.append(ts)
-        if SERVE_PATTERN in line:
-            serves.append(ts)
-    return {
-        "ok": True, "error": "", "lines": lines, "stamped": len(stamps),
-        "oldest": min(stamps) if stamps else None,
-        "newest": max(stamps) if stamps else None,
-        "serves": serves,
-    }
-
-
-def _stamp_gap_seconds(earlier: str, later: str) -> int:
-    """Whole seconds between two normalised store stamps, floor 0."""
-    a = dt.datetime.fromisoformat(earlier.replace("Z", "+00:00"))
-    b = dt.datetime.fromisoformat(later.replace("Z", "+00:00"))
-    return max(0, int((b - a).total_seconds()))
 
 
 def _as_time(stamp: str) -> dt.datetime:
     """A normalised store stamp as a TIME. 294's window filter is arithmetic.
 
-    "Never use a string compare as a time filter" (CLAUDE.md). The one place
-    this file compares stamps as text -- the hole test in `find_serve_line` --
-    asserts both operands' LENGTHS equal first and says why; the serve-line
-    window filter does not have that guarantee to lean on, because one operand
+    "Never use a string compare as a time filter" (CLAUDE.md): one operand
     comes from a log line and the other from `docker inspect`, so it parses.
     """
     return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
-def find_serve_line(container: str, scan_seconds: int, tail_lines: int,
+def _serve_stamps(text: str) -> list[str]:
+    """The store-shaped stamp of every serve line in `text`. Only stamps
+    leave: a line that is torn or carries no parseable stamp is not one."""
+    out: list[str] = []
+    for line in text.split("\n"):
+        if SERVE_PATTERN not in line:
+            continue
+        try:
+            out.append(normalise_store_ts(line.split(" ", 1)[0]))
+        except ValueError:
+            continue
+    return out
+
+
+#: The window's right edge for `end_window`: every line up to the log's end.
+_FOREVER = dt.datetime.max.replace(tzinfo=dt.UTC)
+
+
+def find_serve_line(container: str,
                     timeout: float) -> tuple[str | None, str, str, dict[str, Any]]:
-    """The engine's own SERVE line, from a source this session may read.
+    """The engine's own SERVE line, read from the END of its log (836).
 
     `docker exec` is REFUSED and stays refused; this never runs it. It reads
-    the container's own recorded start time and then bounded slices of its
-    output:
-      * `--since StartedAt --until StartedAt+scan_seconds`, the boot slice
-        (433 KB / 1,894 lines / 15 ms on 2026-09-26, against a 3-day log), and
-      * `--tail tail_lines`, a backwards read (929,681 bytes / 4,000 entries
-        measured 2026-10-24, reaching back 1.9 h of this engine's log), so a
-        serve line from a LATER in-container restart is seen rather than
-        assumed away.
+    the container's recorded `StartedAt` (`docker inspect`, one field) and
+    then walks the log from its end with `brain/src/brain/log_end.py`'s
+    `walk_end` -- THE BRAIN'S OWN READER, LOADED BY PATH (see `_log_end`), so
+    the gate and the boot verification read the log one way and not two.
 
-    **273: THOSE TWO WINDOWS DO NOT HAVE TO MEET, and when they do not this
-    adds ONE wide slice rather than leaving a hole.** The boot window ends at
-    `StartedAt + scan_seconds`; the tail window begins wherever
-    `tail_lines` entries happen to reach back to, which moves with the
-    engine's log RATE. Measured on gx10-1: at 21:2xZ the 4,000-entry tail
-    reached back only to 19:34:50Z while the boot window ended at 19:21:18Z --
-    a **812 s hole** in which a serve line would have been invisible to both
-    reads. So when the tail's own OLDEST STAMP is later than the boot
-    window's end, `--since StartedAt` (to now) is read as well.
+    WHY NOT `--since` AND THE TAIL LADDER (273, 294) ANY MORE. Both read the
+    log FORWARD through docker, and the forward reader stops at a torn entry.
+    The 2026-12-06T00:43:39Z power cut left one in `qwen38-flash`'s log:
+    every `--since` read returns 0 entries, and every `--tail` deeper than the
+    post-tear file collapses to the far side of the tear (measured 03:5xZ:
+    `--tail 12000` -> 1,158 entries ending 00:43:12Z). While the post-tear
+    file held fewer than 4,000 lines (00:51:47Z..01:53:49Z) every rung of the
+    old ladder was blind, and the serve line of 01:01:27Z and 01:19:39Z read
+    ABSENT. The end walk doubles `--tail` from 1,000 and bisects a collapsed
+    read, so it stops just short of the tear wherever it is.
 
-    **IT IS CONDITIONAL AND NOT UNCONDITIONAL, and that is a decision with a
-    number behind it.** One window `StartedAt`..now was the shape asked for;
-    on a container up for days it is the WHOLE log -- 231 bytes/entry measured
-    (929,681 / 4,000), about 2,200 entries/h from this engine, so ~85 MB after
-    a week -- read through the page cache the engine's 26.82 GiB PLE table
-    lives in (CLAUDE.md's bulk-read rule). Paying it only when the cheap pair
-    leaves a hole costs nothing in the ordinary case and closes the hole in
-    every case.
+    THE PROPERTIES 273 AND 294 PINNED, KEPT:
+      * both streams (the serve line is uvicorn's, on STDERR);
+      * every serve stamp is filtered to [StartedAt, end] before it can become
+        the bound, and the ones before StartedAt -- a previous container
+        run's -- are COUNTED in the note, never pooled;
+      * the walk stops at the first healthy rung holding an in-window serve
+        line (`enough`), and the NEWEST such line is taken, so an in-container
+        restart's later serve line wins;
+      * a rung whose read fails is skipped, counted, and the walk goes on;
+      * the reading carries its denominator: depth, entries, stamp range,
+        whether the walk reached back to StartedAt, whether it met a tear,
+        and how many unparseable lines it skipped.
+    An ABSENT serve line is MEASURED only when the walk reached StartedAt;
+    otherwise the note says BLIND, and clause 2's StartedAt fallback (273)
+    is what bounds the clause.
 
-    **294: AND WHEN ALL OF THAT FINDS NOTHING, THE TAIL CLIMBS -- the read
-    `brain/src/brain/engine_boot.py` `read_window` makes for the boot, made
-    here for the serve line.** 273 said the gate "must SAY SO instead of
-    reporting an absence" and it did; what it could not do was go and GET the
-    line. The three slices above are the cheap pair plus the hole, and on this
-    container they answer: `--since` returns zero entries at any depth of
-    history and the 4,000-entry tail reaches back about 1.5 h, while the serve
-    line this gate wants was 2.8 DAYS old. So an UNMEASURED serve line became
-    the normal reading, the clause fell back to `StartedAt`, and runs 16872
-    and 16874 -- the engine's own cold load on 2026-10-26T05:05:5xZ, 63 s
-    BEFORE its serve line at 05:06:56.590Z -- shut this gate three times in
-    three days and were ruled an exception three times.
-
-    TWO PROPERTIES THE CLIMB HAS AND THE OLD READ DID NOT:
-
-      * **EVERY SERVE STAMP IS FILTERED TO [StartedAt, now] BEFORE IT CAN
-        BECOME THE BOUND.** A deep tail lands in the log of PREVIOUS container
-        runs: measured here at depth 200,000, FOUR serve lines, every one of
-        them BEFORE this container's `StartedAt`, the newest
-        2026-10-24T03:20:52Z, 2.03 days too early. Pooled and `max()`ed --
-        which is what this function used to do -- that stamp is returned as
-        "the engine's own serve line", with no ABSENT label and no fallback,
-        and it widens clause 2's window by two days while LOOKING like the
-        measurement succeeded. The dropped count is reported, never silently
-        swallowed: a serve line that is real but belongs to another boot is a
-        reading about the wrong subject.
-      * **THE FIRST RUNG THAT FINDS ONE WINS, because coverage is not monotone
-        in the depth** (288 section 1.3, re-measured here on the same
-        container: depth 200,000 returns 63,722 entries where 120,000 returns
-        120,394, and stops at the 2026-10-24T10:00:33Z power-cut instant). A
-        rung that FAILS does not abort the ladder either, for 288 section
-        2.1's reason: the read that exists for another read's failure must not
-        be disabled by its neighbour's.
-
-    THE DEEP RUNGS ARE PAID FOR ONLY WHEN THE CHEAP READS FOUND NO SERVE LINE,
-    which is 273's conditional-cost argument unchanged. A LATER serve line --
-    an in-container restart, the case the tail exists for -- is NEWER, so a
-    shallow rung sees it more readily than a deep one; the ladder is only ever
-    reaching for an OLD line, and stopping on the first success cannot miss a
-    newer one. Measured cost of the rungs on this container, 2026-10-29
-    02:48:45Z: 0.074 s at 5,000, 0.340 s at 40,000, 1.157 s at 120,000,
-    0.613 s at 200,000, against a 15 s `--docker-timeout`.
-
-    Returns `(serve, source, note, reading)`. **THE READING CARRIES THE
-    DENOMINATOR**: per-slice entry counts and stamp ranges, each slice's serve
-    lines split into in-window and pre-`StartedAt`, which ROUTE delivered the
-    bound (`since` or `tail:<n>`, 288's provenance field), the hole in
-    seconds, and whether a `--since` slice was CONTRADICTED -- a `--since`
-    slice that returns zero entries while the tail returned entries inside
-    that same window cannot be a true reading of it, which is exactly what
-    this box reads today.
-
-    **NO LOG LINE IS RETURNED OR PRINTED, by this or by `_read_log_slice`.**
-    Only leading TIMESTAMPS and COUNTS leave either function: an engine's log
-    can carry request text, and the coverage this now reports is stamps and
-    integers for that reason.
+    Returns `(serve, source, note, reading)`. NO LOG LINE IS RETURNED OR
+    PRINTED: only stamps and counts leave this function.
     """
+    try:
+        log_end = _log_end()
+    except Exception as exc:  # noqa: BLE001 - a gate never raises; it FAILS
+        return None, "log reader", (
+            f"the shared log reader {_LOG_END_PATH} could not be loaded:"
+            f" {type(exc).__name__}"), {}
     try:
         rc, out, err = _docker(
             ["inspect", "--format", "{{.State.StartedAt}}", container], timeout
@@ -1405,167 +1318,81 @@ def find_serve_line(container: str, scan_seconds: int, tail_lines: int,
         return None, "docker", f"unparseable StartedAt: {exc}", {}
 
     started_iso = _iso_ms(started)
-    #: 294: the filter's left edge is the MILLISECOND-truncated StartedAt, not
-    #: the nanosecond one, so a serve line stamped inside `StartedAt`'s own
-    #: millisecond is kept. Trap 3's safe direction: a bound that moves EARLIER
-    #: keeps its own boundary millisecond.
+    #: 294: the filter's left edge is the MILLISECOND-truncated StartedAt, so a
+    #: serve line stamped inside `StartedAt`'s own millisecond is kept (trap
+    #: 3's safe direction: a bound that moves EARLIER keeps its boundary ms).
     started_ms = _as_time(started_iso)
-    boot_until = _iso_ms(started + dt.timedelta(seconds=scan_seconds))
+
+    def command(args: list[str]) -> str:
+        """One `docker logs` read for the walk; RAISES on a failed read, which
+        the walk counts and skips. Both streams."""
+        rc, out, err = _docker(args, timeout)
+        if rc != 0:
+            raise RuntimeError(f"docker logs exit {rc}")
+        return out + err
+
+    def in_window(text: str) -> list[str]:
+        window, _ = log_end.end_window(text, started_ms, _FOREVER)
+        return _serve_stamps(window)
+
+    walk = log_end.walk_end(command, container, started_ms,
+                            enough=lambda text: bool(in_window(text)))
     reading: dict[str, Any] = {
-        "started": started_iso, "boot_window_end": boot_until,
-        "slices": [], "hole_seconds": None, "widened": False,
-        "since_contradicted": False,
-        #: 294's own denominators.
-        "tail_depths_read": [tail_lines], "tail_rung_errors": [],
-        "serve_lines_before_started": 0, "serve_route": None,
+        "started": started_iso, "log_route": None, "serve_route": None,
+        "depth": walk["depth"], "reached": walk["reached"], "torn": walk["torn"],
+        "reads": walk["reads"], "read_errors": walk["errors"],
+        "entries": 0, "oldest": None, "newest": None, "log_skipped": 0,
+        "serve_lines_before_started": 0,
     }
-    #: 294: `(stamp, route)`, and ONLY stamps inside [StartedAt, now]. It used
-    #: to be a bare list of every serve stamp any slice returned.
-    stamps: list[tuple[str, str]] = []
+    if walk["text"] is None:
+        why = ("every read failed" if walk["errors"] and not walk["reads"]
+               else "the log's newest read collapsed at a tear" if walk["torn"]
+               else "the log is empty")
+        return (None, f"docker logs {container}",
+                f"no {SERVE_PATTERN!r} line: BLIND, {why} (reads {walk['reads']},"
+                f" failed reads {walk['errors']}). StartedAt {started_iso}",
+                reading)
 
-    def _take(what: str, route: str, args: list[str]) -> str:
-        """Read one slice into `reading`; returns an error string or ''."""
-        got = _read_log_slice(args, timeout)
-        if not got["ok"]:
-            return str(got["error"])
-        inside = [ts for ts in got["serves"] if _as_time(ts) >= started_ms]
-        before = len(got["serves"]) - len(inside)
-        reading["serve_lines_before_started"] += before
-        reading["slices"].append({
-            "what": what, "entries": got["lines"], "stamped": got["stamped"],
-            "oldest": got["oldest"], "newest": got["newest"],
-            "serve_lines": len(got["serves"]),
-            #: 294: THREE NUMBERS, NOT ONE. "2 serve lines" over a slice whose
-            #: serve lines are all a previous container run's is a true count
-            #: and a false reading.
-            "serve_lines_in_window": len(inside),
-            "serve_lines_before_started": before,
-            "route": route,
-        })
-        stamps.extend((ts, route) for ts in inside)
-        return ""
-
-    err_note = _take(
-        f"boot StartedAt..+{scan_seconds}s", "since",
-        ["logs", "--timestamps", "--since", started_iso, "--until", boot_until, container],
-    )
-    if err_note:
-        return None, "docker", err_note, reading
-    err_note = _take(
-        f"tail {tail_lines} entries", f"tail:{tail_lines}",
-        ["logs", "--timestamps", "--tail", str(tail_lines), container],
-    )
-    if err_note:
-        return None, "docker", err_note, reading
-
-    #: index 1 is the tail slice, appended second by the two `_take` calls above.
-    tail = reading["slices"][1]
-    #: **STRING COMPARISON IS CHRONOLOGICAL HERE BY CONSTRUCTION, and only
-    #: here**: both operands are the SAME 24-character shape, one from
-    #: `_iso_ms` and one from `normalise_store_ts`, and the lengths are
-    #: asserted equal before they are compared -- "never use a string compare
-    #: as a time filter" is about comparing two shapes, which this refuses to
-    #: do rather than assuming.
-    if tail["oldest"] is not None and len(tail["oldest"]) == len(boot_until) \
-            and tail["oldest"] > boot_until:
-        reading["hole_seconds"] = _stamp_gap_seconds(boot_until, tail["oldest"])
-        err_note = _take(
-            "wide StartedAt..now (the hole)", "since",
-            ["logs", "--timestamps", "--since", started_iso, container],
-        )
-        if err_note:
-            return None, "docker", err_note, reading
-        reading["widened"] = True
-
-    #: ===== 294: THE LADDER, AND IT IS PAID FOR ONLY WHEN THE CHEAP READS
-    #: FOUND NOTHING. See the docstring for the measurement; the two things
-    #: this loop has to get right are that it STOPS at the first rung that
-    #: finds an in-window serve line (coverage is not monotone in the depth, so
-    #: a deeper rung can be blind) and that a rung which ERRORS does not take
-    #: the rungs after it down with it (288 section 2.1: the primary read's
-    #: failure disabled the route that existed for its failure).
-    if not stamps:
-        for depth in (d for d in SERVE_TAIL_DEPTHS if d > tail_lines):
-            reading["tail_depths_read"].append(depth)
-            err_note = _take(
-                f"tail {depth} entries", f"tail:{depth}",
-                ["logs", "--timestamps", "--tail", str(depth), container],
-            )
-            if err_note:
-                reading["tail_rung_errors"].append(f"tail {depth}: {err_note}")
-                continue
-            if stamps:
-                break
-
-    #: **A `--since` SLICE THAT RETURNS NOTHING WHILE THE TAIL RETURNED
-    #: ENTRIES INSIDE THE SAME WINDOW IS NOT A READING OF THAT WINDOW.** It is
-    #: a superset by construction, so fewer entries is a contradiction and not
-    #: a quiet container. Measured on gx10-1 2026-10-24: both `--since` slices
-    #: return 0 entries while the tail returns 4,000 inside the same span, and
-    #: a deeper `--tail 64000` returns only PRE-CRASH entries (ending
-    #: 10:00:33Z, the hard-down at 10:00Z) -- so on this box neither widening
-    #: is trustworthy and the gate must SAY SO instead of reporting an
-    #: absence. Printed, never silently corrected.
-    since_slices = [s for s in reading["slices"] if s["what"].startswith(("boot", "wide"))]
-    if tail["entries"] > 0 and tail["newest"] is not None \
-            and tail["newest"] > started_iso \
-            and all(s["entries"] == 0 for s in since_slices):
-        reading["since_contradicted"] = True
-
-    where = "; ".join(
-        f"{s['what']}: {s['entries']} entr{'y' if s['entries'] == 1 else 'ies'}"
-        + (f" {s['oldest']}..{s['newest']}" if s["oldest"] else "")
-        + (f", {s['serve_lines']} serve line(s)" if s["serve_lines"] else "")
-        for s in reading["slices"]
+    text = walk["text"]
+    window, skipped = log_end.end_window(text, started_ms, _FOREVER)
+    stamps = _serve_stamps(window)
+    oldest, newest = log_end.span(text)
+    reading.update(
+        log_route=f"end:{walk['depth']}", log_skipped=skipped,
+        entries=sum(1 for line in text.split("\n") if line.strip()),
+        oldest=_iso_ms(oldest) if oldest else None,
+        newest=_iso_ms(newest) if newest else None,
+        serve_lines_before_started=sum(
+            1 for ts in _serve_stamps(text) if _as_time(ts) < started_ms),
     )
     coverage = (
-        f"StartedAt {started_iso}; windows read -- {where}"
-        + (f"; HOLE {reading['hole_seconds']}s between the boot window's end "
-           f"{boot_until} and the tail's oldest entry, so `--since StartedAt`"
-           " (to now) was read as well"
-           if reading["hole_seconds"] is not None else "")
-        + ("; `--since` IS CONTRADICTED on this container (0 entries over a"
-           " window the tail read entries inside), so an ABSENT serve line"
-           " here is UNMEASURED, not a quiet engine"
-           if reading["since_contradicted"] else "")
-        #: 294: the dropped set is a NUMBER in the sentence, not an absence.
-        #: Four of these at depth 200,000 on this container, all from boots
-        #: before the one running -- a reading about the wrong subject, which
-        #: is why they are dropped and said rather than pooled.
+        f"StartedAt {started_iso}; read from the end -- end:{walk['depth']}:"
+        f" {reading['entries']} entries {reading['oldest']}..{reading['newest']}"
+        f" ({walk['reads']} read(s)"
+        + (f", {walk['errors']} failed" if walk["errors"] else "") + ")"
+        + ("; reached StartedAt" if walk["reached"] else
+           "; did NOT reach StartedAt"
+           + (" (a TORN entry stops every deeper read)" if walk["torn"] else ""))
+        + (f"; {skipped} unparseable line(s) skipped" if skipped else "")
         + (f"; {reading['serve_lines_before_started']} serve line(s) read were"
            f" stamped BEFORE StartedAt {started_iso}, so they are a PREVIOUS"
            " container run's and are not this engine's serve line"
            if reading["serve_lines_before_started"] else "")
-        + (f"; tail rungs read {reading['tail_depths_read']} (294: the ladder"
-           " climbs only while no serve line has been found, and stops at the"
-           " first rung that finds one -- coverage is NOT monotone in the"
-           " depth on this container)"
-           if len(reading["tail_depths_read"]) > 1 else "")
-        + (f"; rung errors: {'; '.join(reading['tail_rung_errors'])}"
-           if reading["tail_rung_errors"] else "")
     )
     if not stamps:
-        return (
-            None,
-            f"docker logs {container}",
-            f"no {SERVE_PATTERN!r} line. {coverage}",
-            reading,
-        )
-    #: 294: THE NEWEST IN-WINDOW STAMP, AND THE ROUTE THAT DELIVERED IT. A
-    #: strict `>` means a tie goes to the slice read FIRST (`--since` before
-    #: the tail), because the cheap read is the primary one and a route
-    #: printed beside a stamp has to be the route that actually answered.
-    serve, route, best = stamps[0][0], stamps[0][1], _as_time(stamps[0][0])
-    for ts, came_by in stamps[1:]:
-        at = _as_time(ts)
-        if at > best:
-            serve, route, best = ts, came_by, at
-    reading["serve_route"] = route
+        measured = ("MEASURED: the walk reached StartedAt" if walk["reached"]
+                    else "BLIND: the walk did not reach StartedAt, so an ABSENT"
+                    " serve line here is UNMEASURED, not a quiet engine")
+        return (None, f"docker logs {container}",
+                f"no {SERVE_PATTERN!r} line ({measured}). {coverage}", reading)
+    #: THE NEWEST IN-WINDOW STAMP.
+    serve = max(stamps, key=_as_time)
+    reading["serve_route"] = reading["log_route"]
     return (
         serve,
         f"docker logs {container}",
-        f"{len(stamps)} serve line(s) seen; latest taken, read by {route}. "
-        f"{coverage} (process start is NOT the serve line)",
+        f"{len(stamps)} serve line(s) seen; latest taken, read by"
+        f" {reading['serve_route']}. {coverage} (process start is NOT the serve line)",
         reading,
     )
 
@@ -1934,8 +1761,7 @@ def read_gate(args: argparse.Namespace) -> dict[str, Any]:
             log_reading: dict[str, Any] = {}
         else:
             serve, source, note, log_reading = find_serve_line(
-                args.engine_container, args.serve_scan_seconds, args.serve_tail_lines,
-                args.docker_timeout,
+                args.engine_container, args.docker_timeout,
             )
         c2 = clause2(db, serve, source, note,
                      started=log_reading.get("started"),
@@ -2167,8 +1993,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--serve-since", default=None,
                    help="OPERATOR OVERRIDE for clause 2's bound (ISO 8601). "
                         "Omit it and the gate reads the engine's own serve line.")
-    p.add_argument("--serve-scan-seconds", type=int, default=3600)
-    p.add_argument("--serve-tail-lines", type=int, default=4000)
     p.add_argument("--http-timeout", type=float, default=3.0)
     p.add_argument("--docker-timeout", type=float, default=15.0)
     p.add_argument("--sqlite-timeout", type=float, default=5.0)
