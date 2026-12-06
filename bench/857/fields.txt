@@ -1,0 +1,116 @@
+# python3 bench/857/fields.py <probe store> --hostname probe857host --machine-id-file <a file holding 85785785785785785785785785785785>
+# probe: run_bench.sh probe 0 180 with BENCH_HOSTNAME=probe857host BENCH_MACHINE_ID_FILE=that file (network-less, 2026-12-06 ~19:55Z)
+# 30 events: EpDeviceUsage 8, SystemMetrics 7, RuntimePerf 7, SessionCreationEnd 1, SessionCreation 1, ProcessInfo 1, SessionCreationStart 1, ModelLoadEnd 1, RegisterEpLibraryStart 1, ModelLoadStart 1, RegisterEpLibraryEnd 1
+# envelope (Common Schema ext, positional; labels by shape):
+  tenant (o:): <id withheld>
+  device id (c:): <id withheld>
+  os version: 24.04
+  os name: 24.04.3 LTS (Noble Numbat)
+  app id (executable path): /home/ryan/repos/Hexapod/.venv/bin/python
+  sdk version + install/session ids: <id withheld>
+  id: <id withheld>
+# custom fields: event.field = example
+  SessionCreationEnd.AppSessionGuid = <id withheld>
+  SessionCreationEnd.EventInfo.Level = <number>
+  SessionCreationEnd.LibraryVersion = 1.29.0
+  SessionCreationEnd.errorCategory = <number>
+  SessionCreationEnd.errorCode = <number>
+  SessionCreationEnd.isSuccess = <number>
+  SessionCreationEnd.sessionId = <number>
+  SessionCreation.AppSessionGuid = <id withheld>
+  SessionCreation.EventInfo.Level = <number>
+  SessionCreation.LibraryVersion = 1.29.0
+  SessionCreation.OrtProgrammingProjection = <number>
+  SessionCreation.domainToVersionMap = =11,ai.onnx.ml=5,ai.onnx.preview=1,ai.onnx.preview.training=1,ai.onnx.
+  SessionCreation.executionProviderIds = CPUExecutionProvider
+  SessionCreation.executionProviderVersions = CPUExecutionProvider:
+  SessionCreation.hardwareDeviceTypes = CPU
+  SessionCreation.hardwareVendorIds = 0x0000
+  SessionCreation.irVersion = <number>
+  SessionCreation.loadedFrom = model_loading_uri
+  SessionCreation.modelFileName = model.onnx
+  SessionCreation.modelGraphName = torch_jit
+  SessionCreation.modelProducerName = pytorch
+  SessionCreation.modelProducerVersion = 2.0.1
+  SessionCreation.sessionId = <number>
+  SessionCreation.usefp16 = <number>
+  ProcessInfo.AppSessionGuid = <id withheld>
+  ProcessInfo.DeviceInfo.Status = New
+  ProcessInfo.EventInfo.Level = <number>
+  ProcessInfo.LibraryVersion = 1.29.0
+  ProcessInfo.architecture = arm64
+  ProcessInfo.deviceClass = Desktop
+  ProcessInfo.osDescription = Ubuntu 24.04.3 LTS
+  ProcessInfo.processorCount = <number>
+  ProcessInfo.runtimeVersion = 1.29.0
+  ProcessInfo.totalMemoryMB = <number>
+  SessionCreationStart.AppSessionGuid = <id withheld>
+  SessionCreationStart.EventInfo.Level = <number>
+  SessionCreationStart.LibraryVersion = 1.29.0
+  SessionCreationStart.sessionId = <number>
+  EpDeviceUsage.AppSessionGuid = <id withheld>
+  EpDeviceUsage.EventInfo.Level = <number>
+  EpDeviceUsage.LibraryVersion = 1.29.0
+  EpDeviceUsage.assignedNodeCount = <number>
+  EpDeviceUsage.executionProviderType = CPUExecutionProvider
+  EpDeviceUsage.hardwareDeviceId = <number>
+  EpDeviceUsage.hardwareDeviceType = CPU
+  EpDeviceUsage.hardwareVendorId = <number>
+  EpDeviceUsage.sessionId = <number>
+  EpDeviceUsage.totalRunDurationSinceLast = <number>
+  EpDeviceUsage.totalRunsSinceLast = <number>
+  SystemMetrics.AppSessionGuid = <id withheld>
+  SystemMetrics.EventInfo.Level = <number>
+  SystemMetrics.LibraryVersion = 1.29.0
+  SystemMetrics.involuntaryContextSwitches = <number>
+  SystemMetrics.majorPageFaults = <number>
+  SystemMetrics.maxRssKb = <number>
+  SystemMetrics.minorPageFaults = <number>
+  SystemMetrics.sessionId = <number>
+  SystemMetrics.systemCpuTimeSec = <number>
+  SystemMetrics.systemCpuTimeUsec = <number>
+  SystemMetrics.userCpuTimeSec = <number>
+  SystemMetrics.userCpuTimeUsec = <number>
+  SystemMetrics.voluntaryContextSwitches = <number>
+  RuntimePerf.AppSessionGuid = <id withheld>
+  RuntimePerf.EventInfo.Level = <number>
+  RuntimePerf.LibraryVersion = 1.29.0
+  RuntimePerf.sessionId = <number>
+  RuntimePerf.totalRunDuration = <number>
+  RuntimePerf.totalRunDurationPerBatchSize = 1: 558419
+  RuntimePerf.totalRuns = <number>
+  ModelLoadEnd.AppSessionGuid = <id withheld>
+  ModelLoadEnd.EventInfo.Level = <number>
+  ModelLoadEnd.LibraryVersion = 1.29.0
+  ModelLoadEnd.errorCategory = <number>
+  ModelLoadEnd.errorCode = <number>
+  ModelLoadEnd.isSuccess = <number>
+  ModelLoadEnd.sessionId = <number>
+  RegisterEpLibraryStart.AppSessionGuid = <id withheld>
+  RegisterEpLibraryStart.EventInfo.Level = <number>
+  RegisterEpLibraryStart.LibraryVersion = 1.29.0
+  RegisterEpLibraryStart.registrationName = CPUExecutionProvider
+  ModelLoadStart.AppSessionGuid = <id withheld>
+  ModelLoadStart.EventInfo.Level = <number>
+  ModelLoadStart.LibraryVersion = 1.29.0
+  ModelLoadStart.sessionId = <number>
+  RegisterEpLibraryEnd.AppSessionGuid = <id withheld>
+  RegisterEpLibraryEnd.EventInfo.Level = <number>
+  RegisterEpLibraryEnd.LibraryVersion = 1.29.0
+  RegisterEpLibraryEnd.errorCategory = <number>
+  RegisterEpLibraryEnd.errorCode = <number>
+  RegisterEpLibraryEnd.isSuccess = <number>
+  RegisterEpLibraryEnd.registrationName = CPUExecutionProvider
+# search of every payload (case-insensitive hex):
+  username 'ryan': FOUND
+  home path '/home/': FOUND
+  model file name 'model.onnx': FOUND
+  model path or repo ('bge', 'huggingface', 'snapshots'): not found
+  the command line (the script 'ort_bench', '/bench/'): not found
+  the model's input (token ids 1996/2003/3231 as text): not found
+  hostname, or md5/sha1/sha256 of the blkid+hostname line: not found
+  machine-id or md5/sha1/sha256 of it: not found
+  the deviceid file's value, or md5/sha1/sha256 of it: FOUND
+# extra: c: (the envelope device id) == sha256(the deviceid file's GUID); a second probe with the same machine-id and hostname made a DIFFERENT deviceid GUID (random per store, not derived from machine-id/hostname)
+# 900 s store (store-0, the sw-0 arm re-run 19:47-20:02Z):
+# 36 events: EpDeviceUsage 10, SystemMetrics 9, RuntimePerf 9, SessionCreationStart 1, SessionCreationEnd 1, SessionCreation 1, ProcessInfo 1, RegisterEpLibraryEnd 1, ModelLoadEnd 1, ModelLoadStart 1, RegisterEpLibraryStart 1
