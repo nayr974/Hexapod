@@ -14,10 +14,14 @@ fix is shipped**. What is shipped is the instrument -- `t_connect_start_ms`,
 `t_connect_done_ms`, `t_send_headers_ms`, `t_response_headers_ms` on the clause
 row -- so the next reading attributes that tail instead of arguing it.
 
-**Two arms are therefore a deliberate pin on the CURRENT behaviour, not on a
-fix**: `test_two_requests_ten_seconds_apart_open_two_connections` and
-`test_the_client_carries_httpx_s_own_default_limits` go red the moment someone
-sets `keepalive_expiry` on that client. That is the point. Results 307
+**BRIEF 834 made that change** (turn 53350 lost to a reused connection the
+server had closed): the client now sets `keepalive_expiry` below the server's
+5 s, and `test_the_client_carries_the_834_expiry_not_httpx_s_default` and the
+reuse arm's gap were edited with it. The paragraph below is 307's, kept as the
+history of why the expiry was first left alone. Two arms were a deliberate pin
+on the then-current behaviour: `test_two_requests_ten_seconds_apart_open_two_connections` and
+`test_the_client_carries_httpx_s_own_default_limits` went red the moment someone
+set `keepalive_expiry` on that client. That is the point. Results 307
 section 5 says what such a change would also need -- a poll under the SERVER's
 own 5 s `timeout_keep_alive`, measured against real uvicorn in
 `bench/307/connection_probe.json` arm C, because the server closes the idle
@@ -152,27 +156,31 @@ def _rows(trace: TtsTrace) -> list[dict[str, Any]]:
 
 
 @pytest.mark.asyncio
-async def test_the_client_carries_httpx_s_own_default_limits() -> None:
-    """The premise of brief 307, read off the installed package and the client.
+async def test_the_client_carries_the_834_expiry_not_httpx_s_default() -> None:
+    """The premise of brief 307, read off the installed package, and brief
+    834's change to the client, read off the pool it builds.
 
-    This is the arm that would have caught the brief's story being half right:
-    the number is 5.0 s, so the expiry fires between two clauses of ANY reply
-    with a pause in it, not only at a conversation block's first clause after
-    300 s. It passes before and after 307's change -- it is a premise pin, and
-    the only arm here that does.
+    httpx's default is still 5.0 s -- the same number as the TTS server's own
+    `timeout_keep_alive` -- and that tie is what lost turn 53350: the client
+    reused a connection the server had just closed. Since 834 the client
+    passes `limits=` with `TTS_CLIENT_KEEPALIVE_EXPIRY_S`, below the server's
+    (`tests/rules/test_834_a_dropped_tts_connection_is_retried.py`).
     """
     import httpx
+    from brain.gateway_voice.tts import (
+        TTS_CLIENT_KEEPALIVE_EXPIRY_S,
+        TTS_SERVER_KEEPALIVE_S,
+    )
 
     assert httpx._config.DEFAULT_LIMITS.keepalive_expiry == 5.0
     engine = Qwen3TtsEngine(url="http://127.0.0.1:8013", api_key="")
     try:
         pool = engine._http()._transport._pool
-        assert pool._keepalive_expiry == 5.0, (
-            "the TTS client passes no limits=, so it inherits httpx's 5.0 s. "
-            "If this changed deliberately, results 307 section 5 is the note "
-            "to read first: the SERVER closes idle keep-alives at 5 s too, so "
-            "a longer expiry alone changes nothing on the wire."
+        assert pool._keepalive_expiry == TTS_CLIENT_KEEPALIVE_EXPIRY_S, (
+            "brief 834: the TTS client expires idle connections below the "
+            "server's keep-alive, so a connection about to be closed is not reused"
         )
+        assert pool._keepalive_expiry < TTS_SERVER_KEEPALIVE_S
     finally:
         await engine.aclose()
 
@@ -232,9 +240,9 @@ async def test_a_reused_connection_leaves_the_connect_pair_none(
     token = current_trace.set(trace)
     try:
         await _one_clause(engine, trace, "First clause.")
-        shift.advance(4.0)                      # inside the 5.0 s expiry
-        await _one_clause(engine, trace, "Second clause, four seconds on.")
-        assert backend.conns == 1, "a connection idle 4 s is still in the pool"
+        shift.advance(2.0)                      # inside 834's 3.0 s expiry
+        await _one_clause(engine, trace, "Second clause, two seconds on.")
+        assert backend.conns == 1, "a connection idle 2 s is still in the pool"
     finally:
         current_trace.reset(token)
         await engine.aclose()

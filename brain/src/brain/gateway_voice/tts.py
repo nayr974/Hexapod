@@ -312,11 +312,58 @@ _EMOJI_RE = re.compile(
 
 
 class TtsError(RuntimeError):
-    """A backend failure. `status` is set only for a non-200 reply."""
+    """A backend failure. `status` is set only for a non-200 reply.
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    `retried` (brief 834) is True when the request was dropped before any
+    response byte, sent again once on a fresh connection, and failed again --
+    so the line that reports it can say the retry happened.
+    """
+
+    def __init__(
+        self, message: str, status: int | None = None, *, retried: bool = False,
+    ) -> None:
         super().__init__(message)
         self.status = status
+        self.retried = retried
+
+
+#: BRIEF 834. **The TTS server's idle keep-alive, as it runs.** The unit
+#: (`tts-qwen3-vc.service`) starts `python3 /srv/run_server.py`, which ends in
+#: upstream `openai_server.main()`; that calls `uvicorn.run(app, host=...,
+#: port=...)` (image `faster-qwen3-tts-dgx-spark:local-u026`,
+#: `/app/examples/openai_server.py:618`) with no `timeout_keep_alive`, so the
+#: image's uvicorn 0.52.4 default applies: `timeout_keep_alive: int = 5`
+#: (`uvicorn/config.py:229`). `deploy/tts-qwen3-vc/run_server.py` does not
+#: override it.
+TTS_SERVER_KEEPALIVE_S = 5.0
+
+#: BRIEF 834. **The brain's pooled-connection expiry, set BELOW the server's.**
+#: httpx's default is 5.0 s -- the same number as the server's -- and the two
+#: clocks do not start together: the server's starts when it writes the last
+#: byte of a response, the client's when it has read that byte and released
+#: the connection, which is later. So a connection the client still thinks has
+#: 0.1 s to live has already been closed by the server, and a request on it is
+#: "Server disconnected without sending a response" (turn 53350, 12-06
+#: 01:09:58, a reuse 5.08 s after the previous request). Two seconds of margin
+#: covers the read of the tail plus an event-loop stall on a busy brain; a
+#: reconnect on this path costs single-digit milliseconds (results 307).
+TTS_CLIENT_KEEPALIVE_EXPIRY_S = 3.0
+
+
+def _dropped_before_response(exc: BaseException) -> bool:
+    """BRIEF 834: the failures that mean the request got no response at all.
+
+    The server closed or reset the connection, or refused it, before a status
+    line came back. Nothing has reached the speaker, so sending the request
+    again cannot double anything. A timeout is NOT one of these: the server
+    may be synthesising, and a second request would queue behind the first.
+    """
+    import httpx
+
+    return isinstance(
+        exc,
+        (httpx.RemoteProtocolError, httpx.ConnectError, httpx.ReadError, httpx.WriteError),
+    )
 
 
 @dataclasses.dataclass
@@ -2495,6 +2542,14 @@ class ClauseCutter:
 # --------------------------------------------------------------------------
 
 
+@dataclasses.dataclass
+class _Attempt:
+    """BRIEF 834: whether one request got as far as a response (a status
+    line). Until it does, a transport failure lost nothing and may be retried."""
+
+    responded: bool = False
+
+
 class Qwen3TtsEngine:
     """`POST /v1/audio/speech` with `response_format: "pcm"`, streamed.
 
@@ -2532,16 +2587,33 @@ class Qwen3TtsEngine:
 
     def _http(self):
         if self._client is None:
-            import httpx
-
-            # Task 22: the key rides on the client, so every route this engine
-            # calls carries it -- including `/health`, which the wrapper leaves
-            # open anyway. One place to set it beats one per call site.
-            self._client = httpx.AsyncClient(
-                timeout=httpx.Timeout(self.timeout, connect=self.connect_timeout),
-                headers=self.auth_headers(),
-            )
+            self._client = self._new_client(pooled=True)
         return self._client
+
+    def _new_client(self, *, pooled: bool):
+        """The one constructor for this engine's HTTP clients.
+
+        Task 22: the key rides on the client, so every route this engine calls
+        carries it -- including `/health`, which the wrapper leaves open anyway.
+
+        BRIEF 834: the pooled client expires an idle connection at
+        `TTS_CLIENT_KEEPALIVE_EXPIRY_S`, below the server's own keep-alive, so
+        a connection the server is about to close is not reused. The unpooled
+        client (`pooled=False`) is the retry's: it keeps nothing alive, so the
+        connection it opens is necessarily a fresh one and is closed after.
+        """
+        import httpx
+
+        limits = (
+            httpx.Limits(keepalive_expiry=TTS_CLIENT_KEEPALIVE_EXPIRY_S)
+            if pooled
+            else httpx.Limits(max_keepalive_connections=0, keepalive_expiry=0.0)
+        )
+        return httpx.AsyncClient(
+            timeout=httpx.Timeout(self.timeout, connect=self.connect_timeout),
+            headers=self.auth_headers(),
+            limits=limits,
+        )
 
     def auth_headers(self) -> dict[str, str]:
         """`Authorization: Bearer <key>`, or nothing when there is no key.
@@ -2565,16 +2637,51 @@ class Qwen3TtsEngine:
 
     async def health(self) -> dict[str, Any]:
         """`GET /health`. Raises on anything but a 200, which is what makes
-        the lazy open fail loudly enough to become `tts_unavailable`."""
-        response = await self._http().get(f"{self.url}/health")
+        the lazy open fail loudly enough to become `tts_unavailable`.
+
+        BRIEF 834: this is the request that lost turn 53350. It gates every
+        reply (`VoiceSession._open_tts`), so a pooled connection the server had
+        just closed made the whole reply unspoken. A GET dropped before any
+        response byte is sent again once, at once, on a fresh connection; only
+        that second failure raises, as a `TtsError` with `retried=True` whose
+        text is the second failure's own (so the log line still names it).
+        """
+        import httpx
+
+        try:
+            response = await self._http().get(f"{self.url}/health")
+        except httpx.HTTPError as exc:
+            if not _dropped_before_response(exc):
+                raise
+            first: BaseException = exc
+        else:
+            response.raise_for_status()
+            return response.json()
+        log.info(
+            "voice: TTS /health dropped before any response byte (%s); "
+            "retrying once on a fresh connection", first)
+        try:
+            async with self._new_client(pooled=False) as client:
+                response = await client.get(f"{self.url}/health")
+        except httpx.HTTPError as exc:
+            # The second failure's own text, bare: `_open_tts` adds that it
+            # was retried, and the first attempt is the INFO line above.
+            raise TtsError(str(exc), retried=True) from exc
         response.raise_for_status()
         return response.json()
 
     async def stream(self, text: str, instruct: str | None = None):
-        """Yield PCM16LE bytes. Raises `TtsError` on a backend failure."""
+        """Yield PCM16LE bytes. Raises `TtsError` on a backend failure.
+
+        BRIEF 834: a request dropped before any response byte -- the server
+        closed, reset or refused the connection before a status line -- is
+        sent again once, at once, on a fresh connection. Nothing has reached
+        the speaker, so nothing can double. A failure after the response began
+        (headers or any audio byte) is never retried: those bytes may already
+        be on their way to the speaker.
+        """
         import httpx
 
-        carry = b""
         # Task 19 Part B: the two points of the trace that only the adapter can
         # see. Both are no-ops with `BRAIN_TTS_TRACE` off (one ContextVar read).
         note_engine_request()
@@ -2583,40 +2690,72 @@ class Qwen3TtsEngine:
         # and this call is byte for byte the call it was before, which is what
         # keeps the instrument off the deployed hot path when it is not wanted.
         extensions = None if current_trace.get() is None else {"trace": note_engine_trace}
-        seen_first_byte = False
+        state = _Attempt()
         try:
-            async with self._http().stream(
-                "POST",
-                f"{self.url}/v1/audio/speech",
-                json=self.body(text, instruct),
-                extensions=extensions,
-            ) as response:
-                if response.status_code != 200:
-                    detail = (await response.aread())[:2000].decode("utf-8", "replace")
-                    raise TtsError(
-                        f"TTS backend returned {response.status_code}: {detail}",
-                        status=response.status_code,
-                    )
-                async for chunk in response.aiter_bytes():
-                    if not chunk:
-                        continue
-                    if not seen_first_byte:
-                        # The engine's FIRST BYTE, before the odd-byte carry
-                        # holds anything back: this is the instant the box on
-                        # the other end started answering, which is what
-                        # `gx10-2`'s standalone 556 ms (task 17 C.2) is
-                        # comparable to.
-                        seen_first_byte = True
-                        note_engine_first_byte(len(chunk))
-                    pcm = chunk
-                    if carry:
-                        pcm, carry = carry + pcm, b""
-                    if len(pcm) % 2:
-                        pcm, carry = pcm[:-1], pcm[-1:]
-                    if pcm:
-                        yield pcm
+            async for pcm in self._stream_once(self._http(), text, instruct, extensions, state):
+                yield pcm
+            return
         except httpx.HTTPError as exc:
-            raise TtsError(f"TTS backend unreachable: {exc}") from exc
+            if state.responded or not _dropped_before_response(exc):
+                raise TtsError(f"TTS backend unreachable: {exc}") from exc
+            first: BaseException = exc
+        log.info(
+            "voice: TTS request dropped before any response byte (%s); "
+            "retrying once on a fresh connection", first)
+        try:
+            async with self._new_client(pooled=False) as client:
+                async for pcm in self._stream_once(
+                        client, text, instruct, extensions, _Attempt()):
+                    yield pcm
+        except httpx.HTTPError as exc:
+            raise TtsError(
+                f"TTS backend unreachable after one retry on a fresh connection: "
+                f"{exc} (first attempt: {first})",
+                retried=True,
+            ) from exc
+
+    async def _stream_once(
+        self, client: Any, text: str, instruct: str | None,
+        extensions: dict[str, Any] | None, state: _Attempt,
+    ):
+        """One `POST /v1/audio/speech` on `client`, yielding PCM16LE bytes.
+
+        Raises the transport's own `httpx.HTTPError`; `stream()` decides from
+        `state.responded` whether it may be retried.
+        """
+        carry = b""
+        seen_first_byte = False
+        async with client.stream(
+            "POST",
+            f"{self.url}/v1/audio/speech",
+            json=self.body(text, instruct),
+            extensions=extensions,
+        ) as response:
+            state.responded = True
+            if response.status_code != 200:
+                detail = (await response.aread())[:2000].decode("utf-8", "replace")
+                raise TtsError(
+                    f"TTS backend returned {response.status_code}: {detail}",
+                    status=response.status_code,
+                )
+            async for chunk in response.aiter_bytes():
+                if not chunk:
+                    continue
+                if not seen_first_byte:
+                    # The engine's FIRST BYTE, before the odd-byte carry
+                    # holds anything back: this is the instant the box on
+                    # the other end started answering, which is what
+                    # `gx10-2`'s standalone 556 ms (task 17 C.2) is
+                    # comparable to.
+                    seen_first_byte = True
+                    note_engine_first_byte(len(chunk))
+                pcm = chunk
+                if carry:
+                    pcm, carry = carry + pcm, b""
+                if len(pcm) % 2:
+                    pcm, carry = pcm[:-1], pcm[-1:]
+                if pcm:
+                    yield pcm
 
     async def aclose(self) -> None:
         if self._client is not None:
