@@ -196,39 +196,26 @@ def test_THE_TICK_ALONE_NEVER_MOVES_THE_FAST_LAYER(store):
 # ------------------------------------------------------------ the unwinding
 
 
-def test_A_LIKE_FOR_THE_SAME_CAUSE_UNWINDS_THE_TRACE(tmp_path):
-    """"a push the other way for that cause spends the trace before it moves
-    the mood": after three dislikes a like for the same cause takes its own
-    strength off the trace and does not raise the mood; the next dislike then
-    moves less than in a twin where no like came.
+def test_A_LIKE_FOR_THE_SAME_CAUSE_UNWINDS_THE_TRACE_AND_LANDS_ITS_SIZE(store):
+    """After three dislikes a like for the same cause lands at its own size
+    (it is not a repeat, and BRIEF 847: a push the other way is never spent
+    on its cause's trace -- it was, and the like did not raise the mood), and
+    unwinds the trace by what it applied.
 
-    MUTATION IT REDS ON: a like that moves the mood before spending the trace;
-    or a like that leaves the trace (the next dislike is as steep)."""
-    nxt: dict[str, float] = {}
-    for arm in ("liked", "twin"):
-        with Store.open(tmp_path / f"{arm}.db") as handle:
-            t0 = _start(handle)
-            last = _dislikes(handle, t0, 3)
-            before = _row(handle)
-            trace = mood.trace_now(before, CAUSE, last)
-            assert trace < -1.0  # a dislike trace, more than one push deep
-            at = last + 60.0
-            if arm == "liked":
-                assert mood.push_row(handle, at, *mood.LIKE, cause=CAUSE)
-                liked = _row(handle)
-                spent = mood.trace_now(before, CAUSE, at) - mood.trace_now(liked, CAUSE, at)
-                assert spent == pytest.approx(-mood.strength(*mood.LIKE), abs=EXACT)
-                #: the mood was not raised: only its own decay moved it
-                assert liked["fast_valence"] == pytest.approx(
-                    before["fast_valence"] * mood.half_life_factor(
-                        at - before["fast_at"], mood.HL_FAST_VALENCE_MIN), abs=EXACT)
-            pre = _row(handle)
-            assert mood.push_row(handle, at + 60.0, *mood.DISLIKE, cause=CAUSE)
-            post = _row(handle)
-            decayed = pre["fast_valence"] * mood.half_life_factor(
-                at + 60.0 - pre["fast_at"], mood.HL_FAST_VALENCE_MIN)
-            nxt[arm] = decayed - post["fast_valence"]
-    assert 0.0 < nxt["liked"] < nxt["twin"], nxt
+    MUTATION IT REDS ON: a like spent on the trace before it moves the mood;
+    or a like that leaves the trace as it was."""
+    t0 = _start(store)
+    last = _dislikes(store, t0, 3)
+    before = _row(store)
+    assert mood.trace_now(before, CAUSE, last) < -1.0  # more than one push deep
+    at = last + 60.0
+    assert mood.push_row(store, at, *mood.LIKE, cause=CAUSE)
+    liked = _row(store)
+    unwound = mood.trace_now(liked, CAUSE, at) - mood.trace_now(before, CAUSE, at)
+    assert unwound == pytest.approx(mood.strength(*mood.LIKE), abs=EXACT)
+    decayed = before["fast_valence"] * mood.half_life_factor(
+        at - before["fast_at"], mood.HL_FAST_VALENCE_MIN)
+    assert liked["fast_valence"] - decayed == pytest.approx(mood.LIKE[0], abs=EXACT)
 
 
 def test_TIME_ALONE_LETS_THE_TRACE_GO(store):

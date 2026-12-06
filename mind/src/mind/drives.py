@@ -651,7 +651,11 @@ def read_history(store: StoreLike, now: float, *, days: int = CHRONIC_DAYS, limi
     """The mood history rows `chronic` reads (rule 71 as `ledger` rows)."""
     del now, days
     try:
-        rows = store.query("ledger", where={"source": "mood"}, order="id desc", limit=limit)
+        #: BRIEF 847: by its event, as the presence samples are read: the
+        #: mood's ledger now also carries a `mood.move` row per push, and a
+        #: limit counted over every mood row would shrink the window.
+        rows = store.query("ledger", where={"source": "mood", "event": "mood_history"},
+                           order="id desc", limit=limit)
     except Exception:  # noqa: BLE001
         return []
     out = []

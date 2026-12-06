@@ -328,7 +328,11 @@ def push_residue(
     mood_engine.nudge(
         state, dv, 0.0, now=now, vb=vb, ab=ab, reason="", source=RESIDUE_SOURCE, tz=tz
     )
+    #: BRIEF 847: saved without its noted move, and the move on the mood's
+    #: ledger after the save.
+    moves = mood_engine.take_moves(state)
     save_guarded(store, mood_engine.STATE, state, writer=WRITER)  # BRIEF 552
+    mood_engine.write_moves(store, moves, now, writer=WRITER)
     return round(dv, 4)
 
 
