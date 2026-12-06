@@ -248,7 +248,9 @@ class OrtRunner:
     """
 
     def __init__(self, onnx_path: str | Path, *, provider: str = "cuda") -> None:
-        import onnxruntime as ort
+        from perception.ort_quiet import load_onnxruntime
+
+        ort = load_onnxruntime()  # 857: its telemetry off, set before the import
 
         providers = ([("CUDAExecutionProvider", {"device_id": 0}), "CPUExecutionProvider"]
                      if provider == "cuda" else ["CPUExecutionProvider"])

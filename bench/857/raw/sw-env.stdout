@@ -1,0 +1,2 @@
+onnxruntime 1.29.0 switch env ORT_DISABLE_TELEMETRY 1
+runs 891 seconds 900.3

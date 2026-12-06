@@ -199,7 +199,9 @@ class _SlowOnnx:
 
 
 def _slow_vad(monkeypatch, run_s: float) -> tuple[SileroVad, _SlowOnnx]:
-    import onnxruntime
+    from brain.ort_quiet import load_onnxruntime
+
+    onnxruntime = load_onnxruntime()  # 857: the one import site
 
     fake = _SlowOnnx(run_s)
     monkeypatch.setattr(onnxruntime, "InferenceSession", lambda *a, **k: fake)

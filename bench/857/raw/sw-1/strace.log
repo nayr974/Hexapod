@@ -1,0 +1,1040 @@
+9     18:55:27.914924 execve("/home/ryan/repos/Hexapod/.venv/bin/python", ["/home/ryan/repos/Hexapod/.venv/bin/python", "/bench/ort_bench.py", "/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/onnx/model.onnx"], 0xffffcc5993d8 /* 14 vars */) = 0
+9     18:55:27.915206 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libpthread.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915251 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.915275 openat(AT_FDCWD</>, "/usr/local/nvidia/lib/libpthread.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915293 newfstatat(AT_FDCWD</>, "/usr/local/nvidia/lib/", 0xfffff16f30f0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.915310 openat(AT_FDCWD</>, "/usr/local/nvidia/lib64/libpthread.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915327 newfstatat(AT_FDCWD</>, "/usr/local/nvidia/lib64/", 0xfffff16f30f0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.915344 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libpthread.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915371 newfstatat(AT_FDCWD</>, "/usr/local/cuda/lib64/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+9     18:55:27.915394 openat(AT_FDCWD</>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache>
+9     18:55:27.915472 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libpthread.so.0", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libpthread.so.0>
+9     18:55:27.915621 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libdl.so.2", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915642 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libdl.so.2", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915668 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libdl.so.2", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libdl.so.2>
+9     18:55:27.915812 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libutil.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915829 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libutil.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915848 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libutil.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libutil.so.1>
+9     18:55:27.915975 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.915991 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.916010 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libm.so.6>
+9     18:55:27.916144 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/librt.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.916161 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/librt.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.916181 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/librt.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/librt.so.1>
+9     18:55:27.916304 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.916320 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.916339 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libc.so.6>
+9     18:55:27.918813 openat(AT_FDCWD</>, "/usr/lib/locale/locale-archive", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.918856 openat(AT_FDCWD</>, "/usr/share/locale/locale.alias", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.918889 openat(AT_FDCWD</>, "/usr/lib/locale/C.UTF-8/LC_CTYPE", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.918904 openat(AT_FDCWD</>, "/usr/lib/locale/C.utf8/LC_CTYPE", O_RDONLY|O_CLOEXEC) = 3</usr/lib/locale/C.utf8/LC_CTYPE>
+9     18:55:27.918962 openat(AT_FDCWD</>, "/usr/lib/aarch64-linux-gnu/gconv/gconv-modules.cache", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/gconv/gconv-modules.cache>
+9     18:55:27.920454 openat(AT_FDCWD</>, "/proc/self/maps", O_RDONLY) = 3</proc/9/maps>
+9     18:55:27.920560 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/pyvenv.cfg", O_RDONLY) = 3</home/ryan/repos/Hexapod/.venv/pyvenv.cfg>
+9     18:55:27.920660 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12", {st_mode=S_IFREG|0775, st_size=23323120, ...}, 0) = 0
+9     18:55:27.920690 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/python3.12\n._pth", O_RDONLY) = -1 ENOENT (No such file or directory)
+9     18:55:27.920709 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/bin/python._pth", O_RDONLY) = -1 ENOENT (No such file or directory)
+9     18:55:27.920724 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12._pth", O_RDONLY) = -1 ENOENT (No such file or directory)
+9     18:55:27.920738 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/pybuilddir.txt", O_RDONLY) = -1 ENOENT (No such file or directory)
+9     18:55:27.920753 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python312.zip", 0xfffff16f2118, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920766 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920777 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920796 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920811 newfstatat(AT_FDCWD</>, "/home/ryan/.local/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920825 newfstatat(AT_FDCWD</>, "/home/ryan/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920841 newfstatat(AT_FDCWD</>, "/home/lib/python312.zip", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920857 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/os.py", {st_mode=S_IFREG|0664, st_size=40821, ...}, 0) = 0
+9     18:55:27.920877 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/lib/python3.12/lib-dynload", 0xfffff16f2148, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.920890 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.920907 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.921398 openat(AT_FDCWD</>, "/etc/localtime", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.921463 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python312.zip", 0xfffff16f2ac0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.921483 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.921508 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python312.zip", 0xfffff16f2e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.921522 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.921537 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.921555 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.921569 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12>
+9     18:55:27.921701 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f2e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.921722 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__init__.abi3.so", 0xfffff16f2e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.921743 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__init__.so", 0xfffff16f2e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.921756 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__init__.py", {st_mode=S_IFREG|0664, st_size=5884, ...}, 0) = 0
+9     18:55:27.921790 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__init__.py", {st_mode=S_IFREG|0664, st_size=5884, ...}, 0) = 0
+9     18:55:27.921809 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.922089 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.922109 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.922130 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.922147 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings>
+9     18:55:27.922245 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/aliases.py", {st_mode=S_IFREG|0664, st_size=15677, ...}, 0) = 0
+9     18:55:27.922278 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/aliases.py", {st_mode=S_IFREG|0664, st_size=15677, ...}, 0) = 0
+9     18:55:27.922298 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/aliases.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/aliases.cpython-312.pyc>
+9     18:55:27.922526 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.922547 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/utf_8.py", {st_mode=S_IFREG|0664, st_size=1005, ...}, 0) = 0
+9     18:55:27.922573 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/utf_8.py", {st_mode=S_IFREG|0664, st_size=1005, ...}, 0) = 0
+9     18:55:27.922590 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/utf_8.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/utf_8.cpython-312.pyc>
+9     18:55:27.924065 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/bin/pyvenv.cfg", 0xfffff16f2910, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.924100 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/pyvenv.cfg", {st_mode=S_IFREG|0664, st_size=188, ...}, 0) = 0
+9     18:55:27.924122 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/pyvenv.cfg", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/pyvenv.cfg>
+9     18:55:27.924206 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.924226 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages>
+9     18:55:27.924313 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth", {st_mode=S_IFREG|0664, st_size=33, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.924332 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth>
+9     18:55:27.924426 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.924449 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/utf_8_sig.py", {st_mode=S_IFREG|0664, st_size=4133, ...}, 0) = 0
+9     18:55:27.924479 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/utf_8_sig.py", {st_mode=S_IFREG|0664, st_size=4133, ...}, 0) = 0
+9     18:55:27.924498 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/utf_8_sig.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/encodings/__pycache__/utf_8_sig.cpython-312.pyc>
+9     18:55:27.924722 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/body/src", 0xfffff16f2c10, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.924752 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth", {st_mode=S_IFREG|0664, st_size=34, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.924773 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth>
+9     18:55:27.924841 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/brain/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.924857 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth", {st_mode=S_IFREG|0664, st_size=33, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.924872 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth>
+9     18:55:27.924947 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/mind/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.924963 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth", {st_mode=S_IFREG|0664, st_size=39, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.924979 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth>
+9     18:55:27.925051 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/perception/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.925067 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth", {st_mode=S_IFREG|0664, st_size=18, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.925083 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth>
+9     18:55:27.925193 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925215 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925236 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925256 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925272 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/lib-dynload>
+9     18:55:27.925322 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925336 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925350 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925363 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages>
+9     18:55:27.925446 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.py", {st_mode=S_IFREG|0664, st_size=5246, ...}, 0) = 0
+9     18:55:27.925473 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.py", {st_mode=S_IFREG|0664, st_size=5246, ...}, 0) = 0
+9     18:55:27.925491 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/__pycache__/_virtualenv.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/__pycache__/_virtualenv.cpython-312.pyc>
+9     18:55:27.925583 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925602 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", {st_mode=S_IFREG|0664, st_size=27637, ...}, 0) = 0
+9     18:55:27.925626 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", {st_mode=S_IFREG|0664, st_size=27637, ...}, 0) = 0
+9     18:55:27.925653 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/contextlib.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/contextlib.cpython-312.pyc>
+9     18:55:27.925847 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.925865 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f10b0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.925881 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__init__.abi3.so", 0xfffff16f10b0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.925895 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__init__.so", 0xfffff16f10b0, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.925909 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__init__.py", {st_mode=S_IFREG|0664, st_size=52378, ...}, 0) = 0
+9     18:55:27.925932 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__init__.py", {st_mode=S_IFREG|0664, st_size=52378, ...}, 0) = 0
+9     18:55:27.925950 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.926316 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.926341 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/keyword.py", {st_mode=S_IFREG|0664, st_size=1073, ...}, 0) = 0
+9     18:55:27.926366 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/keyword.py", {st_mode=S_IFREG|0664, st_size=1073, ...}, 0) = 0
+9     18:55:27.926384 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/keyword.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/keyword.cpython-312.pyc>
+9     18:55:27.926488 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.926506 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/operator.py", {st_mode=S_IFREG|0664, st_size=10965, ...}, 0) = 0
+9     18:55:27.926527 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/operator.py", {st_mode=S_IFREG|0664, st_size=10965, ...}, 0) = 0
+9     18:55:27.926543 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/operator.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/operator.cpython-312.pyc>
+9     18:55:27.926735 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.926755 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/reprlib.py", {st_mode=S_IFREG|0664, st_size=7148, ...}, 0) = 0
+9     18:55:27.926778 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/reprlib.py", {st_mode=S_IFREG|0664, st_size=7148, ...}, 0) = 0
+9     18:55:27.926792 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/reprlib.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/reprlib.cpython-312.pyc>
+9     18:55:27.927090 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.927111 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/functools.py", {st_mode=S_IFREG|0664, st_size=37940, ...}, 0) = 0
+9     18:55:27.927134 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/functools.py", {st_mode=S_IFREG|0664, st_size=37940, ...}, 0) = 0
+9     18:55:27.927150 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/functools.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/functools.cpython-312.pyc>
+9     18:55:27.927364 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.927382 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/types.py", {st_mode=S_IFREG|0664, st_size=10993, ...}, 0) = 0
+9     18:55:27.927404 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/types.py", {st_mode=S_IFREG|0664, st_size=10993, ...}, 0) = 0
+9     18:55:27.927420 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/types.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/types.cpython-312.pyc>
+9     18:55:27.927849 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.927882 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages>
+9     18:55:27.927977 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth", {st_mode=S_IFREG|0664, st_size=33, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.927994 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth>
+9     18:55:27.928063 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/body/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.928078 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth", {st_mode=S_IFREG|0664, st_size=34, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.928093 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth>
+9     18:55:27.928163 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/brain/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.928176 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth", {st_mode=S_IFREG|0664, st_size=33, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.928197 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth>
+9     18:55:27.928262 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/mind/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.928273 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth", {st_mode=S_IFREG|0664, st_size=39, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.928289 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth>
+9     18:55:27.928355 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/perception/src", 0xfffff16f2c50, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.928369 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth", {st_mode=S_IFREG|0664, st_size=18, ...}, AT_SYMLINK_NOFOLLOW) = 0
+9     18:55:27.928386 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth>
+9     18:55:27.928508 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.928530 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.928551 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.928586 newfstatat(AT_FDCWD</>, "/bench/ort_bench.py", {st_mode=S_IFREG|0664, st_size=1389, ...}, 0) = 0
+9     18:55:27.928606 openat(AT_FDCWD</>, "/bench/ort_bench.py", O_RDONLY|O_CLOEXEC) = 3</bench/ort_bench.py>
+9     18:55:27.928747 newfstatat(AT_FDCWD</>, "/bench/ort_bench.py", {st_mode=S_IFREG|0664, st_size=1389, ...}, 0) = 0
+9     18:55:27.928798 openat(AT_FDCWD</>, "/bench/ort_bench.py", O_RDONLY) = 3</bench/ort_bench.py>
+9     18:55:27.929129 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929147 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929164 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929178 openat(AT_FDCWD</>, "/bench", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</bench>
+9     18:55:27.929233 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929252 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929270 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929287 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.929305 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__init__.abi3.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.929319 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__init__.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.929333 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__init__.py", {st_mode=S_IFREG|0664, st_size=25220, ...}, 0) = 0
+9     18:55:27.929361 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__init__.py", {st_mode=S_IFREG|0664, st_size=25220, ...}, 0) = 0
+9     18:55:27.929378 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.929546 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929565 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929581 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/warnings.py", {st_mode=S_IFREG|0664, st_size=21909, ...}, 0) = 0
+9     18:55:27.929607 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/warnings.py", {st_mode=S_IFREG|0664, st_size=21909, ...}, 0) = 0
+9     18:55:27.929625 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/warnings.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/warnings.cpython-312.pyc>
+9     18:55:27.929896 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929919 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929939 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.929953 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy>
+9     18:55:27.930022 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/version.py", {st_mode=S_IFREG|0664, st_size=293, ...}, 0) = 0
+9     18:55:27.930049 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/version.py", {st_mode=S_IFREG|0664, st_size=293, ...}, 0) = 0
+9     18:55:27.930068 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/version.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/version.cpython-312.pyc>
+9     18:55:27.930157 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.930173 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_expired_attrs_2_0.py", {st_mode=S_IFREG|0664, st_size=3775, ...}, 0) = 0
+9     18:55:27.930195 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_expired_attrs_2_0.py", {st_mode=S_IFREG|0664, st_size=3775, ...}, 0) = 0
+9     18:55:27.930212 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_expired_attrs_2_0.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_expired_attrs_2_0.cpython-312.pyc>
+9     18:55:27.930370 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.930389 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_globals.py", {st_mode=S_IFREG|0664, st_size=4156, ...}, 0) = 0
+9     18:55:27.930411 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_globals.py", {st_mode=S_IFREG|0664, st_size=4156, ...}, 0) = 0
+9     18:55:27.930431 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_globals.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_globals.cpython-312.pyc>
+9     18:55:27.930528 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.930545 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.930564 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/enum.py", {st_mode=S_IFREG|0664, st_size=81540, ...}, 0) = 0
+9     18:55:27.930587 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/enum.py", {st_mode=S_IFREG|0664, st_size=81540, ...}, 0) = 0
+9     18:55:27.930603 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/enum.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/enum.cpython-312.pyc>
+9     18:55:27.931226 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931255 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f1e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.931273 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__init__.abi3.so", 0xfffff16f1e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.931286 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__init__.so", 0xfffff16f1e80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.931302 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__init__.py", {st_mode=S_IFREG|0664, st_size=3477, ...}, 0) = 0
+9     18:55:27.931328 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__init__.py", {st_mode=S_IFREG|0664, st_size=3477, ...}, 0) = 0
+9     18:55:27.931347 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.931455 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931474 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931491 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931504 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils>
+9     18:55:27.931552 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/_conversions.py", {st_mode=S_IFREG|0664, st_size=329, ...}, 0) = 0
+9     18:55:27.931574 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/_conversions.py", {st_mode=S_IFREG|0664, st_size=329, ...}, 0) = 0
+9     18:55:27.931589 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/_conversions.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/_conversions.cpython-312.pyc>
+9     18:55:27.931799 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931824 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_distributor_init.py", {st_mode=S_IFREG|0664, st_size=421, ...}, 0) = 0
+9     18:55:27.931849 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_distributor_init.py", {st_mode=S_IFREG|0664, st_size=421, ...}, 0) = 0
+9     18:55:27.931868 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_distributor_init.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_distributor_init.cpython-312.pyc>
+9     18:55:27.931962 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.931998 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932018 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__config__.py", {st_mode=S_IFREG|0664, st_size=5196, ...}, 0) = 0
+9     18:55:27.932041 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__config__.py", {st_mode=S_IFREG|0664, st_size=5196, ...}, 0) = 0
+9     18:55:27.932057 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/__config__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/__config__.cpython-312.pyc>
+9     18:55:27.932155 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932172 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f1880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.932188 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__init__.abi3.so", 0xfffff16f1880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.932203 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__init__.so", 0xfffff16f1880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.932216 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__init__.py", {st_mode=S_IFREG|0664, st_size=6662, ...}, 0) = 0
+9     18:55:27.932239 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__init__.py", {st_mode=S_IFREG|0664, st_size=6662, ...}, 0) = 0
+9     18:55:27.932256 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.932367 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932388 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932404 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932417 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core>
+9     18:55:27.932481 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/multiarray.py", {st_mode=S_IFREG|0664, st_size=56885, ...}, 0) = 0
+9     18:55:27.932504 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/multiarray.py", {st_mode=S_IFREG|0664, st_size=56885, ...}, 0) = 0
+9     18:55:27.932519 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/multiarray.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/multiarray.cpython-312.pyc>
+9     18:55:27.932695 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.932712 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so", {st_mode=S_IFREG|0775, st_size=6121985, ...}, 0) = 0
+9     18:55:27.932736 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so>
+9     18:55:27.932904 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libscipy_openblas64_-bb25d554.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-bb25d554.so>
+9     18:55:27.933077 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933089 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933102 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933126 openat(AT_FDCWD</>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache>
+9     18:55:27.933164 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.33>
+9     18:55:27.933282 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933295 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933308 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933326 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libgcc_s.so.1>
+9     18:55:27.933428 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libgfortran-e1b7dfc8-d8198c01.so.5.0.0", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy.libs/libgfortran-e1b7dfc8-d8198c01.so.5.0.0>
+9     18:55:27.933572 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933587 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/../../numpy.libs/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933600 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/../lib/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933613 openat(AT_FDCWD</>, "/usr/local/cuda/lib64/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+9     18:55:27.933636 openat(AT_FDCWD</>, "/lib/aarch64-linux-gnu/libz.so.1", O_RDONLY|O_CLOEXEC) = 3</usr/lib/aarch64-linux-gnu/libz.so.1.3>
+9     18:55:27.935765 openat(AT_FDCWD</>, "/sys/devices/system/cpu/possible", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/possible>
+9     18:55:27.943896 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.949674 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.949703 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/datetime.py", {st_mode=S_IFREG|0664, st_size=268, ...}, 0) = 0
+9     18:55:27.949736 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/datetime.py", {st_mode=S_IFREG|0664, st_size=268, ...}, 0) = 0
+9     18:55:27.951659 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/datetime.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/datetime.cpython-312.pyc>
+9     18:55:27.951886 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.951909 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/exceptions.py", {st_mode=S_IFREG|0664, st_size=7709, ...}, 0) = 0
+9     18:55:27.951934 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/exceptions.py", {st_mode=S_IFREG|0664, st_size=7709, ...}, 0) = 0
+9     18:55:27.951952 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/exceptions.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/exceptions.cpython-312.pyc>
+9     18:55:27.952130 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.952150 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_exceptions.py", {st_mode=S_IFREG|0664, st_size=5159, ...}, 0) = 0
+9     18:55:27.952173 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_exceptions.py", {st_mode=S_IFREG|0664, st_size=5159, ...}, 0) = 0
+9     18:55:27.952191 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_exceptions.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_exceptions.cpython-312.pyc>
+9     18:55:27.952419 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.952439 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/printoptions.py", {st_mode=S_IFREG|0664, st_size=1056, ...}, 0) = 0
+9     18:55:27.952462 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/printoptions.py", {st_mode=S_IFREG|0664, st_size=1056, ...}, 0) = 0
+9     18:55:27.955652 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/printoptions.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/printoptions.cpython-312.pyc>
+9     18:55:27.955735 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.955754 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.955777 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextvars.py", {st_mode=S_IFREG|0664, st_size=129, ...}, 0) = 0
+9     18:55:27.955799 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextvars.py", {st_mode=S_IFREG|0664, st_size=129, ...}, 0) = 0
+9     18:55:27.955814 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/contextvars.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/contextvars.cpython-312.pyc>
+9     18:55:27.958703 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.958727 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/dtypes.py", {st_mode=S_IFREG|0664, st_size=2909, ...}, 0) = 0
+9     18:55:27.958749 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/dtypes.py", {st_mode=S_IFREG|0664, st_size=2909, ...}, 0) = 0
+9     18:55:27.958764 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/dtypes.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/dtypes.cpython-312.pyc>
+9     18:55:27.960425 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.969670 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/overrides.py", {st_mode=S_IFREG|0664, st_size=7478, ...}, 0) = 0
+9     18:55:27.969708 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/overrides.py", {st_mode=S_IFREG|0664, st_size=7478, ...}, 0) = 0
+9     18:55:27.969728 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/overrides.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/overrides.cpython-312.pyc>
+9     18:55:27.969892 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.969913 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.969934 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/inspect.py", {st_mode=S_IFREG|0664, st_size=127125, ...}, 0) = 0
+9     18:55:27.969959 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/inspect.py", {st_mode=S_IFREG|0664, st_size=127125, ...}, 0) = 0
+9     18:55:27.969977 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/inspect.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/inspect.cpython-312.pyc>
+9     18:55:27.970531 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.970556 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.970576 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ast.py", {st_mode=S_IFREG|0664, st_size=64452, ...}, 0) = 0
+9     18:55:27.970601 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ast.py", {st_mode=S_IFREG|0664, st_size=64452, ...}, 0) = 0
+9     18:55:27.970619 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/ast.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/ast.cpython-312.pyc>
+9     18:55:27.971048 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.971074 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.977643 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16edf80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.977665 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__init__.abi3.so", 0xfffff16edf80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.977679 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__init__.so", 0xfffff16edf80, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.977693 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__init__.py", {st_mode=S_IFREG|0664, st_size=16315, ...}, 0) = 0
+9     18:55:27.977718 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__init__.py", {st_mode=S_IFREG|0664, st_size=16315, ...}, 0) = 0
+9     18:55:27.977735 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.977894 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.977967 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.978008 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.978039 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re>
+9     18:55:27.978148 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_compiler.py", {st_mode=S_IFREG|0664, st_size=26399, ...}, 0) = 0
+9     18:55:27.978188 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_compiler.py", {st_mode=S_IFREG|0664, st_size=26399, ...}, 0) = 0
+9     18:55:27.978220 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_compiler.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_compiler.cpython-312.pyc>
+9     18:55:27.978490 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.978571 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_parser.py", {st_mode=S_IFREG|0664, st_size=41201, ...}, 0) = 0
+9     18:55:27.978655 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_parser.py", {st_mode=S_IFREG|0664, st_size=41201, ...}, 0) = 0
+9     18:55:27.978706 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_parser.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_parser.cpython-312.pyc>
+9     18:55:27.978995 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.979018 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_constants.py", {st_mode=S_IFREG|0664, st_size=5930, ...}, 0) = 0
+9     18:55:27.979043 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_constants.py", {st_mode=S_IFREG|0664, st_size=5930, ...}, 0) = 0
+9     18:55:27.979059 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_constants.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_constants.cpython-312.pyc>
+9     18:55:27.979317 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.979338 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_casefix.py", {st_mode=S_IFREG|0664, st_size=5444, ...}, 0) = 0
+9     18:55:27.979404 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/_casefix.py", {st_mode=S_IFREG|0664, st_size=5444, ...}, 0) = 0
+9     18:55:27.979421 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_casefix.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/re/__pycache__/_casefix.cpython-312.pyc>
+9     18:55:27.979684 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.979710 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.979727 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/copyreg.py", {st_mode=S_IFREG|0664, st_size=7614, ...}, 0) = 0
+9     18:55:27.979750 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/copyreg.py", {st_mode=S_IFREG|0664, st_size=7614, ...}, 0) = 0
+9     18:55:27.979765 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/copyreg.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/copyreg.cpython-312.pyc>
+9     18:55:27.980689 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.980723 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.980743 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/dis.py", {st_mode=S_IFREG|0664, st_size=30227, ...}, 0) = 0
+9     18:55:27.980769 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/dis.py", {st_mode=S_IFREG|0664, st_size=30227, ...}, 0) = 0
+9     18:55:27.980787 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/dis.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/dis.cpython-312.pyc>
+9     18:55:27.980999 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981018 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981040 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/opcode.py", {st_mode=S_IFREG|0664, st_size=13174, ...}, 0) = 0
+9     18:55:27.981064 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/opcode.py", {st_mode=S_IFREG|0664, st_size=13174, ...}, 0) = 0
+9     18:55:27.981082 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/opcode.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/opcode.cpython-312.pyc>
+9     18:55:27.981632 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981671 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981691 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981708 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections>
+9     18:55:27.981776 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/abc.py", {st_mode=S_IFREG|0664, st_size=119, ...}, 0) = 0
+9     18:55:27.981806 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/abc.py", {st_mode=S_IFREG|0664, st_size=119, ...}, 0) = 0
+9     18:55:27.981825 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__pycache__/abc.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/collections/__pycache__/abc.cpython-312.pyc>
+9     18:55:27.981936 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981954 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.981970 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16ee280, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.981990 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__init__.abi3.so", 0xfffff16ee280, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.982003 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__init__.so", 0xfffff16ee280, 0) = -1 ENOENT (No such file or directory)
+9     18:55:27.982015 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__init__.py", {st_mode=S_IFREG|0664, st_size=4784, ...}, 0) = 0
+9     18:55:27.982036 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__init__.py", {st_mode=S_IFREG|0664, st_size=4784, ...}, 0) = 0
+9     18:55:27.982051 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/importlib/__pycache__/__init__.cpython-312.pyc>
+9     18:55:27.982183 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982200 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982216 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/linecache.py", {st_mode=S_IFREG|0664, st_size=5800, ...}, 0) = 0
+9     18:55:27.982237 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/linecache.py", {st_mode=S_IFREG|0664, st_size=5800, ...}, 0) = 0
+9     18:55:27.982251 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/linecache.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/linecache.cpython-312.pyc>
+9     18:55:27.982345 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982360 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982375 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/tokenize.py", {st_mode=S_IFREG|0664, st_size=21570, ...}, 0) = 0
+9     18:55:27.982394 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/tokenize.py", {st_mode=S_IFREG|0664, st_size=21570, ...}, 0) = 0
+9     18:55:27.982410 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/tokenize.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/tokenize.cpython-312.pyc>
+9     18:55:27.982564 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982579 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.982594 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/token.py", {st_mode=S_IFREG|0664, st_size=2511, ...}, 0) = 0
+9     18:55:27.982613 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/token.py", {st_mode=S_IFREG|0664, st_size=2511, ...}, 0) = 0
+9     18:55:27.982627 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/token.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/token.cpython-312.pyc>
+9     18:55:27.983062 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.983091 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.983108 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/weakref.py", {st_mode=S_IFREG|0664, st_size=21513, ...}, 0) = 0
+9     18:55:27.983133 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/weakref.py", {st_mode=S_IFREG|0664, st_size=21513, ...}, 0) = 0
+9     18:55:27.983150 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/weakref.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/weakref.cpython-312.pyc>
+9     18:55:27.983312 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.983328 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.983347 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/_weakrefset.py", {st_mode=S_IFREG|0664, st_size=5893, ...}, 0) = 0
+9     18:55:27.983366 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/_weakrefset.py", {st_mode=S_IFREG|0664, st_size=5893, ...}, 0) = 0
+9     18:55:27.983382 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/_weakrefset.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/_weakrefset.cpython-312.pyc>
+9     18:55:27.984204 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.984242 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/_inspect.py", {st_mode=S_IFREG|0664, st_size=7436, ...}, 0) = 0
+9     18:55:27.984269 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/_inspect.py", {st_mode=S_IFREG|0664, st_size=7436, ...}, 0) = 0
+9     18:55:27.984286 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/_inspect.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_utils/__pycache__/_inspect.cpython-312.pyc>
+9     18:55:27.985129 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.985160 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/umath.py", {st_mode=S_IFREG|0664, st_size=2117, ...}, 0) = 0
+9     18:55:27.985186 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/umath.py", {st_mode=S_IFREG|0664, st_size=2117, ...}, 0) = 0
+9     18:55:27.985204 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/umath.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/umath.cpython-312.pyc>
+9     18:55:27.985349 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.985366 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/numerictypes.py", {st_mode=S_IFREG|0664, st_size=14816, ...}, 0) = 0
+9     18:55:27.985389 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/numerictypes.py", {st_mode=S_IFREG|0664, st_size=14816, ...}, 0) = 0
+9     18:55:27.985404 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/numerictypes.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/numerictypes.cpython-312.pyc>
+9     18:55:27.985528 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.985545 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.985562 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/numbers.py", {st_mode=S_IFREG|0664, st_size=11467, ...}, 0) = 0
+9     18:55:27.985582 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/numbers.py", {st_mode=S_IFREG|0664, st_size=11467, ...}, 0) = 0
+9     18:55:27.985597 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/numbers.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/numbers.cpython-312.pyc>
+9     18:55:27.985843 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.985866 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_string_helpers.py", {st_mode=S_IFREG|0664, st_size=2845, ...}, 0) = 0
+9     18:55:27.985889 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_string_helpers.py", {st_mode=S_IFREG|0664, st_size=2845, ...}, 0) = 0
+9     18:55:27.985904 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_string_helpers.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_string_helpers.cpython-312.pyc>
+9     18:55:27.985994 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.986011 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_type_aliases.py", {st_mode=S_IFREG|0664, st_size=3797, ...}, 0) = 0
+9     18:55:27.986031 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_type_aliases.py", {st_mode=S_IFREG|0664, st_size=3797, ...}, 0) = 0
+9     18:55:27.986045 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_type_aliases.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_type_aliases.cpython-312.pyc>
+9     18:55:27.986269 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.986287 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/einsumfunc.py", {st_mode=S_IFREG|0664, st_size=57834, ...}, 0) = 0
+9     18:55:27.986308 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/einsumfunc.py", {st_mode=S_IFREG|0664, st_size=57834, ...}, 0) = 0
+9     18:55:27.986323 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/einsumfunc.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/einsumfunc.cpython-312.pyc>
+9     18:55:27.986653 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.986680 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/numeric.py", {st_mode=S_IFREG|0664, st_size=80583, ...}, 0) = 0
+9     18:55:27.986707 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/numeric.py", {st_mode=S_IFREG|0664, st_size=80583, ...}, 0) = 0
+9     18:55:27.986725 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/numeric.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/numeric.cpython-312.pyc>
+9     18:55:27.987026 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.987047 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/shape_base.py", {st_mode=S_IFREG|0664, st_size=32712, ...}, 0) = 0
+9     18:55:27.987068 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/shape_base.py", {st_mode=S_IFREG|0664, st_size=32712, ...}, 0) = 0
+9     18:55:27.987087 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/shape_base.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/shape_base.cpython-312.pyc>
+9     18:55:27.987219 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.987237 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py", {st_mode=S_IFREG|0664, st_size=143959, ...}, 0) = 0
+9     18:55:27.987259 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py", {st_mode=S_IFREG|0664, st_size=143959, ...}, 0) = 0
+9     18:55:27.987274 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/fromnumeric.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/fromnumeric.cpython-312.pyc>
+9     18:55:27.987559 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.987582 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py", {st_mode=S_IFREG|0664, st_size=9393, ...}, 0) = 0
+9     18:55:27.987605 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py", {st_mode=S_IFREG|0664, st_size=9393, ...}, 0) = 0
+9     18:55:27.987622 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_methods.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_methods.cpython-312.pyc>
+9     18:55:27.987761 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.987783 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.987801 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/pickle.py", {st_mode=S_IFREG|0664, st_size=66911, ...}, 0) = 0
+9     18:55:27.987824 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/pickle.py", {st_mode=S_IFREG|0664, st_size=66911, ...}, 0) = 0
+9     18:55:27.987840 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/pickle.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/pickle.cpython-312.pyc>
+9     18:55:27.988156 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.988174 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.988189 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/struct.py", {st_mode=S_IFREG|0664, st_size=257, ...}, 0) = 0
+9     18:55:27.988209 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/struct.py", {st_mode=S_IFREG|0664, st_size=257, ...}, 0) = 0
+9     18:55:27.988224 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/struct.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/struct.cpython-312.pyc>
+9     18:55:27.988341 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.988359 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.988385 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/_compat_pickle.py", {st_mode=S_IFREG|0664, st_size=8761, ...}, 0) = 0
+9     18:55:27.988405 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/_compat_pickle.py", {st_mode=S_IFREG|0664, st_size=8761, ...}, 0) = 0
+9     18:55:27.988419 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/_compat_pickle.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/_compat_pickle.cpython-312.pyc>
+9     18:55:27.989264 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.989303 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_ufunc_config.py", {st_mode=S_IFREG|0664, st_size=15611, ...}, 0) = 0
+9     18:55:27.989330 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_ufunc_config.py", {st_mode=S_IFREG|0664, st_size=15611, ...}, 0) = 0
+9     18:55:27.989348 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_ufunc_config.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_ufunc_config.cpython-312.pyc>
+9     18:55:27.989574 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.989594 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_asarray.py", {st_mode=S_IFREG|0664, st_size=3894, ...}, 0) = 0
+9     18:55:27.989616 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_asarray.py", {st_mode=S_IFREG|0664, st_size=3894, ...}, 0) = 0
+9     18:55:27.989632 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_asarray.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_asarray.cpython-312.pyc>
+9     18:55:27.989749 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.989766 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/arrayprint.py", {st_mode=S_IFREG|0664, st_size=65695, ...}, 0) = 0
+9     18:55:27.989788 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/arrayprint.py", {st_mode=S_IFREG|0664, st_size=65695, ...}, 0) = 0
+9     18:55:27.989804 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/arrayprint.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/arrayprint.cpython-312.pyc>
+9     18:55:27.990255 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.990281 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/function_base.py", {st_mode=S_IFREG|0664, st_size=19689, ...}, 0) = 0
+9     18:55:27.990306 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/function_base.py", {st_mode=S_IFREG|0664, st_size=19689, ...}, 0) = 0
+9     18:55:27.990325 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/function_base.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/function_base.cpython-312.pyc>
+9     18:55:27.990478 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.990499 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/getlimits.py", {st_mode=S_IFREG|0664, st_size=14614, ...}, 0) = 0
+9     18:55:27.990521 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/getlimits.py", {st_mode=S_IFREG|0664, st_size=14614, ...}, 0) = 0
+9     18:55:27.990537 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/getlimits.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/getlimits.cpython-312.pyc>
+9     18:55:27.990704 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.990725 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/memmap.py", {st_mode=S_IFREG|0664, st_size=12638, ...}, 0) = 0
+9     18:55:27.990746 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/memmap.py", {st_mode=S_IFREG|0664, st_size=12638, ...}, 0) = 0
+9     18:55:27.990760 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/memmap.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/memmap.cpython-312.pyc>
+9     18:55:27.990894 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.990910 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/records.py", {st_mode=S_IFREG|0664, st_size=36873, ...}, 0) = 0
+9     18:55:27.990931 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/records.py", {st_mode=S_IFREG|0664, st_size=36873, ...}, 0) = 0
+9     18:55:27.990947 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/records.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/records.cpython-312.pyc>
+9     18:55:27.991156 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.991175 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_add_newdocs.py", {st_mode=S_IFREG|0664, st_size=215165, ...}, 0) = 0
+9     18:55:27.991195 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_add_newdocs.py", {st_mode=S_IFREG|0664, st_size=215165, ...}, 0) = 0
+9     18:55:27.991209 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_add_newdocs.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_add_newdocs.cpython-312.pyc>
+9     18:55:27.991617 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.991644 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.991746 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/textwrap.py", {st_mode=S_IFREG|0664, st_size=19718, ...}, 0) = 0
+9     18:55:27.991860 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/textwrap.py", {st_mode=S_IFREG|0664, st_size=19718, ...}, 0) = 0
+9     18:55:27.991933 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/textwrap.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/textwrap.cpython-312.pyc>
+9     18:55:27.997340 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.997438 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_add_newdocs_scalars.py", {st_mode=S_IFREG|0664, st_size=12933, ...}, 0) = 0
+9     18:55:27.997525 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_add_newdocs_scalars.py", {st_mode=S_IFREG|0664, st_size=12933, ...}, 0) = 0
+9     18:55:27.997588 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_add_newdocs_scalars.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_add_newdocs_scalars.cpython-312.pyc>
+9     18:55:27.998347 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.998437 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_dtype.py", {st_mode=S_IFREG|0664, st_size=10514, ...}, 0) = 0
+9     18:55:27.998526 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_dtype.py", {st_mode=S_IFREG|0664, st_size=10514, ...}, 0) = 0
+9     18:55:27.998592 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_dtype.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_dtype.cpython-312.pyc>
+9     18:55:27.998937 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.999012 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_dtype_ctypes.py", {st_mode=S_IFREG|0664, st_size=3726, ...}, 0) = 0
+9     18:55:27.999089 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_dtype_ctypes.py", {st_mode=S_IFREG|0664, st_size=3726, ...}, 0) = 0
+9     18:55:27.999151 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_dtype_ctypes.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_dtype_ctypes.cpython-312.pyc>
+9     18:55:27.999415 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:27.999488 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_internal.py", {st_mode=S_IFREG|0664, st_size=29401, ...}, 0) = 0
+9     18:55:27.999563 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/_internal.py", {st_mode=S_IFREG|0664, st_size=29401, ...}, 0) = 0
+9     18:55:27.999622 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_internal.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_core/__pycache__/_internal.cpython-312.pyc>
+9     18:55:28.000025 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.000095 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.000150 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.000209 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__init__.abi3.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.000252 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__init__.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.000291 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__init__.py", {st_mode=S_IFREG|0664, st_size=18268, ...}, 0) = 0
+9     18:55:28.000358 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__init__.py", {st_mode=S_IFREG|0664, st_size=18268, ...}, 0) = 0
+9     18:55:28.000416 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.001435 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.001524 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.001594 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.001656 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes>
+9     18:55:28.001803 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/_endian.py", {st_mode=S_IFREG|0664, st_size=2535, ...}, 0) = 0
+9     18:55:28.001889 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/_endian.py", {st_mode=S_IFREG|0664, st_size=2535, ...}, 0) = 0
+9     18:55:28.001952 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__pycache__/_endian.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/ctypes/__pycache__/_endian.cpython-312.pyc>
+9     18:55:28.002719 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.002813 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_pytesttester.py", {st_mode=S_IFREG|0664, st_size=5658, ...}, 0) = 0
+9     18:55:28.002921 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_pytesttester.py", {st_mode=S_IFREG|0664, st_size=5658, ...}, 0) = 0
+9     18:55:28.003037 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_pytesttester.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_pytesttester.cpython-312.pyc>
+9     18:55:28.003688 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.003778 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.003834 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__init__.abi3.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.003888 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__init__.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.003931 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__init__.py", {st_mode=S_IFREG|0664, st_size=2694, ...}, 0) = 0
+9     18:55:28.004010 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__init__.py", {st_mode=S_IFREG|0664, st_size=2694, ...}, 0) = 0
+9     18:55:28.004070 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.004346 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.004413 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.004469 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.004516 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib>
+9     18:55:28.004716 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arraypad_impl.py", {st_mode=S_IFREG|0664, st_size=33519, ...}, 0) = 0
+9     18:55:28.004818 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arraypad_impl.py", {st_mode=S_IFREG|0664, st_size=33519, ...}, 0) = 0
+9     18:55:28.004887 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arraypad_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arraypad_impl.cpython-312.pyc>
+9     18:55:28.005255 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.005323 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.005378 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/typing.py", {st_mode=S_IFREG|0664, st_size=118836, ...}, 0) = 0
+9     18:55:28.005443 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/typing.py", {st_mode=S_IFREG|0664, st_size=118836, ...}, 0) = 0
+9     18:55:28.005497 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/typing.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/typing.cpython-312.pyc>
+9     18:55:28.007927 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.008143 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_index_tricks_impl.py", {st_mode=S_IFREG|0664, st_size=31523, ...}, 0) = 0
+9     18:55:28.008260 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_index_tricks_impl.py", {st_mode=S_IFREG|0664, st_size=31523, ...}, 0) = 0
+9     18:55:28.008375 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_index_tricks_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_index_tricks_impl.cpython-312.pyc>
+9     18:55:28.010653 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.010763 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.010815 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__init__.abi3.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.010854 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__init__.so", 0xfffff16f0080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.010888 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__init__.py", {st_mode=S_IFREG|0664, st_size=243, ...}, 0) = 0
+9     18:55:28.010959 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__init__.py", {st_mode=S_IFREG|0664, st_size=243, ...}, 0) = 0
+9     18:55:28.011013 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.011240 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.011311 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.011369 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.011412 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib>
+9     18:55:28.011538 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/defmatrix.py", {st_mode=S_IFREG|0664, st_size=30834, ...}, 0) = 0
+9     18:55:28.011611 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/defmatrix.py", {st_mode=S_IFREG|0664, st_size=30834, ...}, 0) = 0
+9     18:55:28.011678 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__pycache__/defmatrix.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/matrixlib/__pycache__/defmatrix.cpython-312.pyc>
+9     18:55:28.012041 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.012105 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16ee880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.012153 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__init__.abi3.so", 0xfffff16ee880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.012190 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__init__.so", 0xfffff16ee880, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.012226 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__init__.py", {st_mode=S_IFREG|0664, st_size=2076, ...}, 0) = 0
+9     18:55:28.012287 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__init__.py", {st_mode=S_IFREG|0664, st_size=2076, ...}, 0) = 0
+9     18:55:28.012347 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.012556 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.012615 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.012691 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.012740 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg>
+9     18:55:28.012861 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", {st_mode=S_IFREG|0664, st_size=114717, ...}, 0) = 0
+9     18:55:28.012932 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", {st_mode=S_IFREG|0664, st_size=114717, ...}, 0) = 0
+9     18:55:28.012989 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__pycache__/_linalg.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/__pycache__/_linalg.cpython-312.pyc>
+9     18:55:28.013590 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.013791 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16ed080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.013989 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__init__.abi3.so", 0xfffff16ed080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.014163 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__init__.so", 0xfffff16ed080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.014326 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__init__.py", {st_mode=S_IFREG|0664, st_size=4597, ...}, 0) = 0
+9     18:55:28.014408 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__init__.py", {st_mode=S_IFREG|0664, st_size=4597, ...}, 0) = 0
+9     18:55:28.014455 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.014904 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.014983 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.015033 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.015070 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing>
+9     18:55:28.015214 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_array_like.py", {st_mode=S_IFREG|0664, st_size=3391, ...}, 0) = 0
+9     18:55:28.015285 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_array_like.py", {st_mode=S_IFREG|0664, st_size=3391, ...}, 0) = 0
+9     18:55:28.015328 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_array_like.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_array_like.cpython-312.pyc>
+9     18:55:28.015720 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.015845 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nbit_base.py", {st_mode=S_IFREG|0664, st_size=3014, ...}, 0) = 0
+9     18:55:28.015923 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nbit_base.py", {st_mode=S_IFREG|0664, st_size=3014, ...}, 0) = 0
+9     18:55:28.015974 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nbit_base.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nbit_base.cpython-312.pyc>
+9     18:55:28.016358 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.016414 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nested_sequence.py", {st_mode=S_IFREG|0664, st_size=2640, ...}, 0) = 0
+9     18:55:28.016473 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nested_sequence.py", {st_mode=S_IFREG|0664, st_size=2640, ...}, 0) = 0
+9     18:55:28.016519 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nested_sequence.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nested_sequence.cpython-312.pyc>
+9     18:55:28.016882 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.016953 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_shape.py", {st_mode=S_IFREG|0664, st_size=246, ...}, 0) = 0
+9     18:55:28.017013 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_shape.py", {st_mode=S_IFREG|0664, st_size=246, ...}, 0) = 0
+9     18:55:28.017057 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_shape.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_shape.cpython-312.pyc>
+9     18:55:28.017441 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.017490 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_char_codes.py", {st_mode=S_IFREG|0664, st_size=6562, ...}, 0) = 0
+9     18:55:28.017545 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_char_codes.py", {st_mode=S_IFREG|0664, st_size=6562, ...}, 0) = 0
+9     18:55:28.017587 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_char_codes.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_char_codes.cpython-312.pyc>
+9     18:55:28.018023 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.018100 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_dtype_like.py", {st_mode=S_IFREG|0664, st_size=3706, ...}, 0) = 0
+9     18:55:28.018169 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_dtype_like.py", {st_mode=S_IFREG|0664, st_size=3706, ...}, 0) = 0
+9     18:55:28.018218 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_dtype_like.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_dtype_like.cpython-312.pyc>
+9     18:55:28.018786 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.018854 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nbit.py", {st_mode=S_IFREG|0664, st_size=536, ...}, 0) = 0
+9     18:55:28.018917 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_nbit.py", {st_mode=S_IFREG|0664, st_size=536, ...}, 0) = 0
+9     18:55:28.018963 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nbit.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_nbit.cpython-312.pyc>
+9     18:55:28.019230 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.019279 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_scalars.py", {st_mode=S_IFREG|0664, st_size=873, ...}, 0) = 0
+9     18:55:28.019332 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_scalars.py", {st_mode=S_IFREG|0664, st_size=873, ...}, 0) = 0
+9     18:55:28.019372 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_scalars.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_scalars.cpython-312.pyc>
+9     18:55:28.019618 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.019685 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_ufunc.py", {st_mode=S_IFREG|0664, st_size=156, ...}, 0) = 0
+9     18:55:28.019742 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/_ufunc.py", {st_mode=S_IFREG|0664, st_size=156, ...}, 0) = 0
+9     18:55:28.019784 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_ufunc.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_typing/__pycache__/_ufunc.cpython-312.pyc>
+9     18:55:28.020101 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.020157 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_twodim_base_impl.py", {st_mode=S_IFREG|0664, st_size=35240, ...}, 0) = 0
+9     18:55:28.020212 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_twodim_base_impl.py", {st_mode=S_IFREG|0664, st_size=35240, ...}, 0) = 0
+9     18:55:28.020254 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_twodim_base_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_twodim_base_impl.cpython-312.pyc>
+9     18:55:28.020593 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.020661 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_stride_tricks_impl.py", {st_mode=S_IFREG|0664, st_size=21372, ...}, 0) = 0
+9     18:55:28.020721 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_stride_tricks_impl.py", {st_mode=S_IFREG|0664, st_size=21372, ...}, 0) = 0
+9     18:55:28.020765 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_stride_tricks_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_stride_tricks_impl.cpython-312.pyc>
+9     18:55:28.021075 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.021126 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_array_utils_impl.py", {st_mode=S_IFREG|0664, st_size=1704, ...}, 0) = 0
+9     18:55:28.021178 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_array_utils_impl.py", {st_mode=S_IFREG|0664, st_size=1704, ...}, 0) = 0
+9     18:55:28.021218 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_array_utils_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_array_utils_impl.cpython-312.pyc>
+9     18:55:28.021664 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.021720 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/array_utils.py", {st_mode=S_IFREG|0664, st_size=144, ...}, 0) = 0
+9     18:55:28.021773 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/array_utils.py", {st_mode=S_IFREG|0664, st_size=144, ...}, 0) = 0
+9     18:55:28.021815 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/array_utils.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/array_utils.cpython-312.pyc>
+9     18:55:28.022043 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.022088 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so", {st_mode=S_IFREG|0775, st_size=395793, ...}, 0) = 0
+9     18:55:28.022146 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so>
+9     18:55:28.023917 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.024154 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", {st_mode=S_IFREG|0664, st_size=194274, ...}, 0) = 0
+9     18:55:28.024378 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", {st_mode=S_IFREG|0664, st_size=194274, ...}, 0) = 0
+9     18:55:28.024589 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_function_base_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_function_base_impl.cpython-312.pyc>
+9     18:55:28.025774 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.025891 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_histograms_impl.py", {st_mode=S_IFREG|0664, st_size=38438, ...}, 0) = 0
+9     18:55:28.025968 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_histograms_impl.py", {st_mode=S_IFREG|0664, st_size=38438, ...}, 0) = 0
+9     18:55:28.026018 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_histograms_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_histograms_impl.cpython-312.pyc>
+9     18:55:28.027097 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.027169 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arraysetops_impl.py", {st_mode=S_IFREG|0664, st_size=37341, ...}, 0) = 0
+9     18:55:28.027237 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arraysetops_impl.py", {st_mode=S_IFREG|0664, st_size=37341, ...}, 0) = 0
+9     18:55:28.027283 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arraysetops_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arraysetops_impl.cpython-312.pyc>
+9     18:55:28.028170 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.028248 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arrayterator_impl.py", {st_mode=S_IFREG|0664, st_size=7218, ...}, 0) = 0
+9     18:55:28.028315 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_arrayterator_impl.py", {st_mode=S_IFREG|0664, st_size=7218, ...}, 0) = 0
+9     18:55:28.028366 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arrayterator_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_arrayterator_impl.cpython-312.pyc>
+9     18:55:28.028775 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.028832 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_nanfunctions_impl.py", {st_mode=S_IFREG|0664, st_size=71405, ...}, 0) = 0
+9     18:55:28.028888 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_nanfunctions_impl.py", {st_mode=S_IFREG|0664, st_size=71405, ...}, 0) = 0
+9     18:55:28.028930 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_nanfunctions_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_nanfunctions_impl.cpython-312.pyc>
+9     18:55:28.029462 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.029514 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py", {st_mode=S_IFREG|0664, st_size=96284, ...}, 0) = 0
+9     18:55:28.029568 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py", {st_mode=S_IFREG|0664, st_size=96284, ...}, 0) = 0
+9     18:55:28.029610 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_npyio_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_npyio_impl.cpython-312.pyc>
+9     18:55:28.030182 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.030239 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/format.py", {st_mode=S_IFREG|0664, st_size=477, ...}, 0) = 0
+9     18:55:28.030295 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/format.py", {st_mode=S_IFREG|0664, st_size=477, ...}, 0) = 0
+9     18:55:28.030337 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/format.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/format.cpython-312.pyc>
+9     18:55:28.030563 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.030610 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_format_impl.py", {st_mode=S_IFREG|0664, st_size=36881, ...}, 0) = 0
+9     18:55:28.030670 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_format_impl.py", {st_mode=S_IFREG|0664, st_size=36881, ...}, 0) = 0
+9     18:55:28.030716 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_format_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_format_impl.cpython-312.pyc>
+9     18:55:28.031054 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.031106 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_utils_impl.py", {st_mode=S_IFREG|0664, st_size=16851, ...}, 0) = 0
+9     18:55:28.031158 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_utils_impl.py", {st_mode=S_IFREG|0664, st_size=16851, ...}, 0) = 0
+9     18:55:28.031201 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_utils_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_utils_impl.cpython-312.pyc>
+9     18:55:28.031522 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.031575 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.031625 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/platform.py", {st_mode=S_IFREG|0775, st_size=43388, ...}, 0) = 0
+9     18:55:28.031687 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/platform.py", {st_mode=S_IFREG|0775, st_size=43388, ...}, 0) = 0
+9     18:55:28.031731 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/platform.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/platform.cpython-312.pyc>
+9     18:55:28.032274 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.032331 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.032377 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.032425 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.032759 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.032819 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_datasource.py", {st_mode=S_IFREG|0664, st_size=22723, ...}, 0) = 0
+9     18:55:28.032877 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_datasource.py", {st_mode=S_IFREG|0664, st_size=22723, ...}, 0) = 0
+9     18:55:28.032920 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_datasource.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_datasource.cpython-312.pyc>
+9     18:55:28.033309 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.033361 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_iotools.py", {st_mode=S_IFREG|0664, st_size=30889, ...}, 0) = 0
+9     18:55:28.033414 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_iotools.py", {st_mode=S_IFREG|0664, st_size=30889, ...}, 0) = 0
+9     18:55:28.033458 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_iotools.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_iotools.cpython-312.pyc>
+9     18:55:28.034101 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.034164 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_polynomial_impl.py", {st_mode=S_IFREG|0664, st_size=44222, ...}, 0) = 0
+9     18:55:28.034223 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_polynomial_impl.py", {st_mode=S_IFREG|0664, st_size=44222, ...}, 0) = 0
+9     18:55:28.034266 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_polynomial_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_polynomial_impl.cpython-312.pyc>
+9     18:55:28.034734 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.034789 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_type_check_impl.py", {st_mode=S_IFREG|0664, st_size=20104, ...}, 0) = 0
+9     18:55:28.034844 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_type_check_impl.py", {st_mode=S_IFREG|0664, st_size=20104, ...}, 0) = 0
+9     18:55:28.034887 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_type_check_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_type_check_impl.cpython-312.pyc>
+9     18:55:28.036109 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.036172 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_ufunclike_impl.py", {st_mode=S_IFREG|0664, st_size=6419, ...}, 0) = 0
+9     18:55:28.036238 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_ufunclike_impl.py", {st_mode=S_IFREG|0664, st_size=6419, ...}, 0) = 0
+9     18:55:28.036287 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_ufunclike_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_ufunclike_impl.cpython-312.pyc>
+9     18:55:28.037085 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.037150 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_shape_base_impl.py", {st_mode=S_IFREG|0664, st_size=37860, ...}, 0) = 0
+9     18:55:28.037216 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_shape_base_impl.py", {st_mode=S_IFREG|0664, st_size=37860, ...}, 0) = 0
+9     18:55:28.037264 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_shape_base_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_shape_base_impl.cpython-312.pyc>
+9     18:55:28.037863 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.037927 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_version.py", {st_mode=S_IFREG|0664, st_size=4783, ...}, 0) = 0
+9     18:55:28.037991 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_version.py", {st_mode=S_IFREG|0664, st_size=4783, ...}, 0) = 0
+9     18:55:28.038037 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_version.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_version.cpython-312.pyc>
+9     18:55:28.038359 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.038412 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/introspect.py", {st_mode=S_IFREG|0664, st_size=2749, ...}, 0) = 0
+9     18:55:28.038471 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/introspect.py", {st_mode=S_IFREG|0664, st_size=2749, ...}, 0) = 0
+9     18:55:28.038516 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/introspect.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/introspect.cpython-312.pyc>
+9     18:55:28.038787 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.038843 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/mixins.py", {st_mode=S_IFREG|0664, st_size=7195, ...}, 0) = 0
+9     18:55:28.038903 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/mixins.py", {st_mode=S_IFREG|0664, st_size=7195, ...}, 0) = 0
+9     18:55:28.038948 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/mixins.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/mixins.cpython-312.pyc>
+9     18:55:28.039326 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.039381 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/npyio.py", {st_mode=S_IFREG|0664, st_size=68, ...}, 0) = 0
+9     18:55:28.039440 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/npyio.py", {st_mode=S_IFREG|0664, st_size=68, ...}, 0) = 0
+9     18:55:28.039488 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/npyio.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/npyio.cpython-312.pyc>
+9     18:55:28.039762 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.039819 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/scimath.py", {st_mode=S_IFREG|0664, st_size=169, ...}, 0) = 0
+9     18:55:28.039878 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/scimath.py", {st_mode=S_IFREG|0664, st_size=169, ...}, 0) = 0
+9     18:55:28.039923 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/scimath.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/scimath.cpython-312.pyc>
+9     18:55:28.040157 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.040205 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_scimath_impl.py", {st_mode=S_IFREG|0664, st_size=15684, ...}, 0) = 0
+9     18:55:28.040257 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/_scimath_impl.py", {st_mode=S_IFREG|0664, st_size=15684, ...}, 0) = 0
+9     18:55:28.040299 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_scimath_impl.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/_scimath_impl.cpython-312.pyc>
+9     18:55:28.040813 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.040874 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/stride_tricks.py", {st_mode=S_IFREG|0664, st_size=88, ...}, 0) = 0
+9     18:55:28.040933 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/stride_tricks.py", {st_mode=S_IFREG|0664, st_size=88, ...}, 0) = 0
+9     18:55:28.040978 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/stride_tricks.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/lib/__pycache__/stride_tricks.cpython-312.pyc>
+9     18:55:28.041329 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.041385 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_array_api_info.py", {st_mode=S_IFREG|0664, st_size=10515, ...}, 0) = 0
+9     18:55:28.041442 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/_array_api_info.py", {st_mode=S_IFREG|0664, st_size=10515, ...}, 0) = 0
+9     18:55:28.041487 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_array_api_info.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/numpy/__pycache__/_array_api_info.cpython-312.pyc>
+9     18:55:28.042287 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.042366 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.042424 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/lib/python3.12/lib-dynload", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.042476 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.042528 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.042577 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__init__.abi3.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.042615 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__init__.so", 0xfffff16f3080, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.042660 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__init__.py", {st_mode=S_IFREG|0664, st_size=21447, ...}, 0) = 0
+9     18:55:28.042731 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__init__.py", {st_mode=S_IFREG|0664, st_size=21447, ...}, 0) = 0
+9     18:55:28.042785 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.043202 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.043265 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.043319 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.043362 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime>
+9     18:55:28.043514 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__init__.cpython-312-aarch64-linux-gnu.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.043561 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__init__.abi3.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.043598 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__init__.so", 0xfffff16f2180, 0) = -1 ENOENT (No such file or directory)
+9     18:55:28.043633 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__init__.py", {st_mode=S_IFREG|0664, st_size=247, ...}, 0) = 0
+9     18:55:28.043707 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__init__.py", {st_mode=S_IFREG|0664, st_size=247, ...}, 0) = 0
+9     18:55:28.043760 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/__init__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/__init__.cpython-312.pyc>
+9     18:55:28.044010 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.044064 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.044114 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.044156 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi>
+9     18:55:28.044309 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/_pybind_state.py", {st_mode=S_IFREG|0664, st_size=1500, ...}, 0) = 0
+9     18:55:28.044376 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/_pybind_state.py", {st_mode=S_IFREG|0664, st_size=1500, ...}, 0) = 0
+9     18:55:28.044426 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/_pybind_state.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/_pybind_state.cpython-312.pyc>
+9     18:55:28.044697 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.044760 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/_ld_preload.py", {st_mode=S_IFREG|0664, st_size=406, ...}, 0) = 0
+9     18:55:28.044821 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/_ld_preload.py", {st_mode=S_IFREG|0664, st_size=406, ...}, 0) = 0
+9     18:55:28.044870 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/_ld_preload.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/_ld_preload.cpython-312.pyc>
+9     18:55:28.045155 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.045207 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_pybind11_state.cpython-312-aarch64-linux-gnu.so", {st_mode=S_IFREG|0664, st_size=25587400, ...}, 0) = 0
+9     18:55:28.045275 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_pybind11_state.cpython-312-aarch64-linux-gnu.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_pybind11_state.cpython-312-aarch64-linux-gnu.so>
+9     18:55:28.046287 openat(AT_FDCWD</>, "/sys/devices/system/cpu/kernel_max", O_RDONLY) = 3</sys/devices/system/cpu/kernel_max>
+9     18:55:28.046460 openat(AT_FDCWD</>, "/sys/devices/system/cpu/possible", O_RDONLY) = 3</sys/devices/system/cpu/possible>
+9     18:55:28.046567 openat(AT_FDCWD</>, "/sys/devices/system/cpu/present", O_RDONLY) = 3</sys/devices/system/cpu/present>
+9     18:55:28.046677 openat(AT_FDCWD</>, "/sys/devices/system/cpu/possible", O_RDONLY) = 3</sys/devices/system/cpu/possible>
+9     18:55:28.046782 openat(AT_FDCWD</>, "/sys/devices/system/cpu/present", O_RDONLY) = 3</sys/devices/system/cpu/present>
+9     18:55:28.046879 openat(AT_FDCWD</>, "/proc/cpuinfo", O_RDONLY) = 3</proc/cpuinfo>
+9     18:55:28.047258 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq>
+9     18:55:28.047388 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy0/cpuinfo_min_freq>
+9     18:55:28.047490 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/topology/physical_package_id>
+9     18:55:28.047598 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy1/cpuinfo_max_freq>
+9     18:55:28.047719 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy1/cpuinfo_min_freq>
+9     18:55:28.047827 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/topology/physical_package_id>
+9     18:55:28.047933 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy2/cpuinfo_max_freq>
+9     18:55:28.048055 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy2/cpuinfo_min_freq>
+9     18:55:28.048160 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/topology/physical_package_id>
+9     18:55:28.048267 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy3/cpuinfo_max_freq>
+9     18:55:28.048381 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy3/cpuinfo_min_freq>
+9     18:55:28.048484 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/topology/physical_package_id>
+9     18:55:28.048593 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy4/cpuinfo_max_freq>
+9     18:55:28.048722 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy4/cpuinfo_min_freq>
+9     18:55:28.048834 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/topology/physical_package_id>
+9     18:55:28.048947 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy5/cpuinfo_max_freq>
+9     18:55:28.049061 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy5/cpuinfo_min_freq>
+9     18:55:28.049162 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/topology/physical_package_id>
+9     18:55:28.049269 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy6/cpuinfo_max_freq>
+9     18:55:28.049380 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy6/cpuinfo_min_freq>
+9     18:55:28.049487 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/topology/physical_package_id>
+9     18:55:28.049595 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy7/cpuinfo_max_freq>
+9     18:55:28.050012 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy7/cpuinfo_min_freq>
+9     18:55:28.050425 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/topology/physical_package_id>
+9     18:55:28.050674 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy8/cpuinfo_max_freq>
+9     18:55:28.050797 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy8/cpuinfo_min_freq>
+9     18:55:28.050893 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/topology/physical_package_id>
+9     18:55:28.050993 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy9/cpuinfo_max_freq>
+9     18:55:28.051098 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy9/cpuinfo_min_freq>
+9     18:55:28.051192 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/topology/physical_package_id>
+9     18:55:28.051294 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy10/cpuinfo_max_freq>
+9     18:55:28.051401 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy10/cpuinfo_min_freq>
+9     18:55:28.051496 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/topology/physical_package_id>
+9     18:55:28.051593 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy11/cpuinfo_max_freq>
+9     18:55:28.051699 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy11/cpuinfo_min_freq>
+9     18:55:28.051798 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/topology/physical_package_id>
+9     18:55:28.051896 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy12/cpuinfo_max_freq>
+9     18:55:28.052000 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy12/cpuinfo_min_freq>
+9     18:55:28.052093 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/topology/physical_package_id>
+9     18:55:28.052189 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy13/cpuinfo_max_freq>
+9     18:55:28.052291 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy13/cpuinfo_min_freq>
+9     18:55:28.052386 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/topology/physical_package_id>
+9     18:55:28.052480 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy14/cpuinfo_max_freq>
+9     18:55:28.052585 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy14/cpuinfo_min_freq>
+9     18:55:28.052682 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/topology/physical_package_id>
+9     18:55:28.052782 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy15/cpuinfo_max_freq>
+9     18:55:28.052884 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy15/cpuinfo_min_freq>
+9     18:55:28.052978 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/topology/physical_package_id>
+9     18:55:28.053075 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy16/cpuinfo_max_freq>
+9     18:55:28.053177 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy16/cpuinfo_min_freq>
+9     18:55:28.053272 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/topology/physical_package_id>
+9     18:55:28.053369 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy17/cpuinfo_max_freq>
+9     18:55:28.053474 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy17/cpuinfo_min_freq>
+9     18:55:28.053570 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/topology/physical_package_id>
+9     18:55:28.053675 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy18/cpuinfo_max_freq>
+9     18:55:28.053788 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy18/cpuinfo_min_freq>
+9     18:55:28.053884 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/topology/physical_package_id>
+9     18:55:28.053982 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cpufreq/cpuinfo_max_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy19/cpuinfo_max_freq>
+9     18:55:28.054082 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cpufreq/cpuinfo_min_freq", O_RDONLY) = 3</sys/devices/system/cpu/cpufreq/policy19/cpuinfo_min_freq>
+9     18:55:28.054176 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/topology/physical_package_id", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/topology/physical_package_id>
+9     18:55:28.054274 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/topology/cluster_cpus_list>
+9     18:55:28.054374 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/topology/cluster_cpus_list>
+9     18:55:28.054469 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/topology/cluster_cpus_list>
+9     18:55:28.054564 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/topology/cluster_cpus_list>
+9     18:55:28.054664 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/topology/cluster_cpus_list>
+9     18:55:28.054764 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/topology/cluster_cpus_list>
+9     18:55:28.054858 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/topology/cluster_cpus_list>
+9     18:55:28.054955 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/topology/cluster_cpus_list>
+9     18:55:28.055051 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/topology/cluster_cpus_list>
+9     18:55:28.055145 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/topology/cluster_cpus_list>
+9     18:55:28.055240 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/topology/cluster_cpus_list>
+9     18:55:28.055334 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/topology/cluster_cpus_list>
+9     18:55:28.055430 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/topology/cluster_cpus_list>
+9     18:55:28.055523 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/topology/cluster_cpus_list>
+9     18:55:28.055617 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/topology/cluster_cpus_list>
+9     18:55:28.055721 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/topology/cluster_cpus_list>
+9     18:55:28.055817 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/topology/cluster_cpus_list>
+9     18:55:28.055915 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/topology/cluster_cpus_list>
+9     18:55:28.056012 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/topology/cluster_cpus_list>
+9     18:55:28.056104 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/topology/cluster_cpus_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/topology/cluster_cpus_list>
+9     18:55:28.056210 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/level>
+9     18:55:28.056316 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/size>
+9     18:55:28.056413 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list>
+9     18:55:28.056526 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/level>
+9     18:55:28.056631 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/size>
+9     18:55:28.056732 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list>
+9     18:55:28.056829 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/level>
+9     18:55:28.056933 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/size>
+9     18:55:28.057028 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list>
+9     18:55:28.057121 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/level>
+9     18:55:28.057221 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/size>
+9     18:55:28.057316 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list>
+9     18:55:28.057411 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/level>
+9     18:55:28.057511 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/size>
+9     18:55:28.057606 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list>
+9     18:55:28.057709 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/level>
+9     18:55:28.057812 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/size>
+9     18:55:28.057905 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list>
+9     18:55:28.057998 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/level>
+9     18:55:28.058095 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/size>
+9     18:55:28.058186 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/shared_cpu_list>
+9     18:55:28.058279 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/level>
+9     18:55:28.058386 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/size>
+9     18:55:28.058480 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/shared_cpu_list>
+9     18:55:28.058573 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/level>
+9     18:55:28.058673 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/size>
+9     18:55:28.058767 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/shared_cpu_list>
+9     18:55:28.058855 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/level>
+9     18:55:28.058953 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/size>
+9     18:55:28.059043 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/shared_cpu_list>
+9     18:55:28.059133 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/level>
+9     18:55:28.059231 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/size>
+9     18:55:28.059323 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list>
+9     18:55:28.059414 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/level>
+9     18:55:28.059514 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/size>
+9     18:55:28.059608 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list>
+9     18:55:28.059709 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/level>
+9     18:55:28.059812 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/size>
+9     18:55:28.059906 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list>
+9     18:55:28.060001 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/level>
+9     18:55:28.060103 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/size>
+9     18:55:28.060194 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list>
+9     18:55:28.060288 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/level>
+9     18:55:28.060391 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/size>
+9     18:55:28.060485 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list>
+9     18:55:28.060578 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/level>
+9     18:55:28.060682 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/size>
+9     18:55:28.060792 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list>
+9     18:55:28.060891 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/level>
+9     18:55:28.060992 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/size>
+9     18:55:28.061088 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list>
+9     18:55:28.061183 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/level>
+9     18:55:28.061286 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/size>
+9     18:55:28.061380 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list>
+9     18:55:28.061474 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/level>
+9     18:55:28.061577 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/size>
+9     18:55:28.061676 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list>
+9     18:55:28.061776 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/level>
+9     18:55:28.061876 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/size>
+9     18:55:28.061971 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list>
+9     18:55:28.062068 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/level>
+9     18:55:28.062161 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/size>
+9     18:55:28.062250 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list>
+9     18:55:28.062341 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/level>
+9     18:55:28.062435 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/size>
+9     18:55:28.062527 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list>
+9     18:55:28.062617 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/level>
+9     18:55:28.062716 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/size>
+9     18:55:28.062813 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list>
+9     18:55:28.062904 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/level>
+9     18:55:28.062997 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/size>
+9     18:55:28.063090 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list>
+9     18:55:28.063189 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/level>
+9     18:55:28.063283 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/size>
+9     18:55:28.063374 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list>
+9     18:55:28.063465 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/level>
+9     18:55:28.063556 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/size>
+9     18:55:28.063646 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list>
+9     18:55:28.063739 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/level>
+9     18:55:28.063831 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/size>
+9     18:55:28.063924 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu16/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu16/cache/index2/shared_cpu_list>
+9     18:55:28.064017 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/level>
+9     18:55:28.064107 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/size>
+9     18:55:28.064198 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu17/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu17/cache/index2/shared_cpu_list>
+9     18:55:28.064288 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/level>
+9     18:55:28.064380 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/size>
+9     18:55:28.064469 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu18/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu18/cache/index2/shared_cpu_list>
+9     18:55:28.064561 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/level>
+9     18:55:28.064653 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/size>
+9     18:55:28.064746 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu19/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu19/cache/index2/shared_cpu_list>
+9     18:55:28.064834 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/level>
+9     18:55:28.064926 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/size>
+9     18:55:28.065013 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list>
+9     18:55:28.065102 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/level>
+9     18:55:28.065193 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/size>
+9     18:55:28.065282 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list>
+9     18:55:28.065375 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/level>
+9     18:55:28.065464 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/size>
+9     18:55:28.065559 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list>
+9     18:55:28.065655 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/level>
+9     18:55:28.065752 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/size>
+9     18:55:28.065839 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list>
+9     18:55:28.065931 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/level>
+9     18:55:28.066022 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/size>
+9     18:55:28.066111 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list>
+9     18:55:28.066200 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/level>
+9     18:55:28.066290 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/size>
+9     18:55:28.066377 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list>
+9     18:55:28.066467 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/level>
+9     18:55:28.066726 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/size>
+9     18:55:28.067806 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list>
+9     18:55:28.068192 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/level>
+9     18:55:28.068284 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/size>
+9     18:55:28.068356 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list>
+9     18:55:28.068425 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/level>
+9     18:55:28.068495 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/size>
+9     18:55:28.068564 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list>
+9     18:55:28.068632 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/level", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/level>
+9     18:55:28.068711 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/size", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/size>
+9     18:55:28.068778 openat(AT_FDCWD</>, "/sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list", O_RDONLY) = 3</sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list>
+9     18:55:28.084178 newfstatat(AT_FDCWD</>, "/sys/class/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+9     18:55:28.084244 openat(AT_FDCWD</>, "/sys/class/drm", O_RDONLY|O_CLOEXEC|O_DIRECTORY) = 3</sys/class/drm>
+9     18:55:28.084363 newfstatat(AT_FDCWD</>, "/sys/class/drm/card0/device/vendor", {st_mode=S_IFREG|0444, st_size=4096, ...}, 0) = 0
+9     18:55:28.084474 openat(AT_FDCWD</>, "/sys/class/drm/card0/device/vendor", O_RDONLY) = 3</sys/devices/pci000f:00/000f:00:00.0/000f:01:00.0/vendor>
+9     18:55:28.084588 openat(AT_FDCWD</>, "/sys/class/drm/card0/device/device", O_RDONLY) = 3</sys/devices/pci000f:00/000f:00:00.0/000f:01:00.0/device>
+9     18:55:28.085007 newfstatat(AT_FDCWD</>, "/sys/class/accel", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+9     18:55:28.085041 openat(AT_FDCWD</>, "/sys/class/accel", O_RDONLY|O_CLOEXEC|O_DIRECTORY) = 3</sys/class/accel>
+9     18:55:28.085532 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime_providers_shared.so", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime_providers_shared.so>
+9     18:55:28.088910 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.089298 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_validation.py", {st_mode=S_IFREG|0664, st_size=6795, ...}, 0) = 0
+9     18:55:28.089538 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_validation.py", {st_mode=S_IFREG|0664, st_size=6795, ...}, 0) = 0
+9     18:55:28.089745 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/onnxruntime_validation.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/onnxruntime_validation.cpython-312.pyc>
+9     18:55:28.090111 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.090155 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py", {st_mode=S_IFREG|0664, st_size=68906, ...}, 0) = 0
+9     18:55:28.090203 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py", {st_mode=S_IFREG|0664, st_size=68906, ...}, 0) = 0
+9     18:55:28.090234 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/onnxruntime_inference_collection.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/onnxruntime_inference_collection.cpython-312.pyc>
+9     18:55:28.090878 newfstatat(AT_FDCWD</>, "/bench", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.091074 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.091143 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__future__.py", {st_mode=S_IFREG|0664, st_size=5218, ...}, 0) = 0
+9     18:55:28.091190 newfstatat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__future__.py", {st_mode=S_IFREG|0664, st_size=5218, ...}, 0) = 0
+9     18:55:28.091221 openat(AT_FDCWD</>, "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/__future__.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/__pycache__/__future__.cpython-312.pyc>
+9     18:55:28.091843 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.091931 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi", {st_mode=S_IFDIR|0775, st_size=4096, ...}, 0) = 0
+9     18:55:28.091963 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/build_and_package_info.py", {st_mode=S_IFREG|0664, st_size=52, ...}, 0) = 0
+9     18:55:28.092018 newfstatat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/build_and_package_info.py", {st_mode=S_IFREG|0664, st_size=52, ...}, 0) = 0
+9     18:55:28.092048 openat(AT_FDCWD</>, "/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/build_and_package_info.cpython-312.pyc", O_RDONLY|O_CLOEXEC) = 3</home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/onnxruntime/capi/__pycache__/build_and_package_info.cpython-312.pyc>
+9     18:55:28.092235 newfstatat(AT_FDCWD</>, "/etc/os-release", {st_mode=S_IFREG|0644, st_size=400, ...}, 0) = 0
+9     18:55:28.092324 openat(AT_FDCWD</>, "/etc/os-release", O_RDONLY|O_CLOEXEC) = 3</usr/lib/os-release>
+37    18:55:28.100146 openat(AT_FDCWD</>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 3</sys/devices/system/cpu/online>
+38    18:55:28.100392 openat(AT_FDCWD</>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 4</sys/devices/system/cpu/online>
+39    18:55:28.100599 openat(AT_FDCWD</>, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 5</sys/devices/system/cpu/online>
+9     18:55:28.102191 openat(AT_FDCWD</>, "/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/onnx/model.onnx", O_RDONLY) = 3</home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/blobs/828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35>
+37    19:10:28.600907 +++ exited with 0 +++
+30    19:10:28.600952 +++ exited with 0 +++
+29    19:10:28.601274 +++ exited with 0 +++
+31    19:10:28.603888 +++ exited with 0 +++
+39    19:10:28.604450 +++ exited with 0 +++
+47    19:10:28.604960 +++ exited with 0 +++
+40    19:10:28.605554 +++ exited with 0 +++
+36    19:10:28.605564 +++ exited with 0 +++
+35    19:10:28.605567 +++ exited with 0 +++
+34    19:10:28.606118 +++ exited with 0 +++
+44    19:10:28.606588 +++ exited with 0 +++
+32    19:10:28.606643 +++ exited with 0 +++
+33    19:10:28.606888 +++ exited with 0 +++
+46    19:10:28.606949 +++ exited with 0 +++
+43    19:10:28.606953 +++ exited with 0 +++
+38    19:10:28.607221 +++ exited with 0 +++
+45    19:10:28.607260 +++ exited with 0 +++
+42    19:10:28.607262 +++ exited with 0 +++
+41    19:10:28.607473 +++ exited with 0 +++
+18    19:10:28.648482 +++ exited with 0 +++
+22    19:10:28.648878 +++ exited with 0 +++
+13    19:10:28.649019 +++ exited with 0 +++
+27    19:10:28.649131 +++ exited with 0 +++
+10    19:10:28.649153 +++ exited with 0 +++
+12    19:10:28.649179 +++ exited with 0 +++
+17    19:10:28.649324 +++ exited with 0 +++
+19    19:10:28.649368 +++ exited with 0 +++
+28    19:10:28.649510 +++ exited with 0 +++
+15    19:10:28.649513 +++ exited with 0 +++
+25    19:10:28.649515 +++ exited with 0 +++
+21    19:10:28.649583 +++ exited with 0 +++
+20    19:10:28.649611 +++ exited with 0 +++
+14    19:10:28.649623 +++ exited with 0 +++
+26    19:10:28.649700 +++ exited with 0 +++
+11    19:10:28.649713 +++ exited with 0 +++
+24    19:10:28.649719 +++ exited with 0 +++
+16    19:10:28.649861 +++ exited with 0 +++
+23    19:10:28.649885 +++ exited with 0 +++
+9     19:10:28.655435 +++ exited with 0 +++

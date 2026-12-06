@@ -513,7 +513,10 @@ Environment=TTS_PRECISION=int8
 # NOTHING LEAVES THE TWO BOXES (brief 844). This container is on docker's bridge,
 # which has a route out. Its transformers and huggingface_hub already run
 # offline. The hub's own telemetry switch and DO_NOT_TRACK are set as well, so
-# no hub code path sends usage data.
+# no hub code path sends usage data. BRIEF 857: the container's python loads
+# onnxruntime (its pybind .so is mapped, and it keeps a 1DS event store under
+# /tmp/.cache/Microsoft), whose telemetry client opens HTTPS to Microsoft's
+# collector; ORT_DISABLE_TELEMETRY=1, present from the process's start, stops it.
 ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     --device nvidia.com/gpu=all \
     -p 127.0.0.1:8013:8000 \
@@ -524,6 +527,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -e TRANSFORMERS_OFFLINE=1 \
     -e HF_HUB_DISABLE_TELEMETRY=1 \
     -e DO_NOT_TRACK=1 \
+    -e ORT_DISABLE_TELEMETRY=1 \
     --user 1000:1000 \
     -e TTS_VOICE_ROOT=/config \
     -e TTS_REF_CONTEXT_FRAMES=${TTS_REF_CONTEXT_FRAMES} \
