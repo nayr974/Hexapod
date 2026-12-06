@@ -16,6 +16,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 | `forget_fact` | Take back a fact you were told that is wrong or no longer true, or a question or note of your own that sits on someone's page, when he says 'forget that', 'remove that', 'take that off her page', 'that's wrong' or 'that's not true any more'. | 5 s | voice turn | - |
 | `mark_moment` | Mark this moment as one worth remembering -- something happened that you want to be able to look back on. | 5 s | voice turn | - |
 | `note_curiosity` | Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. | 5 s | voice turn | - |
+| `think_over` | Keep something he asked you to think over, mull, look into, work out or get back to him on over time -- a long-tail ask, not a question to answer now (a fact you can give now, give now). | 5 s | voice turn | - |
 | `on_my_mind` | Reads what is on your own mind, in full: the open questions you are holding, your goals with their last step, and what you looked into and found. | 5 s | voice turn, inner life | - |
 | `intend` | Keep a plan of your own for the next good opening: when one of the listed things happens, do one act (look, say, tell, ask, play or search). | 5 s | voice turn | - |
 | `task` | Schedule, change, remove or list a task with a time: a reminder or a recurring thing to do, at his request ('remind me Thursday at three to call the vet', 'make it eight') or for yourself. | 5 s | voice turn | - |
