@@ -1268,7 +1268,7 @@ def find_serve_line(container: str,
 
     WHY NOT `--since` AND THE TAIL LADDER (273, 294) ANY MORE. Both read the
     log FORWARD through docker, and the forward reader stops at a torn entry.
-    The 2026-12-06T00:43:39Z power cut left one in `qwen38-flash`'s log:
+    The 2026-12-06T00:43:39Z power cut left one in the engine container's log:
     every `--since` read returns 0 entries, and every `--tail` deeper than the
     post-tear file collapses to the far side of the tear (measured 03:5xZ:
     `--tail 12000` -> 1,158 entries ending 00:43:12Z). While the post-tear
