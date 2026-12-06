@@ -211,7 +211,10 @@ class SileroVad:
         on_onset: Callable[[float, float], None] | None = None,
     ) -> None:
         import numpy as np
-        import onnxruntime as ort
+
+        from brain.ort_quiet import load_onnxruntime
+
+        ort = load_onnxruntime()  # 857: its telemetry off, set before the import
 
         self._np = np
         options = ort.SessionOptions()

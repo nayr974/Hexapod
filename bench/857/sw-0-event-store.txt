@@ -1,0 +1,13 @@
+# bench/857/raw/sw-0 1DS store at exit (python3 sqlite3 over a copy): 36 events, retry_count max 0
+   10 EpDeviceUsage
+    9 SystemMetrics
+    9 RuntimePerf
+    1 ProcessInfo
+    1 SessionCreationEnd
+    1 SessionCreationStart
+    1 SessionCreation
+    1 ModelLoadStart
+    1 RegisterEpLibraryEnd
+    1 RegisterEpLibraryStart
+    1 ModelLoadEnd
+  e.g. ProcessInfo ['<id withheld>', '<id withheld>', '24.04', '24.04.3 LTS (Noble Numbat)', ')/home/ryan/repos/Hexapod/.venv/bin/python', 'Unmeteredi', 'Wired', '<id withheld>', '<id withheld>', 'custom', '<id withheld>', 'DeviceInfo.Statusi', 'EventInfo.Level0', 'LibraryVersioni', '1.29.0', 'architecturei', 'arm64', 'deviceClassi', 'Desktop', 'osDescriptioni', 'Ubuntu 24.04.3 LTS', 'processorCount0', 'runtimeVersioni', '1.29.0', 'totalMemoryMB0']

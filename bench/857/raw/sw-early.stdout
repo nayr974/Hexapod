@@ -1,0 +1,2 @@
+onnxruntime 1.29.0 switch early ORT_DISABLE_TELEMETRY 1 inproc early
+runs 892 seconds 901.0

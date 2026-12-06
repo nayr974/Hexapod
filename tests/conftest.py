@@ -36,6 +36,12 @@ import threading
 
 import pytest
 
+#: BRIEF 857: onnxruntime 1.29.0's telemetry client reads ORT_DISABLE_TELEMETRY
+#: when onnxruntime is IMPORTED (set later it does nothing), so the suite sets it
+#: here, before any test module can import onnxruntime: a test process on either
+#: box otherwise reads machine-id and opens HTTPS to Microsoft's collector.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_REPLAY_ROOT = pathlib.Path.home() / "corpora" / "rrrobot"
 #: **OUTSIDE THE TREE, FROM TASK 204.** It was `bench/08/live/<stamp>/`, in

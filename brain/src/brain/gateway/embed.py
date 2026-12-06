@@ -140,7 +140,10 @@ class BgeSmallEmbedder:
             if self._session is not None:
                 return self.load_s or 0.0
             import numpy as np  # noqa: F401 - imported here so the module is importable without it
-            import onnxruntime as ort
+
+            from brain.ort_quiet import load_onnxruntime
+
+            ort = load_onnxruntime()  # 857: its telemetry off, set before the import
             from tokenizers import Tokenizer
 
             if not self.available():

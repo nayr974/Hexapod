@@ -1,0 +1,29 @@
+# bench/857/raw/sw-*/strace.log, counted by grep -c on each log (2026-12-06, run 18:55-19:12Z, 900 s each)
+# tcp443 = connect to 127.0.0.1:443 (mobile.events.data.microsoft.com mapped there by --add-host); dns53 = connect to the container's resolver 10.0.0.1:53 (ENETUNREACH)
+sw-0: tcp443 9 dns53 36 send* 0 execve-sh 1 blkid 1 hostname 1 machine-id 1 cmdline 1 cpuinfo 2 ~/.cache/Microsoft 2 files, runs 891
+sw-api: tcp443 10 dns53 40 send* 0 execve-sh 1 blkid 1 hostname 1 machine-id 1 cmdline 1 cpuinfo 2 ~/.cache/Microsoft 2 files, runs 891
+sw-late: tcp443 10 dns53 40 send* 0 execve-sh 1 blkid 1 hostname 1 machine-id 1 cmdline 1 cpuinfo 2 ~/.cache/Microsoft 2 files, runs 891
+sw-1: tcp443 0 dns53 0 send* 0 execve-sh 0 blkid 0 hostname 0 machine-id 0 cmdline 0 cpuinfo 1 ~/.cache/Microsoft 0 files, runs 891
+sw-env: tcp443 0 dns53 0 send* 0 execve-sh 0 blkid 0 hostname 0 machine-id 0 cmdline 0 cpuinfo 1 ~/.cache/Microsoft 0 files, runs 891
+sw-early: tcp443 0 dns53 0 send* 0 execve-sh 0 blkid 0 hostname 0 machine-id 0 cmdline 0 cpuinfo 1 ~/.cache/Microsoft 0 files, runs 892
+# sw-0 attempts: grep -E 'connect\(' raw/sw-0/strace.log (strace -f; an <unfinished> connect's result is on its 'resumed' line)
+      1 18:55:37 TCP 127.0.0.1:443
+      4 18:55:37 UDP 10.0.0.1:53
+      1 18:55:40 TCP 127.0.0.1:443
+      4 18:55:40 UDP 10.0.0.1:53
+      1 18:55:52 TCP 127.0.0.1:443
+      4 18:55:52 UDP 10.0.0.1:53
+      1 18:56:12 TCP 127.0.0.1:443
+      4 18:56:12 UDP 10.0.0.1:53
+      1 18:56:43 TCP 127.0.0.1:443
+      4 18:56:43 UDP 10.0.0.1:53
+      1 18:58:15 TCP 127.0.0.1:443
+      4 18:58:15 UDP 10.0.0.1:53
+      1 19:00:37 TCP 127.0.0.1:443
+      4 19:00:37 UDP 10.0.0.1:53
+      1 19:05:34 TCP 127.0.0.1:443
+      4 19:05:34 UDP 10.0.0.1:53
+      1 19:08:30 TCP 127.0.0.1:443
+      4 19:08:30 UDP 10.0.0.1:53
+# results: TCP 127.0.0.1:443 -1 EINPROGRESS (non-blocking; nothing listens on lo:443 and no send* call followed); UDP 10.0.0.1:53 ENETUNREACH (no route: --network none)
+# HOME (/out/home) after exit: sw-0, sw-api, sw-late held .cache/Microsoft/DeveloperTools/.onnxruntime/{deviceid,onnxruntime.db} (summarised in sw-0-event-store.txt, then removed: they carry device ids); sw-1, sw-env, sw-early: empty
