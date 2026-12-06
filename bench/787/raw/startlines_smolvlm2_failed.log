@@ -1,0 +1,3 @@
+(APIServer pid=1) INFO 12-06 00:03:30 [api_utils.py:272] non-default args: {'model_tag': '/model', 'host': '127.0.0.1', 'port': 18420, 'model': '/model', 'max_model_len': 8192, 'served_model_name': ['small'], 'gpu_memory_utilization': 0.08, 'limit_mm_per_prompt': {'image': 1, 'video': 0}, 'max_num_seqs': 2, 'scheduling_policy': 'priority'}
+(APIServer pid=1)     raise ImportError(
+(APIServer pid=1) ImportError: Package `num2words` is required to run SmolVLM processor. Install it with `pip install num2words`.

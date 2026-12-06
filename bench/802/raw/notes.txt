@@ -1,0 +1,6 @@
+802 Part B table one-liners (run from the worktree root):
+G0/G1 timing:  python3 -c "import json,statistics as s; r=[json.loads(l) for l in open('bench/802/raw/G0.jsonl')]; w=sorted(x['wall_s'] for x in r); print(s.median(w), w[int(.9*len(w))], w[-1])"   (G1.jsonl likewise)
+G2 per-frame:  python3 -c "import json,statistics as s; r=[json.loads(l) for l in open('bench/802/raw/G2.jsonl')]; m=sorted(v for x in r for v in x['infer_ms']); print(s.median(m), m[int(.9*len(m))], len(m))"
+G2 rates:      per row of G2.jsonl: hand_frames/frames, handedness_score_median, head_score_median, pose_face_visibility_median; pose frames = sum(pose_frames)
+Head-alone diagnostic: per row, the most frequent non-None key of head_categories, mapped by g2_rules.HEAD_MAP (else none).
+Per prompt + right/false alarms: python3 -I bench/787/report787.py <store_rows dump>
