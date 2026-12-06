@@ -114,11 +114,14 @@ def load(since: str) -> dict:
 
 
 class Replay:
-    def __init__(self, data: dict, *, counterfactual: bool, live_closes: bool = False) -> None:
+    def __init__(self, data: dict, *, counterfactual: bool, live_closes: bool = False,
+                 doubt_lines: float | None = None) -> None:
         from brain.social import known_names
 
         self.cf = counterfactual
         self.live_closes = live_closes
+        #: 843c: the doubt level (None: doubt off, 843b alone).
+        self.doubt_lines = doubt_lines
         st = data["state"]
         self.lex = subject.lexicon_from(st.get("mind.goals"), st.get("mind.interests"))
         self.known = known_names.from_rows(
@@ -244,6 +247,15 @@ class Replay:
                        muted=muted, ended=ended, about=None, lexicon=self.lex,
                        age_s=age), asked
 
+    def _doubt_inputs(self, fopen: bool, fwhy: str, in_flight: bool) -> dict:
+        """843c's two inputs, only where the tree has doubt and it is on."""
+        if self.doubt_lines is None:
+            return {}
+        from brain.social import doubt
+
+        return {"fits": None if in_flight else doubt.fit_of(fopen, fwhy),
+                "doubt_lines": self.doubt_lines}
+
     def run(self, start_at: float) -> None:
         S = A.closed(None)
         for at, _o, kind, p in self._events():
@@ -268,14 +280,17 @@ class Replay:
                     nobody=ad.get("room") in ROOM_NAME_ONLY, robot_names=ROBOT_NAMES,
                     unmuted=bool((ad.get("unmute") or {}).get("admits")),
                     gaze=bool(fl.get("gaze")), known_names=self.known,
-                    n_present=fl.get("n_present"))
+                    n_present=fl.get("n_present"),
+                    **self._doubt_inputs(fopen, fwhy, in_flight))
                 S = step.state
                 if not step.admit:
                     self.refused.add(p["id"])
                 self.verdict[p["id"]] = {
                     "admit": step.admit, "why": step.why, "from": before.state,
                     "floor": fwhy, "asked": (asked or {}).get("text"),
-                    "asked_ts": (asked or {}).get("ts")}
+                    "asked_ts": (asked or {}).get("ts"),
+                    "doubt": getattr(step.state, "doubt", None),
+                    "moved": getattr(step, "doubt_moved", None)}
                 continue
             pr = p.get("prompt") if kind in (
                 "start", "end_reply", "end_cut", "end_not_a_reply", "noreply") else None
@@ -326,6 +341,41 @@ def exchange_lines(rp: Replay, start: str, end: str) -> list[dict]:
             and not (GAME[0] <= t["ts"] < GAME[1]) and t["id"] in members]
 
 
+def report(rp: Replay, args: argparse.Namespace, *, quiet: bool = False) -> dict:
+    """The two populations' counts; every refusal of his in words unless
+    `quiet`, and every doubt close on his real set with its lines."""
+    pop = exchange_lines(rp, args.start, args.end)
+    refused = [t for t in pop if not rp.verdict[t["id"]]["admit"]]
+    game = [t for t in rp.turns if t["role"] == "user" and t["source"] == "voice"
+            and GAME[0] <= t["ts"] < GAME[1]]
+    admitted = [t for t in game if rp.verdict[t["id"]]["admit"]]
+    closes = [t for t in pop if rp.verdict[t["id"]]["why"] == "doubt"]
+    print(f"his exchange lines {len(pop)}: admitted {len(pop) - len(refused)}, "
+          f"refused {len(refused)}")
+    print("refused by why:", dict(collections.Counter(
+        rp.verdict[t["id"]]["why"] for t in refused)))
+    if not quiet:
+        for t in refused:
+            v = rp.verdict[t["id"]]
+            print(f"  {t['ts'][:19]}Z {v['why']}: robot {str(v['asked'] or '')[:90]!r} "
+                  f"-> him {t['text']!r}")
+    print(f"doubt closes on his real set: {len(closes)}")
+    order = {t["id"]: i for i, t in enumerate(pop)}
+    for t in closes:
+        i = order[t["id"]]
+        run = [u for u in pop[max(0, i - 3):i + 1]]
+        print(f"  CLOSED {t['ts'][:19]}Z after robot "
+              f"{str(rp.verdict[t['id']]['asked'] or '')[:80]!r}:")
+        for u in run:
+            v = rp.verdict[u["id"]]
+            print(f"    {u['ts'][11:19]} [{v['why']}, floor {v['floor']}, "
+                  f"doubt {v['doubt']}] {u['text']!r}")
+    print(f"game hour {len(game)}: admitted {len(admitted)}")
+    print("game hour admitted by why:", dict(collections.Counter(
+        rp.verdict[t["id"]]["why"] for t in admitted)))
+    return {"refused": len(refused), "closes": len(closes), "game": len(admitted)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2026-11-29T17:11:51")
@@ -334,28 +384,30 @@ def main() -> None:
     ap.add_argument("--live-closes", action="store_true",
                     help="close the window where the live gate's clock closed it "
                          "(`unanswered` / `silence` rows), not on the pure clock")
+    ap.add_argument("--doubt-lines", type=float, default=None,
+                    help="843c: the doubt level (omit: doubt off)")
+    ap.add_argument("--levels", default=None,
+                    help="843c: a comma list of levels, each run on both clocks")
+    ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
     data = load("2026-11-29T15:00")
-    rp = Replay(data, counterfactual=not args.live_history, live_closes=args.live_closes)
+    if args.levels:
+        table = []
+        for lvl in [float(x) for x in args.levels.split(",")]:
+            for live in (False, True):
+                print(f"== level {lvl:g}, {'live' if live else 'strict'} clock")
+                rp = Replay(json.loads(json.dumps(data)), counterfactual=not args.live_history,
+                            live_closes=live, doubt_lines=lvl)
+                rp.run(ep(args.start + "Z"))
+                table.append((lvl, "live" if live else "strict", report(rp, args, quiet=True)))
+        print("level clock refused doubt-closes game-admitted")
+        for lvl, clock, r in table:
+            print(f"{lvl:g} {clock} {r['refused']} {r['closes']} {r['game']}")
+        return
+    rp = Replay(data, counterfactual=not args.live_history, live_closes=args.live_closes,
+                doubt_lines=args.doubt_lines)
     rp.run(ep(args.start + "Z"))
-    pop = exchange_lines(rp, args.start, args.end)
-    refused = [t for t in pop if not rp.verdict[t["id"]]["admit"]]
-    print(f"his exchange lines {len(pop)}: admitted {len(pop) - len(refused)}, "
-          f"refused {len(refused)}")
-    print("refused by why:", dict(collections.Counter(
-        rp.verdict[t["id"]]["why"] for t in refused)))
-    for t in refused:
-        v = rp.verdict[t["id"]]
-        print(f"  {t['ts'][:19]}Z {v['why']}: robot {str(v['asked'] or '')[:90]!r} "
-              f"-> him {t['text']!r}")
-    game = [t for t in rp.turns if t["role"] == "user" and t["source"] == "voice"
-            and GAME[0] <= t["ts"] < GAME[1]]
-    admitted = [t for t in game if rp.verdict[t["id"]]["admit"]]
-    print(f"game hour {len(game)}: admitted {len(admitted)}")
-    print("game hour admitted by why:", dict(collections.Counter(
-        rp.verdict[t["id"]]["why"] for t in admitted)))
-    if admitted:
-        print(f"  first {admitted[0]['ts'][:19]}Z, last {admitted[-1]['ts'][:19]}Z")
+    report(rp, args, quiet=args.quiet)
 
 
 if __name__ == "__main__":

@@ -45,6 +45,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from ..speaking_state import CEILING_S as _SPEAKING_CEILING_S
+from . import doubt as _doubt
 from . import rows
 
 __all__ = [
@@ -378,6 +379,10 @@ class Addressing:
     #: read as `his`: the pre-843 behaviour, so an OPEN nobody told about
     #: renewal still admits.
     renewal: str | None = None
+    #: 843c: the conversation's doubt (`social/doubt.py`), and when it last
+    #: moved. On CLOSED, the doubt it closed on (only a direct opener opens).
+    doubt: float = 0.0
+    doubt_at: float | None = None
 
     def as_row(self) -> dict[str, Any]:
         """The `state` row's payload. Keys are `row_keys`', never typed here."""
@@ -394,6 +399,8 @@ class Addressing:
             rows.ADDRESSING_SPOKE_BASE: self.spoke_base,
             rows.ADDRESSING_SPEAKING_SINCE: self.speaking_since,
             rows.ADDRESSING_RENEWAL: self.renewal,
+            rows.ADDRESSING_DOUBT: self.doubt,
+            rows.ADDRESSING_DOUBT_AT: self.doubt_at,
         }
 
     @property
@@ -580,6 +587,9 @@ class Step:
     #: (`question`, `unmute`, `gaze`), None when it carried none or the step
     #: was not such a line. Rides the gate row's `detail.addressing`.
     evidence: str | None = None
+    #: **843c: WHAT MOVED THE DOUBT** on this line (`doubt.MOVED_*`), None
+    #: when it did not move. Rides the gate row with the doubt itself.
+    doubt_moved: str | None = None
 
 
 # ------------------------------------------------------------- the readings
@@ -1004,6 +1014,8 @@ def step_voice(
     gaze: bool = False,
     known_names: Collection[str] | None = None,
     n_present: int | None = None,
+    fits: bool | None = None,
+    doubt_lines: float | None = None,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -1203,7 +1215,7 @@ def step_voice(
         return Step(state=state, admit=True, why=rows.ADDRESSING_BY_NAME)
 
     if token is not None:
-        return _open(
+        named = _open(
             state,
             who=who or state.who,
             now=now,
@@ -1213,6 +1225,10 @@ def step_voice(
             roster=word,
             run_id=run_id,
         )
+        #: 843c: its name is direct evidence and clears any doubt (`_open`
+        #: builds the state fresh, doubt 0); the row says so when there was.
+        return (dataclasses.replace(named, doubt_moved=_doubt.MOVED_NAME)
+                if state.doubt > 0.0 else named)
 
     #: 843 / 843b: somebody else the robot KNOWS called by name is evidence
     #: against, whatever else the line or the state would have admitted it
@@ -1228,7 +1244,10 @@ def step_voice(
 
     if state.open:
         return _in_open(state, speaker=who, question=question, spoke=spoke,
-                        unmuted=unmuted, gaze=gaze, n_present=n_present)
+                        unmuted=unmuted, gaze=gaze, n_present=n_present, now=now,
+                        fits=fits, doubt_lines=doubt_lines, chars=chars, roster=word,
+                        run_id=run_id,
+                        near_miss=other_call(text, robot) is not None)
 
     if state.opening:
         left = state.window_left(now)
@@ -1290,11 +1309,15 @@ def step_voice(
             return after
         return dataclasses.replace(after, transition=shut.transition or after.transition)
 
-    if floor_by is not None:
+    #: 843c: a conversation closed by doubt opens again only on something
+    #: direct: his answer to its question, the unmute, its name (above). A
+    #: line that merely followed its last line (`spoke`) does not.
+    if floor_by is not None and not (state.doubt > 0.0
+                                     and floor_by == rows.ADDRESSING_BY_SPOKE):
         return _open(state, who=who, now=now, reason=floor_by,
                      token=None, chars=chars, roster=word, run_id=run_id)
 
-    if word in ROSTER_CANNOT_TELL:
+    if word in ROSTER_CANNOT_TELL and state.doubt <= 0.0:
         #: THE OLD BYPASS'S INTENT, KEPT, WITH ITS CAUSE ON THE ROW. No
         #: transition: a blind reading is not evidence a conversation started,
         #: so admitting one utterance must not open a conversation that then
@@ -1315,12 +1338,26 @@ def step_voice(
 
 
 def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: bool,
-             unmuted: bool, gaze: bool, n_present: int | None = None) -> Step:
+             unmuted: bool, gaze: bool, n_present: int | None = None,
+             now: float = 0.0, fits: bool | None = None,
+             doubt_lines: float | None = None, chars: int = 0,
+             roster: str | None = None, run_id: str | None = None,
+             near_miss: bool = False) -> Step:
     """843b: a line of his inside OPEN, the name, a dismissal and a known
     person called read above. Admitted unless a second voice: evidence of
     its own admits it `renewed` (`renewal` `his`), any other line `open`.
     No counter and no timer: the window's close stays `step_tick`'s
     (`unanswered`), and a canned line moves no base (`step_speech_ended`).
+
+    **843c: AND UNLESS DOUBT HAS REACHED ITS LEVEL** (`social/doubt.py`).
+    Direct evidence -- his answer to its question, the unmute, his gaze, a
+    near-miss of its name (`other_call` found a name it does not know) --
+    clears the doubt, and so does a line that fits (`spoke`, or `fits`).
+    A line the floor read off the robot's subject (`fits` False) adds a
+    line to the doubt eased by the quiet since it last moved; a line the
+    floor could not judge (`fits` None) leaves it to ease. At the level
+    (`doubt_lines`; None: doubt off, 843b as it was) the conversation
+    closes `doubt` and this line is overheard.
     """
     if second_voice(state.who, speaker, n_present):
         return Step(
@@ -1334,11 +1371,35 @@ def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: b
                 else rows.ADDRESSING_BY_SPOKE if spoke
                 else rows.ADDRESSING_BY_UNMUTE if unmuted
                 else rows.ADDRESSING_EVIDENCE_GAZE if gaze else None)
-    renewed = dataclasses.replace(state, renewal=rows.ADDRESSING_RENEWAL_HIS)
+    direct = (_doubt.MOVED_QUESTION if question
+              else _doubt.MOVED_UNMUTE if unmuted
+              else _doubt.MOVED_GAZE if gaze
+              else _doubt.MOVED_NEAR_MISS if near_miss else None)
+    doubt, moved = state.doubt, None
+    if direct is not None or spoke or fits is True:
+        if doubt > 0.0:
+            moved = direct or _doubt.MOVED_FITS
+        doubt = 0.0
+    elif doubt_lines is not None:
+        eased = _doubt.eased(doubt, state.doubt_at, now, REPLY_WINDOW_S)
+        if fits is False:
+            doubt, moved = eased + _doubt.LINE, _doubt.MOVED_UNFITTING
+        elif eased != doubt:
+            doubt, moved = eased, _doubt.MOVED_EASED
+    if doubt_lines is not None and _doubt.at_level(doubt, doubt_lines):
+        shut = _close(state, now=now, reason=rows.ADDRESSING_BY_DOUBT, chars=chars,
+                      roster=roster, admit=False, run_id=run_id)
+        return dataclasses.replace(
+            shut, state=dataclasses.replace(shut.state, doubt=doubt, doubt_at=now),
+            overhear=True, doubt_moved=moved)
+    renewed = dataclasses.replace(state, renewal=rows.ADDRESSING_RENEWAL_HIS,
+                                  doubt=doubt,
+                                  doubt_at=now if moved is not None else state.doubt_at)
     if evidence is not None:
         return Step(state=renewed, admit=True, why=rows.ADDRESSING_WHY_RENEWED,
-                    evidence=evidence)
-    return Step(state=renewed, admit=True, why=rows.ADDRESSING_WHY_OPEN)
+                    evidence=evidence, doubt_moved=moved)
+    return Step(state=renewed, admit=True, why=rows.ADDRESSING_WHY_OPEN,
+                doubt_moved=moved)
 
 
 #: The diarizer's own tag for a voice it has not bound to a person.

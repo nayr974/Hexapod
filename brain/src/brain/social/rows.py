@@ -582,12 +582,20 @@ ADDRESSING_BY_SPOKE = "spoke"
 #: `detail.addressing.unmute` carries what was weighed.
 ADDRESSING_BY_UNMUTE = "unmute"
 
+#: **BRIEF 843c / DECISION 368: DOUBT.** Several of his lines in a row that
+#: did not fit the conversation, with nothing direct for them, reached the
+#: console's level (`hearing.doubt_lines`, `social/doubt.py`): the
+#: conversation closes, and that line and what follows are overheard
+#: (why `doubt`) until something direct opens it again.
+ADDRESSING_BY_DOUBT = "doubt"
+
 ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
     ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
     ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
     ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
     ADDRESSING_BY_QUESTION, ADDRESSING_BY_SPOKE, ADDRESSING_BY_UNMUTE,
+    ADDRESSING_BY_DOUBT,
 })
 
 #: **BRIEF 385: A WINDOW OPENS ON SPEECH OR ON HIM, AND NOTHING ELSE.** The
@@ -794,11 +802,18 @@ ADDRESSING_SPEAKING_SINCE = "speaking_since"
 #: **843: WHO RENEWS THIS OPEN CONVERSATION NEXT** (`ADDRESSING_RENEWALS`),
 #: None outside OPEN. A word, not a stamp, so `/health` publishes it as is.
 ADDRESSING_RENEWAL = "renewal"
+#: **843c: THE CONVERSATION'S DOUBT** (`social/doubt.py`): a number in lines,
+#: 0 with none. On a CLOSED state it is the doubt the conversation closed
+#: on, and while it stands only a direct opener opens it again. `doubt_at`
+#: is the monotonic stamp it last moved at; `from_row` drops it.
+ADDRESSING_DOUBT = "doubt"
+ADDRESSING_DOUBT_AT = "doubt_at"
 ADDRESSING_STATE_KEYS: frozenset[str] = frozenset({
     ADDRESSING_STATE, ADDRESSING_WHO, ADDRESSING_SINCE, ADDRESSING_OPENED_BY,
     ADDRESSING_TOKEN, ADDRESSING_OVERHEARD, ADDRESSING_SPOKE_AT,
     ADDRESSING_ABSENT_SINCE, ADDRESSING_SPOKE_RUN, ADDRESSING_SPOKE_BASE,
-    ADDRESSING_SPEAKING_SINCE, ADDRESSING_RENEWAL,
+    ADDRESSING_SPEAKING_SINCE, ADDRESSING_RENEWAL, ADDRESSING_DOUBT,
+    ADDRESSING_DOUBT_AT,
 })
 
 #: THE TWO BASES, AND THE KEY THE `body.speaker` ROW CARRIES THEM UNDER.
@@ -1758,6 +1773,9 @@ __all__ = [
     "ADDRESSING_BASE_GATEWAY",
     "ADDRESSING_SPEAKING_SINCE",
     "ADDRESSING_RENEWAL",
+    "ADDRESSING_DOUBT",
+    "ADDRESSING_DOUBT_AT",
+    "ADDRESSING_BY_DOUBT",
     "ADDRESSING_RENEWALS",
     "ADDRESSING_RENEWAL_HIS",
     "ADDRESSING_RENEWAL_ANSWER",

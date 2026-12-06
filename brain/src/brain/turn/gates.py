@@ -2339,6 +2339,14 @@ def _addressing_stamp(epoch: float) -> str:
     return _iso(epoch)
 
 
+def _doubt_mod() -> Any:
+    """843c: `social/doubt.py`, imported as `_addressing_mod` imports its
+    module (function-local: `social` reaches `turn` that way already)."""
+    from ..social import doubt
+
+    return doubt
+
+
 def _addressing_mod() -> Any:
     """`brain.social.addressing`, imported AT THE CALL and not at the top.
 
@@ -2876,10 +2884,13 @@ class GateStack:
         #: somebody by name (`addressing.other_call`, pure, first), so a line
         #: with no such call costs no read.
         known = await self._known_names(turn, room)
+        #: BRIEF 843c: the doubt level, the console's `hearing.doubt_lines`,
+        #: read off the loop at each line it weighs (live with no applier).
+        doubt_lines = await self._doubt_lines()
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed, question=question,
                                   room_word=room_word, unmute=unmute,
-                                  known_names=known)
+                                  known_names=known, doubt_lines=doubt_lines)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
         #: every turn that reached this gate -- including the ones the gate
@@ -3669,6 +3680,7 @@ class GateStack:
         room_word: str | None = None,
         unmute: Mapping[str, Any] | None = None,
         known_names: frozenset[str] | None = None,
+        doubt_lines: float | None = None,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
 
@@ -3767,6 +3779,12 @@ class GateStack:
                 #: holding more than one person (the floor gate's count).
                 n_present=n_present_from(
                     room, wall, fresh_s=self.config.floor_n_present_fresh_s),
+                #: 843c: the floor's reading of the line as fit (True: on
+                #: the robot's line, False: off its subject, None: could not
+                #: judge), and the doubt level (None: doubt off).
+                fits=(None if question is None
+                      else _doubt_mod().fit_of(bool(question[0]), question[1])),
+                doubt_lines=doubt_lines,
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3795,6 +3813,10 @@ class GateStack:
                 #: its own the line carried inside OPEN (None: none).
                 "renewal": step.state.renewal,
                 "evidence": step.evidence,
+                #: 843c: the conversation's doubt after this line (on a
+                #: close, the doubt it closed on) and what moved it.
+                "doubt": round(float(step.state.doubt), 3),
+                "doubt_moved": step.doubt_moved,
             }
             if question is not None:
                 #: 520: the floor's word on the gate row, and the question's
@@ -3821,6 +3843,20 @@ class GateStack:
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return Ruling(False, "addressing:fail-open")
+
+    async def _doubt_lines(self) -> float | None:
+        """BRIEF 843c: the doubt level (`social/doubt.level`, its knobs row,
+        off the loop). None with the gate OFF or no store: doubt is then off
+        and 843b judges alone. Never raises."""
+        try:
+            if self.config.addressing_mode == MODE_OFF or self.store is None:
+                return None
+            return await asyncio.to_thread(_doubt_mod().level, self.store)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the doubt level was not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
 
     async def _known_names(
         self, turn: Turn, room: Mapping[str, Any] | None
