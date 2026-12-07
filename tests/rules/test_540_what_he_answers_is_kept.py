@@ -34,6 +34,9 @@ QUESTION = "What is he recording into it, and does he want anyone to know?"
 ANSWER = "The microphone's there for work meetings."
 WHO_QUESTION = "Who's Allison?"
 WHO_ANSWER = "She's my partner."
+#: BRIEF 879 (b): a turn-sourced RESOLVE carries the statement quoting his answer.
+STATED = " | what he is recording: the microphone's there for work meetings"
+WHO_STATED = " | Allison: she's my partner"
 
 
 @pytest.fixture()
@@ -124,7 +127,7 @@ def test_A_RESOLVE_CITING_HIS_TURN_WRITES_THE_TOLD_FACT_TOO(store):
     at = epoch(turn["ts"])
     key = _question(store, at=at - 600.0)
 
-    counts = _apply(store, f"RESOLVE {key} | turn {turn['id']}", now=at + 120.0)
+    counts = _apply(store, f"RESOLVE {key} | turn {turn['id']}{STATED}", now=at + 120.0)
 
     assert counts["RESOLVE"] == 1, counts
     (fact,) = _facts(store).values()
@@ -138,7 +141,7 @@ async def test_A_PERSON_WITH_NO_RECORD_GETS_THE_FACT_UNDER_THEIR_KEY(store):
     key = _question(store, at=at - 600.0, question=WHO_QUESTION, topic="Allison")
     assert "allison" not in (people.load(store).get("people") or {})
 
-    _apply(store, f"RESOLVE {key} | turn {turn['id']}", now=at + 120.0)
+    _apply(store, f"RESOLVE {key} | turn {turn['id']}{WHO_STATED}", now=at + 120.0)
 
     facts = _facts(store)
     assert [k.split(".")[1] for k in facts] == ["allison"], facts
@@ -155,7 +158,7 @@ def test_AN_OVERHEARD_LINE_WITH_NO_RAISE_RESOLVES_NOTHING_AND_WRITES_NO_FACT(sto
     heard = _turn(store, ANSWER, "overheard")
 
     agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
-    counts = _apply(store, f"RESOLVE {key} | turn {heard['id']}",
+    counts = _apply(store, f"RESOLVE {key} | turn {heard['id']}{STATED}",
                     now=epoch(heard["ts"]) + 120.0)
 
     assert counts["RESOLVE"] == 0, counts

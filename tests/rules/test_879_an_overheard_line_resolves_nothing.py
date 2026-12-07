@@ -126,39 +126,90 @@ def _pool(*rows: tuple[str, str]) -> list[tuple[str, dict[str, Any], float]]:
     return [(k, {"question": q, "status": "open"}, 1.0) for k, q in rows]
 
 
-def test_a_following_turn_of_his_that_does_not_bear_on_the_question_does_not_resolve_it():
+def _judge(store: Any) -> Any:
     from brain.mind_loop import curiosity_answers as ca
 
-    pool = _pool((AEON, AEON_Q))
-    # the judgement picked it, as it did live, with no statement on THAT question
-    for statements in ({}, {0: "he wants me to write the three"}):
-        picked, refused, _kept = ca.hold_to_statement(OVERHEARD_WORDS, pool, 1, ([0], []),
-                                                      statements)
-        assert picked == ([], []), statements
-        assert refused and refused[0]["key"] == AEON
-    # and his turn that does bear on it, quoted, does
-    his = "Yeah, I put the Aeonglass down at ten."
-    picked, refused, kept = ca.hold_to_statement(
-        his, pool, 1, ([0], []), {0: "the Aeonglass: yeah, he put it down at ten"})
-    assert picked == ([0], []) and not refused and AEON in kept
+    return ca.AnswerJudge(store, None, hold=lambda: None, now=time.time, session_id=SESSION)
 
 
-def test_two_questions_asked_close_together_are_each_resolved_only_by_their_answer():
+def _apply(store: Any, heard: str, pool: Any, *, nvoiced: int, answered: list[int],
+           statements: dict[int, str], run: str) -> dict[str, Any]:
     from brain.mind_loop import curiosity_answers as ca
 
+    tid = turn(store, heard, run=run)
+    ex = ca.Exchange(heard=heard, said="", who="", run_id=run, session_id=SESSION,
+                     turn_id=tid, asked="")
+    reply = {"answered": answered, "settled": [], "denied": [],
+             "statements": [{"number": n, "statement": t} for n, t in statements.items()]}
+    return _judge(store).apply(ex, tid, heard, pool, reply, nvoiced=nvoiced)
+
+
+#: The five other open rows the exchange pass was shown beside it.
+OTHERS = (("curiosity.879-shelf", "What is on the top shelf now?"),
+          ("curiosity.879-mic", "Which mic does he record with?"),
+          ("curiosity.879-tea", "Is the tea still on the desk?"),
+          ("curiosity.879-game", "What game is he playing tonight?"),
+          ("curiosity.879-lamp", "Why is the green lamp on?"))
+
+
+def test_the_aeonglass_sequence_stays_open(store):
+    """Ruling (B)-narrow: the question was NOT asked aloud before 54370; the
+    exchange pass is shown it among six; its statement "They were still
+    gonna go down." does not answer "Did you actually put the Aeonglass down
+    tonight?". RED before 879 (the floor took one shared word)."""
+    rows = ((AEON, AEON_Q), *OTHERS)
+    for key, q in rows:
+        seed(store, key, question=q, status="open")
+    row = _apply(store, OVERHEARD_WORDS, _pool(*rows), nvoiced=0, answered=[1],
+                 statements={1: "They were still gonna go down."}, run="r54370")
+    assert row["closed"] == [] and curiosity.is_open(state(store, AEON))
+    assert row["refused"][0]["key"] == AEON
+
+
+def test_a_plainly_answered_question_asked_aloud_closes_with_no_statement(store):
+    seed(store, AEON, question=AEON_Q, status="open")
+    row = _apply(store, "Yeah, I put it down at ten.", _pool((AEON, AEON_Q)), nvoiced=1,
+                 answered=[1], statements={}, run="r-his")
+    assert [c["key"] for c in row["closed"]] == [AEON]
+    assert state(store, AEON)["status"] == "resolved"
+
+
+def test_two_questions_close_together_each_close_only_on_their_answer(store):
+    """The one asked aloud closes on his next turn; the other, asked just
+    before, is a neighbour now: the words the asked one spent do not close
+    it, and his turn that answers IT, with its statement, does."""
     where, wrote = "curiosity.where-is-the-aeonglass", "curiosity.did-you-write-three-down"
     pool = _pool((where, "Where is the Aeonglass now?"),
                  (wrote, "Did you write the three things down?"))
-    first = "The Aeonglass is on the shelf."
-    picked, refused, _ = ca.hold_to_statement(
-        first, pool, 2, ([0, 1], []),
-        {0: "the Aeonglass: on the shelf", 1: "the three things: the Aeonglass is on the shelf"})
-    assert picked == ([0], []), "his first turn answers only where it is"
-    assert [r["key"] for r in refused] == [wrote]
-    second = "Yes, I wrote all three down."
-    picked, refused, _ = ca.hold_to_statement(
-        second, pool, 2, ([1], []), {1: "wrote the three things down: yes, all three"})
-    assert picked == ([1], []) and not refused
+    for key, q in ((where, "Where is the Aeonglass now?"),
+                   (wrote, "Did you write the three things down?")):
+        seed(store, key, question=q, status="open")
+    row = _apply(store, "The Aeonglass is on the shelf.", pool, nvoiced=1, answered=[1, 2],
+                 statements={2: "the three things: the Aeonglass is on the shelf"}, run="r1")
+    assert [c["key"] for c in row["closed"]] == [where]
+    assert curiosity.is_open(state(store, wrote))
+    row = _apply(store, "Yes, all three are written in my notebook.", pool[1:], nvoiced=0,
+                 answered=[1],
+                 statements={1: "the three things: yes, all three are written in my notebook"},
+                 run="r2")
+    assert [c["key"] for c in row["closed"]] == [wrote]
+
+
+def test_the_inner_lifes_resolve_needs_the_statement_quoting_his_answer(store):
+    from brain.mind_loop import inner_life as il
+
+    seed(store, AEON, question=AEON_Q, status="open")
+    tid = turn(store, OVERHEARD_WORDS, run="r54370")
+    for statement in ("", "They were still gonna go down."):
+        assert not il._resolve_curiosity(
+            store, {"key": AEON, "source": f"turn:{tid}", "statement": statement},
+            now=time.time())
+    assert curiosity.is_open(state(store, AEON))
+    his = turn(store, "Yes, I put the Aeonglass down at ten.", run="r-his")
+    assert il._resolve_curiosity(
+        store, {"key": AEON, "source": f"turn:{his}",
+                "statement": "the Aeonglass: yes, he put it down at ten"}, now=time.time())
+    assert state(store, AEON)["status"] == "resolved"
 
 
 def test_a_turn_marked_overheard_resolves_nothing(store):

@@ -887,7 +887,8 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "ledger rows of what you did, said aloud or felt that show it>   "
         "something you have noticed about yourself; never a fact, a memory or "
         "the name of a thing\n"
-        "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
+        "  RESOLVE <curiosity> | <source> | <for a turn of his: his words that "
+        "answer it, and how>   a question you answered, WITH where\n"
         "  DETAIL <curiosity> | <what you found> | <source>   something "
         "LEARNED about an open question, which keeps it open\n"
         #: BRIEF 330, decision 128. LISTED WITH THE GRAMMAR AND ASKED FOR
@@ -3743,7 +3744,8 @@ def open_questions_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
     return "\n".join([
         QUESTIONS_HEAD,
         "If he answered one of these in the conversation below, close it: "
-        "RESOLVE <key> | turn <id>, with the id of his turn that answered it.",
+        "RESOLVE <key> | turn <id> | <his words that answer it, and how>, with "
+        "the id of his turn that answered it.",
         *lines,
     ])
 
@@ -3889,6 +3891,17 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float,
                  "a tool row nor a URL", key, source[:120])
         return False
     if cited["kind"] == SOURCE_TURN:
+        #: BRIEF 879 (b): A TURN CLOSES A QUESTION ONLY WITH THE STATEMENT
+        #: QUOTING HIS WORDS THAT ANSWER THAT QUESTION, held to the answer
+        #: judgement's floor (`curiosity_answers.answers_it`).
+        from .curiosity_answers import answers_it
+
+        statement = str(effect.get("statement") or "").strip()
+        why = answers_it(row.get("question") or row.get("text"), statement,
+                         cited["text"]) if statement else "no statement"
+        if why:
+            log.info("inner_life: RESOLVE of %s refused: %s", key, why)
+            return False
         #: BRIEF 440 (2): HE ANSWERED IT IN WORDS. The agenda's asked route
         #: and this one write the same fields through the one resolver: his
         #: words as the answer, `resolve_via: asked`, the turn as provenance,

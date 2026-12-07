@@ -262,17 +262,10 @@ SYSTEM = (
     "or a command, they answer none of the questions not asked aloud. Words "
     "that answer a question asked aloud are not also the answer to another "
     "unless they answer that one on their own.\n"
-    #: BRIEF 879 (b): the asked-aloud rows too.
-    "A question asked aloud is answered only when his words bear on THAT "
-    "question: a turn that does not bear on it answers nothing however close "
-    "it follows (he may be talking to someone else). Two questions asked "
-    "close together are each answered only by the words that answer that "
-    "one.\n"
     "Answer with `answered`: the numbers of the questions his words answer, "
     "`settled`: the numbers of the conclusions his words settle or "
-    "contradict, and `statements`: for every number you give, asked aloud or "
-    "not, its one statement that QUOTES his words that answer and says how "
-    "they answer that question, naming what it is about in that "
+    "contradict, and `statements`: for every number you give, its one "
+    "statement in his own words that names what it is about in that "
     "question's own words (\"the headphones: he has two pairs, one wireless\"); "
     "any may be an empty list.\n"
     "Last, `denied`: the numbers of the questions asked him aloud whose PREMISE "
@@ -541,6 +534,11 @@ def question_word(question: Any) -> str:
     return "what"
 
 
+#: BRIEF 879 (b): the question's own words a yes/no statement without his yes
+#: or no must hold (`topics.MIN_SHARED`'s figure).
+YES_NO_SHARED = 2
+
+
 def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = False,
                spent: set[str] | frozenset[str] = frozenset()) -> str:
     """BRIEF 725c (ii, iii): "" when the statement answers what the question
@@ -588,46 +586,19 @@ def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = 
             return "does not quote his words on its subject"
     elif not said & asks:
         return "shares no word with its question"
+    elif question_word(question) == "yes/no" and not yes_no \
+            and len(said & asks) < YES_NO_SHARED:
+        #: BRIEF 879 (b): a "did" or "is" is answered by his yes or no, or by
+        #: a statement that says the thing it asks about (at least
+        #: `YES_NO_SHARED` of its words). 12-06 03:37Z "They were still gonna
+        #: go down." (said to someone else) shares one word, "down", with
+        #: "Did you actually put the Aeonglass down tonight?" and says
+        #: neither.
+        return "says neither yes nor no to it"
     elif not own:
         return "only touches its topic"
     if spent and not ((said & his) if conclusion else own) - spent:
         return "spent on the question asked aloud"
-    return ""
-
-
-def answers_aloud(question: Any, statement: Any, heard: Any, *,
-                  spent: set[str] | frozenset[str] = frozenset()) -> str:
-    """BRIEF 879 (b): "" when the statement for a question ASKED ALOUD quotes
-    his words that answer it and says how they answer THAT question, else
-    why not. 12-06 03:37Z the Aeonglass question ("Did you actually put the
-    Aeonglass down tonight?") was closed by his next turn, said to someone
-    else ("You want me to write the three? ... They were still gonna go
-    down."), because a voiced row passed with no statement at all. Now:
-
-    * a statement is given, drawn from his words and the question's alone;
-    * it QUOTES him: a content word of his, or his yes or no;
-    * it says how they answer THAT question: it shares a content word with
-      it (725d (a)'s rule, now on the voiced rows too);
-    * two questions asked close together: the words of his another voiced
-      row already took (`spent`) do not answer this one; it needs words of
-      his own, or his yes or no.
-
-    A floor under the prompt's instruction, deterministic. Pure."""
-    said = _stems(statement)
-    his = _stems(heard)
-    asks = _stems(question)
-    if not said and not _polar(statement):
-        return "no statement"
-    if said - asks - his:
-        return "not drawn from his words alone: " + ", ".join(sorted(said - asks - his))
-    yes_no = _polar(statement) and _polar(heard)
-    quoted = said & his
-    if not quoted and not yes_no:
-        return "quotes nothing of his"
-    if not said & asks:
-        return "does not say how it answers that question"
-    if spent and quoted and not (quoted - spent) and not yes_no:
-        return "spent on another question asked aloud"
     return ""
 
 
@@ -636,10 +607,8 @@ def hold_to_statement(heard: Any, pool: Sequence[tuple[str, Mapping[str, Any], f
                       statements: Mapping[int, str]
                       ) -> tuple[tuple[list[int], list[int]], list[dict[str, str]],
                                  dict[str, str]]:
-    """BRIEF 725c: the picks the rule admits. BRIEF 879 (b): a voiced row
-    (`pool[:nvoiced]`) needs a statement that quotes his answer to THAT
-    question (`answers_aloud`), judged in order so words one took do not
-    answer the next; every other pick needs (i) a turn of his that states
+    """BRIEF 725c: the picks the rule admits. The voiced rows (`pool[:nvoiced]`)
+    pass as before; every other pick needs (i) a turn of his that states
     something, (ii) a statement that answers it (`answers_it`) and (iii) an
     answer left after what the voiced rows he answered spent. Returns the
     admitted picks, the refused (key, why, statement) and the admitted
@@ -648,31 +617,17 @@ def hold_to_statement(heard: Any, pool: Sequence[tuple[str, Mapping[str, Any], f
     q = split(pool)
     #: (iii) what the voiced rows he answered took of his words: the words of
     #: his in each one's statement, or ALL of them when it gave none.
+    spent: set[str] = set()
+    for i in picked[0] + picked[1]:
+        if i < nvoiced:
+            given = statements.get(i)
+            spent |= (_stems(given) & _stems(heard)) if given else _stems(heard)
     refused: list[dict[str, str]] = []
     kept: dict[str, str] = {}
-    aloud: set[str] = set()
-    voiced_ok: set[int] = set()
-    for i in sorted(j for j in picked[0] + picked[1] if j < nvoiced):
-        if i in voiced_ok:
-            continue
-        key, row, _s = pool[i]
-        said = statements.get(i, "")
-        why = answers_aloud(row.get("question") or row.get("text"), said, heard,
-                            spent=frozenset(aloud))
-        if why:
-            refused.append({"key": key, "why": why, "statement": said})
-            continue
-        voiced_ok.add(i)
-        kept[key] = said
-        aloud |= _stems(said) & _stems(heard)
-    spent: set[str] = set()
-    for i in voiced_ok:
-        given = statements.get(i)
-        spent |= (_stems(given) & _stems(heard)) if given else _stems(heard)
 
     def admit(i: int) -> bool:
         if i < nvoiced:
-            return i in voiced_ok
+            return True
         key, row, _s = pool[i]
         said = statements.get(i, "")
         why = f"his words are a {reading}" if reading else ""
@@ -1390,9 +1345,8 @@ class AnswerJudge:
 
         if turn_marks.marked(self.store, turn_id):
             #: BRIEF 879 (b): a turn marked overheard or not his resolves
-            #: nothing, whatever the judgement read in it (the sweep and the
-            #: hook skip it before the call; this holds a judgement in flight
-            #: when the mark landed).
+            #: nothing, a question asked aloud included (planning's ruling
+            #: (B)-narrow), whatever the judgement read in it.
             picked = ([], [])
             row["declined"] = True
             row["reading"] = "marked"

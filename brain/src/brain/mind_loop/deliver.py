@@ -409,10 +409,16 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
         #: marking its own homework, and the whole point of giving it
         #: `web_search` is that an answer can carry where it came from.
         key, sep, source = rest.partition("|")
+        #: BRIEF 879 (b): an optional third field, the statement quoting his
+        #: words that answer it and how; a turn-sourced RESOLVE needs it
+        #: (`inner_life._resolve_curiosity`).
+        source, _sep, statement = source.partition("|")
         if not sep or not key.strip() or not source.strip():
             return None
-        return {"kind": "RESOLVE", "key": key.strip()[:200],
-                "source": source.strip()[:500]}
+        out = {"kind": "RESOLVE", "key": key.strip()[:200], "source": source.strip()[:500]}
+        if statement.strip():
+            out["statement"] = statement.strip()[:240]
+        return out
     if kind == "DETAIL":
         #: `DETAIL <curiosity id> | <text> | <source>`. **TASK 258.** It ADDS
         #: to an open curiosity instead of closing it, which is the shape

@@ -176,7 +176,11 @@ def test_a_resolve_without_a_url_and_a_detail_from_another_pass_make_nothing(sto
         store, {"key": key, "text": FOUND_TEXT, "source": URL}, now=at - 20.0,
         stamp={"pass": "quiet"})
     #: A RESOLVE from his turn is his answer, not a lookup.
-    assert inner_life._resolve_curiosity(store, {"key": key, "source": f"turn:{turn}"},
+    assert inner_life._resolve_curiosity(store, {"key": key, "source": f"turn:{turn}",
+                                                 #: BRIEF 879 (b): the statement
+                                                 "statement": "the Secret Lair cards "
+                                                 "reversible: they are all foils, "
+                                                 "every one of them"},
                                          now=at, stamp={"pass": "quiet"})
     assert _items(store, now=at + 600.0) == []
 
