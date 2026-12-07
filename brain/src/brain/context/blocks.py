@@ -2629,6 +2629,19 @@ PAGES_INDEX_BUDGET_TOKENS = 300
 #: budget rule (`render_page_on_turn`).
 PAGE_ON_TURN_HEADER = "## What I know about {name}"
 PAGE_MISSING_PREFIX = "Not known yet: "
+#: BRIEF 868: THE NEAR-BY-MEANING FLOOR. A page the word matcher nominates on
+#: ONE word of a longer name is his turn's only when the cosine of his turn's
+#: vector (the warm route's query embed: bge-small-en-v1.5 with its retrieval
+#: instruction) and the page's own vector (`page_vectors`, the card's summary
+#: and known lines, no instruction) is at or over this. NOT FITTED TO HIS
+#: TURNS: picked from the model's known behaviour (bge v1.5's query-passage
+#: cosines for unrelated text sit roughly 0.4-0.6, per its model card's
+#: note on the similarity distribution) and 24 SYNTHETIC one-shared-word pairs
+#: over ten made-up pages (`bench/868/floor_pairs.py`, its output beside it):
+#: the word in another sense scored 0.383-0.604, the turn on the page
+#: 0.637-0.793; the floor is the gap's middle, rounded. Not stated in any
+#: prompt (so not in test_613's FIGURES); pinned by test_868.
+PAGE_NEAR_FLOOR = 0.62
 
 
 def _page_live(page: Mapping[str, Any]) -> bool:
@@ -2690,13 +2703,35 @@ def forget_on_turn(entries: Sequence[Mapping[str, Any]] | None,
     return tuple(e for e in (entries or ()) if str(e.get("id")) not in gone)
 
 
+def _unit_vector(vector: Any) -> tuple[float, ...] | None:
+    """BRIEF 868: a page's vector as a unit tuple, or None (absent, the
+    wrong width, not numbers, or zero). Pure."""
+    if not isinstance(vector, (list, tuple)) or len(vector) != PAGE_VECTOR_DIM:
+        return None
+    try:
+        vals = tuple(float(x) for x in vector)
+    except (TypeError, ValueError):
+        return None
+    norm = sum(x * x for x in vals) ** 0.5
+    return tuple(x / norm for x in vals) if norm > 0 else None
+
+
+#: BRIEF 868: a page vector's width (bge-small, `page_vectors.DIMENSIONS`).
+PAGE_VECTOR_DIM = 384
+
+
 def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
-                  names: Mapping[str, Sequence[str]] | None = None
+                  names: Mapping[str, Sequence[str]] | None = None,
+                  vectors: Mapping[str, Any] | None = None
                   ) -> tuple[dict[str, Any], ...]:
     """What the assembler holds IN MEMORY for the turn, built off the turn
     with the prelude: for each live page (active or quiet: a quiet page is
     still handed to a turn on it) its id, the names it goes by, its gist and
-    its `short` form. A page with no card yet has nothing to hand a turn."""
+    its `short` form. A page with no card yet has nothing to hand a turn.
+
+    BRIEF 868: `vectors` are the pages' own vectors by id (`page_vectors`,
+    read with the prelude); each entry carries its unit `vector`, or None,
+    for `match_page_on_turn`'s meaning check."""
     from mind import page_cards as _cards
 
     out = []
@@ -2723,7 +2758,9 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
                     #: hold one (not refused: a page of facts about him or
                     #: told by him, or a speaker's label, never will).
                     "no_view": not _position.ride_line(page)
-                    and not _position.refusal(page)})
+                    and not _position.refusal(page),
+                    #: BRIEF 868: the page's own vector (unit), or None.
+                    "vector": _unit_vector((vectors or {}).get(str(page["id"])))})
     return tuple(out)
 
 
@@ -2741,7 +2778,8 @@ def _known_now(page: Mapping[str, Any], short: Mapping[str, Any]) -> tuple[str, 
 
 
 def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
-                       lexicon: Any = None, line: str = "") -> dict[str, Any] | None:
+                       lexicon: Any = None, line: str = "",
+                       vector: Sequence[float] | None = None) -> dict[str, Any] | None:
     """The ONE page a turn of his is on, by THE ONE MATCHER's turn mode
     (`mind.subject.turn_on`) against each name a page goes by; the page
     matched on the most words, the lower id on a tie. None when his turn is
@@ -2752,22 +2790,60 @@ def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | 
     exchange, and a page is his turn's only when the line is on it too: live
     12-02 15:11:36Z "I literally have no idea what you're talking about"
     answered a question about "designed for C" and was handed the page
-    "Literally Wonderful pistachios quality" on "literally" alone."""
+    "Literally Wonderful pistachios quality" on "literally" alone.
+
+    BRIEF 868: THE WORDS NOMINATE, THE MEANING KEEPS. A nominee whose match
+    rests on ONE word of a longer name (`one_word_of_longer`) is kept only
+    when his turn is near the page by meaning: the cosine of `vector` (his
+    turn's unit vector, the warm route's embed) and the entry's own `vector`
+    at or over `PAGE_NEAR_FLOOR`. Either vector missing: the nominee is
+    dropped, never awaited. The next nominee in rank is then tried. A
+    whole-name or two-word match is kept without a vector. Pure."""
     if not entries or not turn:
         return None
-    best: tuple[int, str, dict[str, Any]] | None = None
+    ranked: list[tuple[tuple[int, int, str], Mapping[str, Any], Any, bool]] = []
     for entry in entries:
+        best: tuple[tuple[int, int, str], Any, bool] | None = None
         for name in entry.get("names") or ():
             found = _subject.turn_on(turn, name, lexicon=lexicon)
             if not found:
                 continue
             if line and not _subject.turn_on(line, name, lexicon=lexicon):
                 continue
-            key = (-len(found.words), str(entry.get("id")))
-            if best is None or key < (best[0], best[1]):
-                best = (key[0], key[1], {**entry, "matched": found.record()})
-            break
-    return best[2] if best is not None else None
+            thin = one_word_of_longer(found, name)
+            key = (-len(found.words), 1 if thin else 0, str(entry.get("id")))
+            if best is None or key < best[0]:
+                best = (key, found, thin)
+        if best is not None:
+            ranked.append((best[0], entry, best[1], best[2]))
+    for _key, entry, found, thin in sorted(ranked, key=lambda r: r[0]):
+        matched = found.record()
+        if thin:
+            near = page_nearness(vector, entry.get("vector"))
+            if near is None or near < PAGE_NEAR_FLOOR:
+                continue
+            matched["near"] = round(near, 4)
+        return {**entry, "matched": matched}
+    return None
+
+
+def one_word_of_longer(found: Any, name: str) -> bool:
+    """BRIEF 868: does a match rest on ONE word of a name of more than one
+    content word ("dragon" of "Dragon Shield sleeves")? A one-word name said
+    whole, or two words of any name, is not. Pure."""
+    return len(getattr(found, "words", ()) or ()) == 1 and len(_subject.words(name)) > 1
+
+
+def page_nearness(turn_vector: Sequence[float] | None,
+                  page_vector: Sequence[float] | None) -> float | None:
+    """BRIEF 868: the cosine of his turn's vector and a page's (both unit),
+    or None when either is missing or the widths differ. Pure."""
+    if not turn_vector or not page_vector or len(turn_vector) != len(page_vector):
+        return None
+    try:
+        return float(sum(a * b for a, b in zip(turn_vector, page_vector, strict=True)))
+    except (TypeError, ValueError):
+        return None
 
 
 def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,

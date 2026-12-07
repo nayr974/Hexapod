@@ -7328,6 +7328,9 @@ class Brain:
                               turn_words=TurnWords(self.store), agenda=agenda)
             warm.attach()
             late.memory_legs = MemoryLegs(warm, self.gateway, store=self.store)
+            #: BRIEF 868: the page check reads his turn's vector from here.
+            if self.assembler is not None:
+                self.assembler.turn_vector = late.memory_legs.vector_for
             return warm
         except Exception:  # noqa: BLE001 - no warm legs is the turn as before
             log.warning("warm memory: not built", exc_info=True)

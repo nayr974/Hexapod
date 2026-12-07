@@ -118,6 +118,8 @@ WRITER = "brain.context.warm_memory"
 #: BRIEF 799b: after `ready`, at most this many items the keeper has not
 #: embedded yet are embedded beside his query (priority 0, its deadline).
 QUERY_ITEMS = 8
+#: BRIEF 868: his newest embedded words kept per session for the page check.
+TURN_VECTORS_HELD = 4
 #: What one search returns, at most.
 PAGE_LINES = 1
 FACT_LINES = 2
@@ -182,6 +184,9 @@ class WarmItem:
     stamp: str = ""
     #: BRIEF 866 (2): a page's TESTED view, "What I think: <brief>", or "".
     view: str = ""
+    #: BRIEF 868 (867's rider): a page with no tested view that could hold
+    #: one (not refused), as `blocks.pages_on_turn` marks it.
+    no_view: bool = False
 
 
 def text_hash(words: str) -> str:
@@ -297,8 +302,9 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     line = " · ".join(p for p in (gist, summary if summary and summary != gist else "") if p)
     if not line:
         return None
-    item = WarmItem(PAGE, pid, line, vector_text(page) or line,
-                    view=mind_position.ride_line(page))
+    view = mind_position.ride_line(page)
+    item = WarmItem(PAGE, pid, line, vector_text(page) or line, view=view,
+                    no_view=not view and not mind_position.refusal(page))
     item.vector = _unit((held or {}).get("vector"))
     return item
 
@@ -1008,6 +1014,7 @@ class WarmMemory:
                  ASKED: ASKED_LINES}
         taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: [], ASKED: []}
         views: dict[str, str] = {}
+        no_view: set[str] = set()
         for _score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
                 continue
@@ -1016,8 +1023,16 @@ class WarmMemory:
             taken[item.kind].append(item.line)
             if item.kind == PAGE and item.view:
                 views[item.line] = item.view
+            elif item.kind == PAGE and item.no_view:
+                no_view.add(item.line)
         #: BRIEF 866 (2): each page's TESTED view right under its own card.
-        paged = [x for line in taken[PAGE] for x in (line, views.get(line, "")) if x]
+        #: BRIEF 868 (867's rider): a card with none carries the no-view
+        #: instruction there instead, for `late_context._memory_text` to place.
+        from mind import position as mind_position
+
+        paged = [x for line in taken[PAGE]
+                 for x in (line, views.get(line, "") or (
+                     mind_position.NO_VIEW_INSTRUCTION if line in no_view else "")) if x]
         return [*taken[ASKED], *paged, *taken[FACT], *taken[MOMENT]]
 
     def health(self) -> dict[str, Any]:
@@ -1051,6 +1066,43 @@ class MemoryLegs:
         self.warm = warm
         self.gateway = gateway
         self.store = store if store is not None else warm.store
+        #: BRIEF 868: per session, the newest `TURN_VECTORS_HELD` of his
+        #: words this leg embedded, each `(words, unit vector)`, newest last:
+        #: the assembler's page check reads them (`vector_for`), never waits.
+        self._turn_vectors: dict[str, tuple[tuple[str, tuple[float, ...]], ...]] = {}
+
+    def _keep_vector(self, session_id: str, text: str, vector: Any) -> None:
+        unit = _unit(vector)
+        if unit is None:
+            return
+        sid = str(session_id or "")
+        held = tuple(x for x in self._turn_vectors.get(sid, ()) if x[0] != text)
+        self._turn_vectors[sid] = (*held, (text, tuple(float(x) for x in unit))
+                                   )[-TURN_VECTORS_HELD:]
+
+    def vector_for(self, session_id: str, text: str) -> tuple[float, ...] | None:
+        """BRIEF 868: his turn's vector AS THIS LEG ALREADY MADE IT, or None.
+        No call and no wait: a dict read. The leg's words must be his turn's
+        (as `late_context` cuts a query) or, for a partial's leg, hold every
+        content word of it (`late_context.start`'s own rule for not searching
+        again). Never raises."""
+        try:
+            from ..turn.late_context import _query, content_words
+
+            want = _query(text)
+            if not want:
+                return None
+            held = self._turn_vectors.get(str(session_id or ""), ())
+            for words, unit in reversed(held):
+                if words == want:
+                    return unit
+            need = content_words(want)
+            for words, unit in reversed(held):
+                if need and need <= content_words(words):
+                    return unit
+        except Exception:  # noqa: BLE001 - no vector: a one-word nominee drops
+            log.debug("memory legs: no turn vector", exc_info=True)
+        return None
 
     async def query_for(self, session_id: str, text: str) -> str:
         words = " ".join(str(text or "").split())
@@ -1089,6 +1141,7 @@ class MemoryLegs:
                     if isinstance(got[0], BaseException):
                         raise got[0]
                     vector = got[0][0] if got[0] else None
+                    self._keep_vector(session_id, text, vector)
                     if missing and not isinstance(got[1], BaseException):
                         if self.warm.put_vectors([k for k, _ in missing],
                                                  [w for _, w in missing], list(got[1])):

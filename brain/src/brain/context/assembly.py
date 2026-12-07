@@ -1287,6 +1287,10 @@ class ContextAssembler:
         #: store read, no model call, no embed on the critical path.
         self.pages_on_turn: tuple[Mapping[str, Any], ...] = ()
         self.pages_lexicon: Any = None
+        #: BRIEF 868: `turn_vector(session_id, his words)` -> his turn's unit
+        #: vector AS THE WARM ROUTE ALREADY MADE IT (`MemoryLegs.vector_for`,
+        #: a dict read), or None; None here: no warm route. Never a call.
+        self.turn_vector: Any = None
         #: `_static_counts`: the bootstrap and prelude pieces with their token
         #: counts, keyed by the prelude and the elastic drop they were taken with.
         self._static_piece_cache: (
@@ -1295,6 +1299,17 @@ class ContextAssembler:
         #: The bootstrap files' own block boundary. Everything at or below it
         #: survives the 04:00 prelude rebuild; see `align`.
         self.bootstrap_aligned: AlignedPrefix | None = None
+
+    def _turn_vector(self, session_id: str | None, text: str) -> Any:
+        """BRIEF 868: his turn's vector if the warm route has made it, else
+        None. A read, never a call; never raises."""
+        get = self.turn_vector
+        if get is None or not session_id:
+            return None
+        try:
+            return get(session_id, text)
+        except Exception:  # noqa: BLE001 - no vector: a one-word nominee drops
+            return None
 
     def _elastic_span(self) -> ElasticSpan | None:
         """BRIEF 436: the bootstrap's one marked span, or None. Two or more
@@ -2227,8 +2242,12 @@ class ContextAssembler:
             if not inner_life and self.pages_on_turn and user_text:
                 #: BRIEF 733 (B): his answer to its own line is on the
                 #: exchange: the page must be the line's too (`own`).
+                #: BRIEF 868: a one-word nominee is kept only near his turn by
+                #: meaning, on the warm route's vector of it if that is in
+                #: hand now; not in hand, the nominee drops. Nothing waits.
                 on_page = match_page_on_turn(self.pages_on_turn, user_text,
-                                             lexicon=self.pages_lexicon, line=own)
+                                             lexicon=self.pages_lexicon, line=own,
+                                             vector=self._turn_vector(session_id, user_text))
                 if on_page is not None:
                     spent = sum(self.count_tokens(s.text) for s in slots if s.text)
                     section = render_page_on_turn(on_page, room=budget - spent,

@@ -317,7 +317,10 @@ def render_prelude(
         index_block, index_ids = str(pages_index), tuple(str(i) for i in pages_index_ids)
     if index_block:
         head += ["", index_block]
+    #: BRIEF 868: each page's own vector rides with it, read here, off the turn.
     turn_pages = pages_on_turn(page_rows, (pages or {}).get("names")
+                               if isinstance(pages, Mapping) else None,
+                               (pages or {}).get("vectors")
                                if isinstance(pages, Mapping) else None)
     page_lexicon = (pages or {}).get("lexicon") if isinstance(pages, Mapping) else None
     #: **BRIEF 404: WHAT IS ON ITS MIND, AFTER THE PEOPLE AND INSIDE THE SEAL,**
@@ -491,10 +494,35 @@ def pages_rows(store: Any) -> Mapping[str, Any] | None:
             if ident:
                 names.setdefault(ident, []).extend(mind_pages.page_names(entry))
         return {"pages": rows, "names": names,
-                "lexicon": subject.lexicon(store, interests_state=state)}
+                "lexicon": subject.lexicon(store, interests_state=state),
+                "vectors": page_vector_rows(store)}
     except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
         _LOG.warning("prelude: the topic pages could not be read", exc_info=True)
         return None
+
+
+def page_vector_rows(store: Any) -> dict[str, list[float]]:
+    """BRIEF 868: every page's own vector by page id (`page_vectors`' rows,
+    `mind.page_vector.<id>`, made by the nightly embed with bge-small: the
+    model `page_reads` and the warm route use), in ONE key-range read with
+    the prelude, never on a turn. A page with no vector is left out (its
+    one-word nominee is then dropped). Never raises: no vectors."""
+    try:
+        from mind import pages as mind_pages
+
+        from ..tools.memory import key_range
+
+        out: dict[str, list[float]] = {}
+        for row in store.query("state", key_range(mind_pages.VECTOR_PREFIX)) or ():
+            key = str(row.get("key") or "")
+            payload = row.get("json")
+            vector = payload.get("vector") if isinstance(payload, Mapping) else None
+            if key.startswith(mind_pages.VECTOR_PREFIX) and isinstance(vector, list):
+                out[key[len(mind_pages.VECTOR_PREFIX):]] = vector
+        return out
+    except Exception:  # noqa: BLE001 - no vectors: one-word nominees drop
+        _LOG.warning("prelude: the page vectors could not be read", exc_info=True)
+        return {}
 
 
 def _known_people_rows(store: Any) -> Mapping[str, Any] | None:

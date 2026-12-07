@@ -1,0 +1,25 @@
+0.383 wrong winter-tire-swap: I'm so tired today, I barely slept.
+0.433 wrong python-asyncio-refactor: I saw a python at the zoo, it was huge.
+0.483 wrong dragon-shield-sleeves: Would you rather be a dragon or a unicorn?
+0.483 wrong coffee-grinder-burrs: Want to grab a coffee with me later?
+0.495 wrong apple-orchard-visit: Should I buy the new Apple laptop or wait?
+0.504 wrong dragon-shield-sleeves: I watched a movie about a dragon last night.
+0.540 wrong bitcoin-price-crash: The price of eggs is ridiculous now.
+0.542 wrong winter-tire-swap: Winter is my favourite season for reading.
+0.559 wrong piano-lessons-chopin: Who wrote that song on the radio, was it Chopin?
+0.566 wrong garden-tomato-blight: Can you give me a recipe with tomato and basil?
+0.577 wrong apple-orchard-visit: Apple stock went up again today.
+0.582 wrong jupiter-moons-documentary: The moons were beautiful over the lake last night.
+0.604 wrong marathon-training-plan: I'm going to have a TV marathon this weekend.
+0.637 RIGHT marathon-training-plan: My long run this week is fourteen miles, I'm nervous.
+0.638 RIGHT dragon-shield-sleeves: My sleeves are getting worn, do you think I should replace them?
+0.661 RIGHT apple-orchard-visit: We should go back to that orchard and get more cider.
+0.715 RIGHT coffee-grinder-burrs: The coffee tastes bitter again, maybe the grind is off.
+0.736 RIGHT piano-lessons-chopin: My left hand still can't get the nocturne's arpeggios.
+0.737 RIGHT bitcoin-price-crash: Bitcoin dropped again, should I have sold more?
+0.740 RIGHT winter-tire-swap: Winter is coming, I need to book the tire change.
+0.749 RIGHT jupiter-moons-documentary: Do you think there is life in the ocean under Europa's ice?
+0.749 RIGHT garden-tomato-blight: The tomato leaves are going yellow again with those brown spots.
+0.759 RIGHT dragon-shield-sleeves: Which sleeves would you put on a commander deck?
+0.793 RIGHT python-asyncio-refactor: The python code still blocks the event loop on the database call.
+right min 0.637 max 0.793; wrong min 0.383 max 0.604
