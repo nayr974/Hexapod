@@ -1260,7 +1260,18 @@ robot holds is a reason to think as well: a focus goal with no step, a goal whos
 is due, a day's want for a new goal and an interest with an open question under it each
 add to the mull's value, a mull that ran about one spends it, it recovers over half an
 hour, and the goal just stepped is passed over at the next mull, so the mind moves to
-its next want without a timer (481, 483, 495). Awake and idle, the mull has an occasion
+its next want without a timer (481, 483, 495). Something he asked it to think over
+(decision 369) is such a want in its own right: the reply's `think_over` keeps the ask
+as an item citing his turn, the open ask's want grows with the time since the ask or
+its last pass, the mull that it raises works the ask whose want is highest, and any
+pass on it, one that kept a note or one that only said what it meant to do, spends
+that want, so the next pass waits for the want to regrow and is shown the earlier
+pass's opening when that pass kept nothing (859, 859b, 859c). No count or interval
+bounds the passes. What the ask came to is one agenda item kept until told (3.4).
+Nothing of the inner life starts while the engine-down spell is open (3.9's voice
+paragraph, 842): the mull, the scene pass and the ask's backstop start nothing and
+spend nothing until the engine answers, and a pass whose reply came back empty or
+failed writes no turn and counts as not run (859c). Awake and idle, the mull has an occasion
 of its own: on a tick with no opening and nothing owed it is put to the same gate, since
 it intrudes on nobody, so thinking does not wait for him to look up (481). With no
 event armed the pass works a topic, the live one with the most salience still under

@@ -4458,7 +4458,18 @@ cause is not one the script can remove. Any engine copy on gx10-1 now carries a 
 prompt, empty reply rows) and three intent-only passes in three minutes before it: brief 859c (no inner-life pass
 while the engine-down spell is open; an empty reply writes nothing; a pass spends the pressure that caused it; no
 cap). Brief 862: the brain's start never waits on Tier A (it boots into 842's spell). Recorded 2026-12-07 00:02Z.
-Next: 859c (the ask spends its pressure; nothing of the inner life runs against a dead engine) -> 862 (the brain's start never waits on Tier A) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-07, 859c 01b82a7e5 (GREEN 00:21:49Z), LIVE 00:22:01Z (brain WARNING 3, perception 1, boot shapes; ERROR 0):
+one gate `inner_life.engine_spell` reads the gateway's Tier A down spell; while it holds, the mull, the scene pass
+and `asked.backstop` start nothing and spend nothing, resuming after `engine.up`; an empty or errored inner-life
+reply writes no turn pair (`RunEngine._finalize`) and counts as not run; any pass on an ask, a slip included, resets
+that ask's want (`note_pass`) and a slip's opening is shown to the next pass. CAUSE of three passes in three minutes:
+TWO open asks on one subject (t55029 and t55084); t55084's want raised each mull but `_asked_wanted` worked the
+first-named ask and spent only that one's want; it now works the ask with the highest want. Replay of 22:50Z-22:57Z:
+2 passes (the old code 37). The loop's rows (turns 55140-55203) are kept. STATE: t55029 `has_something` (to be told);
+its twin t55084 open. OPEN, brief 859d: a second ask on a subject already held joins the first; a note that repeats
+a kept note does not push an older one out of the item's 12 (two repeats displaced the first reflections, which
+remain in the ledger). Recorded 2026-12-07 00:23Z.
+Next: 862 (the brain's start never waits on Tier A) -> 859d (one ask per subject; a repeated note displaces nothing) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
