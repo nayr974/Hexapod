@@ -6,11 +6,12 @@ that route 1 would put on an EXISTING subject page by one shared word
 (`interests.subject_entry`, or the evidence `interests.touch` kept by the same
 matcher) is not filed there by the nightly pass nor by its writer on a tool
 thread: it waits for the brain's leg (`page_reads.file_reads`), where the
-nearest pages, the phrase nominees and its pass's own link are the
-candidates, ONE Tier B call picks one or none, the code holds it to them,
-nothing is minted and no speaker-marked page is ever a candidate. The catch-up
-moves an existing member with ledger rows naming both pages; nothing is
-deleted.
+nearest pages, the phrase nominees, its pass's own link and the page the old
+rule chose (only nominated) are the candidates, ONE Tier B call picks one or
+none, the code holds it to them, nothing is minted and no speaker-marked page
+is ever a candidate.
+
+The re-file of the existing members was closed by planning (864 (a)).
 
 RIDER (planning): FORM's and TEST's user messages are in the first person;
 the other side's search is built from the page's SHORT subject; a position's
@@ -24,7 +25,6 @@ night's target day is derived from it.
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from typing import Any
 
@@ -206,67 +206,6 @@ def test_the_briefs_three_wrong_filings_are_not_made(store, page_name: str,
     _both_legs(store, gw)
     assert _where(store, key) == []
     assert gw.requests, "it was judged by the call"
-
-
-# --------------------------------------------------------------- re-filing
-
-
-def _keyed_on(store, page: dict, ref: str) -> None:
-    at = H.wall(store)
-    live = pages.load_page(store, page["id"])
-    assert pages.file(store, live, ref, kind=pages.K_CURIOSITY, via=pages.VIA_KEY,
-                      standing=pages.THOUGHT, now=at)
-    pages.save_page(store, live, now=at)
-
-
-def _rows(store) -> int:
-    return len(store.query("ledger", where={"source": pages.LEDGER_SOURCE}, order="id"))
-
-
-def test_a_refile_moves_with_rows_naming_both_pages_and_deletes_nothing(store) -> None:
-    old = _page(store, "Garden soil")
-    new = _page(store, "Heat pumps")
-    key = H.question(store, "Do heat pumps work in winter?", at=H.wall(store))
-    _keyed_on(store, old, key)
-    item = {"ref": key, "kind": pages.K_CURIOSITY, "standing": pages.THOUGHT,
-            "text": "", "hosts": []}
-    n = _rows(store)
-    assert pages.refile(store, item, old["id"], new["id"], now=H.night_now(H.wall(store))
-                        ) == "moved"
-    assert _where(store, key) == [new["id"]]
-    unfiled = [r for r in H.events(store, pages.EV_UNFILED) if r["ref"] == key]
-    filed = [r for r in H.events(store, pages.EV_FILED) if r["ref"] == key]
-    assert unfiled[-1]["page"] == old["id"] and unfiled[-1]["to"] == new["id"]
-    assert filed[-1]["page"] == new["id"] and filed[-1]["from"] == old["id"]
-    assert _rows(store) == n + 2
-    assert store.get("state", key) is not None, "the question's own row is kept"
-
-
-def test_a_refile_to_no_page_keeps_the_row_and_marks_it_judged(store) -> None:
-    old = _page(store, "Garden soil")
-    key = H.question(store, "What colour is a kettle?", at=H.wall(store))
-    _keyed_on(store, old, key)
-    item = {"ref": key, "kind": pages.K_CURIOSITY, "standing": pages.THOUGHT}
-    assert pages.refile(store, item, old["id"], "", now=H.night_now(H.wall(store))
-                        ) == "nowhere"
-    assert _where(store, key) == []
-    assert store.get("state", key) is not None
-    assert key in pages.judged_refs(store, prefix="")
-    unfiled = [r for r in H.events(store, pages.EV_UNFILED) if r["ref"] == key]
-    assert unfiled[-1]["page"] == old["id"] and "to" not in unfiled[-1]
-
-
-def test_the_catch_up_apply_refuses_while_the_brain_runs(store, tmp_path, monkeypatch) -> None:
-    from tools import catch_up_864_refile as T
-
-    plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"moves": []}))
-    monkeypatch.setattr(T, "brain_active", lambda: "active")
-    with pytest.raises(SystemExit, match="refused"):
-        T.apply(str(tmp_path / "x.db"), str(plan), expect=0, now=1.0)
-    monkeypatch.setattr(T, "brain_active", lambda: "inactive")
-    with pytest.raises(SystemExit, match="--expect"):
-        T.apply(str(tmp_path / "x.db"), str(plan), expect=3, now=1.0)
 
 
 # --------------------------------------------------------------- the rider

@@ -1690,6 +1690,33 @@ GOAL_NEW_AT_KEY = "goal_new_at"
 GOAL_NEW_HL_S = 900.0
 #: How many spent interests and closed goals the cursor remembers.
 GOAL_NEW_TRIED_KEEP = 64
+#: BRIEF 762 / 864: the position want's kind (`position_pass.WANT_KIND`,
+#: respelled: that module imports this one late), a held want like the rest.
+HELD_POSITION = "position"
+
+
+def position_goes(store: Any, wants: Any, now: float) -> bool:
+    """BRIEF 864: a position want raised this mull: does its pass go? Not
+    when an ask of his raised it too with a higher want (859c (b)): the
+    higher want is the work, so the two ALTERNATE (each pass spends its own:
+    the position want here, the ask's at its pass) and neither starves.
+    Never raises."""
+    wants = [str(w) for w in (wants or ())]
+    if not any(w.startswith(f"{HELD_POSITION}:") for w in wants):
+        return False
+    from mind import asked as mind_asked
+
+    if not any(w.startswith(mind_asked.WANT_PREFIX) for w in wants):
+        return True
+    try:
+        values = dict(held_wants(store, now))
+    except Exception:  # noqa: BLE001 - unread wants: the ask, his, goes first
+        return False
+    mine = max((v for k, v in values.items() if k.startswith(f"{HELD_POSITION}:")),
+               default=0.0)
+    his = max((v for k, v in values.items() if k.startswith(mind_asked.WANT_PREFIX)
+               and k in wants), default=0.0)
+    return mine > his
 
 
 def held_wants(store: Any, now: float, *, session: str | None = None,
@@ -1761,6 +1788,11 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
     out: list[tuple[str, float]] = []
     for key in found:
         at = spent.get(key) if isinstance(spent, dict) else None
+        if key.startswith(f"{HELD_POSITION}:") and isinstance(spent, dict):
+            #: BRIEF 864: ONE POSITION WANT, whatever page it names: the pass
+            #: that ran spent the want, not only that page's key.
+            stamps = [v for v in (at, spent.get(HELD_POSITION)) if isinstance(v, (int, float))]
+            at = max(stamps) if stamps else None
         since = (float(now) - float(at)) if isinstance(at, (int, float)) else None
         frac = 1.0 if since is None else max(0.0, min(1.0, since / HELD_RECOVER_S))
         idle = nothing.get(key) if isinstance(nothing, dict) else None
@@ -1971,9 +2003,13 @@ def note_proposed(store: Any, want: str, *, now: float, spent: bool) -> None:
 
 
 def spend_held(store: Any, keys: Any, *, now: float) -> None:
-    """BRIEF 481 (1): a mull that RAN spends the held wants that raised it."""
+    """BRIEF 481 (1): a mull that RAN spends the held wants that raised it.
+    BRIEF 864: the position want too (it was left out, so it never spent and
+    priced a mull every tick: 98 passes 06:06-06:45Z 12-07), spent as ONE
+    want (`HELD_POSITION`), since the next page it names is a new key."""
     keys = [str(k) for k in (keys or ()) if str(k).split(":", 1)[0] in
-            (HELD_GOAL_STEPLESS, HELD_GOAL_STEP, HELD_INTEREST, HELD_GOAL_NEW)]
+            (HELD_GOAL_STEPLESS, HELD_GOAL_STEP, HELD_INTEREST, HELD_GOAL_NEW,
+             HELD_POSITION)]
     if not keys:
         return
     try:
@@ -1988,6 +2024,8 @@ def spend_held(store: Any, keys: Any, *, now: float) -> None:
                 #: same pressure rather than on the next tick.
                 spent[f"{HELD_GOAL_STEPLESS}:{ident}"] = float(now)
                 spent[f"{HELD_GOAL_STEP}:{ident}"] = float(now)
+            elif kind == HELD_POSITION:
+                spent[HELD_POSITION] = float(now)
         cursor[HELD_SPENT_KEY] = spent
         write_state(store, STATE, cursor, writer=WRITER)
     except Exception:  # noqa: BLE001 - accounting never costs a pass
@@ -5152,7 +5190,8 @@ class InnerLife:
                 if got is None:
                     #: BRIEF 495: a day want proposes a goal.
                     got, goal = await self._held_goal_propose(at, wants)
-                if got is None:
+                if got is None and await asyncio.to_thread(position_goes, self.store,
+                                                           wants, at):
                     #: BRIEF 762 (O1): a position want forms or tests a view.
                     from .position_pass import held_position
 

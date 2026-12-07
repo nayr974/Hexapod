@@ -151,6 +151,9 @@ Search = Callable[[str], Awaitable[Sequence[Mapping[str, Any]]]]
 _RUNNING: set[str] = set()
 _WANT_CACHE: dict[str, Any] = {"at": None, "pid": "", "store": None}
 _BACKOFF: dict[str, float] = {}
+#: BRIEF 864: the page the last pass worked, passed over by the next want
+#: while any other page is wanted.
+_LAST: dict[str, str] = {"pid": ""}
 
 
 # ----------------------------------------------------------------- reading
@@ -475,10 +478,13 @@ FORM_SYSTEM = (
     "shown rows I read, each with a token like [r3] and the site it came from; my own "
     "earlier thinking filed on the subject, each with a token like [m2]; and the "
     "results of one search for the other side, each with a token like [s1].\n"
-    f"verdict: \"{A_VIEW}\" when the rows support a view someone could reasonably "
-    f"disagree with; \"{A_FACT}\" when the subject is a settled matter of fact; "
-    f"\"{TOO_THIN}\" when the rows cannot carry a view. Only with \"{A_VIEW}\" "
-    "do I write the rest; otherwise I leave them empty.\n"
+    f"verdict: \"{A_FACT}\" when the subject is a matter of fact, WHETHER OR NOT "
+    "the rows settle it: what something is or refers to, what happened, who or "
+    f"which. \"{A_VIEW}\" only when it is a judgement of worth, quality, choice or "
+    "meaning that someone could hold the other way knowing the same facts, and the "
+    f"rows support one; \"{TOO_THIN}\" when it is such a judgement but the rows "
+    f"cannot carry a view. Only with \"{A_VIEW}\" do I write the rest; otherwise I "
+    "leave them empty.\n"
     "claim: one sentence, the view I hold, in the first person.\n"
     f"reasons: {REASONS_MIN} to {REASONS_MAX}, each a short line citing in refs the "
     "[r] and [m] tokens it rests on. Together they must rest on rows I read from at "
@@ -789,6 +795,43 @@ def record(store: StoreLike, pid: str, *, now: float, what: str,
     return True
 
 
+#: BRIEF 864 (rider 2): the why a view formed on a question of fact is
+#: re-armed with (`rearm_fact`).
+WHY_FACT = "a question of fact"
+HISTORY_FIELD = "position_history"
+
+
+@interests.one_writer
+def rearm_fact(store: StoreLike, pid: str, *, now: float, by: str) -> bool:
+    """BRIEF 864 (rider 2): a view formed on a question of fact (before the
+    verdict line said a matter of fact is one WHETHER OR NOT the rows settle
+    it), re-armed: the held position MOVES to the page's `HISTORY_FIELD`
+    with why `WHY_FACT`, the position and any tried mark are cleared (set to
+    None, so a merge cannot bring them back), and ONE `page.position` row,
+    `what: "rearmed"`, holds the position it moved. The want forms the page
+    again under the new line. Nothing deleted. False when the page is gone,
+    forgotten or holds no position."""
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten"):
+        return False
+    held = page.get(FIELD)
+    if not isinstance(held, Mapping):
+        return False
+    moved = {"claim": held.get("claim"), "call": held.get("call"),
+             "formed_at": held.get("formed_at"), "state": held.get("state"),
+             "why": WHY_FACT, "ts": iso(now)}
+    page[HISTORY_FIELD] = [*(page.get(HISTORY_FIELD) or ()), moved]
+    page[FIELD] = None
+    page[TRIED_FIELD] = None
+    if not pages.save_page(store, page, now=now):
+        return False
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": EVENT, "page": pid, "what": "rearmed", "why": WHY_FACT, "by": by,
+        "history": [moved], "position": dict(held), "at": round(float(now), 3),
+        "ts": iso(now)}, writer=WRITER)
+    return True
+
+
 @interests.one_writer
 def rearm(store: StoreLike, pid: str, *, now: float, why: str, by: str) -> bool:
     """BRIEF 863c: a formation that wrote nothing, re-armed: the page's
@@ -873,6 +916,7 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
         pid = str(_WANT_CACHE.get("pid") or "")
         return "" if pid and now - _BACKOFF.get(pid, -BACKOFF_S) < BACKOFF_S else pid
     best: tuple[int, int, str] | None = None
+    last: tuple[int, int, str] | None = None
     try:
         legacy = legacy_hosts(store)
         for page in pages.all_pages(store):
@@ -882,18 +926,22 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
             if now - _BACKOFF.get(pid, -BACKOFF_S) < BACKOFF_S:
                 continue
             held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+            rank = None
             if held is not None:
                 if held.get("state") == UNTESTED:
                     rank = (0, 0, pid)
-                    best = rank if best is None or rank < best else best
-                continue  # BRIEF 762: the re-weigh on a new host is O2's
-            hosts = eligible(page, legacy)
-            if hosts:
+            elif hosts := eligible(page, legacy):
                 rank = (1, -len(hosts), pid)
+            if rank is None:
+                continue  # BRIEF 762: the re-weigh on a new host is O2's
+            if pid == _LAST["pid"]:
+                last = rank
+            else:
                 best = rank if best is None or rank < best else best
     except Exception:  # noqa: BLE001 - an unreadable store wants nothing
         log.warning("position: the pages could not be read for the want", exc_info=True)
         return ""
+    best = best if best is not None else last
     pid = best[2] if best is not None else ""
     _WANT_CACHE.update(at=float(now), pid=pid, store=id(store))
     return pid
@@ -1019,6 +1067,7 @@ async def run(store: StoreLike, pid: str, *, ask: Ask, search: Search | None,
     if _RUNNING:
         return {"outcome": "busy", "page": pid}
     _RUNNING.add(pid)
+    _LAST["pid"] = pid
     forget_want()
     try:
         at = clock() if now is None else float(now)

@@ -1715,8 +1715,6 @@ def note_nowhere(store: StoreLike, read: Mapping[str, Any],
 #: subject's page may still be minted where none matched, and a person's page
 #: is still found by key. A question's answer follows its question (3.6).
 KEYED_KINDS: frozenset[str] = frozenset({K_CURIOSITY, K_GOAL, K_FINDING, K_FACT})
-#: The reason on the `page.unfiled` row a re-filed member leaves its page by.
-WHY_REFILED = "re-filed by its meaning (864)"
 
 
 def deferred(item: Mapping[str, Any], entry: Mapping[str, Any] | None) -> bool:
@@ -1845,42 +1843,6 @@ def file_keyed(store: StoreLike, item: Mapping[str, Any], pid: str, *, now: floa
         return False
     save_page(store, page, now=now)
     return True
-
-
-@interests.one_writer
-def refile(store: StoreLike, item: Mapping[str, Any], old: str, new: str, *,
-           now: float) -> str:
-    """BRIEF 864's catch-up: MOVE one member off `old` by its verdict. To
-    `new`: filed there (`from` old) and then ONE `page.unfiled` row on `old`
-    naming `to`; to no page (`new` ""), or a page that will not take it: the
-    `page.unfiled` row and one `EV_READ_NOWHERE` row, so it is judged and
-    kept on no page. Its answer (3.6) moves with it. NOTHING IS DELETED.
-    Returns "moved", "nowhere" or "" (no longer on `old`)."""
-    ref = str(item["ref"])
-    page = load_page(store, old)
-    if page is None or member(page, ref) is None:
-        return ""
-    to = new if new and new != old and file_keyed(store, item, new, now=now,
-                                                   moved_from=old) else ""
-    answer = f"{ref}{ANSWER_SUFFIX}"
-    carried = member(page, answer)
-    unfile(store, page, ref, why=WHY_REFILED, now=now, to=to)
-    if carried is not None:
-        if to:
-            target = load_page(store, to)
-            if target is not None and file(store, target, answer, kind=K_CURIOSITY,
-                                           via=VIA_MEANING, now=now, moved_from=old,
-                                           standing=str(carried.get("standing") or THOUGHT),
-                                           of=carried.get("at"),
-                                           text=str(carried.get("text") or ""),
-                                           hosts=list(carried.get("hosts") or ())):
-                save_page(store, target, now=now)
-        unfile(store, page, answer, why=WHY_REFILED, now=now, to=to)
-    save_page(store, page, now=now)
-    if not to:
-        note_nowhere(store, item, (), now=now)
-        return "nowhere"
-    return "moved"
 
 
 # ---------------------------------------------------------- the nightly pass
