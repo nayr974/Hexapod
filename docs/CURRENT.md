@@ -4513,7 +4513,18 @@ signs call left doing alone (desk 47) but said microphone=yes on 45 of 82 free i
 GIST_SYSTEM is main's; raw on `review/861` 43d23de56. GESTURES CLOSED: no second session, no fitted arm, no outside
 models scored; the watcher is stopped. The yardstick set is a check for a model or path change only.
 `interruptible` stays as decision 341 left it. Recorded 2026-12-07 03:03Z.
-Next: 769 (one verdict on an unprompted line; fresh build on main, the 12-06 greeting in its proof set as a line that must pass), 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+CLOSED 12-07, NOT LANDED: 769 (one Tier B verdict on an unprompted line; `review/769` 2651086c2). Proof on 157
+lines (the old 81 and 76 live since 12-03 with their grounds): text rules refused 67, 16 wrongly, 0 misses; the 769
+path refused 40, 7 wrongly, 4 misses ("Jack Watkins" and 741's mic line among them) AND refused the 12-06 greeting
+("A new album of theirs is supposed to come out in April" called `unfounded`: the note holds it in other words).
+Live cost of the text rules, 12-03 21:03Z to 12-06 16:35Z: 11 wrong refusals over 9 items; 5 re-asked and spoken, 1
+cut by his onset, 3 DROPPED (two are one withdrawal of its own guess about a Fix You line; one a briefing note):
+0.8 a day. The text rules stay (`third_person`, `off_item`, `unsupported_recount`, `unfounded_question`,
+`unfounded_premise`). CLOSED, NOT LANDED: 704b step 2 (the 3, 5, 8 ramp; `review/704b2` ba91fd12f): his last 50
+replies at wire pace, first audible sample p50 362.0 ms on main against 368.0 ms, p90 578.7 against 428.9, underruns
+0 against 5 in 3 replies; the first chunk comes 120-140 ms sooner and the cushion holds it. 754's arm stays blocked
+on the key read refused in the worker's session. Recorded 2026-12-07 04:00Z.
+Next: the F3 read (756's wordless act while he talks: how often it fires, why not) -> O2 (the once-a-talk tagging and step 2 as revision; first the count of positions O1 has formed) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
