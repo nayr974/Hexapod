@@ -255,6 +255,10 @@ when nothing fits and the answer turns on it (775; decision 342). The second lis
 deadline (400 ms by default since the clip grew, 746; one second with the model he chose: Ryan,
 2026-10-25, decision 112, "I'd like to try granite as the second term live" and "lets
 up that to a second of latency") and falls back to the streaming words on any failure.
+Since 2026-12-07 the second listen is Cohere Transcribe 2.0 on the second box (decision
+376; 883): on 313 of his kept turns it was right in 31 of the 35 disagreements with
+Parakeet v2 that could be judged, at 131 ms typical and 211 ms at the 95th percentile
+through the live route; Parakeet v2 stays served beside it as the way back.
 It hears the utterance from 0.65 s before the voice detector opened (the console's
 `hearing.pre_roll_s`; decision 346, 1.0 s under 746), or from one second before the
 streaming pass's first word when that came earlier (746), and it may not invent a turn: when the

@@ -4807,7 +4807,22 @@ you."), A on 0; empty on capped 10 s clips B 20 of 156, A 11. Time p50/p95: A 21
 over 4 s), none past the 400 ms fail-open; B +4.7 GiB beside the live engines. CORRECTION to 880: 240 of the
 overheard clips bound to his face are song lyrics (12-06 17:14-19:00Z), not 6. Put to him with a
 recommendation to swap; the swap is his word. Recorded 2026-12-07 20:26Z.
-Next: 881's results commit -> waiting on his word: the second-pass swap to Cohere Transcribe 2.0; clips with other voices for 880 ->
+LANDED 12-07, 883 878dfb0eb (GREEN 22:18:58Z), LIVE 22:20:42Z (decision 376): THE SECOND PASS IS COHERE
+TRANSCRIBE 2.0. gx10-2: `stt-second-pass-cohere.service` on 192.168.88.3:18807 (started 22:20:09Z, healthy
+22:20:16Z, load 27.6 s, 4,456 MiB peak; in-process behind the live routes, since vLLM on this box does not
+register the model; `--network host` with the server's own bind; every offline and no-telemetry flag set and
+the server refuses to start without them; `Restart=always`; weights pinned @48365bd7 under
+`/home/ryan/build/cohere-transcribe-2.0/`, library overlay at transformers 4d3c8dcf). gx10-1: brain.env URL,
+MODEL `cohere-transcribe-2.0`, LANGUAGE `en` by `brain_env_set.py`; brain restarted 22:20:42Z (voice path down
+about 1 s); "voice: second pass serves cohere-transcribe-2.0" 22:20:47Z. Parakeet v2's
+`stt-second-pass.service` (:18804) stays active and untouched as the way back. HTTP on 1,000 kept clips before
+the land (`--network none`, live engines up): p50/p95/max 107/150/236 ms under 2 s, 130/182/296 at 2-4 s,
+159/246/397 over 4 s; both models fit (MemAvailable low 30.9 GiB). 881's 20 empties were a word or two inside
+10 s of room sound; the first listen stands on each. 881's results 53c47f694. First minute: gx10-1 1 WARNING
+(the old brain's stop: the loop held 212 ms in uvicorn's shutdown), 0 ERROR; gx10-2 0/0. First live answer
+94.9 ms on a no-speech capture. Row 2.5 lands separately (review/883-row). UNPROVEN until his first three
+second-pass results. Recorded 2026-12-07 22:23Z.
+Next: row 2.5 for the swap -> 884 (a kept clip joins to its turn by id) -> waiting on him: clips with other voices for 880 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
