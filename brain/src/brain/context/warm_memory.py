@@ -187,6 +187,10 @@ class WarmItem:
     #: BRIEF 868 (867's rider): a page with no tested view that could hold
     #: one (not refused), as `blocks.pages_on_turn` marks it.
     no_view: bool = False
+    #: BRIEF 868: a page's `card_at`, and the `card_at` its held vector was
+    #: made from: unequal (or no vector) and the keeper writes it by day.
+    card_at: str = ""
+    vector_card_at: str = ""
 
 
 def text_hash(words: str) -> str:
@@ -306,6 +310,9 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     item = WarmItem(PAGE, pid, line, vector_text(page) or line, view=view,
                     no_view=not view and not mind_position.refusal(page))
     item.vector = _unit((held or {}).get("vector"))
+    item.card_at = str(page.get("card_at") or "")
+    item.vector_card_at = str((held or {}).get("card_at") or "") if item.vector is not None \
+        else ""
     return item
 
 
@@ -528,6 +535,10 @@ class WarmMemory:
         self._started: float | None = None
         self.boot_ms: dict[str, int] = {}
         self._dirty: set[str] = set()
+        #: BRIEF 868: `(page id, card_at)` whose vector the keeper has made
+        #: or tried, so a page not written (gone, or a failed write) is not
+        #: embedded again for the same card.
+        self._pages_tried: set[tuple[str, str]] = set()
         self._moments_dirty = False
         self._last_moment = 0
         #: The matrix over the items with a vector, rebuilt when one changes.
@@ -901,6 +912,8 @@ class WarmMemory:
             try:
                 await self._embed_missing(gateway)
                 await asyncio.to_thread(self.persist)
+                #: BRIEF 868: a card written since its vector, its vector now.
+                await self.keep_pages(gateway)
                 if not self.ready and self._loaded and not self.unembedded(1):
                     self._set_ready()
             except asyncio.CancelledError:
@@ -948,6 +961,64 @@ class WarmMemory:
             await asyncio.to_thread(turns.refresh, self.store)
         except Exception:  # noqa: BLE001 - recall reads vec0 meanwhile
             log.warning("warm memory: the turn matrix was not refreshed", exc_info=True)
+
+    def pages_owed(self) -> list[tuple[str, str, str]]:
+        """BRIEF 868: `(page id, words, card_at)` of each carded page whose
+        vector is missing or older than its card, not yet tried for that
+        card. Pure but for the lock."""
+        with self._lock:
+            return [(it.ident, it.words, it.card_at) for it in self._items.values()
+                    if it.kind == PAGE and it.card_at and it.words
+                    and it.vector_card_at != it.card_at
+                    and (it.ident, it.card_at) not in self._pages_tried]
+
+    async def keep_pages(self, gateway: Any) -> int:
+        """BRIEF 868: A CARD WRITTEN IS EMBEDDED BY DAY. The card leg writes a
+        page's card (`page_cards.write_card`); the state hook marks the page,
+        `refresh` reads it, and here, on the keeper (no timer: the write
+        woke it), its vector is made by the same embedder at the nightly
+        job's consumer and ambient priority, deferring to a reply
+        (`embed_deferrable`), and written as the same `mind.page_vector.<id>`
+        row by `page_vectors`' own writer (which skips a page no longer
+        live). That write wakes the keeper again, and `refresh` takes the
+        vector. Never on a turn. The number written; never raises."""
+        if gateway is None or not callable(getattr(gateway, "embed", None)):
+            return 0
+        from . import page_vectors
+
+        #: At most the nightly job's batch a pass; its write wakes the next.
+        owed = self.pages_owed()[:page_vectors.EMBED_BATCH_MAX]
+        if not owed:
+            return 0
+        from ..scheduler.hold import embed_deferrable
+
+        with self._lock:
+            self._pages_tried.update((pid, card_at) for pid, _w, card_at in owed)
+        try:
+            made = await embed_deferrable(
+                gateway, [w for _p, w, _c in owed], f"embed:{page_vectors.CONSUMER}",
+                deadline_s=page_vectors.EMBED_DEADLINE_S, priority=ITEM_PRIORITY,
+                tags={"consumer": page_vectors.CONSUMER})
+            wrote = await asyncio.to_thread(page_vectors._write, self.store, owed,
+                                            list(made), time.time())
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - the night's job makes it then
+            with self._lock:
+                self._pages_tried.difference_update(
+                    (pid, card_at) for pid, _w, card_at in owed)
+            log.info("warm memory: the pages' vectors were not made", exc_info=True)
+            return 0
+        self.counters["page_vectors"] = self.counters.get("page_vectors", 0) + wrote
+        return wrote
+
+    def page_vector(self, pid: str) -> tuple[float, ...] | None:
+        """BRIEF 868: the page's own vector as held now (refreshed on its
+        row's write), a unit tuple, or None. A dict read."""
+        with self._lock:
+            item = self._items.get((PAGE, str(pid)))
+            vector = item.vector if item is not None else None
+        return tuple(float(x) for x in vector) if vector is not None else None
 
     async def _embed_missing(self, gateway: Any) -> None:
         if gateway is None or not callable(getattr(gateway, "embed", None)):
@@ -1079,6 +1150,14 @@ class MemoryLegs:
         held = tuple(x for x in self._turn_vectors.get(sid, ()) if x[0] != text)
         self._turn_vectors[sid] = (*held, (text, tuple(float(x) for x in unit))
                                    )[-TURN_VECTORS_HELD:]
+
+    def page_vector(self, pid: str) -> tuple[float, ...] | None:
+        """BRIEF 868: a page's own vector as the warm memory holds it now
+        (`WarmMemory.page_vector`), or None. Never raises."""
+        try:
+            return self.warm.page_vector(pid)
+        except Exception:  # noqa: BLE001 - the prelude's entry answers then
+            return None
 
     def vector_for(self, session_id: str, text: str) -> tuple[float, ...] | None:
         """BRIEF 868: his turn's vector AS THIS LEG ALREADY MADE IT, or None.

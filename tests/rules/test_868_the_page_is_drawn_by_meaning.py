@@ -240,3 +240,68 @@ async def test_the_warm_route_carries_the_no_view_line_under_867s_rule(store) ->
     from brain.context.prelude import page_vector_rows
 
     assert len(page_vector_rows(store).get(SHELF) or ()) == DIM
+
+
+# ------------- (6) planning's blocker: a page carded now is drawable by day
+
+
+def test_a_page_carded_now_is_drawable_by_one_word_with_no_nightly_run(tmp_path) -> None:
+    """The card is written by its real writer (`page_cards.write_card`, the
+    card leg); NO nightly vector job runs and no vector is seeded. The warm
+    keeper, woken by the card's write, makes the page's vector by day and
+    writes the `mind.page_vector.<id>` row; the re-seal carries the card to
+    the assembler's list; the one-word turn then draws the page."""
+    import time as _time
+
+    from brain.context.warm_memory import MemoryLegs, WarmMemory
+
+    from mind import curiosity, pages
+    from tests.rules import pages_harness as H
+    from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import _clocked
+
+    class Gateway:
+        def __init__(self) -> None:
+            self.calls: list = []
+
+        async def embed(self, texts, **kwargs):
+            self.calls.append((list(texts), kwargs.get("tags")))
+            return [PAGE_VEC for _ in texts]
+
+    with Store.open(tmp_path / "pages-868-day.db") as store:
+        brain = sealed_brain(store)
+        _clocked(brain)
+        warm = WarmMemory(store)
+        warm.attach()
+        warm.load()
+        who = "Allison Mercer"
+        at = H.wall(store)
+        H.told_fact(store, who, f"{who} is his partner", run_id="run-a")
+        H.told_fact(store, who, f"{who} works at the clinic", kind="life", run_id="run-b")
+        out = H.night(store, at, H.Gateway(H.card_reply(
+            known=[("She is his partner", ["is his partner"]),
+                   ("She works at a clinic", ["works at the clinic"])],
+            missing=["when she is around"], gist=f"{who}: his partner",
+            summary="His partner; she works at a clinic.", summary_from=(1, 2))))
+        assert out["written"], out
+        pid = pages.person_id(who)
+        assert store.get("state", f"mind.page_vector.{pid}") is None, "no nightly job ran"
+        #: The keeper's pass, as its wake runs it: refresh, the owed pages.
+        gateway = Gateway()
+        warm.refresh()
+        keep = getattr(warm, "keep_pages", None)
+        if keep is not None:
+            asyncio.run(keep(gateway))
+        warm.refresh()
+        #: The re-seal that carries a card born after the seal to the list.
+        curiosity.add(store, "Why is the hallway light on at noon?", now=_time.time())
+        result = asyncio.run(brain.mind_reseal.tick())
+        assert result and result["ran"], result
+        assert pid in [e["id"] for e in brain.assembler.pages_on_turn]
+        legs = MemoryLegs(warm, gateway, store=store)
+        brain.assembler.turn_vector = lambda sid, text: NEAR
+        brain.assembler.page_vector = getattr(legs, "page_vector", None)
+        ctx = brain.assembler.build("Is Allison coming too?", session_id=SESSION, now=1.0e9)
+        assert who in _slot(ctx, PAGE_ON_TURN_SLOT), "drawn on one word, by day"
+        row = store.get("state", f"mind.page_vector.{pid}")["json"]
+        assert row["card_at"] == pages.load_page(store, pid)["card_at"]
+        assert gateway.calls and gateway.calls[0][1] == {"consumer": "pages.embed"}

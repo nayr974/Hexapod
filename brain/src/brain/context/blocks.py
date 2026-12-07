@@ -2779,7 +2779,9 @@ def _known_now(page: Mapping[str, Any], short: Mapping[str, Any]) -> tuple[str, 
 
 def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
                        lexicon: Any = None, line: str = "",
-                       vector: Sequence[float] | None = None) -> dict[str, Any] | None:
+                       vector: Sequence[float] | None = None,
+                       page_vector: Callable[[str], Any] | None = None
+                       ) -> dict[str, Any] | None:
     """The ONE page a turn of his is on, by THE ONE MATCHER's turn mode
     (`mind.subject.turn_on`) against each name a page goes by; the page
     matched on the most words, the lower id on a tie. None when his turn is
@@ -2798,7 +2800,11 @@ def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | 
     turn's unit vector, the warm route's embed) and the entry's own `vector`
     at or over `PAGE_NEAR_FLOOR`. Either vector missing: the nominee is
     dropped, never awaited. The next nominee in rank is then tried. A
-    whole-name or two-word match is kept without a vector. Pure."""
+    whole-name or two-word match is kept without a vector. `page_vector(id)`
+    is the page's vector as held NOW (the warm memory's, refreshed on its
+    row's write, so a card embedded by day counts before the prelude is
+    built again); the entry's own, read with the prelude, when it has none.
+    Pure but for that read."""
     if not entries or not turn:
         return None
     ranked: list[tuple[tuple[int, int, str], Mapping[str, Any], Any, bool]] = []
@@ -2819,7 +2825,13 @@ def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | 
     for _key, entry, found, thin in sorted(ranked, key=lambda r: r[0]):
         matched = found.record()
         if thin:
-            near = page_nearness(vector, entry.get("vector"))
+            held = None
+            if page_vector is not None:
+                try:
+                    held = page_vector(str(entry.get("id")))
+                except Exception:  # noqa: BLE001 - the entry's own answers
+                    held = None
+            near = page_nearness(vector, held or entry.get("vector"))
             if near is None or near < PAGE_NEAR_FLOOR:
                 continue
             matched["near"] = round(near, 4)

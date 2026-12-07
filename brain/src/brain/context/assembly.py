@@ -1291,6 +1291,9 @@ class ContextAssembler:
         #: vector AS THE WARM ROUTE ALREADY MADE IT (`MemoryLegs.vector_for`,
         #: a dict read), or None; None here: no warm route. Never a call.
         self.turn_vector: Any = None
+        #: BRIEF 868: `page_vector(page id)` -> the page's vector as the warm
+        #: memory holds it now (`MemoryLegs.page_vector`), or None.
+        self.page_vector: Any = None
         #: `_static_counts`: the bootstrap and prelude pieces with their token
         #: counts, keyed by the prelude and the elastic drop they were taken with.
         self._static_piece_cache: (
@@ -2247,7 +2250,8 @@ class ContextAssembler:
                 #: hand now; not in hand, the nominee drops. Nothing waits.
                 on_page = match_page_on_turn(self.pages_on_turn, user_text,
                                              lexicon=self.pages_lexicon, line=own,
-                                             vector=self._turn_vector(session_id, user_text))
+                                             vector=self._turn_vector(session_id, user_text),
+                                             page_vector=self.page_vector)
                 if on_page is not None:
                     spent = sum(self.count_tokens(s.text) for s in slots if s.text)
                     section = render_page_on_turn(on_page, room=budget - spent,

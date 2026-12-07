@@ -7331,6 +7331,7 @@ class Brain:
             #: BRIEF 868: the page check reads his turn's vector from here.
             if self.assembler is not None:
                 self.assembler.turn_vector = late.memory_legs.vector_for
+                self.assembler.page_vector = late.memory_legs.page_vector
             return warm
         except Exception:  # noqa: BLE001 - no warm legs is the turn as before
             log.warning("warm memory: not built", exc_info=True)
