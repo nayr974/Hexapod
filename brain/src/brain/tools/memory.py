@@ -1399,16 +1399,27 @@ def _file_fact_on_its_page(store: Any, key: str, payload: Mapping[str, Any],
     try:
         from mind import pages as mind_pages
 
-        mind_pages.file_fact(store, key, payload, now=time.time(), turn_source=turn_source)
+        if not mind_pages.file_fact(store, key, payload, now=time.time(),
+                                    turn_source=turn_source):
+            _kick_meaning()
     except Exception:  # noqa: BLE001 - filing never costs the write
         log.warning("%s was not filed to a page", key, exc_info=True)
+
+
+def _kick_meaning() -> None:
+    """BRIEF 864: a row its writer did not file (deferred to its meaning, or
+    no page yet) is judged by the day's job now, not at night."""
+    from ..context import page_reads
+
+    page_reads.kick()
 
 
 def _file_question_on_its_page(store: Any, key: str, payload: Mapping[str, Any]) -> None:
     try:
         from mind import pages as mind_pages
 
-        mind_pages.file_question(store, key, payload, now=time.time())
+        if not mind_pages.file_question(store, key, payload, now=time.time()):
+            _kick_meaning()
     except Exception:  # noqa: BLE001
         log.warning("%s was not filed to a page", key, exc_info=True)
 

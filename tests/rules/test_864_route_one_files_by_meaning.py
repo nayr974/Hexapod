@@ -25,6 +25,7 @@ night's target day is derived from it.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 from typing import Any
 
@@ -206,6 +207,73 @@ def test_the_briefs_three_wrong_filings_are_not_made(store, page_name: str,
     _both_legs(store, gw)
     assert _where(store, key) == []
     assert gw.requests, "it was judged by the call"
+
+
+# ------------------------------------------------ the day's job (no night)
+
+
+async def _day(store, gw: Gateway, write) -> page_reads.DayJob:
+    """The day's job running, `write` (a writer, on a worker thread as the
+    tool's own) kicking it, one run awaited. No nightly leg runs."""
+    job = page_reads.DayJob(store, gw)
+    page_reads.install(job)
+    task = asyncio.create_task(job.run())
+    try:
+        while job.ran is None:
+            await asyncio.sleep(0)
+        await asyncio.to_thread(write)
+        await asyncio.wait_for(job.ran.wait(), 60.0)  # a fuse, not an order
+    finally:
+        page_reads.install(None)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+    return job
+
+
+def test_a_question_noted_by_day_is_on_its_page_after_the_days_job(store) -> None:
+    heat = _page(store, "Heat pumps")
+    _page(store, "Garden soil")
+    gw = Gateway(lambda req: {"page": heat["id"]})
+    got: dict = {}
+
+    def write() -> None:
+        got.update(H.call(store, "note_curiosity", {"question": "How warm must soil be?",
+                                                    "topic": "garden soil heat"}))
+
+    job = asyncio.run(_day(store, gw, write))
+    assert job.runs == 1 and got["ok"], got
+    assert _where(store, got["key"]) == [heat["id"]]
+    from brain.gateway import AMBIENT_PRIORITY
+
+    assert gw.requests and all(r.priority == AMBIENT_PRIORITY for r in gw.requests)
+
+
+def test_his_onset_cancels_the_days_call_and_it_is_asked_again(store) -> None:
+    from brain.gateway import deferrable
+    from brain.gateway.errors import AmbientAborted
+
+    heat = _page(store, "Heat pumps")
+    _page(store, "Garden soil")
+    seen = []
+
+    def answer(req):
+        seen.append(req)
+        if len(seen) == 1:
+            #: His onset: the reply coming aborts the call this scope has out.
+            deferrable.current().lost.append(page_reads.CONSUMER)
+            return AmbientAborted("his onset took the tier", tier="b", priority=1)
+        return {"page": heat["id"]}
+
+    got: dict = {}
+
+    def write() -> None:
+        got.update(H.call(store, "note_curiosity", {"question": "Do heat pumps hum?",
+                                                    "topic": "garden soil heat"}))
+
+    asyncio.run(_day(store, Gateway(answer), write))
+    assert len(seen) == 2
+    assert _where(store, got["key"]) == [heat["id"]]
 
 
 # --------------------------------------------------------------- the rider

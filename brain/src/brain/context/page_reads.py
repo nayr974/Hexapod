@@ -79,7 +79,8 @@ async def vectors(gateway: Any, texts: Sequence[str]) -> dict[str, list[float]]:
 
 async def judge(gateway: Any, read: Mapping[str, Any],
                 candidates: Sequence[Mapping[str, Any]], *,
-                tags: Mapping[str, str] | None = None) -> tuple[str, str, float]:
+                tags: Mapping[str, str] | None = None,
+                priority: int | None = None) -> tuple[str, str, float]:
     """ONE Tier B call: `(page id or "", why, ms)`. `why` is "" for a page,
     `NONE` for an answer that files nowhere, else the failure (nothing is
     written for it). The caller's cancel propagates."""
@@ -88,7 +89,8 @@ async def judge(gateway: Any, read: Mapping[str, Any],
     from ..turn import sampling
 
     request = JsonRequest(
-        tier="b", priority=_priority(), deadline_s=DEADLINE_S,
+        tier="b", priority=_priority() if priority is None else int(priority),
+        deadline_s=DEADLINE_S,
         tags={"consumer": CONSUMER, "component": "nightly", **dict(tags or {})},
         messages=mind_pages.verdict_messages(read, candidates),
         schema=mind_pages.verdict_schema(candidates), schema_name="page",
@@ -107,7 +109,8 @@ async def judge(gateway: Any, read: Mapping[str, Any],
 
 async def plan(store: Any, gateway: Any, reads: Sequence[Mapping[str, Any]], *,
                tags: Mapping[str, str] | None = None,
-               on_step: Callable[[int, int], Any] | None = None) -> dict[str, Any]:
+               on_step: Callable[[int, int], Any] | None = None,
+               priority: int | None = None) -> dict[str, Any]:
     """Every read judged, NOTHING WRITTEN: `{filings: [(read, pid)], nowhere:
     [(read, candidate ids)], failed: [(read, why)], candidates: {ref: ids},
     calls, ms: [...]}`. `on_step(i, n)` is awaited before each call (the
@@ -132,7 +135,7 @@ async def plan(store: Any, gateway: Any, reads: Sequence[Mapping[str, Any]], *,
         out["candidates"][str(read["ref"])] = [c["id"] for c in cands]
         if on_step is not None:
             await on_step(k, len(reads))
-        pid, why, ms = await judge(gateway, read, cands, tags=tags)
+        pid, why, ms = await judge(gateway, read, cands, tags=tags, priority=priority)
         out["calls"] += 1
         out["ms"].append(ms)
         if pid:
@@ -158,19 +161,11 @@ async def file_reads(store: Any, gateway: Any, *, target_date: _date, now: float
     for read, ids in got["nowhere"]:
         await asyncio.to_thread(mind_pages.note_nowhere, store, read,
                                 [{"id": i} for i in ids], now=now)
-    keyed = await asyncio.to_thread(mind_pages.due_keyed, store, target_date)
-    rows = await plan(store, gateway, keyed)
-    rows_filed = 0
-    for item, pid in rows["filings"]:
-        rows_filed += 1 if await asyncio.to_thread(mind_pages.file_keyed, store, item, pid,
-                                                   now=now) else 0
-    for item, ids in rows["nowhere"]:
-        await asyncio.to_thread(mind_pages.note_nowhere, store, item,
-                                [{"id": i} for i in ids], now=now)
+    rows = await file_keyed_rows(store, gateway, target_date=target_date, now=now)
     ms = sorted([*got["ms"], *rows["ms"]])
     out = {"reads": len(reads), "filed": filed, "nowhere": len(got["nowhere"]),
            "failed": len(got["failed"]), "calls": got["calls"] + rows["calls"],
-           "keyed": len(keyed), "keyed_filed": rows_filed,
+           "keyed": rows["keyed"], "keyed_filed": rows["filed"],
            "keyed_nowhere": len(rows["nowhere"]), "keyed_failed": len(rows["failed"]),
            "median_ms": round(ms[len(ms) // 2], 1) if ms else None}
     if got["failed"]:
@@ -179,5 +174,107 @@ async def file_reads(store: Any, gateway: Any, *, target_date: _date, now: float
     return out
 
 
-__all__ = ["CONSUMER", "DEADLINE_S", "EMBED_CHUNK", "MAX_TOKENS", "file_reads", "judge", "plan",
+async def file_keyed_rows(store: Any, gateway: Any, *, target_date: _date, now: float,
+                          priority: int | None = None,
+                          tags: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """BRIEF 864: route 1's deferred rows (`mind.pages.due_keyed`: on no
+    page, never judged) judged by `plan` and filed (`file_keyed`) or noted
+    nowhere. The nightly leg's second half, and the whole of the day's job
+    (`DayJob`, at the ambient priority). `{keyed, filed, ...plan}`."""
+    keyed = await asyncio.to_thread(mind_pages.due_keyed, store, target_date)
+    rows = await plan(store, gateway, keyed, priority=priority, tags=tags)
+    filed = 0
+    for item, pid in rows["filings"]:
+        filed += 1 if await asyncio.to_thread(mind_pages.file_keyed, store, item, pid,
+                                              now=now) else 0
+    for item, ids in rows["nowhere"]:
+        await asyncio.to_thread(mind_pages.note_nowhere, store, item,
+                                [{"id": i} for i in ids], now=now)
+    return {**rows, "keyed": len(keyed), "filed": filed}
+
+
+class DayJob:
+    """BRIEF 864: ROUTE 1'S DEFERRED ROWS ARE JUDGED DURING THE DAY TOO.
+
+    Before 864 a question or fact was on its page the moment its writer
+    filed it (`pages.file_written`), so recall had it that afternoon; the
+    rows 864 defers to the meaning leg would otherwise wait for the night.
+    THE HOOK IS THE WRITE ITSELF: the writer that deferred a row (`tools/
+    memory.py`'s `_file_question_on_its_page`, `_file_fact_on_its_page`)
+    KICKS this job (`kick`, safe from its worker thread); kicks while a run
+    is under way coalesce into one more run. No timer and no cadence. A run
+    is `file_keyed_rows` for the robot's day at the gateway's
+    `AMBIENT_PRIORITY`: each call through `ask_deferrable`, so it does not
+    start while a reply of his is coming, and a call his onset aborts is asked
+    again after the reply. It picks up everything deferred and not yet judged
+    since its last run (`due_keyed`). Never raises out of `run` but a cancel."""
+
+    def __init__(self, store: Any, gateway: Any, *, clock: Callable[[], float] = time.time,
+                 tz: str = DEFAULT_TZ) -> None:
+        self.store, self.gateway, self.clock, self.tz = store, gateway, clock, tz
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._due: asyncio.Event | None = None
+        self.runs = 0
+        #: Set after each run (a test's seam; nothing waits on it in the brain).
+        self.ran: asyncio.Event | None = None
+
+    def kick(self) -> None:
+        """Ask for one run; from any thread. A no-op before `run` starts."""
+        loop, due = self._loop, self._due
+        if loop is None or due is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(due.set)
+
+    async def once(self) -> dict[str, Any]:
+        from mind.reach_out import robot_day
+
+        from ..gateway import AMBIENT_PRIORITY
+
+        now = float(self.clock())
+        day = _date.fromisoformat(robot_day(now, self.tz))
+        got = await file_keyed_rows(self.store, self.gateway, target_date=day, now=now,
+                                    priority=AMBIENT_PRIORITY, tags={"component": "day"})
+        self.runs += 1
+        return got
+
+    async def run(self) -> None:
+        self._loop, self._due = asyncio.get_running_loop(), asyncio.Event()
+        self.ran = asyncio.Event()
+        while True:
+            await self._due.wait()
+            self._due.clear()
+            try:
+                got = await self.once()
+                if got["keyed"]:
+                    log.info("page rows (day): %d judged, %d filed, %d nowhere, %d failed",
+                             got["keyed"], got["filed"], len(got["nowhere"]),
+                             len(got["failed"]))
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a failed run leaves the rows due
+                log.warning("page rows (day): the run failed; the rows stay due",
+                            exc_info=True)
+            self.ran.set()
+
+
+#: The brain's one `DayJob` (`install`), kicked by the writers (`kick`).
+_DAY: dict[str, DayJob | None] = {"job": None}
+
+
+def install(job: DayJob | None) -> None:
+    _DAY["job"] = job
+
+
+def kick() -> None:
+    """A writer deferred a row: the day's job runs. Never raises."""
+    job = _DAY["job"]
+    if job is not None:
+        try:
+            job.kick()
+        except Exception:  # noqa: BLE001 - a kick never costs the write
+            log.warning("page rows (day): the kick failed", exc_info=True)
+
+
+__all__ = ["DayJob", "file_keyed_rows", "install", "kick",
+           "CONSUMER", "DEADLINE_S", "EMBED_CHUNK", "MAX_TOKENS", "file_reads", "judge", "plan",
            "vectors"]

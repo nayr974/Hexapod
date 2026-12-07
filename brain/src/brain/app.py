@@ -4661,6 +4661,14 @@ class Brain:
         # is exempt by that structure rather than by an exception.
         if self.gateway is not None:
             self.gateway.ambient_hold = self.scheduler.speech_hold
+        # BRIEF 864: route 1's rows deferred to their meaning are judged during
+        # the day, kicked by the write that deferred them (`page_reads.DayJob`).
+        if self.gateway is not None and self.store is not None:
+            from .context import page_reads
+
+            self._page_rows_day = page_reads.DayJob(self.store, self.gateway)
+            page_reads.install(self._page_rows_day)
+            self._page_rows_task = asyncio.create_task(self._page_rows_day.run())
         # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
         # registered before the loop starts. `attach` arms them and probes
         # nothing; the first probe lands a couple of seconds into the loop.
@@ -9810,6 +9818,8 @@ class Brain:
                      self._engine_verify_task, self._boot_tracebacks_task,
                      getattr(self, "_boot_engine_task", None),
                      getattr(self, "_warm_memory_task", None),
+                     #: BRIEF 864: the day's meaning job.
+                     getattr(self, "_page_rows_task", None),
                      #: BRIEF 638: the one-time pass and a judgement in flight.
                      getattr(judge, "sweep_task", None), getattr(judge, "task", None)):
             # Task 18: the deferred warm's resume task is cancelled with the
