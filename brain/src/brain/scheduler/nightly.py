@@ -585,6 +585,11 @@ class NightlyWindow:
         #: pool's legs are (`_brain_leg`), so its result outlives a restart.
         payload["page_vectors"] = await self._brain_leg(
             "page_vectors", day, lambda: self._page_vectors(done.timestamp()))
+        #: BRIEF 863b2: the day's web reads filed by their meaning (the
+        #: embedder and ONE Tier B call a read; the code holds the verdict),
+        #: here for the same reason: the children hold neither model.
+        payload["page_reads"] = await self._brain_leg(
+            "page_reads", day, lambda: self._page_reads(day, done.timestamp()))
         #: BRIEF 566: the findings' backfill, beside the page vectors and for
         #: the same reason (the children do not import the brain): the
         #: questions' DETAILs written as finding rows once, and a vector for
@@ -655,6 +660,22 @@ class NightlyWindow:
         except Exception as exc:  # noqa: BLE001
             log.warning("nightly: the page vectors were not made (%s)", exc)
             return {"embedded": 0, "proposed": [], "error": f"{type(exc).__name__}: {exc}"}
+
+    async def _page_reads(self, day: _dt.date, now: float) -> dict[str, Any]:
+        """BRIEF 863b2: the leg `page_reads` (`page_reads.file_reads`), through
+        the brain's `Gateway` (its embed and a Tier B call at the nightly's
+        priority, deferred at his reply). With the gateway off it judges
+        nothing and the reads wait. Never raises."""
+        try:
+            from ..context import page_reads
+
+            if not self.config.gateway or self.gateway is None:
+                return {"reads": 0, "filed": 0, "error": None, "why": "no gateway"}
+            return await page_reads.file_reads(self.store, self.gateway, target_date=day,
+                                               now=now)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("nightly: the page reads were not filed (%s)", exc)
+            return {"filed": 0, "error": f"{type(exc).__name__}: {exc}"}
 
     async def _finding_vectors(self, now: float) -> dict[str, Any]:
         """BRIEF 566: the nightly leg `finding_vectors` (`findings.backfill`),
