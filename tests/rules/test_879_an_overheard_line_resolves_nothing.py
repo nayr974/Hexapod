@@ -223,7 +223,10 @@ def test_the_residents_prompt_shows_what_is_known_of_each_beat(store):
 # ------------------------------------------------------------ the denial
 
 
-def test_his_denial_withdraws_the_item_and_marks_its_grounds_not_his(store):
+def test_his_denial_withdraws_the_item_and_leaves_every_grounds_turn_unmarked(store):
+    """Planning's ruling (1): the item is withdrawn by a row naming his turn;
+    no grounds turn is marked not his (only a row on his stated word marks
+    one), and an item resting on the same turns stays as it was."""
     from brain.social import own_line
 
     from mind import turn_marks
@@ -234,35 +237,30 @@ def test_his_denial_withdraws_the_item_and_marks_its_grounds_not_his(store):
          status="open", origin="preoccupation", beat_ids=[f"t{a}", f"t{b}", f"t{c}"])
     seed(store, REVERIE, question="Shall I take two and you take one?", status="open",
          origin="reverie", beat_ids=[f"t{a}", f"t{c}"])
-    told = turn(store, "Hey, you said three things were still going to get written down.",
-                source=None, role="assistant", run="r56001")
-    denial = turn(store, "I didn't say that.", run="r56002", speaker="speaker_1")
-    row = {"said": "Hey, you said three things were still going to get written down. "
-                   "What were they?", "turn_id": told, "curiosity": PREOC, "origin": "agenda",
-           "agenda_ref": "", "session_id": SESSION}
-    store.set("state", own_line.STATE_KEY, {"json": row}, writer=WRITER)
-    first = store.query("turns", where={"id": denial})[0]
-    own_line._not_taken_up(store, dict(row), first, outcome=own_line.OUTCOME_DENIED,
-                           run_id="r56002", by="words")
-    for key in (PREOC, REVERIE):
+    other = "curiosity.preoccupation-po-879-other"
+    seed(store, other, question="Which three things go down first?", status="open",
+         origin="preoccupation", beat_ids=[f"t{a}", f"t{c}"])
+    for words, run, key in (("I didn't say that.", "r56002", PREOC),
+                            ("Not interested.", "r56004", other)):
+        told = turn(store, "Hey, you said three things were still going to get written "
+                    "down.", source=None, role="assistant", run=f"{run}-line")
+        denial = turn(store, words, run=run, speaker="speaker_1")
+        row = {"said": "Hey, you said three things were still going to get written down. "
+                       "What were they?", "turn_id": told, "curiosity": key,
+               "origin": "agenda", "agenda_ref": "", "session_id": SESSION}
+        store.set("state", own_line.STATE_KEY, {"json": row}, writer=WRITER)
+        first = store.query("turns", where={"id": denial})[0]
+        own_line._not_taken_up(store, dict(row), first, outcome=own_line.OUTCOME_DENIED,
+                               run_id=run, by="words")
         got = state(store, key)
-        assert got.get("retracted_by"), key
-        assert not curiosity.is_open(got), key
-    led = [r["json"] for r in store.query("ledger", where={"source": "memory"})
-           if r["json"].get("event") == turn_marks.EVENT_WITHDRAWN]
-    assert {r["key"] for r in led} == {PREOC, REVERIE}
-    assert all(r["by"] == f"turn:{denial}" for r in led)
-    assert turn_marks.marks(store, (a, b, c, denial)) == {
-        a: turn_marks.MARK_NOT_HIS, b: turn_marks.MARK_NOT_HIS, c: turn_marks.MARK_NOT_HIS}
+        assert got.get("retracted_by") and not curiosity.is_open(got), words
+        led = [r["json"] for r in store.query("ledger", where={"source": "memory"})
+               if r["json"].get("event") == turn_marks.EVENT_WITHDRAWN
+               and r["json"].get("key") == key]
+        assert [r["by"] for r in led] == [f"turn:{denial}"], words
+        assert turn_marks.marks(store, (a, b, c, denial)) == {}, "no turn marked"
+    assert curiosity.is_open(state(store, REVERIE)), "the reverie is not touched"
     assert store.query("turns", where={"id": a}), "nothing deleted"
-    # nothing formed from them is told again
-    from mind import residents
-
-    key = residents.arm_curiosity(store, now=time.time(), faculty="loom", kind="arm",
-                                  arm_id="loom-879", question="What were the three?",
-                                  watch_terms=["three"], refractory_s=60.0,
-                                  beat_ids=[f"t{a}", f"t{c}"])
-    assert state(store, key) == {}
 
 
 # ------------------------------------------------------------ the data
