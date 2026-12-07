@@ -4774,7 +4774,22 @@ MOOD BALANCE READ (848; 12-06 12:24Z to 12-07 18:55Z, 98 ticks): happy 28.6%, fo
 "Why are you sad?" tagged sad (sum -2.71). Since 859d inner_life is 81 episodes, +5.985 (baseline 17 for
 -3.481), about one per pass; the sticky word recurred once. Told to him; recommended no change.
 Recorded 2026-12-07 19:56Z.
-Next: 880 (voice identity: can a speaker embedding tell his voice at his turn lengths; first what audio is kept) -> 881 (Cohere Transcribe 2.0 against the live second pass on his clips) ->
+STOPPED 12-07, 880 (results 1b0637a7d, `docs/results/880-voice-identity.md`; no arm ran, nothing fetched or
+installed): THE KEPT AUDIO HOLDS NO LABELLED VOICE BUT HIS. Kept: the gateway's clip ring (428;
+`BRAIN_VOICE_CLIP_DIR`), the last 1,000 captures as 16 kHz WAV, bounded by count (12-06 03:10:11Z to 12-07
+18:13:57Z, about 39 h). 948 of 1,000 matched to turns (by time within 3 s and text; `turn_marks.run_id` is null
+on 971 of 992 rows). HIS: 209 turns (76 under 2 s, 103 at 2-4 s, 30 over 4 s). OTHERS bound to another face: 0
+(the game stretch ends before the first kept clip). Not him: 6 clips of one song's lyrics while Roon played (4
+bound to his face), 134 unknown voices with nobody in view (120 marked overheard), 1 possible return of the
+robot's own voice. Resumes only on clips he makes: two other voices through the robot's microphone (media
+played in the room, or Allison and Rosa in view); put to him 12-07.
+HIS REPORT 12-07 20:03Z: "Neither - I don't have a mute button, and I can't shut myself up either..." (56023),
+to his 56022 heard as "Mute to yourself or a button." TRACE: muting is not a tool; it is 501's phrase read at
+the gate (`addressing.MUTE_REQUEST_PHRASES`, word-bounded), so a transcript one word off is no request, no ack
+line rode, and the reply, told nothing about muting, denied it. Last worked 12-02 18:46:53Z (11 mutes in all).
+None of today's landings is in the difference. 882: a reply tool `mute_microphone` on his quoted words; the
+phrase path stays. Recorded 2026-12-07 20:07Z.
+Next: 882 (muting is a tool the reply can call on his words) beside 881 (Cohere Transcribe 2.0 against the live second pass on his clips) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
