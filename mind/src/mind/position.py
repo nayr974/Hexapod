@@ -861,6 +861,38 @@ def read_test(reply: Mapping[str, Any] | None, position: Mapping[str, Any],
 # ---------------------------------------------------------------- storing
 
 
+#: BRIEF 876: who is told that a page's riding view changed (the brain's
+#: `page_reads.owe_reseal`: the off-turn re-seal that refreshes the
+#: assembler's `pages_on_turn`, as a card written by day owes it), or None.
+_ON_VIEW: Callable[[str], Any] | None = None
+
+
+def on_view_changed(hook: Callable[[str], Any] | None) -> None:
+    """BRIEF 876: install (or, with None, clear) the hook a position write
+    calls with the page id when the page's riding view changed."""
+    global _ON_VIEW
+    _ON_VIEW = hook
+
+
+def _riding(held: object) -> str:
+    """The brief a position rides with, or "" (`ride_line`'s test, pure)."""
+    if not isinstance(held, Mapping) or held.get("state") not in TESTED:
+        return ""
+    return read_brief(held.get(BRIEF_FIELD)) or ""
+
+
+def _view_moved(pid: str, before: object, after: object) -> None:
+    """BRIEF 876: a written position whose riding view changed owes the
+    re-seal; one that left it as it was owes nothing. Never raises."""
+    hook = _ON_VIEW
+    if hook is None or _riding(before) == _riding(after):
+        return
+    try:
+        hook(str(pid))
+    except Exception:  # noqa: BLE001 - the position stands
+        log.warning("position: the view hook failed", exc_info=True)
+
+
 @interests.one_writer
 def record(store: StoreLike, pid: str, *, now: float, what: str,
            position: Mapping[str, Any] | None = None, tried: Mapping[str, Any] | None = None,
@@ -881,6 +913,7 @@ def record(store: StoreLike, pid: str, *, now: float, what: str,
         page[TRIED_FIELD] = dict(tried)
     if not pages.save_page(store, page, now=now):
         return False
+    _view_moved(pid, held, page.get(FIELD))
     row: dict[str, Any] = {"event": EVENT, "page": pid, "what": what,
                            "at": round(float(now), 3), "ts": iso(now)}
     if position is not None:
@@ -968,6 +1001,7 @@ def write_brief(store: StoreLike, pid: str, brief: str, *, now: float, by: str,
     page[FIELD] = {**dict(held), BRIEF_FIELD: said}
     if not pages.save_page(store, page, now=now):
         return False
+    _view_moved(pid, held, page[FIELD])
     append_ledger(store, pages.LEDGER_SOURCE, {
         "event": EVENT, "page": pid, "what": "brief", "brief": said, "by": by,
         "call": held.get("call"), "state": held.get("state"),
@@ -2111,7 +2145,8 @@ def view(page: Mapping[str, Any], lines: Mapping[str, str] | None = None) -> dic
 
 __all__ = [
     "A_FACT", "A_VIEW", "BRIEF_CHARS", "BRIEF_FIELD", "RIDE_INSTRUCTION", "RIDE_PREFIX",
-    "BRIEF_SCHEMA", "BRIEF_SYSTEM", "brief_messages", "read_brief", "ride_line",
+    "BRIEF_SCHEMA", "BRIEF_SYSTEM", "brief_messages", "on_view_changed", "read_brief",
+    "ride_line",
     "write_brief", "CONSUMER_FORM", "CONSUMER_TEST", "EVENT", "FIELD", "FORM_SCHEMA",
     "FORM_SYSTEM", "HELD", "HOSTS_MIN", "MOVED", "NOT_AN_ARGUMENT", "OUTWEIGHED", "REVISED",
     "TESTED", "TEST_SCHEMA", "TEST_SYSTEM", "TOO_THIN", "TRIED_FIELD", "UNTESTED",

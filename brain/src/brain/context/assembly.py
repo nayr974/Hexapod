@@ -1979,6 +1979,8 @@ class ContextAssembler:
         offered: tuple[tuple[str, str], ...] = ()
         #: BRIEF 867: the page whose card the page section carried.
         page_rode: tuple[str, ...] = ()
+        #: BRIEF 876: the page whose view the page section carried, by id.
+        page_view: tuple[str, ...] = ()
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -2231,10 +2233,23 @@ class ContextAssembler:
                                              lexicon=self.pages_lexicon, line=own)
                 if on_page is not None:
                     spent = sum(self.count_tokens(s.text) for s in slots if s.text)
+                    #: BRIEF 876: the late tail is added after this section
+                    #: and is not paid by widening (only its views are), so
+                    #: its plain part is spent here: before, `fit_tail` paid
+                    #: for it by word-trimming the section, view line and all
+                    #: (live 55899, 17:06:25Z).
+                    if late and not inner_life:
+                        spent += (self.count_tokens(late)
+                                  - view_cost(late, self.count_tokens))
                     section = render_page_on_turn(on_page, room=budget - spent,
                                                   count_tokens=self.count_tokens)
                     if section:
                         page_rode = (str(on_page.get("id") or ""),)
+                        #: BRIEF 876: the view is named by page id at render
+                        #: (`render_page_on_turn` puts the entry's view in
+                        #: every section it renders), never by its text.
+                        if on_page.get("view"):
+                            page_view = page_rode
                         slots.insert([s.name for s in slots].index("recall"),
                                      TailBlock(PAGE_ON_TURN_SLOT, section))
                         #: BRIEF 866 (2): a TESTED view beside the card is
@@ -2383,8 +2398,13 @@ class ContextAssembler:
             history_blocks=region.blocks if region is not None else 0,
             noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
             talk=talk, offered=offered, sightings=sightings,
-            views_rode=views_rode_in(b.text for b in fitted
-                                     if b.name in (PAGE_ON_TURN_SLOT, LATE_SLOT)),
+            #: BRIEF 876: the page section's view by page id at render, when
+            #: the section rode whole; the warm route's by its line.
+            views_rode=tuple(dict.fromkeys([
+                *(p for p in page_view if p and any(
+                    b.name == PAGE_ON_TURN_SLOT and b.text for b in fitted)
+                  and PAGE_ON_TURN_SLOT not in truncated),
+                *views_rode_in(b.text for b in fitted if b.name == LATE_SLOT)])),
             pages_rode=tuple(p for p in page_rode if p)
             if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ())
 
