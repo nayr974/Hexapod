@@ -1,0 +1,19 @@
+# 769 proof, run 2026-12-07 on gx10-2 from /home/ryan/build/wt-769b (review/769, cut from origin/main 8af2bf3f2).
+# Store reads: gx10-1 ?mode=ro over ssh only. Tier B: BRAIN_TIER_B_URL http://192.168.88.3:8004 and
+# BRAIN_TIER_B_MODEL tier-b (gx10-1 ~/.config/hexapod/brain.env, one name per read); key VLLM_API_KEY
+# from gx10-2 speech-box.env by a non-executing parse, never printed. Bench priority 10, tags
+# session bench-769 (never 'reachy'). No quiet wait: each step line prints his last voice turn's age.
+ENV="UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 PYTHONPATH=brain/src:mind/src:body/src:perception/src"
+# inputs.jsonl (157: the 12-02 build's 81 + 76 live lines since 12-03; truth pre-registered in gather.py):
+env $ENV uv run python tests/bench769/gather.py bench/769/inputs.jsonl --old /home/ryan/build/wt-769/bench/769/inputs.jsonl
+# text side (main 8af2bf3f2's rules, git archive, 715's search on the live store ?mode=ro, bounded to each line's ts):
+env $ENV uv run python tests/bench769/run.py bench/769/inputs.jsonl bench/769 --only text
+#   [2026-12-07T03:23:09.587Z] his last voice turn 878 s ago | text side on 8af2bf3f2, 157 lines
+# verdict side (this tree's l4.verdict_request + ModelGateway.complete_json + l4.hold_verdict):
+env $ENV uv run python tests/bench769/run.py bench/769/inputs.jsonl bench/769 --only verdict
+#   155 calls 03:23:35Z-03:25:54Z, median 330 ms, max 3111 ms; first step line his last voice turn ~880 s ago, last 1043 s
+env $ENV uv run python tests/bench769/run.py bench/769/inputs.jsonl bench/769 --only score
+# -> score.json, table.md; proof.txt generated from score.json.
+# CAVEATS: live frames are CUT in the ledger at ~2,150 chars (turn_request $.tail), so later grounds and
+# recall are missing for both sides; the Kruder frame's visible grounds are two unrelated guesses, its
+# claims are in its note (shown to the verdict and, in hold_verdict, a holder for world claims).

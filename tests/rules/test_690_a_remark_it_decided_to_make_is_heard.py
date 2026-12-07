@@ -362,7 +362,9 @@ def test_4_the_task_marks_its_gate_as_the_one_it_performs_for(store):
 # ----------------------------------------------------- (5) speakable words
 
 
-@pytest.mark.parametrize("turn_id", FAILED_TURNS)
+#: BRIEF 769: #1 (43871, "The Spire's got you ...") failed only the item check,
+#: which judged language and is the line's verdict's `off_item` now.
+@pytest.mark.parametrize("turn_id", FAILED_TURNS[:4])
 def test_5_632s_FAILING_topic_turn_lines_are_unspeakable(turn_id):
     row = lulls()[turn_id]
     assert l4.unspeakable(row["words"], **ctx_of(row)), row["words"]
@@ -376,13 +378,14 @@ def test_5_632s_SAID_lines_pass(turn_id):
 
 def test_5_each_check_by_name():
     item = {"subject": "found 1 find a stable ichiko aoba track", "who": "id:Ryan"}
+    #: BRIEF 769: the third person and the item are the verdict's.
     assert l4.unspeakable("He's busy -- I found a stable Ichiko Aoba track.",
-                          **item) == "third_person"
+                          **item) == ""
     assert l4.unspeakable("Let me take a look at the Ichiko Aoba track I found.",
                           **item) == "narration"
     assert l4.unspeakable("Ryan says hi, so I should respond with the track.",
                           **item) == "thinking"
-    assert l4.unspeakable("The Spire's got you tonight.", **item) == "off_item"
+    assert l4.unspeakable("The Spire's got you tonight.", **item) == ""
     assert l4.unspeakable("[EMOTION:thinking]", **item) == "tag_alone"
     assert l4.unspeakable("I found a stable Ichiko Aoba track for you.", **item) == ""
 
@@ -517,11 +520,12 @@ def test_ruling_a_RITUALS_greeting_is_spoken_and_not_re_asked(store, line):
     assert result["outcome"] == "spoken" and result["performed"] is True, result
 
 
-def test_ruling_a_RITUAL_line_in_the_third_person_is_still_re_asked(store):
+def test_ruling_a_RITUAL_line_in_the_third_person_is_the_verdicts(store):
+    """BRIEF 769: the third person is the line's verdict's (`not_to_him`), not
+    code's; an engine with no client makes no verdict and the line is said."""
     bad = "He's up early. Good to see him."
     result, engine = raise_ritual(store, [bad, "Morning."])
-    assert len(engine.turns) == 2
-    assert l4.RETRY_WORDS["third_person"] in engine.turns[1].system_context
+    assert len(engine.turns) == 1
     assert result["outcome"] == "spoken", result
 
 
@@ -530,18 +534,25 @@ def test_ruling_a_RITUAL_line_in_the_third_person_is_still_re_asked(store):
     #: The briefing's one-line offer is not exempt.
     ("night", "While you were out I took up Dried egg. The briefing has 3 stories."),
 ])
-def test_ruling_Morning_handed_another_item_is_re_asked(store, origin, subject):
+def test_ruling_Morning_handed_another_item_is_the_verdicts(store, origin, subject):
+    """BRIEF 769: off the item is the line's verdict's (`off_item`), not the
+    word overlap's; with no client no verdict is made and the line is said."""
     engine = _HoldEngine(store, [("", "Morning."), ("", "Morning.")])
     out = words(store, engine, origin=origin, subject=subject, item_why="")
-    assert len(engine.turns) == 2, "asked for once more"
-    assert out["outcome"] == "dropped_unspeakable" and out["unspeakable"] == "off_item", out
+    assert len(engine.turns) == 1
+    assert out["outcome"] == "spoken", out
 
 
 def test_ruling_the_exemption_is_the_item_check_ONLY():
-    for line, reason in (("He's up early.", "third_person"),
+    """BRIEF 769: code keeps narration and tags; the item and the third person
+    are the verdict's, whose `off_item` a greeting is exempt from
+    (`hold_verdict`), and from nothing else."""
+    for line, reason in (("He's up early.", ""),
                          ("Let me check whether you're up.", "narration"),
                          ("[EMOTION:happy]", "tag_alone")):
         assert l4.unspeakable(line, subject="morning greeting", greeting=True) == reason
-    assert l4.unspeakable("Good to see you up.", subject="morning greeting",
-                          greeting=True) == ""
-    assert l4.unspeakable("Good to see you up.", subject="morning greeting") == "off_item"
+    off = [{"kind": "off_item", "quote": "Good to see you up", "refers_to": ""}]
+    assert l4.hold_verdict("Good to see you up.", off, greeting=True)[0] == []
+    assert l4.hold_verdict("Good to see you up.", off)[0] == off
+    him = [{"kind": "not_to_him", "quote": "He's", "refers_to": "Ryan"}]
+    assert l4.hold_verdict("He's up early.", him, greeting=True)[0] == him

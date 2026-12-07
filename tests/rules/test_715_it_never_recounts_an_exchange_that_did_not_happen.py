@@ -267,10 +267,12 @@ def test_the_instances_remark_is_unsupported_and_asked_once_more(store):
     assert l4.UNSPEAKABLE_UNSUPPORTED in l4.RETRY_REASONS
     assert "without claiming" in l4.RETRY_WORDS[l4.UNSPEAKABLE_UNSUPPORTED]
     l4._note_context("r715", {"subject": WANT}, store)
-    #: (i): the search is the precheck's, off the loop; the terminal reads it
+    #: BRIEF 769: the recount's text search is off the path (767's read: it
+    #: refused three true exchanges of three); its rule, that an exchange it
+    #: recounts must be one that happened, is the verdict's `unfounded`, with
+    #: the turns shown as grounds (`test_769_one_verdict_on_an_unprompted_line`).
+    assert l4.precheck_run("r715", REMARK) == ""
     assert l4.check_run("r715", REMARK) == ""
-    assert l4.precheck_run("r715", REMARK) == l4.UNSPEAKABLE_UNSUPPORTED
-    assert l4.check_run("r715", REMARK) == l4.UNSPEAKABLE_UNSUPPORTED
     l4._forget_run("r715")
 
 
@@ -326,7 +328,17 @@ async def test_the_recount_check_never_holds_the_loop(big_store):
     from brain.loop_watch import LOOP_LAG_MS
     from brain.turn import gates
 
-    l4._note_context("r715big", {"subject": WANT}, big_store)
+    class _Refuses:
+        """BRIEF 769: the precheck's blocking wait is now the line's verdict
+        (the recount's search left the path); a stub that refuses it."""
+
+        async def complete_json(self, req):
+            return {"ok": False, "faults": [{"kind": "unfounded",
+                                             "quote": "I asked you straight",
+                                             "refers_to": ""}]}
+
+    l4._note_context("r715big", {"subject": WANT}, big_store,
+                     verdict=l4.verdict_context(_Refuses(), note=WANT, who="id:Ryan"))
     threads: list[str] = []
 
     def precheck(run_id, text):
@@ -355,7 +367,7 @@ async def test_the_recount_check_never_holds_the_loop(big_store):
     done.set()
     await watcher
     l4._forget_run("r715big")
-    assert verdict == l4.UNSPEAKABLE_UNSUPPORTED
+    assert verdict == l4.UNSPEAKABLE_UNFOUNDED
     assert released == "" and not declined and hold.withheld
     assert max(gaps) * 1000.0 < LOOP_LAG_MS, max(gaps)
     #: and the search ran on a worker thread, not the loop's

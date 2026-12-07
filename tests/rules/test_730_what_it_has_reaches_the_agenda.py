@@ -750,11 +750,11 @@ def test_a_follow_ups_question_that_brings_its_own_premise_is_refused_after_a_re
     assert l4.unfounded_question("Has the warranty replacement arrived yet?", antenna) == ""
     assert l4.unfounded_question("Did support send a new motor?", antenna) == \
         l4.UNSPEAKABLE_PREMISE
-    #: Wired: a follow-up's run is held to it at the remark's terminal.
+    #: BRIEF 769: off the path. A question's premise judged language, and is
+    #: the line's verdict's `unfounded` now; the rule above stays callable.
     l4._note_context("r-730-premise", {"subject": "x", "note": "n"}, store=None,
                      grounds=PREMISE_GROUNDS)
-    assert l4.precheck_run("r-730-premise", PREMISE_LINE) == l4.UNSPEAKABLE_PREMISE
-    assert l4.precheck_run("r-730-premise", clean) == ""
+    assert l4.precheck_run("r-730-premise", PREMISE_LINE) == ""
     l4._forget_run("r-730-premise")
 
 

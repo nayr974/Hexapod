@@ -256,10 +256,14 @@ def test_a_finding_it_read_stays_a_plain_statement_of_what_it_read():
 
 def test_every_ask_and_tell_is_held_to_it_and_refused_once_with_the_reason():
     """The check reaches every checked origin, not only a follow-up's. RED:
-    `_note_context` carried grounds for a follow-up alone."""
+    `_note_context` carried grounds for a follow-up alone. BRIEF 769: the
+    premise loop is off the path (the verdict's `unfounded` judges it, with
+    every ground shown: `test_769_...`); the rule stays callable."""
+    assert l4.unfounded_premise(LIVE_LINE, l4.held_lines(_mic_grounds()),
+                                note=NOTE) == l4.UNSPEAKABLE_PREMISE
     l4._note_context("r-741-mic", {"subject": "x", "note": NOTE}, store=None,
                      held=l4.held_lines(_mic_grounds()))
-    assert l4.precheck_run("r-741-mic", LIVE_LINE) == l4.UNSPEAKABLE_PREMISE
+    assert l4.precheck_run("r-741-mic", LIVE_LINE) == ""
     l4._forget_run("r-741-mic")
     l4._note_context("r-741-mic2", {"subject": "x", "note": NOTE}, store=None,
                      held=l4.held_lines(_mic_grounds()))
@@ -364,9 +368,10 @@ def test_its_own_seeing_needs_the_act_in_a_seen_ground():
                      held=l4.held_lines(lines), seen=l4.seen_lines(lines))
     assert l4.precheck_run("r-741-seen", noticed) == ""
     l4._forget_run("r-741-seen")
+    #: BRIEF 769: off the path; the verdict's `unfounded` judges its seeing.
     l4._note_context("r-741-unseen", {"subject": "x", "note": "n"}, store=None,
                      held=[], seen=[])
-    assert l4.precheck_run("r-741-unseen", noticed) == l4.UNSPEAKABLE_PREMISE
+    assert l4.precheck_run("r-741-unseen", noticed) == ""
     l4._forget_run("r-741-unseen")
 
 

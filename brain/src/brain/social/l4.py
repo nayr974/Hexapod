@@ -1190,6 +1190,12 @@ UNSPEAKABLE_OVERHEARD = "overheard_as_said"
 #: THE ITEM (`first_holds_item`): the check is a check, not the thing. Refused
 #: once and asked again.
 UNSPEAKABLE_FIRST_HOLDS_ITEM = "first_holds_item"
+#: BRIEF 769: THE VERDICT'S FAULTS, each a reason of its own (`off_item` is
+#: the verdict's now, under its old name): words no ground holds, a name no
+#: ground holds, him spoken of in the third person (`not_to_him`).
+UNSPEAKABLE_UNFOUNDED = "unfounded"
+UNSPEAKABLE_INVENTED = "invented_name"
+UNSPEAKABLE_NOT_TO_HIM = "not_to_him"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_FIRST_HOLDS_ITEM, UNSPEAKABLE_TAG_ALONE,
                                 UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
@@ -1197,7 +1203,8 @@ UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_FIRST_HOLDS_ITEM, UNSPEAKABLE_TAG_AL
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
                                 UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
                                 UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
-                                UNSPEAKABLE_OVERHEARD)
+                                UNSPEAKABLE_OVERHEARD, UNSPEAKABLE_UNFOUNDED,
+                                UNSPEAKABLE_INVENTED, UNSPEAKABLE_NOT_TO_HIM)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_FIRST_HOLDS_ITEM,
@@ -1206,7 +1213,8 @@ RETRY_REASONS = frozenset({UNSPEAKABLE_FIRST_HOLDS_ITEM,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
                            UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
-                           UNSPEAKABLE_OVERHEARD})
+                           UNSPEAKABLE_OVERHEARD, UNSPEAKABLE_UNFOUNDED,
+                           UNSPEAKABLE_INVENTED, UNSPEAKABLE_NOT_TO_HIM})
 RETRY_WORDS: dict[str, str] = {
     #: BRIEF 774: asked once more, then refused.
     UNSPEAKABLE_FIRST_HOLDS_ITEM: ("I answered FIRST but my line already asked the "
@@ -1240,6 +1248,12 @@ RETRY_WORDS: dict[str, str] = {
                           "told me; what rests on the camera, on something I overheard "
                           "or on my own guess I say as what it looked like or what I "
                           "guessed, or I ask him openly"),
+    #: BRIEF 769: the verdict's faults, when no quote is at hand
+    #: (`verdict_words` names the quoted words when one is).
+    UNSPEAKABLE_UNFOUNDED: ("it said something of him, of what passed between us or of "
+                            "the world that nothing I was given holds"),
+    UNSPEAKABLE_INVENTED: "it named someone or something nothing I was given names",
+    UNSPEAKABLE_NOT_TO_HIM: "it spoke of him in the third person instead of to him",
     #: BRIEF 758: asked once more, then refused.
     UNSPEAKABLE_OVERHEARD: ("it put what I overheard to him as something he said or "
                             "told me, or did not say I overheard it; I say that I "
@@ -1350,16 +1364,20 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
                 cause: str = "", who: str = "", greeting: bool = False) -> str:
     """BRIEF 690 (5): why this rung-4 line may not be spoken, or "". PURE.
 
-    660's checks for follow-ups, in this order: the thinking filter (515's
-    `is_reasoning_head`, over the whole line), narration of its own
-    deliberation or of checking (`NARRATION_RE`), the person it speaks to in
-    the third person (660's `third_person`), and the item (`bears_on_item`
-    against the item's subject, its note, its why and its cause; a ritual's
-    greeting is exempt from this one, `GREETING_ORIGINS`). Emotion tags are
-    read off first, and a line of tags alone is 660's `tag_alone`.
+    660's checks for follow-ups that code can know, in this order: the
+    thinking filter (515's `is_reasoning_head`, over the whole line) and
+    narration of its own deliberation or of checking (`NARRATION_RE`).
+    Emotion tags are read off first, and a line of tags alone is 660's
+    `tag_alone`.
+
+    BRIEF 769: the person it speaks to in the third person (660's
+    `third_person`) and the item (`bears_on_item`) judged language and are
+    the verdict's now (`not_to_him`, `off_item`): 767's read found every live
+    refusal of either wrong (an actor's "he"; "which one" for the boss). The
+    item's fields are still taken, so a caller's keywords stand.
     """
+    del subject, note, why, cause, who, greeting
     from ..context.emotion_tags import parse_reply
-    from ..turn.afterthought import third_person
     from ..turn.think_filter import is_reasoning_head
 
     raw = str(text or "").strip()
@@ -1372,10 +1390,6 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
         return UNSPEAKABLE_THINKING
     if NARRATION_RE.search(speech):
         return UNSPEAKABLE_NARRATION
-    if third_person(speech, who=_listener_name(who)):
-        return UNSPEAKABLE_THIRD_PERSON
-    if not greeting and not bears_on_item(speech, (subject, note, why, cause)):
-        return UNSPEAKABLE_OFF_ITEM
     return ""
 
 
@@ -1567,7 +1581,13 @@ def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
                   held: Sequence[str] | None = None,
                   seen: Sequence[str] | None = None,
                   heard: tuple[Sequence[str], bool] | None = None,
-                  dated: Sequence[str] | None = None) -> None:
+                  dated: Sequence[str] | None = None,
+                  verdict: Mapping[str, Any] | None = None) -> None:
+    if verdict is not None:
+        #: BRIEF 769: what the line's verdict is asked with.
+        _VERDICT_CTX[str(run_id)] = dict(verdict)
+        while len(_VERDICT_CTX) > CONTEXT_KEPT:
+            _VERDICT_CTX.pop(next(iter(_VERDICT_CTX)))
     if dated:
         _DATED[str(run_id)] = [str(d) for d in dated]
         while len(_DATED) > CONTEXT_KEPT:
@@ -1671,17 +1691,42 @@ def _stem(word: str) -> str:
     return w
 
 
+def _normal_words(text: Any) -> list[tuple[str, str]]:
+    """BRIEF 767 (1)'s normalisation, word by word and in order: the
+    apostrophe normalised, contractions and auxiliaries out, and each word
+    with its stem's skeleton, `(word, skeleton)`. Pure."""
+    from mind import recount
+
+    plain = str(text or "").replace("’", "'").replace("‘", "'")
+    plain = _CONTRACTION_RE.sub(" ", plain)
+    words = [w.strip("'") for w in __import__("re").findall(r"[A-Za-z0-9']+", plain)
+             if w.lower().strip("'") not in _AUXILIARIES]
+    return [(w, recount.skeleton(_stem(w))) for w in words if w]
+
+
 def _content(text: Any) -> set[str]:
     """BRIEF 767 (1): `recount.content` with the apostrophe normalised,
     contractions and auxiliaries out, each word on its stem. Pure."""
     from mind import recount
 
-    plain = str(text or "").replace("’", "'").replace("‘", "'")
-    plain = _CONTRACTION_RE.sub(" ", plain)
-    words = [w for w in __import__("re").findall(r"[A-Za-z0-9']+", plain)
-             if w.lower().strip("'") not in _AUXILIARIES]
-    return {recount.skeleton(_stem(w.strip("'"))) for w in words
-            if recount.content(w.strip("'"))}
+    return {sk for w, sk in _normal_words(text) if recount.content(w)}
+
+
+def found_in_ground(quote: Any, grounds: Sequence[str] | None) -> bool:
+    """BRIEF 769: is the quote in a ground's text, after 767's normalisation
+    (`_normal_words`: the apostrophe, contractions, auxiliaries, the stem)?
+    The quote's words, in order and unbroken, in one ground's words; a quote
+    with no content word (`_content`) is never found, so "every night" is not
+    found in a ground that only says "Friday night". Pure."""
+    want = [sk for _w, sk in _normal_words(quote)]
+    if not want or not _content(quote):
+        return False
+    n = len(want)
+    for ground in grounds or ():
+        have = [sk for _w, sk in _normal_words(ground)]
+        if any(have[i:i + n] == want for i in range(len(have) - n + 1)):
+            return True
+    return False
 
 
 def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
@@ -2169,6 +2214,502 @@ def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
     return ""
 
 
+# ------------------------------------------- BRIEF 769: the line's verdict
+
+#: BRIEF 769: ONE VERDICT ON AN UNPROMPTED LINE. Planning's ruling on 767's
+#: read (six live refusals since 12-02, six wrong; two real faults no rule
+#: read: "Jack Watkins", a name no ground holds, and "almost every night",
+#: a habit nothing held): the checks that judge LANGUAGE are one Tier B call,
+#: the checks code can KNOW stay code and run first. The call is the
+#: gateway's own `complete_json`, made in a deferrable scope (a reply coming
+#: aborts it, `ModelGateway.abort_deferrable`) and cancelled by his onset
+#: (`on_onset`), at priority 0 as the after-exchange judgement's, so the
+#: audio hold does not refuse it. It runs at the remark hold's precheck, on a
+#: worker thread (`gates.precheck_hold`), before the line reaches the speaker.
+VERDICT_EVENT = "social.l4.verdict"
+VERDICT_CONSUMER = "social.l4.verdict"
+VERDICT_TIER = "b"
+VERDICT_PRIORITY = 0
+#: The after-exchange judgement's (`afterthought.DEADLINE_S`): a short Tier B
+#: `complete_json`, 645's median 0.77 s, p90 1.17 s.
+VERDICT_DEADLINE_S = 4.0
+VERDICT_MAX_TOKENS = 300
+FAULT_UNFOUNDED = "unfounded"
+FAULT_INVENTED = "invented_name"
+FAULT_NOT_TO_HIM = "not_to_him"
+FAULT_OFF_ITEM = "off_item"
+FAULT_KINDS: tuple[str, ...] = (FAULT_UNFOUNDED, FAULT_INVENTED, FAULT_NOT_TO_HIM,
+                                FAULT_OFF_ITEM)
+#: Each kind's reason (`UNSPEAKABLE`), on the row and for the retry.
+FAULT_REASONS: dict[str, str] = {FAULT_UNFOUNDED: UNSPEAKABLE_UNFOUNDED,
+                                 FAULT_INVENTED: UNSPEAKABLE_INVENTED,
+                                 FAULT_NOT_TO_HIM: UNSPEAKABLE_NOT_TO_HIM,
+                                 FAULT_OFF_ITEM: UNSPEAKABLE_OFF_ITEM}
+#: What the row says became of the verdict. Every one but `refused` lets the
+#: line through: the check never silences on its own failure.
+VERDICT_OK = "ok"
+VERDICT_REFUSED = "refused"
+VERDICT_DISCARDED = "discarded"
+VERDICT_UNPARSEABLE = "unparseable"
+VERDICT_TIMEOUT = "timeout"
+VERDICT_CANCELLED = "cancelled"
+VERDICT_FAILED = "failed"
+#: Planning on 769 (2): NO CALL while 842's down spell holds on Tier B
+#: (`ModelGateway.engine_down("b")`), or while the gateway has no Tier B
+#: address: the line is let through and the row says which.
+VERDICT_ENGINE_DOWN = "engine_down"
+VERDICT_ABSENT = "absent"
+VERDICT_OUTCOMES: tuple[str, ...] = (
+    VERDICT_OK, VERDICT_REFUSED, VERDICT_DISCARDED, VERDICT_UNPARSEABLE, VERDICT_TIMEOUT,
+    VERDICT_CANCELLED, VERDICT_FAILED, VERDICT_ENGINE_DOWN, VERDICT_ABSENT)
+#: Every key a `social.l4.verdict` row carries.
+VERDICT_ROW_KEYS = frozenset({"event", "ts", "run_id", "origin", "line", "grounds",
+                              "faults", "discarded", "outcome", "error", "call_ms",
+                              "spell"})
+
+#: PLANNING'S RULING ON 769: 741'S RULE IS KEPT. An unfounded claim is
+#: `stated_as` a fact, or an impression (its own seeing, overhearing or guess,
+#: in the line's own words, quoted as `worded_by`), and is `about` him, what
+#: passed between them, or the world.
+STATED_FACT = "fact"
+STATED_IMPRESSION = "impression"
+ABOUT_HIM = "him"
+ABOUT_BETWEEN = "between"
+ABOUT_WORLD = "world"
+ABOUT_KINDS: tuple[str, ...] = (ABOUT_HIM, ABOUT_BETWEEN, ABOUT_WORLD)
+
+VERDICT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["ok", "faults"],
+    "properties": {
+        "ok": {"type": "boolean"},
+        "faults": {"type": "array", "items": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["kind", "quote", "refers_to", "stated_as", "about"],
+            "properties": {
+                "kind": {"type": "string", "enum": list(FAULT_KINDS)},
+                "quote": {"type": "string"},
+                "refers_to": {"type": "string"},
+                #: Planning's ruling on 769: how an unfounded claim is put,
+                #: and whom it is about (`hold_verdict`).
+                "stated_as": {"type": "string", "enum": [STATED_FACT, STATED_IMPRESSION]},
+                "about": {"type": "string", "enum": list(ABOUT_KINDS)},
+                #: Planning on 769: the line's own words that make it an
+                #: impression, quoted ("" for a fact).
+                "worded_by": {"type": "string"},
+            },
+        }},
+    },
+}
+
+VERDICT_SYSTEM = (
+    "You check one line a robot is about to say to Ryan, unprompted, before it is "
+    "said. You are shown the line, what it is meant to be about (its note), every "
+    "ground it was given, each worded by how the robot knows it (he told me, I read, "
+    "the camera's account, I overheard and it was not said to me, my guess, my own "
+    "earlier words), and what its memory returned. Answer {\"ok\": true, \"faults\": "
+    "[]} when the line is fine. Otherwise {\"ok\": false, \"faults\": [...]}, each "
+    "fault with a kind, a quote, refers_to, stated_as and about. The kinds:\n"
+    "- unfounded: words in the line that state something about Ryan, about what was "
+    "said between them, or about the world, that no ground shown and not its note "
+    "holds: a habit, how often, a purpose, an exchange it recounts. A guess worded as "
+    "a guess, or a question asked openly, is not unfounded. What a ground or the note "
+    "holds, in any wording, is not unfounded.\n"
+    "For each unfounded fault, stated_as is \"impression\" when the line words it as "
+    "its own seeing, overhearing or guess, and then worded_by copies exactly the words "
+    "in that same sentence of the line that make it one; else stated_as is \"fact\" "
+    "and worded_by is \"\". about is "
+    "\"him\" (Ryan), \"between\" (what was said between them) or \"world\". A fact "
+    "about him is held only by what he told me, what I read, or his own words shown; "
+    "the camera, what I overheard and my own guesses hold only an impression.\n"
+    "- invented_name: a name of a person, place or work in the line that no ground "
+    "and not its note holds.\n"
+    "- not_to_him: the line speaks of Ryan in the third person. The quote is the "
+    "pronoun or the name, and refers_to says who it refers to. \"he\" for anyone "
+    "else (an actor, a friend) is not this fault.\n"
+    "- off_item: the line is about something other than its note.\n"
+    "The quote is copied exactly from the line: the fewest words that carry the "
+    "fault. refers_to is \"\" except for not_to_him. When unsure, the line is ok."
+)
+
+
+def _ground_ids(grounds: Sequence[str], knows: Sequence[str]) -> list[tuple[str, str]]:
+    """Each ground and recall line with its id in the verdict: `g1`.., `r1`..,
+    and a short hash of its words, `g1:3fa9c2d81b`, for the row. Pure."""
+    import hashlib
+
+    out = []
+    for head, lines in (("g", grounds), ("r", knows)):
+        for i, line in enumerate(lines or (), 1):
+            digest = hashlib.sha1(str(line).encode("utf-8")).hexdigest()[:10]
+            out.append((f"{head}{i}:{digest}", str(line)))
+    return out
+
+
+def verdict_message(line: str, *, note: str = "", grounds: Sequence[str] = (),
+                    knows: Sequence[str] = (), listener: str = "Ryan") -> str:
+    """The verdict's user message: the line, its note, every ground with its
+    standing (741's words, as the line's writer was handed them) and what
+    recall returned to the writer. Pure."""
+    ids = _ground_ids(grounds, knows)
+    shown = [f"[{gid.split(':')[0]}] {text}" for gid, text in ids if gid.startswith("g")]
+    recalled = [f"[{gid.split(':')[0]}] {text}" for gid, text in ids if gid.startswith("r")]
+    return (f"The line:\n“{line}”\n\n"
+            f"What it is meant to be about (its note):\n{note.strip() or '(none)'}\n\n"
+            "Its grounds, each worded by how I know it:\n"
+            + ("\n".join(shown) or "(none)")
+            + "\n\nWhat my memory returned when the line was written:\n"
+            + ("\n".join(recalled) or "(none)")
+            + f"\n\nIt is said to: {listener or 'Ryan'}")
+
+
+def verdict_request(line: str, *, note: str = "", grounds: Sequence[str] = (),
+                    knows: Sequence[str] = (), listener: str = "Ryan",
+                    priority: int = VERDICT_PRIORITY, tags: Mapping[str, Any] | None = None
+                    ) -> Any:
+    """BRIEF 769: the `JsonRequest` for one line's verdict. Tier B, priority 0
+    (a bench passes its own, and its own tags), the judging sampling, a closed
+    schema."""
+    from ..gateway import JsonRequest
+    from ..turn import sampling as _sampling
+
+    return JsonRequest(
+        tier=VERDICT_TIER, priority=int(priority), deadline_s=VERDICT_DEADLINE_S,
+        messages=[{"role": "system", "content": VERDICT_SYSTEM},
+                  {"role": "user", "content": verdict_message(
+                      line, note=note, grounds=grounds, knows=knows, listener=listener)}],
+        schema=VERDICT_SCHEMA, schema_name="line_verdict", max_tokens=VERDICT_MAX_TOKENS,
+        **_sampling.request_kwargs(_sampling.JUDGING),
+        tags={"consumer": VERDICT_CONSUMER, **dict(tags or {})})
+
+
+def parse_verdict(payload: Any) -> list[dict[str, str]] | None:
+    """The verdict's faults (`[]` for ok), or None when it does not parse: not
+    an object, `ok` not a boolean, `faults` not a list, a fault not an object,
+    or `ok` false with no fault. A fault of a kind not in `FAULT_KINDS` is kept
+    here and discarded by `hold_verdict`, on the row. Pure."""
+    if isinstance(payload, str):
+        try:
+            payload = __import__("json").loads(payload)
+        except ValueError:
+            return None
+    if not isinstance(payload, Mapping):
+        return None
+    ok, faults = payload.get("ok"), payload.get("faults", [])
+    if not isinstance(ok, bool) or not isinstance(faults, list):
+        return None
+    if ok:
+        return []
+    out = []
+    for f in faults:
+        if not isinstance(f, Mapping):
+            return None
+        out.append({"kind": str(f.get("kind") or ""), "quote": str(f.get("quote") or ""),
+                    "refers_to": str(f.get("refers_to") or ""),
+                    "stated_as": str(f.get("stated_as") or STATED_FACT),
+                    "about": str(f.get("about") or ABOUT_HIM),
+                    "worded_by": str(f.get("worded_by") or "")})
+    return out or None
+
+
+def _plain(text: Any) -> str:
+    """Casefolded, the curly quotes straight, the whitespace one space. Pure."""
+    s = str(text or "").replace("’", "'").replace("‘", "'").replace("“", '"')
+    return " ".join(s.replace("”", '"').casefold().split())
+
+
+#: A pronoun of his, the third person's ("He's up early").
+_HIS_PRONOUNS = frozenset("he him his himself he's he'd he'll".split())
+
+
+def hold_verdict(line: str, faults: Sequence[Mapping[str, str]], *,
+                 grounds: Sequence[str] = (), note: str = "", listener: str = "Ryan",
+                 greeting: bool = False) -> tuple[list[dict[str, str]],
+                                                  list[dict[str, str]]]:
+    """BRIEF 769: CODE HOLDS THE VERDICT. `(kept, discarded)`, each discarded
+    fault with `why`: a kind not asked for (`kind`); a quote that is not a
+    substring of the line, curly quotes and case aside (`not_in_line`); an
+    unfounded or invented_name quote a ground's text holds after 767's
+    normalisation (`in_ground`, `found_in_ground`: the model's error); a
+    not_to_him whose quote is not his pronoun or name, or whose refers_to
+    does not name him (`not_him`: "he" for an actor is no fault); off_item on
+    a ritual's greeting (`greeting`, planning's ruling on 690). Pure.
+
+    PLANNING'S RULING ON 769, 741'S RULE KEPT: an unfounded claim about him or
+    about what passed between them is held as a FACT only by a told or found
+    ground or his own turn shown (`held_lines`); as an IMPRESSION, worded so in
+    the line itself (`worded_as_impression`: the verdict's `worded_by` in the
+    quote's own sentence; else it is read as a fact), by those or by the
+    camera's account, an overheard turn or its own thought. Held by none, it
+    stands (its own seeing needs a seen ground). A claim about the world, and
+    a name, is held by any ground.
+
+    The item's NOTE (`note`, the point the line was asked to make, its own
+    thought) holds what a thought holds: a claim about the world, a name, and
+    an impression of him; never a fact about him."""
+    kept: list[dict[str, str]] = []
+    discarded: list[dict[str, str]] = []
+    said = _plain(line)
+    name = _plain(listener or "Ryan")
+    for f in faults:
+        kind, quote = str(f.get("kind") or ""), str(f.get("quote") or "")
+        refers = _plain(f.get("refers_to"))
+        bare = _plain(quote).strip(" \"'.,!?;:—–-")
+        why = ""
+        if kind not in FAULT_KINDS:
+            why = "kind"
+        elif not bare or bare not in said:
+            why = "not_in_line"
+        elif kind == FAULT_INVENTED and found_in_ground(quote, [*grounds, note]):
+            why = "in_ground"
+        elif kind == FAULT_UNFOUNDED and found_in_ground(
+                quote, _holders(line, f, bare, grounds, note)):
+            why = "in_ground"
+        elif kind == FAULT_NOT_TO_HIM and (
+                not ({*bare.split()} & _HIS_PRONOUNS or name in bare)
+                or not (name in refers or "listener" in refers)):
+            why = "not_him"
+        elif kind == FAULT_OFF_ITEM and greeting:
+            why = "greeting"
+        entry = {"kind": kind, "quote": quote, "refers_to": str(f.get("refers_to") or "")}
+        if kind == FAULT_UNFOUNDED:
+            entry["about"] = _about(f)
+            entry["stated_as"] = _stated_as(line, f, bare)
+            entry["worded_by"] = str(f.get("worded_by") or "")
+        if why:
+            discarded.append({**entry, "why": why})
+        else:
+            kept.append(entry)
+    return kept, discarded
+
+
+def _about(f: Mapping[str, Any]) -> str:
+    about = str(f.get("about") or ABOUT_HIM)
+    return about if about in ABOUT_KINDS else ABOUT_HIM
+
+
+def worded_as_impression(line: Any, bare: str, worded_by: Any) -> bool:
+    """Planning on 769: is the verdict's `worded_by` (the words it quotes as
+    making the claim an impression) in the SAME sentence of the line as the
+    fault's quote, and not the quote itself? No list of wordings: "it
+    seemed", "from what I saw", "I got the sense" are the verdict's to quote,
+    and code checks only where the quote stands. Pure."""
+    from mind import recount
+
+    by = _plain(worded_by).strip(" \"'.,!?;:—–-")
+    if not by or by == bare:
+        return False
+    return any(bare in _plain(x) and by in _plain(x)
+               for x in recount._sentences(str(line or "")))
+
+
+def _stated_as(line: Any, f: Mapping[str, Any], bare: str) -> str:
+    """The verdict's `stated_as`, held by code: an impression whose
+    `worded_by` does not stand in the quote's sentence is a fact."""
+    if str(f.get("stated_as") or "") == STATED_IMPRESSION and worded_as_impression(
+            line, bare, f.get("worded_by")):
+        return STATED_IMPRESSION
+    return STATED_FACT
+
+
+def _holders(line: Any, f: Mapping[str, Any], bare: str,
+             grounds: Sequence[str], note: str = "") -> list[str]:
+    """The grounds that may hold an unfounded quote (planning's ruling on 769)."""
+    from mind import telling
+
+    if _about(f) == ABOUT_WORLD:
+        return [*grounds, note]
+    held = held_lines(grounds)
+    if _stated_as(line, f, bare) == STATED_IMPRESSION:
+        held += [str(g) for g in grounds or ()
+                 #: The camera, what it overheard, its own thought: an
+                 #: impression of him, never a fact (741).
+                 if telling.standing_of_line(str(g)) in (
+                     telling.SEEN, telling.OVERHEARD, telling.THOUGHT)]
+        held.append(str(note or ""))
+    return held
+
+
+#: How each kind is put to the line's writer on its retry, with the quote.
+_FAULT_WORDS: dict[str, str] = {
+    FAULT_UNFOUNDED: "it said “{q}”, which nothing I was given holds",
+    FAULT_INVENTED: "it named “{q}”, a name nothing I was given holds",
+    FAULT_NOT_TO_HIM: "it spoke of him as “{q}” instead of to him",
+    FAULT_OFF_ITEM: "“{q}” was not about the thing I meant to say",
+}
+
+
+def verdict_words(kept: Sequence[Mapping[str, str]]) -> str:
+    """The retry's reason with the quoted words (`RETRY_FRAME`'s `{reason}`),
+    "" with no fault. Pure."""
+    parts = [_FAULT_WORDS[f["kind"]].format(q=str(f["quote"]).strip())
+             for f in kept if f.get("kind") in _FAULT_WORDS]
+    return "; and ".join(parts)
+
+
+def verdict_context(gateway: Any, *, grounds: Sequence[str] = (),
+                    knows: Sequence[str] = (), note: str = "", who: str = "",
+                    origin: str = "", greeting: bool = False) -> dict[str, Any] | None:
+    """BRIEF 769: what a run's verdict is asked with, noted by `words` on the
+    loop (`_note_context`): the gateway's client, the loop its call runs on,
+    the grounds and recall lines as the writer was handed them. None with no
+    client at all (a bench's engine, a test's): then no call and no row. A
+    gateway whose Tier B is down or unaddressed is noted, and `ask_verdict`
+    writes its row and lets the line through."""
+    if gateway is None or not callable(getattr(gateway, "complete_json", None)):
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    return {"gateway": gateway, "loop": loop, "grounds": [str(g) for g in grounds or ()],
+            "knows": [str(k) for k in knows or ()], "note": str(note or ""),
+            "listener": _listener_name(who) or "Ryan", "origin": str(origin or ""),
+            "greeting": bool(greeting)}
+
+
+def tier_b_state(gateway: Any) -> tuple[str, int | None]:
+    """Planning on 769 (2): `(VERDICT_ENGINE_DOWN, spell)` while 842's down
+    spell holds on Tier B (`ModelGateway.engine_down("b")`),
+    `(VERDICT_ABSENT, None)` when the gateway has no Tier B address, else
+    `("", None)`. Never raises: a gateway that cannot say is taken as up."""
+    try:
+        down = getattr(gateway, "engine_down", None)
+        spell = down("b") if callable(down) else None
+        if spell is not None:
+            return VERDICT_ENGINE_DOWN, int(spell)
+        config = getattr(gateway, "config", None)
+        if config is not None and callable(getattr(config, "for_tier", None)):
+            if not str(getattr(config.for_tier("b"), "base_url", "") or "").strip():
+                return VERDICT_ABSENT, None
+    except Exception:  # noqa: BLE001 - a state that cannot be read is not down
+        log.debug("l4: Tier B's state was not read", exc_info=True)
+    return "", None
+
+
+#: BRIEF 769: a run's verdict context, its call in flight (for his onset), and
+#: the retry words of a refusal (`retry_words_of`).
+_VERDICT_CTX: dict[str, dict[str, Any]] = {}
+_VERDICT_FLIGHT: dict[str, Any] = {}
+_VERDICT_WORDS: dict[str, str] = {}
+
+
+async def _verdict_call(gateway: Any, req: Any) -> Any:
+    """The call, in a deferrable scope of its own: a reply coming aborts it."""
+    from ..gateway import deferrable
+
+    with deferrable.deferrable("l4_verdict", nested=True):
+        return await gateway.complete_json(req)
+
+
+def _verdict_row(store: Any, row: Mapping[str, Any]) -> None:
+    if store is None:
+        return
+    try:
+        store.append("ledger", {"source": rows.SOURCE, "json": dict(row)}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a row never costs the line
+        log.warning("l4: the verdict's row failed", exc_info=True)
+
+
+def ask_verdict(run_id: str, text: Any) -> str:
+    """**BRIEF 769: THE LINE'S VERDICT.** BLOCKING, on the hold's precheck
+    thread: the call is scheduled on the loop `words` noted
+    (`run_coroutine_threadsafe`, in a fresh context so no reply's scope is
+    its own) and waited for up to `VERDICT_DEADLINE_S`. A fault that
+    survives `hold_verdict` is the reason ("" lets the line through); every
+    verdict writes one `social.l4.verdict` row with the line, the outcome, the
+    faults kept and discarded with their quotes, and the grounds' ids. With
+    Tier B down (842's spell) or unaddressed no call is made, and the row
+    says so. Never raises."""
+    import concurrent.futures
+    import contextvars
+
+    key = str(run_id or "")
+    ctx = _VERDICT_CTX.get(key)
+    if ctx is None:
+        return ""
+    from ..context.emotion_tags import parse_reply
+
+    speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+    row: dict[str, Any] = {
+        "event": VERDICT_EVENT, "ts": round(time.time(), 3), "run_id": key,
+        "origin": ctx["origin"], "line": speech,
+        "grounds": [gid for gid, _t in _ground_ids(ctx["grounds"], ctx["knows"])],
+        "faults": [], "discarded": [], "outcome": "", "error": None, "spell": None}
+    started = time.monotonic()
+    reason = ""
+    fut = None
+    state, spell = tier_b_state(ctx["gateway"])
+    try:
+        if state:
+            #: Planning on 769 (2): no call; the line goes, with this row.
+            row["outcome"], row["spell"] = state, spell
+        else:
+            req = verdict_request(speech, note=ctx["note"], grounds=ctx["grounds"],
+                                  knows=ctx["knows"], listener=ctx["listener"])
+            fut = contextvars.Context().run(
+                asyncio.run_coroutine_threadsafe, _verdict_call(ctx["gateway"], req),
+                ctx["loop"])
+            _VERDICT_FLIGHT[key] = fut
+            reply = fut.result(timeout=VERDICT_DEADLINE_S + 1.0)
+            faults = parse_verdict(reply)
+            if faults is None:
+                row["outcome"] = VERDICT_UNPARSEABLE
+                row["error"] = str(reply)[:200]
+            else:
+                kept, discarded = hold_verdict(
+                    speech, faults, grounds=[*ctx["grounds"], *ctx["knows"]],
+                    note=ctx["note"], listener=ctx["listener"], greeting=ctx["greeting"])
+                row["faults"], row["discarded"] = kept, discarded
+                if kept:
+                    row["outcome"] = VERDICT_REFUSED
+                    reason = FAULT_REASONS[kept[0]["kind"]]
+                    _VERDICT_WORDS[key] = verdict_words(kept)
+                    while len(_VERDICT_WORDS) > CONTEXT_KEPT:
+                        _VERDICT_WORDS.pop(next(iter(_VERDICT_WORDS)))
+                else:
+                    row["outcome"] = VERDICT_DISCARDED if discarded else VERDICT_OK
+    except concurrent.futures.TimeoutError:
+        row["outcome"] = VERDICT_TIMEOUT
+        if fut is not None:
+            fut.cancel()
+    except (concurrent.futures.CancelledError, asyncio.CancelledError):
+        row["outcome"] = VERDICT_CANCELLED
+    except Exception as exc:  # noqa: BLE001 - a verdict that failed lets it pass
+        from ..gateway import AmbientAborted
+
+        row["outcome"] = VERDICT_CANCELLED if isinstance(exc, AmbientAborted) \
+            else VERDICT_FAILED
+        row["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    finally:
+        _VERDICT_FLIGHT.pop(key, None)
+    row["call_ms"] = int((time.monotonic() - started) * 1000)
+    if row["outcome"] != VERDICT_REFUSED:
+        log.info("l4: the verdict on %s let the line through (%s)", key, row["outcome"])
+    _verdict_row(_STORES.get(key), row)
+    return reason
+
+
+def retry_words_of(run_id: Any) -> str:
+    """BRIEF 769: a refused run's retry words, with its quotes; taken once."""
+    return _VERDICT_WORDS.pop(str(run_id or ""), "")
+
+
+def cancel_verdicts() -> int:
+    """BRIEF 769: his onset cancels every verdict in flight (the line it was
+    asked for is let through, with its row). Safe from any thread."""
+    told = 0
+    for fut in list(_VERDICT_FLIGHT.values()):
+        try:
+            if fut.cancel():
+                told += 1
+        except Exception:  # noqa: BLE001 - an onset never breaks
+            continue
+    return told
+
+
 def _forget_run(run_id: str) -> str:
     """Forget a run's context; its flagged reason, taken once ("" for none)."""
     _CONTEXT.pop(str(run_id or ""), None)
@@ -2180,14 +2721,25 @@ def _forget_run(run_id: str) -> str:
     _SEEN.pop(str(run_id or ""), None)
     _HEARD.pop(str(run_id or ""), None)
     _DATED.pop(str(run_id or ""), None)
+    _VERDICT_CTX.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
 def precheck_run(run_id: Any, text: Any) -> str:
-    """**BRIEF 715 (i): THE RECOUNT'S SEARCH, OFF THE LOOP.** BLOCKING: the
-    engine runs it on a worker thread at the remark's terminal, before the
+    """**BRIEF 715 (i): THE LINE'S BLOCKING CHECKS, OFF THE LOOP.** BLOCKING:
+    the engine runs it on a worker thread at the remark's terminal, before the
     hold's flush (`gates.precheck_hold`); `check_run` on the loop then reads
-    its verdict. "" for a run `words` did not note. Never raises."""
+    its verdict. "" for a run `words` did not note. Never raises.
+
+    BRIEF 769: the checks code can know run first -- overheard wording (758),
+    the day (`wrong_day`, a follow-up's and a dated line's), a follow-up's
+    point (`empty_line`), a news line's containment (`news_line`), and
+    `unspeakable`'s tags, thinking and narration, with the bound -- and only
+    a line that passes them all is put to the verdict (`ask_verdict`). The
+    premise loop on `_ABOUT_HIM_RE` (`unfounded_premise`), the follow-up
+    question's (`unfounded_question`) and the recount's text search
+    (`unsupported_recount`) are off the path: their rule is the verdict's
+    `unfounded`, with the turns shown as grounds."""
     key = str(run_id or "")
     try:
         if key not in _CONTEXT:
@@ -2200,18 +2752,16 @@ def precheck_run(run_id: Any, text: Any) -> str:
             _RECOUNTED[key] = ""
             return ""
         heard, alone = _HEARD.get(key, ([], False))
+        note = str((_CONTEXT.get(key) or {}).get("note") or "")
         reason = overheard_said(text, heard, _HELD.get(key), alone=alone) or \
-            unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
-            unfounded_question(text, _GROUNDS.get(key)) or \
-            unfounded_premise(text, _HELD.get(key),
-                              note=str((_CONTEXT.get(key) or {}).get("note") or ""),
-                              seen=_SEEN.get(key)) or \
-            wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
+            wrong_day(text, _GROUNDS.get(key), note) \
             or (wrong_day(text, [], dated_note(_DATED[key]), past_only=True)
                 if _DATED.get(key) else "") \
             or empty_line(text, _GROUNDS.get(key)) or (
-                news_line(text, str((_CONTEXT.get(key) or {}).get("note") or ""))
-                if _NEWS.get(key) else "")
+                news_line(text, note) if _NEWS.get(key) else "")
+        if not reason and remark_verdict(text)[0] == "words" and \
+                not unspeakable(text, **(_CONTEXT.get(key) or {})):
+            reason = ask_verdict(key, text)
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))
@@ -2410,8 +2960,11 @@ def on_onset() -> int:
     """BRIEF 693 (b): his speech onset (`App._on_speech_onset`) MARKS every
     follow in flight: a barge may be coming, so its record is read sooner.
     The outcome is still the speech outcome's alone. Returns how many were
-    marked. Safe from any thread; never raises."""
-    told = 0
+    marked. Safe from any thread; never raises.
+
+    BRIEF 769: and every line's verdict in flight is cancelled (the line is
+    let through, its row says `cancelled`), as any deferrable Tier B call."""
+    told = cancel_verdicts()
     for flag, loop in list(_FOLLOWS):
         try:
             loop.call_soon_threadsafe(flag.set)
@@ -2655,7 +3208,13 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: BRIEF 803 (3): every other origin's line is held
                           #: to its grounds' dates by 730's day check.
                           dated=(None if str(origin or "") == FOLLOWUP_ORIGIN
-                                 else ground_days))
+                                 else ground_days),
+                          #: BRIEF 769: the line's verdict, on the gateway's
+                          #: own client, shown what the writer was shown.
+                          verdict=verdict_context(
+                              getattr(engine, "gateway", None), grounds=grounds,
+                              knows=knows, note=ctx["note"], who=ctx["who"],
+                              origin=str(origin or ""), greeting=ctx["greeting"]))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal
@@ -2669,6 +3228,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         text = getattr(got, "text", "") or ""
         state = _state_of(got, text)
         flagged = _forget_run(run_id)
+        #: BRIEF 769: a refusal by the verdict is asked again with its quotes.
+        refused_words = retry_words_of(run_id)
         echoed = False
         if state == "SILENT":
             echoed = await asyncio.to_thread(_echoed, store, run_id)
@@ -2685,6 +3246,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         return {"run_id": run_id, "state": state, "text": text, "verdict": verdict,
                 #: BRIEF 774: the line was a `FIRST:` check (the hold noted it).
                 "first": checked and first_cued(run_id),
+                "retry_words": refused_words,
                 "call_ms": int((time.monotonic() - started) * 1000)}
 
     got = await ask(frame)
@@ -2722,7 +3284,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             withheld = {"retry_withdrawn": True}
             got = {**got, "verdict": (OUTCOME_SPOKEN, "", None, "")}
         else:
-            again = await ask(frame + RETRY_FRAME.format(reason=RETRY_WORDS[got["verdict"][3]]))
+            again = await ask(frame + RETRY_FRAME.format(
+                reason=got.get("retry_words") or RETRY_WORDS[got["verdict"][3]]))
             retried = True
             if "refused" not in again and not again.get("lost"):
                 again["call_ms"] = int(got["call_ms"]) + int(again["call_ms"])
@@ -2991,6 +3554,12 @@ __all__ = [
     "bears_on_item",
     "check_run",
     "precheck_run",
+    "ask_verdict",
+    "found_in_ground",
+    "hold_verdict",
+    "parse_verdict",
+    "verdict_request",
+    "VERDICT_EVENT",
     "follow_audio",
     "heard_of",
     "on_onset",

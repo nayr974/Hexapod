@@ -447,6 +447,7 @@ CALLERS: tuple[Caller, ...] = (
     Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
     Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),
     Caller("social interpret", "b", JUDGING, "brain.social.l4", "interpret_request"),
+    Caller("a line's verdict (769)", "b", JUDGING, "brain.social.l4", "verdict_request"),
     Caller("camera detail", "b", DESCRIBING, "brain.tools.camera", "camera"),
     Caller("deep_think salvage (thinking off)", "a", THINKING,
            "brain.tools.deep_think", "salvage"),

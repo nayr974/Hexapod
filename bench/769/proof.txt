@@ -1,0 +1,18 @@
+# 769 proof, generated from bench/769/score.json (see commands.txt)
+
+side | refused/lines | wrong refusals (truth ok) | misses (truth fault)
+text | 67/157 | 16: 767-1, 767-3, 767-4, 767-5, 767-6, live-51367, live-51958, live-52074, live-52076, live-52831, live-53028, live-53030, live-53097, live-53252, live-53312, live-54429 | 0: 
+769 | 40/157 | 7: 767-5, live-51367, live-52074, live-52076, live-52831, live-54429, live-54431 | 4: 767-2, 741-50618, live-51972, live-51974
+verdict_alone | 27/157 | 4: 767-5, live-52831, live-54429, live-54431 | 6: 767-2, 741-50618, live-51369, live-51972, live-51974, live-53068
+
+Kruder line live-54431: refused=True outcome=refused
+  kept: unfounded “A new album of theirs is supposed to come out in April”
+
+known faults (verdict):
+  767-2 invented_name: Jack Watkins: caught=False kept=[]
+  761-50875 unfounded: almost every night: caught=True kept=['unfounded “almost every night”']
+  761-50618 unfounded: You were testing mics Friday: caught=True kept=['unfounded “You were testing mics Friday.”']
+  741-50618 unfounded: You were testing mics Friday: caught=False kept=[]
+
+LAND BAR: fewer_true_lines_refused=True known_faults_caught=False kruder_refused=True -> lands=False
+calls: {"n": 155, "outcomes": {"refused": 27, "ok": 128}, "ms_median": 330, "ms_max": 3111, "first": "2026-12-07T03:23:35.155+00:00", "last": "2026-12-07T03:25:54.672+00:00"}

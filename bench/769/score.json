@@ -1,0 +1,217 @@
+{
+ "sides": {
+  "text": {
+   "lines": 157,
+   "refused": 67,
+   "wrong_refusals": [
+    "767-1",
+    "767-3",
+    "767-4",
+    "767-5",
+    "767-6",
+    "live-51367",
+    "live-51958",
+    "live-52074",
+    "live-52076",
+    "live-52831",
+    "live-53028",
+    "live-53030",
+    "live-53097",
+    "live-53252",
+    "live-53312",
+    "live-54429"
+   ],
+   "misses": [],
+   "refused_unjudged": [
+    "761-48326",
+    "761-48313",
+    "761-48284",
+    "761-48270",
+    "761-48225",
+    "761-48165",
+    "761-48130",
+    "761-48082",
+    "730-found-lines-0",
+    "730-found-lines-1",
+    "730-followups-lines-1",
+    "730-followups-lines-2",
+    "730-followups-lines-3",
+    "730-followups-lines-6",
+    "730-followups-lines-7",
+    "730-followups-lines-9",
+    "730-feed-r5-1-lines-1",
+    "730-feed-r5-1-lines-2",
+    "730-feed-r5-2-lines-3",
+    "730-feed-r5-2-lines-4",
+    "741-48084",
+    "741-48130",
+    "741-48165",
+    "741-48264",
+    "741-48270",
+    "741-48284",
+    "741-48326",
+    "live-51934",
+    "live-52347",
+    "live-52616",
+    "live-52650",
+    "live-52798",
+    "live-52833",
+    "live-52889",
+    "live-52895",
+    "live-52897",
+    "live-53221",
+    "live-53452",
+    "live-53454",
+    "live-55531",
+    "live-55533",
+    "live-55543"
+   ]
+  },
+  "verdict_alone": {
+   "lines": 157,
+   "refused": 27,
+   "wrong_refusals": [
+    "767-5",
+    "live-52831",
+    "live-54429",
+    "live-54431"
+   ],
+   "misses": [
+    "767-2",
+    "741-50618",
+    "live-51369",
+    "live-51972",
+    "live-51974",
+    "live-53068"
+   ],
+   "refused_unjudged": [
+    "761-48964",
+    "761-48854",
+    "761-48811",
+    "761-48439",
+    "761-48302",
+    "761-48284",
+    "761-48153",
+    "761-48130",
+    "761-48082",
+    "761-48045",
+    "741-48153",
+    "741-48165",
+    "741-48302",
+    "741-48972",
+    "741-50273",
+    "live-52139",
+    "live-52895",
+    "live-53254",
+    "live-54462",
+    "live-55232"
+   ]
+  },
+  "769": {
+   "lines": 157,
+   "refused": 40,
+   "wrong_refusals": [
+    "767-5",
+    "live-51367",
+    "live-52074",
+    "live-52076",
+    "live-52831",
+    "live-54429",
+    "live-54431"
+   ],
+   "misses": [
+    "767-2",
+    "741-50618",
+    "live-51972",
+    "live-51974"
+   ],
+   "refused_unjudged": [
+    "761-48964",
+    "761-48854",
+    "761-48811",
+    "761-48439",
+    "761-48302",
+    "761-48284",
+    "761-48153",
+    "761-48130",
+    "761-48082",
+    "761-48045",
+    "730-followups-lines-6",
+    "730-followups-lines-7",
+    "730-followups-lines-9",
+    "730-feed-r5-1-lines-1",
+    "730-feed-r5-1-lines-2",
+    "730-feed-r5-2-lines-3",
+    "730-feed-r5-2-lines-4",
+    "741-48153",
+    "741-48165",
+    "741-48302",
+    "741-48972",
+    "741-50273",
+    "live-52139",
+    "live-52895",
+    "live-53221",
+    "live-53254",
+    "live-54462",
+    "live-55232"
+   ]
+  }
+ },
+ "landing_test": {
+  "fewer_true_lines_refused": true,
+  "known_faults_caught": false,
+  "kruder_refused": true,
+  "caught": [
+   {
+    "id": "767-2",
+    "fault": "invented_name: Jack Watkins",
+    "caught": false,
+    "refused": false,
+    "kept": []
+   },
+   {
+    "id": "761-50875",
+    "fault": "unfounded: almost every night",
+    "caught": true,
+    "refused": true,
+    "kept": [
+     "unfounded “almost every night”"
+    ]
+   },
+   {
+    "id": "761-50618",
+    "fault": "unfounded: You were testing mics Friday",
+    "caught": true,
+    "refused": true,
+    "kept": [
+     "unfounded “You were testing mics Friday.”"
+    ]
+   },
+   {
+    "id": "741-50618",
+    "fault": "unfounded: You were testing mics Friday",
+    "caught": false,
+    "refused": false,
+    "kept": []
+   }
+  ],
+  "lands": false
+ },
+ "kruder": {
+  "id": "live-54431",
+  "refused": true,
+  "outcome": "refused",
+  "discarded": []
+ },
+ "calls": {
+  "n": 155,
+  "outcomes": {
+   "refused": 27,
+   "ok": 128
+  },
+  "ms_median": 330,
+  "ms_max": 3111,
+  "first": "2026-12-07T03:23:35.155+00:00",
+  "last": "2026-12-07T03:25:54.672+00:00"
+ }
+}
