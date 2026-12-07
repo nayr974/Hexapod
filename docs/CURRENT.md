@@ -4688,7 +4688,18 @@ filed, 296 none. `people_expiry` retired 23 (1,250 the night before); `objects_e
 curious 5.2, sad 3.8, affectionate 1.7, confused 1.1, excited 0.9, surprised 0.7, focused 7, sleepy 4, amused
 2, angry 2 (counts); 11 replies with more than one tag. Told to him; no change made on a count.
 Recorded 2026-12-07 17:03Z.
-Next: 875 (nvimgcodec's first-run reading, 860's gap) -> the mood balance read (about 19:00Z) with first `views_rode`, first `mind.position.tagged`, first `mind.position.tell` ->
+LANDED 12-07, 875 c61324338 (GREEN 17:26:49Z; results and bench only, no publish): nvidia-nvimgcodec 0.9.0.20,
+860's unread library, READ (`docs/results/860-native-libraries-first-run.md`, raw `bench/860/`): 8,545 decodes
+in 900.1 s by perception's own calls (`Decoder()`, `decode(bytes)`, `asarray(image.cpu())`) on a JPEG of the
+bench's making, in a `--network none` container under strace on gx10-2 (all 38 .so and the CUDA libraries equal
+by hash on both boxes). NO NETWORK CONNECT: one AF_UNIX connect to the MPS control socket (ENOENT) and one
+abstract-socket bind, both the CUDA driver at init; no INET socket, no send, no exec; no file written outside
+its work dir. Still unread from 860: Tier A's request path. SEEN LIVE 17:03Z on: 55899's page
+(transcription-errors, a held view) rode with `views_rode` empty; of 18 `late_context` rows since 866, 6 had a
+page and 0 a view on record: 876 rebuilds that turn and fixes whichever it was. 17:05Z: four unprompted
+submits in 23 s, one spoken; the overnight note twice withheld as `unfounded_premise` (741 (3)), the reverie as
+overlong (the same paragraph twice): the checks as built, no action. Recorded 2026-12-07 17:27Z.
+Next: 876 (a held view's page rode with no view on record: rebuild 55899, fix whichever it was) -> the mood balance read (about 19:00Z) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
