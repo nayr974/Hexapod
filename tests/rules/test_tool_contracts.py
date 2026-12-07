@@ -22,7 +22,7 @@ were found by somebody *needing* the tool rather than by a test:
   section).
 
 **THE SHAPE OF THE SWEEP.** `REGISTERED` builds every family this brain can
-register -- the five core families, `rest`, and all three integrations' --
+register -- the five core families, `rest`, `mute` (882), and all three integrations' --
 against stand-ins, and `PROMISES` is one row per tool stating, in the words of
 that tool's own description, what the seam beneath it must see. A name in the
 registry with no row in `PROMISES` fails by name, so a new tool cannot
@@ -68,6 +68,7 @@ from brain.tools import camera as camera_tool
 from brain.tools import deep_think as deep_think_tool
 from brain.tools import enrolment as enrolment_tool
 from brain.tools import memory as memory_tool
+from brain.tools import mute as mute_tool
 from brain.tools import rest as rest_tool
 from brain.tools import web as web_tool
 from brain.tools.config import ToolsConfig
@@ -326,6 +327,17 @@ class StubRest:
         return action
 
 
+class StubGate:
+    """The `GateStack` seam `mute_microphone` holds its request on (882)."""
+
+    def __init__(self, seams: Seams) -> None:
+        self._seams = seams
+
+    def note_mute_tool(self, run_id, **cause):
+        self._seams.wrote("gate.note_mute_tool", run_id)
+        return "owed"
+
+
 # ==========================================================================
 # the world: every family this brain can register
 # ==========================================================================
@@ -373,6 +385,7 @@ def world(tmp_path):
     registry.register_family("web", web_tool.build(
         cfg, transport=web_transport(seams), search=web_searcher(seams)))
     registry.register_family("rest", rest_tool.build(StubRest(seams)))
+    registry.register_family("mute", mute_tool.build(StubGate(seams)))
 
     client = ha.HomeAssistantClient(
         "https://ha.invalid", "llat_stub", transport=ha_transport(seams))
@@ -646,6 +659,13 @@ PROMISES: dict[str, Promise] = {
                "call the schema permits arms a doze.",
         reads=frozenset({"rest.request_doze"}),
         writes=(("rest.request_doze", "doze"),),
+    ),
+    # ----------------------------------------------------------------- mute
+    "mute_microphone": Promise(
+        clause="BRIEF 882: 'Only when he asks it of you on this turn' -- the "
+               "sweep's context is no reply to his turn (`his_text` empty), so "
+               "the schema's own payload is refused and nothing is held.",
+        ok=False, refusal="his own turn",
     ),
     # --------------------------------------------------------- home assistant
     "ha_list_areas": Promise(

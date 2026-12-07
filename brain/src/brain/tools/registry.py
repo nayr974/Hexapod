@@ -435,6 +435,14 @@ class ToolContext:
     #: keeps names it among its grounds (`memory.pass_source`). None on every
     #: other turn.
     pass_seen: int | None = None
+    #: BRIEF 882: his turn's words as transcribed (`Turn.text`, and
+    #: `Turn.text_raw` when a name fixup rewrote it), on a reply to his voice
+    #: or web turn that is not read-only; empty on every other run, which is
+    #: the TIGHT direction: a tool that acts only on his words finds none.
+    his_text: tuple[str, ...] = ()
+    #: BRIEF 882: the asking turn's speaker (`Turn.speaker`), for a row's
+    #: `who`. None where the turn names nobody.
+    speaker: str | None = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it

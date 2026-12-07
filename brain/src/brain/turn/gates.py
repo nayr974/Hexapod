@@ -257,6 +257,17 @@ FRAME_DEPTH_STEP = 0.05
 #: speaker report at once. One is the live case; the bound only keeps a run
 #: that never reports (coalesced away, refused) from accumulating.
 MUTE_PENDING_MAX = 8
+
+#: BRIEF 882: the route that asked for a voice mute, on the row's `cause`:
+#: 501's phrase list, or the reply's `mute_microphone` tool.
+MUTE_ROUTE_PHRASE = "phrase"
+MUTE_ROUTE_TOOL = "tool"
+#: BRIEF 882: `GateStack.note_mute_tool`'s answers.
+MUTE_TOOL_OWED = "owed"
+MUTE_TOOL_PHRASE = "phrase"
+MUTE_TOOL_NO_RUN = "no_run"
+#: His words the tool quotes, as they ride the row: bounded by length.
+MUTE_TOOL_WORDS_MAX = 200
 #: **BRIEF 843 (a): HOW MANY RUNS WHOSE LINE WAS NOT A REPLY ARE HELD** for
 #: their audio's falling edge (`GateStack._not_replies`). Bounded by count,
 #: never by a clock, as `MUTE_PENDING_MAX` is: an edge that never comes is
@@ -4518,6 +4529,9 @@ class GateStack:
                                    if turn.system_context else line)
             self._mute_pending[str(turn.run_id)] = {
                 "event": "turn",
+                #: BRIEF 882: which route asked -- this list, or the reply's
+                #: `mute_microphone` tool (`note_mute_tool`).
+                "route": MUTE_ROUTE_PHRASE,
                 "run_id": str(turn.run_id),
                 "who": (turn.speaker or "").strip() or None,
                 "phrase_index": int(index),
@@ -4532,6 +4546,50 @@ class GateStack:
             log.warning("mute: the request was not read", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+
+    def note_mute_tool(self, run_id: str | None, *, who: str | None = None,
+                       his_words: str = "", chars: int = 0) -> str:
+        """BRIEF 882: the reply's `mute_microphone` tool asked for the mute.
+
+        The SAME path as 501's phrase: the cause waits under the run's id for
+        that run's speaker report (`note_speaker_drained`), so the mute goes on
+        when the acknowledgement this reply speaks has drained, and every end
+        511 and 502/503 handle (a barge cut and his words over it, an unspoken
+        run, a fold) handles it unchanged. No timer is added.
+
+        Returns `MUTE_TOOL_OWED` (held, or already held by the tool on this
+        run), `MUTE_TOOL_PHRASE` (501's phrase path already fired on this
+        run, so the tool is not offered and adds nothing) or
+        `MUTE_TOOL_NO_RUN`. Never raises."""
+        try:
+            key = str(run_id or "")
+            if not key:
+                return MUTE_TOOL_NO_RUN
+            held = self._mute_pending.get(key)
+            if held is None and key in self._mute_cut:
+                held = self._mute_cut[key].get("cause")
+            if held is not None:
+                return (MUTE_TOOL_OWED if held.get("route") == MUTE_ROUTE_TOOL
+                        else MUTE_TOOL_PHRASE)
+            self._mute_pending[key] = {
+                "event": "tool",
+                "route": MUTE_ROUTE_TOOL,
+                "run_id": key,
+                "who": (who or "").strip() or None,
+                "his_words": str(his_words or "")[:MUTE_TOOL_WORDS_MAX],
+                "chars": int(chars),
+                "at": _addressing_stamp(self.wall_clock()),
+            }
+            while len(self._mute_pending) > MUTE_PENDING_MAX:
+                self._mute_pending.pop(next(iter(self._mute_pending)))
+            log.info("mute: %s asked for the mute on run %s (the tool); set after "
+                     "its acknowledgement plays", who, key)
+            return MUTE_TOOL_OWED
+        except Exception as exc:  # noqa: BLE001 - a request never costs a turn
+            log.warning("mute: the tool's request was not held", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+            return MUTE_TOOL_NO_RUN
 
     def _mute_after_speech(self, run_id: str | None, *, ack: str = "heard",
                            ack_end: str = "drained") -> Any:

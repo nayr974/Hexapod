@@ -3165,6 +3165,14 @@ class Brain:
             self.tool_families = list(self.tool_families) + ["rest"]
             log.info("tools: the rest family is registered (self-doze over the gate "
                      "stack's own scalar)")
+        #: BRIEF 882: `mute_microphone`, over the same gate stack, so his
+        #: asking in any wording takes 501's path (ack, then the mute when it
+        #: drains). Registered beside `rest`, before the startup alignment.
+        from .tools.mute import FAMILY as MUTE_FAMILY
+        from .tools.mute import build as build_mute_tools
+
+        self.tools.register_family(MUTE_FAMILY, build_mute_tools(lambda: self.gates))
+        self.tool_families = list(self.tool_families) + [MUTE_FAMILY]
         #: TASK 218 STEP 1b: **THE `briefing` FAMILY IS APPLIED AT BOOT, AND
         #: THE POSITION IS THE POINT.** Before this line nothing applied it at
         #: a boot at all: the family is keyed on the SUMMARY ROW and not on the
