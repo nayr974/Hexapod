@@ -26,7 +26,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date as _date
 from datetime import timedelta as _timedelta
 from typing import Any
@@ -437,6 +437,37 @@ def load_page(store: StoreLike, pid: str) -> dict[str, Any] | None:
     return page
 
 
+#: BRIEF 869: A PAGE GETS ITS FIRST CARD BY DAY. `file` marks a page with no
+#: card that gained a member (a mint is its first member); `save_page` takes
+#: the mark off before the write and, once the row has landed, hands the page
+#: id to the hook (`on_card_due`): the brain's day card job
+#: (`brain.context.page_reads.CardDayJob.kick`, safe from any thread). No
+#: hook (a spawned nightly child, a test) is a no-op; the night's card leg
+#: still writes every card the day did not.
+CARD_DUE_MARK = "_card_due"
+_CARD_DUE: dict[str, Callable[[str], Any] | None] = {"hook": None}
+
+
+def on_card_due(hook: Callable[[str], Any] | None) -> None:
+    """Install (or, with None, remove) the hook a page due its first card
+    is handed to."""
+    _CARD_DUE["hook"] = hook
+
+
+def _card_due(page: Mapping[str, Any]) -> None:
+    """The saved page has members and no card: kick the hook. Never raises."""
+    from . import page_cards
+
+    hook = _CARD_DUE["hook"]
+    if hook is None or page.get("forgotten") or page.get("merged_into") \
+            or not members(page) or page_cards.has_card(page):
+        return
+    try:
+        hook(str(page["id"]))
+    except Exception:  # noqa: BLE001 - a kick never costs the write
+        log.warning("pages: the day card's kick failed", exc_info=True)
+
+
 def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
     """Write the page row. BRIEF 551: inside a guarded writer
     (`interests.one_writer`) it is a compare-and-set against the row as this
@@ -448,6 +479,8 @@ def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
     from . import page_cards
 
     key = page_key(str(page["id"]))
+    #: BRIEF 869: never stored; read once the row has landed.
+    due = bool(page.pop(CARD_DUE_MARK, False))
     for _ in range(ROW_ATTEMPTS):
         #: BRIEF 547: a digest's rows are the page's rows at every save, so a
         #: merge that kept this writer's digests over another's withdrawal
@@ -458,6 +491,8 @@ def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
         page["at"] = iso(now)
         wrote = cas_state(store, key, page, writer=WRITER)
         if wrote is not None:
+            if wrote and due:
+                _card_due(page)
             return wrote
         theirs = read_state(store, key)
         merged = merge_page(base_of(key)[1], page, theirs)
@@ -759,6 +794,12 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     page["last_touched"] = iso(now)
     #: `dirty=False`: the page's own question about a gap is not news to it.
     page["dirty"] = bool(page.get("dirty")) or dirty
+    #: BRIEF 869: a page with no card that gained a member is due its first
+    #: card by day, kicked when this page is saved (`save_page`).
+    from . import page_cards
+
+    if not page_cards.has_card(page):
+        page[CARD_DUE_MARK] = True
     return True
 
 
@@ -2751,6 +2792,7 @@ def register_faculties() -> None:
 
 __all__ = [
     "FACTS_ONE_READ", "PAGES_ONE_READ", "fact_rows_one_read", "pages_one_read",
+    "CARD_DUE_MARK", "on_card_due",
     "EV_APART", "EV_FILED", "EV_KEPT", "EV_REVISED", "EV_UNFILED", "FOUND", "HEARD",
     "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED",
     "EV_LINK_WITHDRAWN", "REVIEW_EVENTS",

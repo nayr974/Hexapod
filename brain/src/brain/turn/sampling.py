@@ -477,6 +477,8 @@ CALLERS: tuple[Caller, ...] = (
            "brain.mind_loop.position_pass", "ask"),
     Caller("a read filed to its page (page_reads, 863b2)", "b", JUDGING,
            "brain.context.page_reads", "judge"),
+    Caller("a page's first card by day (page_reads, 869)", "a", JUDGING,
+           "brain.context.page_reads", "card_call"),
     Caller("scene-event description (sev)", "a", DESCRIBING, "perception.sev", "complete"),
     Caller("the gist", "b", JUDGING, "perception.gist", "complete"),
 )

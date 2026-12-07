@@ -182,6 +182,9 @@ class WarmItem:
     stamp: str = ""
     #: BRIEF 866 (2): a page's TESTED view, "What I think: <brief>", or "".
     view: str = ""
+    #: BRIEF 869 (867's rider): a page with no tested view that could hold
+    #: one (not refused), as `blocks.pages_on_turn` marks it.
+    no_view: bool = False
 
 
 def text_hash(words: str) -> str:
@@ -297,8 +300,9 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     line = " · ".join(p for p in (gist, summary if summary and summary != gist else "") if p)
     if not line:
         return None
-    item = WarmItem(PAGE, pid, line, vector_text(page) or line,
-                    view=mind_position.ride_line(page))
+    view = mind_position.ride_line(page)
+    item = WarmItem(PAGE, pid, line, vector_text(page) or line, view=view,
+                    no_view=not view and not mind_position.refusal(page))
     item.vector = _unit((held or {}).get("vector"))
     return item
 
@@ -1008,6 +1012,7 @@ class WarmMemory:
                  ASKED: ASKED_LINES}
         taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: [], ASKED: []}
         views: dict[str, str] = {}
+        no_view: set[str] = set()
         for _score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
                 continue
@@ -1016,8 +1021,16 @@ class WarmMemory:
             taken[item.kind].append(item.line)
             if item.kind == PAGE and item.view:
                 views[item.line] = item.view
+            elif item.kind == PAGE and item.no_view:
+                no_view.add(item.line)
         #: BRIEF 866 (2): each page's TESTED view right under its own card.
-        paged = [x for line in taken[PAGE] for x in (line, views.get(line, "")) if x]
+        #: BRIEF 869 (867's rider): a card with none carries the no-view
+        #: instruction there instead, for `late_context._memory_text` to place.
+        from mind import position as mind_position
+
+        paged = [x for line in taken[PAGE]
+                 for x in (line, views.get(line, "") or (
+                     mind_position.NO_VIEW_INSTRUCTION if line in no_view else "")) if x]
         return [*taken[ASKED], *paged, *taken[FACT], *taken[MOMENT]]
 
     def health(self) -> dict[str, Any]:

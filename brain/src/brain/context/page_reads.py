@@ -275,6 +275,173 @@ def kick() -> None:
             log.warning("page rows (day): the kick failed", exc_info=True)
 
 
-__all__ = ["DayJob", "file_keyed_rows", "install", "kick",
+# ------------------------------------------------ BRIEF 869: the day's first card
+
+#: How long the card's worker thread waits for its one call on the loop: the
+#: night pool's own wall for the card leg (`page_cards.FACULTY_TIMEOUT_S`); a
+#: call past it is a failed card, and the page is the night's.
+CARD_WAIT_S = 900.0
+
+
+async def card_call(gateway: Any, messages: Sequence[Mapping[str, Any]],
+                    schema: Mapping[str, Any], *, schema_name: str = "response",
+                    max_tokens: int | None = None, deadline_s: float | None = None,
+                    consumer: str = "pages.card") -> Any:
+    """BRIEF 869: the night card leg's call, made by day: the card leg's tier
+    (`a`) at the gateway's `AMBIENT_PRIORITY`, through `ask_deferrable`
+    (decision 216): it does not start while a reply of his is coming, and one
+    in flight when his reply becomes certain is aborted and ASKED AGAIN after
+    the reply. The caller's cancel propagates."""
+    from ..gateway import AMBIENT_PRIORITY, JsonRequest
+    from ..scheduler.hold import ask_deferrable
+    from ..turn import sampling
+
+    request = JsonRequest(
+        tier="a", priority=AMBIENT_PRIORITY, deadline_s=deadline_s,
+        tags={"consumer": consumer, "component": "day"}, messages=[dict(m) for m in messages],
+        schema=dict(schema), schema_name=schema_name, max_tokens=max_tokens,
+        **sampling.request_kwargs(sampling.JUDGING))
+    return await ask_deferrable(getattr(gateway, "ambient_hold", None), f"day:{consumer}",
+                                lambda: gateway.complete_json(request))
+
+
+class _CardGateway:
+    """The night pool's proxy surface (a blocking `complete_json`), for
+    `page_cards.first_card` on a worker thread: each call is `card_call` on
+    the brain's loop."""
+
+    def __init__(self, gateway: Any, loop: asyncio.AbstractEventLoop) -> None:
+        self.gateway, self.loop = gateway, loop
+        self.current: Any = None
+
+    def complete_json(self, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any],
+                      *, schema_name: str = "response", max_tokens: int | None = None,
+                      deadline_s: float | None = None, consumer: str = "pages.card") -> Any:
+        self.current = asyncio.run_coroutine_threadsafe(
+            card_call(self.gateway, messages, schema, schema_name=schema_name,
+                      max_tokens=max_tokens, deadline_s=deadline_s, consumer=consumer),
+            self.loop)
+        return self.current.result(timeout=CARD_WAIT_S)
+
+    def cancel(self) -> None:
+        if self.current is not None:
+            self.current.cancel()
+
+
+class _CardContext:
+    """What `first_card` reads of the night's digest: its gateway."""
+
+    def __init__(self, gateway: Any) -> None:
+        self.gateway = gateway
+
+
+class CardDayJob:
+    """BRIEF 869: A PAGE GETS ITS FIRST CARD BY DAY.
+
+    Before 869 only the night's card leg wrote a card and `pages_on_turn`
+    skips a page with none, so a subject minted today reached no turn until
+    tomorrow. THE HOOK IS THE WRITE ITSELF: a page minted, or a page with no
+    card gaining a member, is saved (`mind.pages.save_page`) and its id handed
+    to `kick` (`pages.on_card_due`, safe from the writer's worker thread);
+    kicks while a run is under way coalesce into one more run. No timer and no
+    count. A run makes, for EACH kicked page on its own, the night leg's card
+    call (`page_cards.first_card` -> `ask_card`, then `write_card`), each call
+    deferrable (`card_call`). A written card calls `on_card` (the brain's:
+    `owe_reseal`, the off-turn re-seal that refreshes the assembler's
+    `pages_on_turn`). The night leg is unchanged and still writes what this
+    did not. Never raises out of `run` but a cancel."""
+
+    def __init__(self, store: Any, gateway: Any, *, clock: Callable[[], float] = time.time,
+                 tz: str = DEFAULT_TZ, on_card: Callable[[str], Any] | None = None) -> None:
+        self.store, self.gateway, self.clock, self.tz = store, gateway, clock, tz
+        self.on_card = on_card
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._due: asyncio.Event | None = None
+        self._pending: set[str] = set()
+        self.runs = 0
+        #: The pages carded by day, in order (a test's and `/health`'s read).
+        self.written: list[str] = []
+        #: Set after each run (a test's seam; nothing waits on it in the brain).
+        self.ran: asyncio.Event | None = None
+
+    def kick(self, pid: str) -> None:
+        """Ask for `pid`'s first card; from any thread. A no-op before `run`."""
+        loop, due = self._loop, self._due
+        if loop is None or due is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(self._add, str(pid))
+
+    def _add(self, pid: str) -> None:
+        self._pending.add(pid)
+        if self._due is not None:
+            self._due.set()
+
+    async def card(self, pid: str) -> dict[str, Any]:
+        from mind import page_cards
+
+        gateway = _CardGateway(self.gateway, asyncio.get_running_loop())
+        try:
+            got = await asyncio.to_thread(page_cards.first_card, self.store,
+                                          _CardContext(gateway), pid,
+                                          now=float(self.clock()), tz=self.tz)
+        except asyncio.CancelledError:
+            gateway.cancel()
+            raise
+        if got.get("written"):
+            self.written.append(pid)
+            if self.on_card is not None:
+                try:
+                    self.on_card(pid)
+                except Exception:  # noqa: BLE001 - the card stands
+                    log.warning("page card (day): on_card failed", exc_info=True)
+        return got
+
+    async def once(self) -> list[dict[str, Any]]:
+        todo = sorted(self._pending)
+        self._pending.clear()
+        out = [await self.card(pid) for pid in todo]
+        self.runs += 1
+        return out
+
+    async def run(self) -> None:
+        self._loop, self._due = asyncio.get_running_loop(), asyncio.Event()
+        self.ran = asyncio.Event()
+        while True:
+            await self._due.wait()
+            self._due.clear()
+            try:
+                for got in await self.once():
+                    if got.get("called"):
+                        log.info("page card (day): page %s %s", got["pid"],
+                                 "carded" if got["written"] else f"not carded ({got['why']})")
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a failed run leaves the pages the night's
+                log.warning("page card (day): the run failed; the pages stay due",
+                            exc_info=True)
+            self.ran.set()
+
+
+def install_cards(job: CardDayJob | None) -> None:
+    """The writers' hook (`mind.pages.on_card_due`) is `job.kick`, or none."""
+    mind_pages.on_card_due(job.kick if job is not None else None)
+
+
+def owe_reseal(brain: Any) -> Callable[[str], None]:
+    """BRIEF 869: a card written by day OWES THE OFF-TURN RE-SEAL
+    (`MindReseal.dirty`, 544's way), whose `Brain.reseal_prelude` sets the
+    assembler's `pages_on_turn` from the store, so the page reaches a turn on
+    it without a nightly run and without moving the sealed index."""
+
+    def owe(_pid: str) -> None:
+        reseal = getattr(brain, "mind_reseal", None)
+        if reseal is not None:
+            reseal.dirty = True
+
+    return owe
+
+
+__all__ = ["CARD_WAIT_S", "CardDayJob", "card_call", "install_cards", "owe_reseal",
+           "DayJob", "file_keyed_rows", "install", "kick",
            "CONSUMER", "DEADLINE_S", "EMBED_CHUNK", "MAX_TOKENS", "file_reads", "judge", "plan",
            "vectors"]

@@ -2148,22 +2148,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             settle(store, pid, now=now)
             continue
         asked = frozenset(str(m.get("ref")) for m in pages.members(page))
-        messages = card_messages(page, shown, extra_lines(store, page))
-        #: 543: a call's give-up stays inside the leg's wall (a KILL), so a
-        #: call started late cannot turn the night's record into a timeout.
-        #: BRIEF 553: a reply that does not parse is asked again once, with
-        #: the parse error named, inside the same wall (`ask`).
-        #: BRIEF 575: a reply that is not a card (`card_refused`) is a failed
-        #: call, asked again once like one that did not parse.
-        reply, why, tries = ask(
-            digest, messages, schema_for(page), schema_name="page_card",
-            max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
-            started=started, check=lambda r, page=page, shown=shown: not_a_card(page, r, shown),
-            #: BRIEF 576: a card with no line kept is asked again once, told
-            #: each refused line's reason and the tokens valid on the page.
-            #: BRIEF 588: and one keeping a link on no row about both pages.
-            again=lambda r, page=page, shown=shown: wanting(page, r, shown),
-            explain=lambda r, page=page, shown=shown: refusal_note(page, r, shown))
+        #: BRIEF 869: the one card call, shared with the day's first card.
+        reply, why, tries = ask_card(store, digest, page, shown, pid=pid, started=started)
         out["calls"] += len(tries)
         waited(tries, pid)
         #: BRIEF 607: THE REPLY IS KEPT WITH THE LEG'S ROW. Every reply this
@@ -2273,6 +2259,87 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         out["ok"] = False
         out["why"] = stop
     record_pass(store, out, now=now)
+    return out
+
+
+def ask_card(store: StoreLike, digest: Any, page: Mapping[str, Any],
+             shown: Sequence[Mapping[str, Any]], *, pid: str, started: float
+             ) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
+    """THE CARD CALL for one page, as the night leg makes it and as the day's
+    first card makes it (BRIEF 869): `ask`'s `(reply, why, tries)`."""
+    messages = card_messages(page, shown, extra_lines(store, page))
+    #: 543: a call's give-up stays inside the leg's wall (a KILL), so a
+    #: call started late cannot turn the night's record into a timeout.
+    #: BRIEF 553: a reply that does not parse is asked again once, with
+    #: the parse error named, inside the same wall (`ask`).
+    #: BRIEF 575: a reply that is not a card (`card_refused`) is a failed
+    #: call, asked again once like one that did not parse.
+    return ask(
+        digest, messages, schema_for(page), schema_name="page_card",
+        max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
+        started=started, check=lambda r: not_a_card(page, r, shown),
+        #: BRIEF 576: a card with no line kept is asked again once, told
+        #: each refused line's reason and the tokens valid on the page.
+        #: BRIEF 588: and one keeping a link on no row about both pages.
+        again=lambda r: wanting(page, r, shown),
+        explain=lambda r: refusal_note(page, r, shown))
+
+
+def first_card(store: StoreLike, digest: Any, pid: str, *, now: float,
+               tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 869: A PAGE GETS ITS FIRST CARD BY DAY. The night leg's card call
+    (`ask_card`) and write (`write_card`) for ONE page minted, or with no card
+    and a new member, today (`pages.on_card_due`). `digest` is the caller's
+    context (`.gateway`, `complete_json` as the pool's proxy has it); the
+    brain's day job makes each call deferrable. Nothing else of the night
+    runs here: a page with no member, one already carded (the night got
+    there first), one whose rows need a digest first, or one with no row to
+    show gets NO call and stays the night's. A failed call is the night's
+    failed card (`card_failed`); a hold leaves the page as it was.
+    `{pid, called, written, why}`. Never raises but a cancel."""
+    from mind.reach_out import robot_day
+
+    from . import subject as _subject
+    from .nightly import HELD_WHY
+
+    out: dict[str, Any] = {"pid": pid, "called": False, "written": False, "why": ""}
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten") or page.get("merged_into") \
+            or not pages.members(page):
+        out["why"] = "no members"
+        return out
+    if has_card(page):
+        out["why"] = "carded"
+        return out
+    day = robot_day(now, tz)
+    if digest_span(page, all_rows(store, page, day=day)) is not None:
+        out["why"] = "digest first"
+        return out
+    shown = rows_shown(store, page, day=day)
+    if not shown:
+        out["why"] = "no rows"
+        return out
+    lex = _subject.lexicon(store, interests_state=interests.load(store))
+    asked = frozenset(str(m.get("ref")) for m in pages.members(page))
+    reply, why, tries = ask_card(store, digest, page, shown, pid=pid, started=turn_clock())
+    out["called"] = True
+    if reply is None:
+        out["why"] = why
+        if why != HELD_WHY:
+            card_failed(store, pid, tries, now=now, first=bool(tries and tries[-1].get("parse")))
+        return out
+    run = write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex, tries=tries)
+    if run is not None and run.get("refused"):
+        out["why"] = str(run["refused"])
+        card_failed(store, pid, [*tries, {"why": out["why"], "error": EMPTY_CARD,
+                                          "finish_reason": None, "reply_chars": None}],
+                    now=now, first=True)
+    elif run is not None and run.get("gone"):
+        out["why"] = f"gone: {run['gone']}"
+    elif run is not None:
+        out["written"] = True
+    else:
+        out["why"] = "page gone"
     return out
 
 
@@ -2966,6 +3033,7 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 
 __all__ = [
+    "ask_card", "first_card",
     "DIGEST_CONSUMER", "DIGEST_SCHEMA", "SPAN_TOKENS", "all_rows", "apply_digest",
     "digest_lines_shown", "digest_messages", "digest_span", "digest_tokens",
     "digested_refs", "live_digests", "children", "PLAN_RETIRE", "plan_holds", "restale",

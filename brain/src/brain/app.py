@@ -4669,6 +4669,14 @@ class Brain:
             self._page_rows_day = page_reads.DayJob(self.store, self.gateway)
             page_reads.install(self._page_rows_day)
             self._page_rows_task = asyncio.create_task(self._page_rows_day.run())
+            # BRIEF 869: a page minted, or with no card and a new member, gets
+            # its first card by day: the night leg's card call for that page,
+            # deferrable, kicked by the write (`pages.on_card_due`); the card
+            # owes the off-turn re-seal that refreshes `pages_on_turn`.
+            self._page_card_day = page_reads.CardDayJob(
+                self.store, self.gateway, on_card=page_reads.owe_reseal(self))
+            page_reads.install_cards(self._page_card_day)
+            self._page_card_task = asyncio.create_task(self._page_card_day.run())
         # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
         # registered before the loop starts. `attach` arms them and probes
         # nothing; the first probe lands a couple of seconds into the loop.
@@ -9820,6 +9828,8 @@ class Brain:
                      getattr(self, "_warm_memory_task", None),
                      #: BRIEF 864: the day's meaning job.
                      getattr(self, "_page_rows_task", None),
+                     #: BRIEF 869: the day's first card.
+                     getattr(self, "_page_card_task", None),
                      #: BRIEF 638: the one-time pass and a judgement in flight.
                      getattr(judge, "sweep_task", None), getattr(judge, "task", None)):
             # Task 18: the deferred warm's resume task is cancelled with the

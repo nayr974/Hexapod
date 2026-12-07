@@ -1193,8 +1193,15 @@ class LateContext:
         #: BRIEF 866 (2): a page's view rides under ITS card: the view that
         #: follows a card is kept only when that card is, never alone.
         views: dict[int, str] = {}
+        #: BRIEF 869 (867's rider): the kept cards that carry no view.
+        bare: set[int] = set()
         kept_card = False
         for raw in body.get("memories") or ():
+            if str(raw or "").strip() == mind_position.NO_VIEW_INSTRUCTION:
+                if kept_card and fresh:
+                    bare.add(len(fresh) - 1)
+                kept_card = False
+                continue
             line = snippet(str(raw or ""))
             if line.startswith(mind_position.RIDE_PREFIX):
                 if kept_card and fresh:
@@ -1220,14 +1227,22 @@ class LateContext:
         #: of the cards kept are added after, the bound widened by them.
         kept = bounded([head, *fresh]).split("\n")[1:]
         riding = [views[i] for i in range(len(kept)) if i in views]
+        #: BRIEF 869 (867's rider, 867 (b)'s rule): a kept card with no view
+        #: carries the no-view instruction, LAST, after the cards that fit:
+        #: chosen after them, paid for by widening (assembly's `view_cost`
+        #: over this block) and the first to yield (`fit_tail` cuts from the
+        #: end). With a view riding too, the one line says both
+        #: (`one_view_instruction` folds it into the line at the top).
+        tail = ([mind_position.NO_VIEW_INSTRUCTION]
+                if any(i in bare for i in range(len(kept))) else [])
         if not riding:
-            return "\n".join([head, *kept])
+            return "\n".join([head, *kept, *tail])
         out = [head, mind_position.RIDE_INSTRUCTION]
         for i, line in enumerate(kept):
             out.append(line)
             if i in views:
                 out.append(views[i])
-        return "\n".join(out)
+        return "\n".join([*out, *tail])
 
     # -- the windows -------------------------------------------------------
 
