@@ -34,6 +34,7 @@ the caller's own cancel, which also writes nothing for the read in hand.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -308,15 +309,20 @@ async def card_call(gateway: Any, messages: Sequence[Mapping[str, Any]],
 class _CardGateway:
     """The night pool's proxy surface (a blocking `complete_json`), for
     `page_cards.first_card` on a worker thread: each call is `card_call` on
-    the brain's loop."""
+    the brain's loop. BRIEF 871: the digest calls too (`consumer`
+    `pages.digest`), the same function. Once cancelled (a shutdown) no call
+    is started: each raises, and `first_card` writes nothing for it."""
 
     def __init__(self, gateway: Any, loop: asyncio.AbstractEventLoop) -> None:
         self.gateway, self.loop = gateway, loop
         self.current: Any = None
+        self.stopped = False
 
     def complete_json(self, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any],
                       *, schema_name: str = "response", max_tokens: int | None = None,
                       deadline_s: float | None = None, consumer: str = "pages.card") -> Any:
+        if self.stopped:
+            raise concurrent.futures.CancelledError("the day's card job was cancelled")
         self.current = asyncio.run_coroutine_threadsafe(
             card_call(self.gateway, messages, schema, schema_name=schema_name,
                       max_tokens=max_tokens, deadline_s=deadline_s, consumer=consumer),
@@ -324,15 +330,21 @@ class _CardGateway:
         return self.current.result(timeout=CARD_WAIT_S)
 
     def cancel(self) -> None:
+        self.stopped = True
         if self.current is not None:
             self.current.cancel()
 
 
 class _CardContext:
-    """What `first_card` reads of the night's digest: its gateway."""
+    """What `first_card` reads of the night's digest: its gateway, and
+    (BRIEF 871) whether the job was cancelled meanwhile."""
 
     def __init__(self, gateway: Any) -> None:
         self.gateway = gateway
+
+    @property
+    def stopped(self) -> bool:
+        return bool(getattr(self.gateway, "stopped", False))
 
 
 class CardDayJob:
@@ -349,7 +361,13 @@ class CardDayJob:
     deferrable (`card_call`). A written card calls `on_card` (the brain's:
     `owe_reseal`, the off-turn re-seal that refreshes the assembler's
     `pages_on_turn`). The night leg is unchanged and still writes what this
-    did not. Never raises out of `run` but a cancel."""
+    did not. Never raises out of `run` but a cancel.
+
+    BRIEF 871: a page over its bound first gets the night's digest call(s),
+    one span after another from the page as stored (`page_cards.digest_by_day`),
+    then the card call; each call is `card_call`, so each yields to a reply
+    and is asked again after it. A cancel mid-way leaves what was written,
+    and the next kick (or the night) takes up the span not yet digested."""
 
     def __init__(self, store: Any, gateway: Any, *, clock: Callable[[], float] = time.time,
                  tz: str = DEFAULT_TZ, on_card: Callable[[str], Any] | None = None) -> None:
@@ -361,6 +379,8 @@ class CardDayJob:
         self.runs = 0
         #: The pages carded by day, in order (a test's and `/health`'s read).
         self.written: list[str] = []
+        #: BRIEF 871: each page's `first_card` outcome, in order (a test's read).
+        self.got: list[dict[str, Any]] = []
         #: Set after each run (a test's seam; nothing waits on it in the brain).
         self.ran: asyncio.Event | None = None
 
@@ -387,6 +407,7 @@ class CardDayJob:
         except asyncio.CancelledError:
             gateway.cancel()
             raise
+        self.got.append(got)
         if got.get("written"):
             self.written.append(pid)
             if self.on_card is not None:

@@ -2107,13 +2107,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             if page is None or not wants_card(page, now):
                 continue
         if plan is not None:
-            asked_digest = digest_messages(page, plan["rows"])
-            #: BRIEF 547: capped inside the leg's wall like the card's call (543).
-            #: BRIEF 553: retried once on a reply that does not parse.
-            made, why, tries = ask(
-                digest, asked_digest, DIGEST_SCHEMA, schema_name="page_digest",
-                max_tokens=digest_ceiling(), consumer=DIGEST_CONSUMER, pid=pid,
-                started=started)
+            #: BRIEF 871: the one digest call, shared with the day's first card.
+            made, why, tries = ask_digest(digest, page, plan, pid=pid, started=started)
             out["calls"] += len(tries)
             waited(tries, pid)
             if made is None and why == HELD_WHY:
@@ -2262,6 +2257,84 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     return out
 
 
+def ask_digest(digest: Any, page: Mapping[str, Any], plan: Mapping[str, Any], *, pid: str,
+               started: float) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
+    """THE DIGEST CALL for one page's planned span (`digest_span`), as the
+    night leg makes it and as the day's first card makes it (BRIEF 871):
+    `ask`'s `(reply, why, tries)`."""
+    #: BRIEF 547: capped inside the leg's wall like the card's call (543).
+    #: BRIEF 553: retried once on a reply that does not parse.
+    return ask(
+        digest, digest_messages(page, plan["rows"]), DIGEST_SCHEMA, schema_name="page_digest",
+        max_tokens=digest_ceiling(), consumer=DIGEST_CONSUMER, pid=pid, started=started)
+
+
+def _plan_key(plan: Mapping[str, Any]) -> tuple[Any, ...]:
+    """What a plan would distil: its kind, the digests it replaces and the
+    rows it shows. Two equal keys are the same span. Pure."""
+    return (plan.get("kind"), tuple(plan.get("replaces") or ()),
+            tuple(tuple(r.get("refs") or ()) for r in plan.get("rows") or ()))
+
+
+def _stopped(digest: Any) -> bool:
+    """BRIEF 871: the caller's context was cancelled (a shutdown): no call is
+    started after it and a call it broke writes nothing."""
+    return bool(getattr(digest, "stopped", False))
+
+
+def digest_by_day(store: StoreLike, digest: Any, pid: str, *, now: float, day: str
+                  ) -> dict[str, Any]:
+    """BRIEF 871: A CARDLESS PAGE THAT NEEDS A DIGEST FIRST GETS IT BY DAY.
+    The night leg's own digest call (`ask_digest`: `DIGEST_SCHEMA`,
+    `pages.digest`) and write (`write_digest`), one span after another, until
+    the page fits its bound (`digest_span` is None). THE RESUME POINT IS THE
+    PAGE: each plan is read from the page as stored, after the last write, so
+    a span written is never planned again and a run cut off (a shutdown, a
+    failed call) is taken up where the page says, by the next kick or the
+    night. A stale digest with nothing to show is retired in code, as the
+    night does. No timer and no count: it stops when the page fits, when a
+    call fails or is held (the page the night's), or when a write leaves the
+    same span still to distil (a reply with no line kept). `{fits, made,
+    calls, why}`."""
+    from .nightly import HELD_WHY
+
+    out: dict[str, Any] = {"fits": False, "made": 0, "calls": 0, "why": ""}
+    last: tuple[Any, ...] | None = None
+    while True:
+        page = pages.load_page(store, pid)
+        if page is None or page.get("forgotten") or page.get("merged_into"):
+            out["why"] = "page gone"
+            return out
+        plan = digest_span(page, all_rows(store, page, day=day))
+        if plan is None:
+            if page.get("digest_due"):
+                #: Nothing left to distil: no longer due on that count alone.
+                write_digest(store, pid, None, None, now=now, day=day)
+            out["fits"] = True
+            return out
+        key = _plan_key(plan)
+        if key == last:
+            out["why"] = "digest kept no line"
+            return out
+        last = key
+        if plan.get("kind") == PLAN_RETIRE:
+            write_digest(store, pid, None, plan, now=now, day=day)
+            continue
+        if _stopped(digest):
+            out["why"] = "cancelled"
+            return out
+        made, why, tries = ask_digest(digest, page, plan, pid=pid, started=turn_clock())
+        out["calls"] += len(tries)
+        if made is None or _stopped(digest):
+            #: A hold, a failed call or a shutdown: the page as it was, the
+            #: night's (the night leg's own failed digest writes nothing).
+            out["why"] = "cancelled" if _stopped(digest) else (why or HELD_WHY)
+            return out
+        #: Applied to the page AS IT IS NOW (547's guarded writer).
+        write_digest(store, pid, made, plan, now=now, day=day)
+        out["made"] += 1
+
+
 def ask_card(store: StoreLike, digest: Any, page: Mapping[str, Any],
              shown: Sequence[Mapping[str, Any]], *, pid: str, started: float
              ) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
@@ -2293,16 +2366,20 @@ def first_card(store: StoreLike, digest: Any, pid: str, *, now: float,
     context (`.gateway`, `complete_json` as the pool's proxy has it); the
     brain's day job makes each call deferrable. Nothing else of the night
     runs here: a page with no member, one already carded (the night got
-    there first), one whose rows need a digest first, or one with no row to
-    show gets NO call and stays the night's. A failed call is the night's
-    failed card (`card_failed`); a hold leaves the page as it was.
-    `{pid, called, written, why}`. Never raises but a cancel."""
+    there first), or one with no row to show gets NO call and stays the
+    night's. A failed call is the night's failed card (`card_failed`); a hold
+    leaves the page as it was. BRIEF 871: a page over its bound first gets the
+    night's digest call(s) (`digest_by_day`), then the card; a page the
+    digests did not bring under its bound gets no card call and is the
+    night's. `{pid, called, written, why, digested}` (`digested`: the digest
+    calls made). Never raises but a cancel."""
     from mind.reach_out import robot_day
 
     from . import subject as _subject
     from .nightly import HELD_WHY
 
-    out: dict[str, Any] = {"pid": pid, "called": False, "written": False, "why": ""}
+    out: dict[str, Any] = {"pid": pid, "called": False, "written": False, "why": "",
+                           "digested": 0}
     page = pages.load_page(store, pid)
     if page is None or page.get("forgotten") or page.get("merged_into") \
             or not pages.members(page):
@@ -2313,19 +2390,29 @@ def first_card(store: StoreLike, digest: Any, pid: str, *, now: float,
         return out
     day = robot_day(now, tz)
     if digest_span(page, all_rows(store, page, day=day)) is not None:
-        out["why"] = "digest first"
-        return out
+        made = digest_by_day(store, digest, pid, now=now, day=day)
+        out["digested"] = made["calls"]
+        if not made["fits"]:
+            out["why"] = f"digest: {made['why']}"
+            return out
+        page = pages.load_page(store, pid)
+        if page is None or has_card(page):
+            out["why"] = "page gone" if page is None else "carded"
+            return out
     shown = rows_shown(store, page, day=day)
-    if not shown:
+    if not shown and not live_digests(page):
         out["why"] = "no rows"
+        return out
+    if _stopped(digest):
+        out["why"] = "cancelled"
         return out
     lex = _subject.lexicon(store, interests_state=interests.load(store))
     asked = frozenset(str(m.get("ref")) for m in pages.members(page))
     reply, why, tries = ask_card(store, digest, page, shown, pid=pid, started=turn_clock())
     out["called"] = True
     if reply is None:
-        out["why"] = why
-        if why != HELD_WHY:
+        out["why"] = "cancelled" if _stopped(digest) else why
+        if why != HELD_WHY and not _stopped(digest):
             card_failed(store, pid, tries, now=now, first=bool(tries and tries[-1].get("parse")))
         return out
     run = write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex, tries=tries)
