@@ -197,3 +197,34 @@ The page on which he picks is not built.
 - people=2+ has no labelled item, so no arm can be scored on it.
 - The A1 composite and the A2 facts used the legacy detector graph, not the live one.
 - Gists in the sample were read live by Tier A or Tier B (`perception.gist.tier_for`). A0 reads all of them on Tier B.
+
+## Blind pairs: his judgement (2026-12-07)
+
+He answered on the console's blind-pairs card, 02:20:44-02:33:38Z on 12-07.
+- **Pairs judged:** all 51 served. These are the pairs whose two descriptions differ; 81 of the 132 are identical and were not shown. There are 52 rows, one of them a re-answer; the newest row counts.
+- **Answers:** no `both wrong`, no notes, no skip.
+- **Arm names:** each was resolved on gx10-1 from the key (`brain/console/blind_pairs.py`) and read from his ledger rows. The key never left the box.
+- **Command:** `bench/787/raw/blind_tally.sql`, read-only. Its output is `bench/787/raw/blind_tally.txt`.
+
+| pair | A0 (current) better | other better | same | n |
+|---|---|---|---|---|
+| A0 v A1 (sharper crops) | 12 | 6 | 6 | 24 |
+| A0 v A2 (grounding facts) | 11 | 8 | 8 | 27 |
+| all | 23 | 14 | 14 | 51 |
+
+Split by his label for the clip (A0 better / other better / same):
+
+| his `interruptible` | A0 v A1 | A0 v A2 |
+|---|---|---|
+| occupied | 7 / 3 / 3 | 5 / 6 / 5 |
+| free | 2 / 3 / 3 | 4 / 2 / 2 |
+| partly | 3 / 0 / 0 | 2 / 0 / 1 |
+
+By `doing`, `desk` holds most pairs: A0 v A1 10 / 5 / 5 (n 20), and A0 v A2 9 / 7 / 7 (n 23).
+
+**Against the label scores above.**
+- A1 scored best on `interruptible` (occupied 30/31 against 23/31). His pairs do not favour A1's DESCRIPTIONS: he preferred A0's in 12 of 24, A1's in 6, and judged 6 the same.
+- On clips he labelled `occupied`, A0's description won 7 to 3.
+- The two measures ask different things. The label score is the read's one-word answer; the pairs are the three describe lines.
+- So A1's crops help the occupied call and not the description he reads. Adopting A1 for the description is not supported.
+- A2 is nearer even, 11 to 8 overall, and leads 6 to 5 on `occupied`; n is small.
