@@ -541,8 +541,8 @@ def withdraw_denied(store: Any, row: Mapping[str, Any], turn_id: int, *,
     `denied` outcome already ties his turn to the line, and the line to its
     item (`source_key`: its own `curiosity`, else its agenda item's
     `store_key`), so no phrase list is added here: the item is withdrawn with
-    a row naming his turn, its ground turns are marked not his, and every
-    open item resting only on them is withdrawn (`mind.turn_marks.on_denial`).
+    a row naming his turn (`mind.turn_marks.on_denial`); no ground turn is
+    marked not his (planning's ruling (1): only a row on his stated word).
     None when the line came from no item. Never raises."""
     try:
         key = source_key(store, row)

@@ -23,9 +23,8 @@ What reads a mark:
   beat), and an item is not formed from it without carrying the mark
   (`residents.arm`);
 * the denial (`on_denial`): the item the line came from is withdrawn with a
-  row naming his turn, its ground turns are marked not his, and every open
-  item resting only on them is withdrawn (`withdraw_resting_on`), so nothing
-  formed from them is told again.
+  row naming his turn; no ground turn is marked (planning's ruling (1): a
+  turn of his is marked only by a row written on his stated word).
 
 Withdrawal is 408's retirement (`curiosity.retire`: archived `retracted`, a
 closed row only stamped), whose `retracted_by` is this module's
@@ -239,14 +238,16 @@ NOT_HIS_WHY = "a line told from it he denied having said"
 
 def on_denial(store: Any, key: str, *, turn_id: int, now: float | None = None
               ) -> dict[str, Any]:
-    """BRIEF 879 (b): he denied the line the robot just told from item `key`
-    (`social.own_line`'s `denied` outcome, which already ties his turn to
-    the line's item). The item is withdrawn with a row naming his turn; its
-    ground turns are marked not his; every open item resting only on them is
-    withdrawn. Never raises. Returns what it did."""
+    """BRIEF 879 (b): he denied (or refused) the line the robot just told
+    from item `key` (`social.own_line`'s `denied` outcome, which already ties
+    his turn to the line's item). The item is WITHDRAWN with a row naming his
+    turn. PLANNING'S RULING (1): NO ground turn is marked not his here; a
+    turn of his is marked only by a row written on his stated word (as
+    `tools/catch_up_879_overheard_turns.py` marks 54368-54370). Never raises.
+    Returns what it did."""
     now = time.time() if now is None else now
     by = f"turn:{int(turn_id)}"
-    out: dict[str, Any] = {"key": key, "withdrawn": [], "marked": []}
+    out: dict[str, Any] = {"key": key, "withdrawn": []}
     try:
         got = store.get("state", key)
         row = got.get("json") if isinstance(got, Mapping) else None
@@ -256,14 +257,6 @@ def on_denial(store: Any, key: str, *, turn_id: int, now: float | None = None
         grounds.discard(int(turn_id))
         if withdraw(store, key, by=by, why=DENIED_WHY, now=now, grounds=sorted(grounds)):
             out["withdrawn"].append(key)
-        for tid in sorted(grounds):
-            if marked(store, tid):
-                continue
-            if mark(store, tid, mark=MARK_NOT_HIS, why=NOT_HIS_WHY, by=by, now=now):
-                out["marked"].append(tid)
-        if grounds:
-            out["withdrawn"] += withdraw_resting_on(store, grounds, by=by,
-                                                    why=NOT_HIS_WHY, now=now)
     except Exception:  # noqa: BLE001 - a denial unkept never costs the turn
         log.warning("turn_marks: the denial of %s was not kept", key, exc_info=True)
     return out
