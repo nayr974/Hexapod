@@ -4657,7 +4657,16 @@ unspoken), and a withheld line returning reworded is the design. FOUND there: 66
 true tellings on La Monte Young (15:51Z; "His Trio for Strings") as speaking of Ryan; its four live refusals in
 21 days all look like another's pronoun (John Funk 11-30, Jack Watkins 12-02, these two): brief 873.
 Recorded 2026-12-07 16:18Z.
-Next: 871 (a cardless page that needs a digest first gets it by day) -> 873 (`third_person` refuses only a pronoun that can be his) -> the mood balance read ->
+LANDED 12-07, 871 28879b981 (GREEN 16:39:26Z), LIVE 16:39:39Z (0/0): A CARDLESS PAGE OVER ITS BOUND IS DIGESTED
+BY DAY. `first_card` runs `page_cards.digest_by_day` before the card: each span by the night's own call, lifted
+into `ask_digest` (DIGEST_SCHEMA, `pages.digest`; the night leg calls it unchanged) and written by
+`write_digest`; the resume point is re-planned from the stored page after each write; the loop stops on a failed
+or held call or when a write leaves the same span due; then 869's `ask_card`. Every call through `card_call`
+(`ask_deferrable`): one aborted by his turn is asked again on the same span; at shutdown `_CardGateway.stopped`
+blocks further calls and the cut call writes nothing. No timer, no count. Second clean shutdown since 867's
+`stop.nightly` (no stamp failure). UNPROVEN until a page minted over its bound is drawn the same day.
+Recorded 2026-12-07 16:41Z.
+Next: 873 (`third_person` refuses only a pronoun that can be his; back with its builder for the tighter grounds rule) -> the mood balance read ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

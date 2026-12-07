@@ -1679,7 +1679,8 @@ formed or last weighed on raises a re-weigh; the rows of its own passes raise no
 An untested position is never spoken. A subject started by day gets its card that day: the
 write that gives a cardless page a member kicks the night's own card call for that one page,
 as a call that yields to a reply, so the page can be drawn into a turn the same day and not
-the next (869). Which page a turn draws is still decided by words shared with the page's
+the next (869); a page already too long for a card is first digested the same way, span by
+span, each call yielding to a reply and taken up again where it stopped (871). Which page a turn draws is still decided by words shared with the page's
 names, and that is wrong about half the time (399 of 774 draws over two weeks of his turns,
 the largest group on "robot" as a form of address). Two checks were tried and not landed: the
 nearness of his turn to the card could not tell a subject from a word (868), and phrases the
