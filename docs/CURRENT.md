@@ -4677,7 +4677,18 @@ Young) and "the Bing Bong doubled his deck" pass; "his taste in hypothetical ani
 "Ryan said his knee hurt" and a connect line calling him "he" are still refused. No bar was run (n=4). OPEN:
 afterthoughts get the line and the exchange, not the people store; 769's verdict has no tests on main.
 UNPROVEN until an unprompted line about someone else with such a pronoun is spoken. Recorded 2026-12-07 16:50Z.
-Next: the mood balance read (about 19:00Z) with the owed items (first `views_rode`, first `mind.position.tagged`, first `mind.position.tell`, NIGHTLY-VERDICT, the emotion-tag share) ->
+LANDED 12-07, 874 73c084abc (GREEN 17:01:04Z), LIVE 17:01:16Z (0/0): THE AFTERTHOUGHT'S `third_person` CHECK
+GETS THE PEOPLE STORE as 873's unprompted path does: `Afterthought._offer` reads `l4.known_people(store)` (the
+same `known_names.read`) on the worker thread it already runs on, kept on `_Offer.known`, passed by `guard` to
+`drop_reason(known=)`. Nothing open. READS 12-07 16:51Z: NIGHTLY-VERDICT GREEN (lint, test, test-overlay,
+test-orders, test-clock all 0; head 704c2ddf8). FIRST `page_reads` NIGHT (done 11:51:04Z, 336.7 s): 453 reads
+judged, 177 filed to a page, 276 to none, 0 failed, 1,092 calls at 256.6 ms median; keyed rows 639 judged, 247
+filed, 296 none. `people_expiry` retired 23 (1,250 the night before); `objects_expiry` deleted 4,997 (decision
+362). EMOTION TAGS on the replies to his voice turns, 7 days, n=1,173: none 52.9%, happy 23.5, thinking 9.8,
+curious 5.2, sad 3.8, affectionate 1.7, confused 1.1, excited 0.9, surprised 0.7, focused 7, sleepy 4, amused
+2, angry 2 (counts); 11 replies with more than one tag. Told to him; no change made on a count.
+Recorded 2026-12-07 17:03Z.
+Next: 875 (nvimgcodec's first-run reading, 860's gap) -> the mood balance read (about 19:00Z) with first `views_rode`, first `mind.position.tagged`, first `mind.position.tell` ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
