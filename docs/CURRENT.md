@@ -4713,7 +4713,21 @@ section rode; a position write that changes a view owes the off-turn re-seal (`p
 names its view by text; a late tail that overflows on its own cuts its own view lines. NOT KNOWN: how long and
 how often the late tail has cut the CARD (asked). 866 IS UNPROVEN STILL: no view has yet reached a real reply.
 Recorded 2026-12-07 17:40Z.
-Next: 877 (a warm item's view rides whole or not at all, named by page id) -> the mood balance read (about 19:00Z) ->
+THE CUT, COUNTED (12-07 17:4xZ; his voice turns on the live session, first request, whose `turn_request` tail
+holds a page section; cut = its last line ends in `fit_tail`'s ellipsis): rode/cut per day 12-01 17/0, 12-02
+15/1, 12-03 24/2, 12-04 32/4, 12-05 14/3, 12-06 34/11, 12-07 19/6 to 17:38Z: 27 of 155 sections (17%) reached
+the model cut, the first 12-02 14:49:39Z mid-card. The late tail came with 645 (740ba6dd7, 11-26), after the
+section's sizing (pages 4, 464107d11, 11-17); tails on record start 12-01. Why 12-06 jumped is not known.
+LANDED 12-07, 877 6a4e3bf77 (GREEN 17:54:40Z), LIVE 17:54:55Z: ON THE WARM ROUTE A VIEW RIDES WHOLE OR NOT AT
+ALL AND IS NAMED BY PAGE ID. `ride_line` returns a `ViewLine` carrying its page id (`_page_item`, `_fetch_legs`,
+`_memory_text` -> `blocks.Carried`; `tail_for` and the engine's two joins keep them); `views_rode` reads them
+only when the late slot rode uncut; if the slot must be cut, `without_views` drops the view lines and the
+instruction whole first, the cards refit in that room and those pages go unnamed. `_RODE`, `view_page` and
+`views_rode_in` are removed. FIRST MINUTE: 3 WARNING, all from the OLD brain's shutdown after `stop.store`
+(`read_ahead.off_the_loop` -> `store.append` on a closed database, one row lost and unnamed; `mind.mood` and
+`mind.taste` state reads): the same shutdown-order class as 867's stamp rider, two more callers: brief 878.
+Recorded 2026-12-07 17:56Z.
+Next: 878 (the store closes after everything that reads or writes it has stopped) -> the mood balance read (about 19:00Z) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
