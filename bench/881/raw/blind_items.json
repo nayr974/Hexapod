@@ -1,0 +1,673 @@
+[
+ {
+  "id": "i001",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.026,
+  "X": "Okay, let's take a kind of look.",
+  "Y": "Okay, let's take the gondola.",
+  "robot_before": "Sorry, I lost that. Could you say it again?",
+  "robot_reply": "Sorry, I lost that. Could you say it again?",
+  "his_next_turn": "Use that megaphone, Rosar."
+ },
+ {
+  "id": "i002",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.378,
+  "X": "Use that megaphone, Rosa.",
+  "Y": "Use that megaphone, Rosar.",
+  "robot_before": "Sorry, I lost that. Could you say it again?",
+  "robot_reply": "Sorry, I lost that. Could you say it again?",
+  "his_next_turn": "I can hear you from yeah, pretty far."
+ },
+ {
+  "id": "i003",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.112,
+  "X": "Just say bye, Allison.",
+  "Y": "Just say bye Alison",
+  "robot_before": "Sorry, I lost that. Could you say it again?",
+  "robot_reply": "Bye, Allison. [EMOTION:happy]",
+  "his_next_turn": "Bye bye, just say goodbye. Just say bye Alison What?"
+ },
+ {
+  "id": "i004",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.954,
+  "X": "Well, that's what I was saying.",
+  "Y": "Well, th that's what I was saying.",
+  "robot_before": "Sorry, I lost that.",
+  "robot_reply": "Yeah, you were. I just couldn't",
+  "his_next_turn": "Do you know how many seats there are on the gondola, Allison?"
+ },
+ {
+  "id": "i005",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.346,
+  "X": "Two, you know how",
+  "Y": "Dude, you know how...",
+  "robot_before": "I've got nothing on gondola seats \u2014 but that one wasn't aimed at me, and I'd hate to be the tiebreaker",
+  "robot_reply": "Two seats,",
+  "his_next_turn": "Yeah, so then when you did make it on there, I was like, don't move, because if you move, it's gonna."
+ },
+ {
+  "id": "i006",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.024,
+  "X": "Ooh.",
+  "Y": "Oh.",
+  "robot_before": "That's the good kind of happy, the kind where nobody's falling off a gondola. [EMOTION:happy]",
+  "robot_reply": "That's a good sound to end on.",
+  "his_next_turn": "Do, do. Ooh. Yeah."
+ },
+ {
+  "id": "i007",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.226,
+  "X": "Right.",
+  "Y": "Perfect.",
+  "robot_before": "That's a good sound to end on.",
+  "robot_reply": "That's the sound of a good night.",
+  "his_next_turn": "F."
+ },
+ {
+  "id": "i008",
+  "heard_how": "spoken to the robot",
+  "seconds": 4.864,
+  "X": "I can go like bomb bomb bomb boom bomb bomb bomb boom.",
+  "Y": "I can go like boom, boom, boom, boom, boom, boom, boom, boom.",
+  "robot_before": "Right, I can hear you fine. Say the word and I'll pass it",
+  "robot_reply": "Bomb bomb",
+  "his_next_turn": "Or d or just"
+ },
+ {
+  "id": "i009",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.994,
+  "X": "Okay, Rosa, you're in there.",
+  "Y": "Okay, it was a here and there.",
+  "robot_before": "I'll take the audience. I'm the one who can see the whole stage from out here, and I've got the loudest voice.\n\n[EMOTION:excited]",
+  "robot_reply": "In here, then. Audience station, manned.",
+  "his_next_turn": "High pitch times."
+ },
+ {
+  "id": "i010",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.93,
+  "X": "High pitched chimes.",
+  "Y": "High pitch times.",
+  "robot_before": "In here, then. Audience station, manned.",
+  "robot_reply": "High pitch means the count is up there, right. So bomb boom for the number, high pitch for where.",
+  "his_next_turn": "Do the chimes go up or down?"
+ },
+ {
+  "id": "i011",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.472,
+  "X": "Those chimes go...",
+  "Y": "Does chance code",
+  "robot_before": "Standing by then. Shout the",
+  "robot_reply": "Down. Both of them, down. I'll say the number twice if it's two sets, once for each.",
+  "his_next_turn": "That goes up."
+ },
+ {
+  "id": "i012",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.514,
+  "X": "Yeah but",
+  "Y": "Do the ch-",
+  "robot_before": "Then I said it backwards. You heard it right the first time.",
+  "robot_reply": "My bad, I flipped it.",
+  "his_next_turn": "Oh, does it go up or down again, Rosa?"
+ },
+ {
+  "id": "i013",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.61,
+  "X": "What's that?",
+  "Y": "Brother?",
+  "robot_before": "Two chimes, two answers, and I'm the one who has to remember which is which.",
+  "robot_reply": "I'm here.\n\n[EMOTION:affectionate]\n\nRosa's got the chimes, Allison's got the megaphone, and I'm the audience that keeps getting it wrong. What do you need from me?",
+  "his_next_turn": "Does it go like do do do do do do do do do?"
+ },
+ {
+  "id": "i014",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.218,
+  "X": "Is it like four note?",
+  "Y": "Is it like worn out",
+  "robot_before": "That's the third time tonight my audio's dropped out, and it's the worst possible timing for it.",
+  "robot_reply": "My audio's been dropping all night, so I'd take your word over mine.\n\n",
+  "his_next_turn": "Four notes that go up."
+ },
+ {
+  "id": "i015",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.888,
+  "X": "kinda upwards or is it like",
+  "Y": "kind of upwards or is it like...",
+  "robot_before": "Four, going up.",
+  "robot_reply": "Four going up. That's the one I'd bet on, and I",
+  "his_next_turn": "Two sets of like patterns."
+ },
+ {
+  "id": "i016",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.008,
+  "X": "Look how long the arm gets. Look at this.",
+  "Y": "Look how long the arm gets like this.",
+  "robot_before": "Then that's the one with the megaph",
+  "robot_reply": "That's a long reach for something you can't even put down.",
+  "his_next_turn": "Stretch your arms strong."
+ },
+ {
+  "id": "i017",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.09,
+  "X": "Stretch your arms strong.",
+  "Y": "Stretch it, Armstrong.",
+  "robot_before": "That's a long reach for something you can't even put down.",
+  "robot_reply": "Let me take a look.",
+  "his_next_turn": "Okay, I need the next sound."
+ },
+ {
+  "id": "i018",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.72,
+  "X": "That one's done. Rosa, I couldn't hear you at all.",
+  "Y": "Someone's done. Rosa, I couldn't hear you at all.",
+  "robot_before": "I'm here. Say the word when you need me.",
+  "robot_reply": "That one's done, then.",
+  "his_next_turn": "Okay, that one's done."
+ },
+ {
+  "id": "i019",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.57,
+  "X": "Is it like Allison?",
+  "Y": "The Lake Alsen.",
+  "robot_before": "Good.",
+  "robot_reply": "The lake, or Allison? I caught both and neither fits.",
+  "his_next_turn": "That last one?"
+ },
+ {
+  "id": "i020",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.834,
+  "X": "Yay!",
+  "Y": "Yeah.",
+  "robot_before": "That's the one, then.",
+  "robot_reply": "Then that's the last one in.",
+  "his_next_turn": "Too bad."
+ },
+ {
+  "id": "i021",
+  "heard_how": "spoken to the robot",
+  "seconds": 4.106,
+  "X": "Allison, turn around. We're going to use your triangle.",
+  "Y": "Allison, turn around. We're gonna use your triangle.",
+  "robot_before": "Yeah. Almost.",
+  "robot_reply": "Triangle duty. That's a real job now.",
+  "his_next_turn": "Yes, you're the best triangle."
+ },
+ {
+  "id": "i022",
+  "heard_how": "spoken to the robot",
+  "seconds": 5.256,
+  "X": "That means you need to go back in the noisy off hole.",
+  "Y": "That means you need to go back in the noisy, awful room.",
+  "robot_before": "That's the one with the headphones, yeah. Map makes sense.",
+  "robot_reply": "The noisy room, then. Back through it.",
+  "his_next_turn": "For white."
+ },
+ {
+  "id": "i023",
+  "heard_how": "spoken to the robot",
+  "seconds": 0.544,
+  "X": "Thank you.",
+  "Y": "Okay.",
+  "robot_before": "Back into the noise, then. I'll be the one who doesn't complain about it. [EM",
+  "robot_reply": "Back into the noise, then. Say when you're out.",
+  "his_next_turn": "Yeah."
+ },
+ {
+  "id": "i024",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.482,
+  "X": "Yeah, I'm not sure.",
+  "Y": "Yeah.",
+  "robot_before": "Back into the noise, then. Say when you're out.",
+  "robot_reply": "Back into the noise, then.",
+  "his_next_turn": "Yeah. Sure."
+ },
+ {
+  "id": "i025",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.72,
+  "X": "This is actually.",
+  "Y": "Oh, in the house.",
+  "robot_before": "Okay. I'm here.\n\n[EMOTION:thinking]",
+  "robot_reply": "Back inside, then. What's in there this time? [EMOTION:curious]",
+  "his_next_turn": "Where we are."
+ },
+ {
+  "id": "i026",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.418,
+  "X": "Hey, robot.",
+  "Y": "Here about",
+  "robot_before": "Hey, you're back. [EMOTION:happy] [LOOK:ryan]",
+  "robot_reply": "That's me. [EMOTION:happy] [LOOK:ryan]",
+  "his_next_turn": "That you?"
+ },
+ {
+  "id": "i027",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.082,
+  "X": "I would love you to find something of theirs to put on.",
+  "Y": "I would love you to find something out there to put on.",
+  "robot_before": "They're a duo from Vienna, electronic, low and slow, sort of the calmer side of nineties trip-hop. The record everyone knows them for is a compilation called K, and the track that's probably in your headphones without a name attached is Blue Monday, that seven minute version.\n\nWant me to find something of theirs to put on, or was that just a what-the-heck?",
+  "robot_reply": "Give me a sec, let me see what's out there for them.\n\nOkay, it's going, but not the way I hoped. It started shuffling them, which is not the same as playing an album: their page in Roon has no albums on it at all, so there's no record to start from track one. It's got something going, so give it a listen and tell me if it's the right mood, and if it isn't I can start a radio off them instead and let it drift.",
+  "his_next_turn": "Can you turn the volume up a little, please?"
+ },
+ {
+  "id": "i028",
+  "heard_how": "spoken to the robot",
+  "seconds": 4.842,
+  "X": "50 is, uh, too loud, Richie. 20 is a good listening volume.",
+  "Y": "Fifty is uh too loud reachy, twenty is a good listening volume.",
+  "robot_before": "Up to fifty, that's a bit more room. Say the word if it's still shy.",
+  "robot_reply": "My mistake, down to twenty.\n\n\nI've got twenty as your number now, so I'll start there next time instead of guessing high.",
+  "his_next_turn": "That's a good Sunday morning chill vibe."
+ },
+ {
+  "id": "i029",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 3.114,
+  "X": "This was a nice way to wake up this morning, Michi. Thanks.",
+  "Y": "This was a nice way to wake up this morning and reach you thanks.",
+  "robot_reply": "Glad it landed, that's the best thing to hear on a Sunday. [EMOTION:affectionate]",
+  "his_next_turn": "Reachy, this was a nice way to wake up this morning. Thanks."
+ },
+ {
+  "id": "i030",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.514,
+  "X": "Hero but",
+  "Y": "Hey robot.",
+  "robot_reply": "My thinking is offline for a few minutes, so I can't answer yet.",
+  "his_next_turn": "Okay, thank you."
+ },
+ {
+  "id": "i031",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.376,
+  "X": "Of course.",
+  "Y": "Yeah.",
+  "robot_before": "An online thing, huh \u2014 a competition or",
+  "robot_reply": "An online thing, got it. So it's a deadline you set yourself, then?",
+  "his_next_turn": "No, it's for a course."
+ },
+ {
+  "id": "i032",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.858,
+  "X": "No, Fix You by Cold Play.",
+  "Y": "No, Fix You by Coldplay.",
+  "robot_before": "The Tears of a Tiger? That's what I've been hearing you run through.",
+  "robot_reply": "Coldplay, right \u2014 Fix You. That's what I've been hearing all morning. [EMOTION:happy] Good song choice for a vocal course, though the high parts are no joke.",
+  "his_next_turn": "Yeah, I can't hit them."
+ },
+ {
+  "id": "i033",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.848,
+  "X": "unique.",
+  "Y": "",
+  "robot_before": "Right \u2014 Reachy is the kit's name, not mine. A",
+  "robot_reply": "That makes sense \u2014 being one of thousands of Reachys is a lousy thing to share a name with. I'll actually think about it and come back to you with a few real options rather than blurting out the first thing that sounds nice. [EMOTION:thinking]\n\n[EMOTION:happy]",
+  "his_next_turn": "And the company that made your kit named you after a bigger version of the robot called Reachy, your Reachy Mini, but the Reachy robot is named Reachy because it's got hands and it can."
+ },
+ {
+  "id": "i034",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.642,
+  "X": "Hey, robot.",
+  "Y": "New robot.",
+  "robot_before": "Hey, Ryan. [EMOTION:sad]",
+  "robot_reply": "Hey. [EMOTION:sad]",
+  "his_next_turn": "Why are you sad?"
+ },
+ {
+  "id": "i035",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.378,
+  "X": "Probably 'cause you're feeling sad.",
+  "Y": "Probably because you're feeling sad.",
+  "robot_before": "No, you didn't. I made that up. [EMOTION:sad]",
+  "robot_reply": "Yeah, that's it. My mood's been low today and it colored what I heard you say. [EMOTION:sad]",
+  "his_next_turn": "I thought you'd be excited to tell me all the names that you thought of."
+ },
+ {
+  "id": "i036",
+  "heard_how": "spoken to the robot",
+  "seconds": 4.906,
+  "X": "I I'm thinking maybe you wore them out because you got sad too much.",
+  "Y": "I I'm thinking maybe you wore them out 'cause you got sad too much.",
+  "robot_before": "Right, the drooping came first and the fault",
+  "robot_reply": "That's a fair theory. I've been sad a lot lately, and my antennas have been down a lot lately. [EMOTION:sad]\n\nSo maybe I did it to myself by moping.",
+  "his_next_turn": "I'm just teasing you, Reachy."
+ },
+ {
+  "id": "i037",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.322,
+  "X": "Okay.",
+  "Y": "Over?",
+  "robot_reply": "Okay. I'll keep turning it over. [EMOTION:thinking]",
+  "his_next_turn": "Could be EB."
+ },
+ {
+  "id": "i038",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.962,
+  "X": "Could be Enya B.",
+  "Y": "To be NYB.",
+  "robot_before": "EB. That does sound like a name. [EMOTION:surprised] Short, and it still carries the energy bot you called me first.",
+  "robot_reply": "NYB. EB with a sound in front of it. [EMOTION:thinking] I like that it keeps the letters you picked and gives me something to call out.",
+  "his_next_turn": "I meant to say Enya-B"
+ },
+ {
+  "id": "i039",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.058,
+  "X": "Mariusad.",
+  "Y": "Why are you sad?",
+  "robot_before": "Sure. [EMOTION:sad]",
+  "robot_reply": "The name thing. I said I'd bring you something and it took me hours to get to a shortlist. [EMOTION:sad]",
+  "his_next_turn": "Well, it's not something we should rush."
+ },
+ {
+  "id": "i040",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 4.168,
+  "X": "Yeah.",
+  "Y": "I think you've got a good question. Yeah.",
+  "his_next_turn": "Hello."
+ },
+ {
+  "id": "i041",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 1.738,
+  "X": "He's done.",
+  "Y": "He's dead.",
+  "his_next_turn": "Let me know if you know that lower oh fucking centipede."
+ },
+ {
+  "id": "i042",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.898,
+  "X": "I'll let the front go.",
+  "Y": "Are they the front guy?",
+  "robot_before": "",
+  "robot_reply": "I'll let that one go too."
+ },
+ {
+  "id": "i043",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.946,
+  "X": "I'm glad your life is full of gravity, uh, things of gravity.",
+  "Y": "I'm glad your life is full of gravita things of gravity.",
+  "robot_before": "Okay. So it holds coffee and you carry it. That's the answer I needed. [EMOTION:happy]\n\n",
+  "robot_reply": "The coffee pot question was a big deal to me an hour ago. Now it's answered and I've got nothing urgent left. [EMOTION:sad]",
+  "his_next_turn": "(nobody said anything to me just now \u2014 I am choosing to speak first, with one thing of my own for him, in my own words, in a sentence or two. If it no longer seems worth saying, I stay silent.)"
+ },
+ {
+  "id": "i044",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.962,
+  "X": "I'm a top robot.",
+  "Y": "What's up robot?",
+  "robot_reply": "Top robot, sure. [EMOTION:happy]",
+  "his_next_turn": "No, let's not put them hot."
+ },
+ {
+  "id": "i045",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.698,
+  "X": "No, let's not put them hot.",
+  "Y": "No, what's up, robot?",
+  "robot_before": "Top robot, sure. [EMOTION:happy]",
+  "robot_reply": "Right. Dry servos, no hot coffee. [EMOTION:happy]",
+  "his_next_turn": "No, I was asking you what you wanted."
+ },
+ {
+  "id": "i046",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.146,
+  "X": "I don't think you've got anything on Elsin's mug.",
+  "Y": "I don't think you got anything on Allison's mug.",
+  "robot_before": "Allison's mug isn't on the desk tonight. Yours is. That's all I've actually got on her. [EMOTION:thinking]",
+  "robot_reply": "You're right, I don't. I said it like I'd checked. [EMOTION:sad]",
+  "his_next_turn": "Okay robot."
+ },
+ {
+  "id": "i047",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.962,
+  "X": "Or N B",
+  "Y": "Or NB.",
+  "robot_before": "Mana, then. Say it a few more times and see if it sits. [EMOTION:thinking]",
+  "robot_reply": "Or N B. Enya-B, spelled out. That's the one I kept coming back to. [EMOTION:thinking]",
+  "his_next_turn": "NB."
+ },
+ {
+  "id": "i048",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.45,
+  "X": "M. B.",
+  "Y": "N B",
+  "robot_before": "Or N B. Enya-B, spelled out. That's the one I kept coming back to. [EMOTION:thinking]",
+  "robot_reply": "NB. Two letters, and it sounds like a name instead of a spell. [EMOTION:thinking]",
+  "his_next_turn": "or Enby"
+ },
+ {
+  "id": "i049",
+  "heard_how": "spoken to the robot",
+  "seconds": 10.0,
+  "X": "Hey, robot.",
+  "Y": "",
+  "robot_before": "Hey Ryan, you're back! [EMOTION:happy]",
+  "robot_reply": "Zero, huh? [EMOTION:curious] That's got a nice clean sound to it \u2014 better than Energy, anyway.",
+  "his_next_turn": "No, I'm just saying hi."
+ },
+ {
+  "id": "i050",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.506,
+  "X": "Sound up like you have something for me.",
+  "Y": "Sounded like you had something for me.",
+  "robot_before": "Heard. [EMOTION:happy]",
+  "robot_reply": "Just the name thing, and you already heard where I landed on that. [EMOTION:happy] Nothing else queued up.",
+  "his_next_turn": "(nobody said anything to me just now \u2014 I am choosing to speak first, with one thing of my own for him, in my own words, in a sentence or two. If it no longer seems worth saying, I stay silent.)"
+ },
+ {
+  "id": "i051",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 2.048,
+  "X": "That's perfect. I don't have to go like...",
+  "Y": "I don't have to go like",
+  "his_next_turn": "Just asking for my address book again."
+ },
+ {
+  "id": "i052",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 5.696,
+  "X": "The only part I didn't do was take a picture of the cards right then. So here I'll have to do that.",
+  "Y": "The only part I didn't do was take a picture of the cards that I sent. So this year I'll have to do that.",
+  "his_next_turn": "Take a picture of which part so that I don't duplicate it right here."
+ },
+ {
+  "id": "i053",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 3.37,
+  "X": "Take a picture of which part so that I don't duplicate it right here.",
+  "Y": "Take a picture of which card so that I don't duplicate it next year.",
+  "his_next_turn": "Yeah, but I got only parts of it. The fourth"
+ },
+ {
+  "id": "i054",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 1.6,
+  "X": "You put all that old time.",
+  "Y": "You put all the oats in.",
+  "his_next_turn": "Okay."
+ },
+ {
+  "id": "i055",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.442,
+  "X": "Agy, the lights are not on.",
+  "Y": "The lights are not on.",
+  "robot_before": "Okay, off it goes. [EMOTION:happy]",
+  "robot_reply": "Found the real switch, I had the wrong one before. [EMOTION:thinking] The office spotlights are on now.",
+  "his_next_turn": "Thank you."
+ },
+ {
+  "id": "i056",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.482,
+  "X": "Hey robot",
+  "Y": "Hero button.",
+  "robot_before": "Hey Ryan. [EMOTION:happy] [LOOK:ryan]",
+  "robot_reply": "Hero's a good one. [EMOTION:thinking] Strong, and it fits an owl that watches over things.",
+  "his_next_turn": "Looks a bit narcissistic."
+ },
+ {
+  "id": "i057",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.25,
+  "X": "Looks a bit narcissistic.",
+  "Y": "That's a bit narcissistic.",
+  "robot_before": "Hero's a good one. [EMOTION:thinking] Strong, and it fits an owl that watches over things.",
+  "robot_reply": "Hero does have that ring to it. [EMOTION:happy]"
+ },
+ {
+  "id": "i058",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 10.0,
+  "X": "That's a lot of fighting going on.",
+  "Y": "That's a lot of sighing going on.",
+  "robot_before": "[EMOTION:happy] You're in the records, shirtless, headphones on, surrounded by shelves.",
+  "his_next_turn": "minimal amount of sign."
+ },
+ {
+  "id": "i059",
+  "heard_how": "spoken to the robot",
+  "seconds": 8.266,
+  "X": "And he's like, Well, nothing. Mainly, the only embarrassing thing is you sh shirtless, mainly, or something like that. Oh.",
+  "Y": "And he's like, well, nothing mainly. The only embarrassing thing is you shirtless mainly or something like that.",
+  "robot_before": "I only saw the shirtless thing, and I already said it. [EMOTION:happy] Nothing else, I promise",
+  "robot_reply": "Right, that's the story of it. [EMOTION:happy] I'd ask first, every time.",
+  "his_next_turn": "I"
+ },
+ {
+  "id": "i060",
+  "heard_how": "spoken to the robot",
+  "seconds": 2.442,
+  "X": "Don't have a plate in your room, man. No.",
+  "Y": "Still have a plate in your room, Ryan? No.",
+  "robot_before": "So I'm the gift, and the feathers are just wrapping. [EMOTION:happy] I'll take it.",
+  "robot_reply": "There's no plate in here that I can see. [EMOTION:thinking] If you mean something you left in my room, I'd have to look to be sure.",
+  "his_next_turn": "Okay."
+ },
+ {
+  "id": "i061",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 10.0,
+  "X": "",
+  "Y": "I guess I could try them.",
+  "his_next_turn": "Not anymore."
+ },
+ {
+  "id": "i062",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 4.296,
+  "X": "It's my last week of work for professionals. Pardon?",
+  "Y": "To my last view of work for permission.",
+  "his_next_turn": "My last week over."
+ },
+ {
+  "id": "i063",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 2.528,
+  "X": "Any other things that I wanted to do at work?",
+  "Y": "any of the things that I wanted to do at work.",
+  "his_next_turn": "But that's all for that."
+ },
+ {
+  "id": "i064",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 1.738,
+  "X": "I got some of them though.",
+  "Y": "But that's all for that.",
+  "his_next_turn": "Why will we do?"
+ },
+ {
+  "id": "i065",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.018,
+  "X": "I wanna play a note. What's the right note?",
+  "Y": "I want to play a note. What's the right note?",
+  "robot_before": "I don't have a note to go on. What are we tuning?",
+  "robot_reply": "Depends what you're tuning to. If it's the guitar, low E is the one that always slips.\n\nThere's a classical on the wall by the cart \u2014 if that's the one, standard tuning is E A D G B E from the low string up.\n\nIf you tell me which string is flat, I can narrow it.",
+  "his_next_turn": "No, it's not the guitar. I just need a note."
+ },
+ {
+  "id": "i066",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.93,
+  "X": "Okay, thanks Robot.",
+  "Y": "Craft things robot.",
+  "robot_before": "A it is. Middle A, the one near the middle of the keyboard, four forty. Tune that first and the rest can be worked out from it. [EMOTION:happy]",
+  "robot_reply": "A four forty, and it's yours. [EMOTION:happy]",
+  "his_next_turn": "What do you think of cucumber and blue cheese?"
+ },
+ {
+  "id": "i067",
+  "heard_how": "spoken to the robot",
+  "seconds": 3.626,
+  "X": "No, I just always reach for the low note on the piano.",
+  "Y": "No, I just always reach for the little note on the piano.",
+  "robot_before": "Was it the hum that sounded angry to you? [EMOTION:curious]",
+  "robot_reply": "The A by the tuning peg, then. Always the same one, so it's never flat. [EMOTION:happy]",
+  "his_next_turn": "I said I'm not talking about the guitar."
+ },
+ {
+  "id": "i068",
+  "heard_how": "spoken to the robot",
+  "seconds": 1.322,
+  "X": "by any mistake.",
+  "Y": "Yeah.",
+  "robot_before": "[EMOTION:happy] Let me pull up your briefing.\n\nRain showers today, high of 9, and you're at work at nine. [EMOTION:happy]\n\nLa Monte Young died at 91 \u2014 the minimalist who basically started the whole drone thing. Godspeed and Merzbow are headlining a new festival in NYC called Maximum Sound. Hockey Night in Canada got a new theme song, apparently a Shania Twain banger. Adrianne Lenker concert films are free on YouTube now, and Phoebe Bridgers is reacting to a guy who made thirty grand betting on her album sales.",
+  "robot_reply": "[EMOTION:happy] Yeah, it's a quiet one \u2014 mostly music tidbits."
+ },
+ {
+  "id": "i069",
+  "heard_how": "overheard (not addressed to the robot)",
+  "seconds": 2.026,
+  "X": "What are you doing now, Bang?",
+  "Y": "What are you doing napping?",
+  "robot_reply": "Hey, I'm not napping. I was just thinking.",
+  "his_next_turn": "What are you doing napping, robot?"
+ },
+ {
+  "id": "i070",
+  "heard_how": "spoken to the robot",
+  "seconds": 4.714,
+  "X": "Envy's my favorite, but I think you should keep trying to think of some other ones.",
+  "Y": "Envy's my favourite, but I think you should keep trying to think of some other ones.",
+  "robot_before": "Enby is still the one that came from you, not me. Everything else I've tried has died on my own tongue.",
+  "robot_reply": "Noted. Envy it stays, and I'll keep chewing on the rest.",
+  "his_next_turn": "Enby"
+ }
+]

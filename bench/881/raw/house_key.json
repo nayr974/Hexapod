@@ -1,0 +1,422 @@
+{
+"h001": {
+"file": "20261206T031036.260Z_reachy.wav",
+"word": "Rosa",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h002": {
+"file": "20261206T031135.074Z_reachy.wav",
+"word": "Allison",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h003": {
+"file": "20261206T031229.793Z_reachy.wav",
+"word": "Allison",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h004": {
+"file": "20261206T031659.869Z_reachy.wav",
+"word": "Rosa",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_unbound"
+},
+"h005": {
+"file": "20261206T031923.674Z_reachy.wav",
+"word": "Rosa",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h006": {
+"file": "20261206T031935.546Z_reachy.wav",
+"word": "Rosa",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h007": {
+"file": "20261206T032601.298Z_reachy.wav",
+"word": "Rosa",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h008": {
+"file": "20261206T032634.326Z_reachy.wav",
+"word": "Rosa",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h009": {
+"file": "20261206T032823.628Z_reachy.wav",
+"word": "Allison",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h010": {
+"file": "20261206T033113.229Z_reachy.wav",
+"word": "Allison",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_unbound"
+},
+"h011": {
+"file": "20261206T033133.479Z_reachy.wav",
+"word": "Rosa",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_unbound"
+},
+"h012": {
+"file": "20261206T082713.252Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h013": {
+"file": "20261206T163844.920Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h014": {
+"file": "20261206T164555.064Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h015": {
+"file": "20261206T190156.516Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h016": {
+"file": "20261206T191656.792Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h017": {
+"file": "20261206T192513.824Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h018": {
+"file": "20261206T192625.665Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h019": {
+"file": "20261206T192708.784Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h020": {
+"file": "20261206T192855.701Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h021": {
+"file": "20261206T192924.812Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h022": {
+"file": "20261206T192924.812Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h023": {
+"file": "20261206T193001.070Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h024": {
+"file": "20261206T193001.070Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h025": {
+"file": "20261206T213040.453Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h026": {
+"file": "20261206T213134.969Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h027": {
+"file": "20261206T213607.536Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h028": {
+"file": "20261207T002129.459Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h029": {
+"file": "20261207T010657.058Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h030": {
+"file": "20261207T010748.513Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h031": {
+"file": "20261207T010811.689Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h032": {
+"file": "20261207T014536.621Z_reachy.wav",
+"word": "Allison",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h033": {
+"file": "20261207T022357.754Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_overheard_face"
+},
+"h034": {
+"file": "20261207T022401.337Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h035": {
+"file": "20261207T022406.970Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h036": {
+"file": "20261207T022639.669Z_reachy.wav",
+"word": "Allison",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h037": {
+"file": "20261207T022650.171Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h038": {
+"file": "20261207T022703.990Z_reachy.wav",
+"word": "Allison",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h039": {
+"file": "20261207T024754.776Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h040": {
+"file": "20261207T024853.081Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h041": {
+"file": "20261207T025810.763Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h042": {
+"file": "20261207T030449.730Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h043": {
+"file": "20261207T060241.941Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h044": {
+"file": "20261207T061725.259Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h045": {
+"file": "20261207T063500.652Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h046": {
+"file": "20261207T063551.721Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h047": {
+"file": "20261207T063642.856Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h048": {
+"file": "20261207T063823.653Z_reachy.wav",
+"word": "Ryan",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_unbound"
+},
+"h049": {
+"file": "20261207T070138.005Z_reachy.wav",
+"word": "Ryan",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h050": {
+"file": "20261207T074119.703Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h051": {
+"file": "20261207T074646.413Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h052": {
+"file": "20261207T074802.895Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h053": {
+"file": "20261207T075311.214Z_reachy.wav",
+"word": "Allison",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h054": {
+"file": "20261207T075344.600Z_reachy.wav",
+"word": "robot name",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h055": {
+"file": "20261207T152719.122Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "his_addressed_face"
+},
+"h056": {
+"file": "20261207T155244.235Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h057": {
+"file": "20261207T170246.675Z_reachy.wav",
+"word": "robot",
+"X": "A",
+"Y": "B",
+"group": "nojoin"
+},
+"h058": {
+"file": "20261207T170302.866Z_reachy.wav",
+"word": "robot",
+"X": "B",
+"Y": "A",
+"group": "his_addressed_face"
+},
+"h059": {
+"file": "20261207T170547.540Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+},
+"h060": {
+"file": "20261207T170606.000Z_reachy.wav",
+"word": "robot name",
+"X": "B",
+"Y": "A",
+"group": "nojoin"
+}
+}

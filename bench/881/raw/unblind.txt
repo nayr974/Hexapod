@@ -1,0 +1,33 @@
+blind verdicts {'B right': 31, 'cannot_tell': 35, 'A right': 2, 'both_wrong': 2} n 70
+
+## ten worst, arm A (wrong in 33: other right 31, both wrong 2)
+i049 sev3 10.0s [B right] A: '' | B: 'Hey, robot.' | next: "No, I'm just saying hi."
+i062 sev3 4.296s [B right] A: 'To my last view of work for permission.' | B: "It's my last week of work for professionals. Pardon?" | next: 'My last week over.'
+i033 sev3 2.848s [B right] A: '' | B: 'unique.' | next: 'And the company that made your kit named you after a bigger '
+i045 sev3 2.698s [B right] A: "No, let's not put them hot." | B: "No, what's up, robot?" | next: 'No, I was asking you what you wanted.'
+i019 sev3 2.57s [B right] A: 'The Lake Alsen.' | B: 'Is it like Allison?' | next: 'That last one?'
+i014 sev3 2.218s [B right] A: 'Is it like worn out' | B: 'Is it like four note?' | next: 'Four notes that go up.'
+i039 sev3 2.058s [B right] A: 'Mariusad.' | B: 'Why are you sad?' | next: "Well, it's not something we should rush."
+i011 sev3 1.472s [B right] A: 'Does chance code' | B: 'Those chimes go...' | next: 'That goes up.'
+i052 sev2 5.696s [B right] A: "The only part I didn't do was take a picture of the cards right then. So here I'll have to do that." | B: "The only part I didn't do was take a picture of the cards that I sent. So this year I'll have to do that." | next: "Take a picture of which part so that I don't duplicate it ri"
+i022 sev2 5.256s [B right] A: 'That means you need to go back in the noisy off hole.' | B: 'That means you need to go back in the noisy, awful room.' | next: 'For white.'
+
+## ten worst, arm B (wrong in 4: other right 2, both wrong 2)
+i048 sev2 1.45s [A right] A: 'N B' | B: 'M. B.' | next: 'or Enby'
+i031 sev2 1.376s [both_wrong] A: 'Yeah.' | B: 'Of course.' | next: "No, it's for a course."
+i008 sev1 4.864s [A right] A: 'I can go like bomb bomb bomb boom bomb bomb bomb boom.' | B: 'I can go like boom, boom, boom, boom, boom, boom, boom, boom.' | next: 'Or d or just'
+i029 sev1 3.114s [both_wrong] A: 'This was a nice way to wake up this morning and reach you thanks.' | B: 'This was a nice way to wake up this morning, Michi. Thanks.' | next: 'Reachy, this was a nice way to wake up this morning. Thanks.'
+
+## house words (word, arm): right/wrong/cannot_tell
+('ALL', 'A') {'right': 50, 'wrong': 7, 'cannot_tell': 3}
+('ALL', 'B') {'right': 56, 'cannot_tell': 3, 'wrong': 1}
+('Allison', 'A') {'right': 6, 'wrong': 2}
+('Allison', 'B') {'right': 8}
+('Rosa', 'A') {'right': 6, 'wrong': 1}
+('Rosa', 'B') {'right': 7}
+('Ryan', 'A') {'right': 1, 'cannot_tell': 1}
+('Ryan', 'B') {'wrong': 1, 'cannot_tell': 1}
+('robot', 'A') {'wrong': 4, 'right': 17, 'cannot_tell': 1}
+('robot', 'B') {'right': 21, 'cannot_tell': 1}
+('robot name', 'A') {'right': 20, 'cannot_tell': 1}
+('robot name', 'B') {'right': 20, 'cannot_tell': 1}

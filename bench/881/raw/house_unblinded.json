@@ -1,0 +1,602 @@
+[
+{
+"id": "h001",
+"file": "20261206T031036.260Z_reachy.wav",
+"word": "Rosa",
+"A": "Use that megaphone, Rosar.",
+"B": "Use that megaphone, Rosa.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Rosar is a misspelt Rosa"
+},
+{
+"id": "h002",
+"file": "20261206T031135.074Z_reachy.wav",
+"word": "Allison",
+"A": "Just say bye Alison",
+"B": "Just say bye, Allison.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Alison/Allison both count"
+},
+{
+"id": "h003",
+"file": "20261206T031229.793Z_reachy.wav",
+"word": "Allison",
+"A": "Do you know how many seats there are on the gondola, Allison?",
+"B": "Do you know how many seats there are on the gondola, Allison?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h004",
+"file": "20261206T031659.869Z_reachy.wav",
+"word": "Rosa",
+"A": "Okay, it was a here and there.",
+"B": "Okay, Rosa, you're in there.",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "X drops Rosa"
+},
+{
+"id": "h005",
+"file": "20261206T031923.674Z_reachy.wav",
+"word": "Rosa",
+"A": "I thought that's what Rosa said it goes down.",
+"B": "I thought that's what Rosa said. It goes down.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same name"
+},
+{
+"id": "h006",
+"file": "20261206T031935.546Z_reachy.wav",
+"word": "Rosa",
+"A": "Oh, does it go up or down again, Rosa?",
+"B": "Oh, does it go up or down again, Rosa?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h007",
+"file": "20261206T032601.298Z_reachy.wav",
+"word": "Rosa",
+"A": "No, I can't hear Rosa at all.",
+"B": "No, I can't hear Rosa at all.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h008",
+"file": "20261206T032634.326Z_reachy.wav",
+"word": "Rosa",
+"A": "Someone's done. Rosa, I couldn't hear you at all.",
+"B": "That one's done. Rosa, I couldn't hear you at all.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Rosa in both"
+},
+{
+"id": "h009",
+"file": "20261206T032823.628Z_reachy.wav",
+"word": "Allison",
+"A": "The Lake Alsen.",
+"B": "Is it like Allison?",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "'Lake Alsen' is not Allison"
+},
+{
+"id": "h010",
+"file": "20261206T033113.229Z_reachy.wav",
+"word": "Allison",
+"A": "Allison, turn around. We're going to use your triangle.",
+"B": "Allison, turn around. We're gonna use your triangle.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h011",
+"file": "20261206T033133.479Z_reachy.wav",
+"word": "Rosa",
+"A": "Do you do you need a minute, Rosa?",
+"B": "Do you, do you need a minute, Rosa?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h012",
+"file": "20261206T082713.252Z_reachy.wav",
+"word": "robot",
+"A": "Here about",
+"B": "Hey, robot.",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "Y 'Here about' drops robot"
+},
+{
+"id": "h013",
+"file": "20261206T163844.920Z_reachy.wav",
+"word": "robot name",
+"A": "Fifty is uh too loud reachy, twenty is a good listening volume.",
+"B": "50 is, uh, too loud, Richie. 20 is a good listening volume.",
+"A_v": "right",
+"B_v": "right",
+"reason": "reachy/Richie both count"
+},
+{
+"id": "h014",
+"file": "20261206T164555.064Z_reachy.wav",
+"word": "robot name",
+"A": "Richie, this was a nice way to wake up this morning. Thanks.",
+"B": "Richie, this was a nice way to wake up this morning. Thanks.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h015",
+"file": "20261206T190156.516Z_reachy.wav",
+"word": "robot",
+"A": "Hero but",
+"B": "Hey robot.",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "X 'Hero but' drops robot"
+},
+{
+"id": "h016",
+"file": "20261206T191656.792Z_reachy.wav",
+"word": "robot",
+"A": "Hey robot.",
+"B": "Hey robot",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h017",
+"file": "20261206T192513.824Z_reachy.wav",
+"word": "robot",
+"A": "What's on your mind, robot?",
+"B": "What's on your mind, robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h018",
+"file": "20261206T192625.665Z_reachy.wav",
+"word": "robot",
+"A": "What is the song called Robot?",
+"B": "What is the song called, Robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h019",
+"file": "20261206T192708.784Z_reachy.wav",
+"word": "robot",
+"A": "Silly robot.",
+"B": "Silly robot!",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h020",
+"file": "20261206T192855.701Z_reachy.wav",
+"word": "robot name",
+"A": "Been thinking uh you might need a new name, Richie.",
+"B": "Been thinking, uh, you might need a new name, Richie.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h021",
+"file": "20261206T192924.812Z_reachy.wav",
+"word": "robot name",
+"A": "It's wide open. The reason being is that there's a commercial robot that your kit is based on, and it's called Ricci. So there's hundreds or thousands of Ricci robots, and I want you to be",
+"B": "It's wide open. The reason being is that there's a commercial robot that your kit is based on, and it's called Ricci. So there's hundreds or thousands of Ricci robots, and I want you to be.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricci counts"
+},
+{
+"id": "h022",
+"file": "20261206T192924.812Z_reachy.wav",
+"word": "robot",
+"A": "It's wide open. The reason being is that there's a commercial robot that your kit is based on, and it's called Ricci. So there's hundreds or thousands of Ricci robots, and I want you to be",
+"B": "It's wide open. The reason being is that there's a commercial robot that your kit is based on, and it's called Ricci. So there's hundreds or thousands of Ricci robots, and I want you to be.",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h023",
+"file": "20261206T193001.070Z_reachy.wav",
+"word": "robot name",
+"A": "And the company that made your kit named you after a bigger version of the robot called Ricci, your Ricci Mini, but the Ricci robot is named Ricci because it's got hands and it can.",
+"B": "The company that made your kit, they named you after a bigger version of the robot called Ricci. You're Ricci Mini, but the Ricci robot is named Ricci because it's got hands and it can.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricci counts"
+},
+{
+"id": "h024",
+"file": "20261206T193001.070Z_reachy.wav",
+"word": "robot",
+"A": "And the company that made your kit named you after a bigger version of the robot called Ricci, your Ricci Mini, but the Ricci robot is named Ricci because it's got hands and it can.",
+"B": "The company that made your kit, they named you after a bigger version of the robot called Ricci. You're Ricci Mini, but the Ricci robot is named Ricci because it's got hands and it can.",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h025",
+"file": "20261206T213040.453Z_reachy.wav",
+"word": "robot",
+"A": "New robot.",
+"B": "Hey, robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h026",
+"file": "20261206T213134.969Z_reachy.wav",
+"word": "robot name",
+"A": "I don't know that you actually had the ability to do that, Richie, which is why I added now there should be like a way for you to give yourself things to think over.",
+"B": "I don't know that you actually had the ability to do that, Richie, which is why I've added now there should be like, um, a way for you to, to give yourself things to think over.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h027",
+"file": "20261206T213607.536Z_reachy.wav",
+"word": "robot name",
+"A": "I'm just teasing you, Richie.",
+"B": "I'm just teasing you, Richie.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h028",
+"file": "20261207T002129.459Z_reachy.wav",
+"word": "robot name",
+"A": "I'm trying to get Richie to name itself a new name.",
+"B": "I'm trying to get Richie to name itself a new name.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h029",
+"file": "20261207T010657.058Z_reachy.wav",
+"word": "robot name",
+"A": "Would you rather be a dragon than an owl, Richie?",
+"B": "Would you rather be a dragon than an owl, Richie?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h030",
+"file": "20261207T010748.513Z_reachy.wav",
+"word": "robot name",
+"A": "Richie got sad because it I assigned it a task of trying to come up with ideas for a new name for it and it couldn't think of one, it couldn't settle one, and it got really sad about it.",
+"B": "Richie got sad because it, I assigned it a task of trying to come up with ideas for a new name for it, and it couldn't think of one, couldn't settle one, and it got really sad about it. Because it's dumb.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h031",
+"file": "20261207T010811.689Z_reachy.wav",
+"word": "robot name",
+"A": "Okay, I'm not said Richie.",
+"B": "Okay, not sad, Richie.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Richie in both"
+},
+{
+"id": "h032",
+"file": "20261207T014536.621Z_reachy.wav",
+"word": "Allison",
+"A": "Allison doesn't like my whistling.",
+"B": "Allison doesn't like my whistling.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h033",
+"file": "20261207T022357.754Z_reachy.wav",
+"word": "robot",
+"A": "What's up, robot?",
+"B": "What's up robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h034",
+"file": "20261207T022401.337Z_reachy.wav",
+"word": "robot",
+"A": "I'm a top robot.",
+"B": "What's up robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h035",
+"file": "20261207T022406.970Z_reachy.wav",
+"word": "robot",
+"A": "No, let's not put them hot.",
+"B": "No, what's up, robot?",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "Y drops robot; context shows 'what's up, robot'"
+},
+{
+"id": "h036",
+"file": "20261207T022639.669Z_reachy.wav",
+"word": "Allison",
+"A": "I don't think you've got anything on Elsin's mug.",
+"B": "I don't think you got anything on Allison's mug.",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "Elsin is not Allison"
+},
+{
+"id": "h037",
+"file": "20261207T022650.171Z_reachy.wav",
+"word": "robot",
+"A": "Okay robot.",
+"B": "Okay, robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h038",
+"file": "20261207T022703.990Z_reachy.wav",
+"word": "Allison",
+"A": "When has there ever been Allison's mug?",
+"B": "When has there ever been Allison's mug?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h039",
+"file": "20261207T024754.776Z_reachy.wav",
+"word": "robot name",
+"A": "I do like Richie.",
+"B": "I do like Ricci.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricci/Richie both count"
+},
+{
+"id": "h040",
+"file": "20261207T024853.081Z_reachy.wav",
+"word": "robot name",
+"A": "Oh books we have a witch. Richie.",
+"B": "But you...",
+"A_v": "cannot_tell",
+"B_v": "cannot_tell",
+"reason": "garbled; cannot confirm name said"
+},
+{
+"id": "h041",
+"file": "20261207T025810.763Z_reachy.wav",
+"word": "robot",
+"A": "",
+"B": "Hey, robot.",
+"A_v": "cannot_tell",
+"B_v": "cannot_tell",
+"reason": "empty vs greeting, no context"
+},
+{
+"id": "h042",
+"file": "20261207T030449.730Z_reachy.wav",
+"word": "robot",
+"A": "Yes, robot.",
+"B": "Yes, robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h043",
+"file": "20261207T060241.941Z_reachy.wav",
+"word": "robot name",
+"A": "Richie, can you turn on the lights in the office?",
+"B": "Richie, can you turn on the lights in the office?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h044",
+"file": "20261207T061725.259Z_reachy.wav",
+"word": "robot",
+"A": "Hero button.",
+"B": "Hey robot",
+"A_v": "wrong",
+"B_v": "right",
+"reason": "'Hero button' drops robot"
+},
+{
+"id": "h045",
+"file": "20261207T063500.652Z_reachy.wav",
+"word": "robot name",
+"A": "Richie thinks you're embarrassing with all your shirt on. No, Ricci was asking if it's okay if she brings up things that are embarrassing.",
+"B": "Richie thinks you're embarrassing without your shirt on. No, Richie was asking if it's okay if she brings up things that are embarrassing.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Richie/Ricci both count"
+},
+{
+"id": "h046",
+"file": "20261207T063551.721Z_reachy.wav",
+"word": "robot name",
+"A": "You're the one usually embarrassing me, Ricie.",
+"B": "You're the one usually embarrassing me, Richie.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricie is a name spelling"
+},
+{
+"id": "h047",
+"file": "20261207T063642.856Z_reachy.wav",
+"word": "robot",
+"A": "You're shirtless too, robot.",
+"B": "You're shirtless too, robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h048",
+"file": "20261207T063823.653Z_reachy.wav",
+"word": "Ryan",
+"A": "Don't have a plate in your room, man. No.",
+"B": "Still have a plate in your room, Ryan? No.",
+"A_v": "right",
+"B_v": "wrong",
+"reason": "speaker is Ryan; addressing 'Ryan' unlikely"
+},
+{
+"id": "h049",
+"file": "20261207T070138.005Z_reachy.wav",
+"word": "Ryan",
+"A": "Are those police pickles any good, Ryan?",
+"B": "Are those Polish pickles any good, Brian? Nope.",
+"A_v": "cannot_tell",
+"B_v": "cannot_tell",
+"reason": "Ryan vs Brian, no context"
+},
+{
+"id": "h050",
+"file": "20261207T074119.703Z_reachy.wav",
+"word": "robot name",
+"A": "Did you put music on Richie?",
+"B": "Did you put music on, Richie?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h051",
+"file": "20261207T074646.413Z_reachy.wav",
+"word": "robot name",
+"A": "What's the ni the sorry, what's the right note, Ricci?",
+"B": "What's the night? The sorry, what's the right note, Richie?",
+"A_v": "right",
+"B_v": "right",
+"reason": "Richie/Ricci both count"
+},
+{
+"id": "h052",
+"file": "20261207T074802.895Z_reachy.wav",
+"word": "robot",
+"A": "Craft things robot.",
+"B": "Okay, thanks Robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h053",
+"file": "20261207T075311.214Z_reachy.wav",
+"word": "Allison",
+"A": "I just need a different note. I always go for the lowest note, and Allison doesn't like the note.",
+"B": "I just need a different note. I always go for the lowest note and Allison doesn't like the note.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h054",
+"file": "20261207T075344.600Z_reachy.wav",
+"word": "robot name",
+"A": "Okay, thanks Richie.",
+"B": "Okay, thanks Richie.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h055",
+"file": "20261207T152719.122Z_reachy.wav",
+"word": "robot",
+"A": "Morning robot.",
+"B": "Morning, robot.",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h056",
+"file": "20261207T155244.235Z_reachy.wav",
+"word": "robot",
+"A": "Alright, robot, what's in the news today?",
+"B": "Alright, robot, what's in the news today?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h057",
+"file": "20261207T170246.675Z_reachy.wav",
+"word": "robot",
+"A": "What are you doing in Apping Robot?",
+"B": "What are you doing napping robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "robot in both"
+},
+{
+"id": "h058",
+"file": "20261207T170302.866Z_reachy.wav",
+"word": "robot",
+"A": "What are you doing napping, robot?",
+"B": "What are you doing napping, robot?",
+"A_v": "right",
+"B_v": "right",
+"reason": "same"
+},
+{
+"id": "h059",
+"file": "20261207T170547.540Z_reachy.wav",
+"word": "robot name",
+"A": "Is a transcription error for your name Ricci?",
+"B": "There's a transcription error for your name, Ricci.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricci in both"
+},
+{
+"id": "h060",
+"file": "20261207T170606.000Z_reachy.wav",
+"word": "robot name",
+"A": "Yes, that is the answer. Ricci came back as V G.",
+"B": "Yes, that is the answer. Ricci came back as V. G.",
+"A_v": "right",
+"B_v": "right",
+"reason": "Ricci in both"
+}
+]

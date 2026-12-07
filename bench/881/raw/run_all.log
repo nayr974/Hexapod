@@ -1,0 +1,26 @@
+2026-12-07T20:07:22Z try a1
+his last voice turn 2026-12-07T20:03:12.581Z (250 s ago, gx10-1's clock)
+REFUSED: his last voice turn is 250 s old (< 600 s); nothing was sent
+2026-12-07T20:07:22Z a1 rc=1
+2026-12-07T20:09:22Z try a1
+his last voice turn 2026-12-07T20:03:12.581Z (371 s ago, gx10-1's clock)
+REFUSED: his last voice turn is 371 s old (< 600 s); nothing was sent
+2026-12-07T20:09:23Z a1 rc=1
+2026-12-07T20:11:23Z try a1
+his last voice turn 2026-12-07T20:03:12.581Z (491 s ago, gx10-1's clock)
+REFUSED: his last voice turn is 491 s old (< 600 s); nothing was sent
+2026-12-07T20:11:23Z a1 rc=1
+2026-12-07T20:13:23Z try a1
+his last voice turn 2026-12-07T20:03:12.581Z (612 s ago, gx10-1's clock)
+arm exit 0
+2026-12-07T20:13:50Z a1 rc=0
+a DONE a1
+2026-12-07T20:13:50Z try b1
+his last voice turn 2026-12-07T20:03:12.581Z (638 s ago, gx10-1's clock)
+Loading weights:   0%|          | 0/1825 [00:00<?, ?it/s]Loading weights:   6%|▋         | 117/1825 [00:00<00:01, 1169.20it/s]Loading weights:  13%|█▎        | 235/1825 [00:00<00:01, 1173.94it/s]Loading weights:  19%|█▉        | 354/1825 [00:00<00:01, 1178.60it/s]Loading weights:  28%|██▊       | 502/1825 [00:00<00:01, 1297.30it/s]Loading weights:  35%|███▍      | 632/1825 [00:00<00:00, 1282.83it/s]Loading weights:  42%|████▏     | 761/1825 [00:00<00:00, 1271.16it/s]Loading weights:  49%|████▉     | 896/1825 [00:00<00:00, 1296.57it/s]Loading weights:  56%|█████▌    | 1026/1825 [00:00<00:00, 1253.97it/s]Loading weights:  63%|██████▎   | 1152/1825 [00:00<00:00, 1235.87it/s]Loading weights:  72%|███████▏  | 1305/1825 [00:01<00:00, 1322.92it/s]Loading weights:  80%|████████  | 1460/1825 [00:01<00:00, 1389.66it/s]Loading weights:  89%|████████▉ | 1621/1825 [00:01<00:00, 1445.17it/s]Loading weights:  97%|█████████▋| 1773/1825 [00:01<00:00, 1463.55it/s]Loading weights: 100%|██████████| 1825/1825 [00:01<00:00, 1344.70it/s]
+load_s 24.8 params 2147146103
+peak_alloc_after_warmup_MiB 4175
+peak_alloc_MiB 4209 peak_reserved_MiB 4478
+arm exit 0
+2026-12-07T20:16:05Z b1 rc=0
+b DONE b1

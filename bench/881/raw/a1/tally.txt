@@ -1,0 +1,18 @@
+## connect (mark, destination, result): count first
+  ('start', '/tmp/nvidia-mps/control', 'ENOENT') 1 20:13:24.319220
+## socket (mark, family, result): {('start', 'AF_UNIX', 'ok'): 2, ('start', 'AF_INET', 'ok'): 1}
+## write-intent calls outside ('/work/',) (mark, call, path, result): count first
+  ('start', 'openat', '/dev/nvidia-uvm', 'ok') 2 20:13:24.321699
+  ('start', 'openat', '/dev/nvidia0', 'ok') 12 20:13:24.322266
+  ('start', 'openat', '/dev/nvidiactl', 'ok') 23 20:13:24.320010
+  ('start', 'openat', '/dev/shm/cuda_injection_path_shm', 'ENOENT') 1 20:13:24.318499
+  ('start', 'openat', '/proc/self/task/62/comm', 'ok') 1 20:13:24.318246
+  ('start', 'openat', '/proc/self/task/63/comm', 'ok') 1 20:13:24.575609
+  ('start', 'symlinkat', '/dev/char/195:0', 'ENOENT') 3 20:13:24.322116
+  ('start', 'symlinkat', '/dev/char/195:255', 'ENOENT') 2 20:13:24.319846
+  ('start', 'symlinkat', '/dev/char/498:0', 'ENOENT') 1 20:13:24.321639
+  ('start', 'unlinkat', '', 'ENOENT') 1 20:13:24.343651
+  ('start', 'unlinkat', '/dev/char/195:0', 'ENOENT') 3 20:13:24.322094
+  ('start', 'unlinkat', '/dev/char/195:255', 'ENOENT') 2 20:13:24.319823
+  ('start', 'unlinkat', '/dev/char/498:0', 'ENOENT') 1 20:13:24.321615
+## succeeded write-intent outside, distinct paths: ['/dev/nvidia-uvm', '/dev/nvidia0', '/dev/nvidiactl', '/proc/self/task/62/comm', '/proc/self/task/63/comm']
