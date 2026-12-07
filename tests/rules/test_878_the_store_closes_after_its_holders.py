@@ -28,6 +28,7 @@ from brain.row_keys import LOOP_REPLY_HOLD_SOURCE as SOURCE
 from brain.store import Store
 
 import brain
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 APP = pathlib.Path(brain.__file__).parent / "app.py"
 
