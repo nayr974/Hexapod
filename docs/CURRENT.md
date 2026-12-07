@@ -4563,7 +4563,20 @@ code holds it to the candidates; never mints, never a speaker-marked page; hosts
 wrong of 100 twice (seeds 863, 8635; the planning session moved its own bar from 3 to 5 and says so); 12 of 50
 unfiled reads belong somewhere. Catch-up filed 828 reads to 82 pages between stop and start. ELIGIBLE 8 -> 75;
 the want is on `fix-you`. About 89 calls a night at 250 ms. Recorded 2026-12-07 06:16Z.
-Next: 864 (route 1's filing on 863b2's mechanism; the 964 existing members re-filed, moved never deleted; rider: the FORM user message in the first person, the other-side search on the short subject) -> O2 (the once-a-talk tagging and step 2 as revision) -> O3's offline proof for his reading ->
+THE POSITIONS BURST (06:06Z-06:45Z 12-07): 98 passes over the 75 eligible pages, at the end one per 5 s; 20 formed
+(18 tested `held`), 60 `none` (not enough to weigh 41, no opposing case 9, a fact 6, one host 3, few reasons 1);
+about 100 FORM calls and 100 searches on Tier A. `inner_life.spend_held` never spent the position kind. Three of
+the 20 are guesses at a fact (gaming-boat, desk-display, the hard-manager line); one rewording of the verdict line
+turned fix-you into `a fact` and was dropped. LANDED 12-07, 864 (a) 0d15ca971 (GREEN 08:02:30Z after a 566 red),
+LIVE 08:02:42Z (0/0): (1) a subject row that the old shared-word rule would file to an EXISTING page is judged by
+meaning (863b2's call, the old rule's page one more candidate): by day in `page_reads.DayJob`, kicked by the two
+tool-side writers, deferrable, his onset aborts and it is asked again; by night in the same code; a new subject
+still mints at once. THE RE-FILE OF THE 1,032 EXISTING MEMBERS IS CLOSED (5 wrong of 50 moves): they stay. (2) The
+position want is ONE held want spent per pass, the page just worked passed over: the replay of the burst gives 2
+passes against 75; live since, 1 formed and 3 tested in an hour. (3) FORM and TEST user messages in the first
+person; the other-side search on the short subject; positions stored whole. DECISION 374: brief 866 (a tested
+view rides with its page's card in a short form; the deep form stays a lookup). Recorded 2026-12-07 08:03Z.
+Next: 866 (a view rides with its page, in a short form) -> O2 (the once-a-talk tagging and step 2 as revision) -> the rest of O3 (not worked out yet; the unprompted telling) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

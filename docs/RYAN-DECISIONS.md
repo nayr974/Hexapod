@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 374. A view reaches the reply automatically, in a short form; the deep form stays a lookup (his own session; recorded 2026-12-07 08:03Z)
+**His words.** Shown the first twenty positions and asked "does these opinions come in the recall system automatically in context?", then told they reach a reply only when the reply itself calls `recall_memory(about=)`: "it needs an automatic part, we may need to save a shorter opinion to serve to the context versus a deeper lookup". Asked "how are these different than pages?" and told a position is a second part of a subject's page, apart from its card, and that the short form would ride wherever the page's card already rides: "perfect"
+
+**Effect.** Brief 866, ahead of O2: the FORM call writes a `brief` (one or two sentences in its own voice, at most 240 characters); a page holding a tested position carries it beside its card wherever that card rides into a reply, paid for by widening the budget, with one instruction (its own view: it may say it, grant a point or leave it unsaid, and never claims to have changed its mind); `recall_memory(about=)` keeps the full form; an untested position rides nowhere. The rest of the design's speaking step ("not worked out yet", the unprompted telling, the contrary-view weight) is not in it.
+
 ### 373. A position is reasoned by the robot as itself, its mood and the moment included, muted (his own session; recorded 2026-12-07 05:13Z)
 **His words.** Asked how opinion forming works ("how does the opinion forming work? what instruction or context is there?") and shown the two bare calls of 762 (no Self block, no tastes, no memory, no mood) with the offer to let its character shape its views: "I don't like that neutral reasoner". Told the rework would carry its character, interests and own earlier thinking, with mood left out and tastes not citable: "I think mood and other in-the-moment factors should also influence it but maybe a bit muted than the main turns"
 

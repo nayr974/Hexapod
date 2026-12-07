@@ -1645,10 +1645,13 @@ unattributed, and "moved" needs a defeated reason and a newer row. Nothing is fo
 page where more than half of what it holds is facts about him or told by him, since such a
 page has nothing independent to weigh, nor on a page named by a speaker label; a subject
 that is about him, or about its own workings, is a subject like any other (decision 372). A
-pass that forms nothing does not run again until the subject gains a source. What it reads
+pass that forms nothing does not run again until the subject gains a source. Forming a
+view is one held want of the mull, spent by each pass and recovering like the others, so
+many open subjects are worked over days and not in a burst (864). What it reads
 reaches a subject by meaning, not by shared words: each night every web read is put to the
 pages nearest it and the pages it names, and one call files it to one of them or to none
-(863b2; by words one read in five went to the wrong subject). An untested position is never
+(863b2; by words one read in five went to the wrong subject); its own notes and questions
+on a subject it already holds reach the page the same way, by day as they are written (864). An untested position is never
 spoken; the tagging of his arguments and the speaking (O2, O3) are not built.
 
 <a id="s5-4"></a>
