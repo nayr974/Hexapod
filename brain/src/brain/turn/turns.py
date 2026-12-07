@@ -188,6 +188,11 @@ class Turn:
     #: standing rather than struck with nothing in its place. NOT
     #: `supersedes_run_id`: the body sets that on a resend as well.
     merged_over: tuple[str, ...] = ()
+    #: BRIEF 884: THE CAPTURES THIS TURN'S WORDS CAME FROM, by their commit
+    #: instants (`committed.COMMITS`, the key the engine already rules by).
+    #: Set in `RunEngine._submit`, carried by both joins, and told what they
+    #: became (`turn/capture_fate.py`) so each `turn_marks` row names its run.
+    captures: tuple[float, ...] = ()
     #: TASK 73 PART A.2. **Is `system_context` OURS, or is it his?**
     #:
     #: The `turn_request` ledger row records enough to rebuild the request's

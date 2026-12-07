@@ -901,6 +901,40 @@ class Store:
             self._fire_view_hooks("turns", None)
         return bool(changed)
 
+    def set_turn_marks_became(
+        self,
+        row_id: int,
+        *,
+        run_id: str | None,
+        became: str,
+        why: str | None = None,
+        writer: str,
+    ) -> bool:
+        """BRIEF 884: what one capture became, on its `turn_marks` row.
+
+        The one exception to `ledger` being append-only, on
+        `set_speech_outcome`'s ground: the deployed microphone writes the row
+        as its final goes out, and the turn it becomes is admitted later, when
+        the Pi's `chat.send` reaches the engine (results 880: `run_id` null on
+        971 of 992 rows). Three keys of the row's `json` are set -- `run_id`,
+        `became`, `became_why` -- on a `turn_marks` row and nothing else; a
+        merge sets them again, to the joined run. `writer` is not written.
+        Returns True if a row was updated.
+        """
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE ledger SET json = json_set(json, '$.run_id', ?, "
+                "'$.became', ?, '$.became_why', ?) WHERE id = ? "
+                "AND json_extract(json, '$.event') = 'turn_marks'",
+                (run_id, str(became), why, int(row_id)),
+            )
+            changed = cur.rowcount
+        if changed:
+            log.debug("store: turn_marks %s became %s run %s (by %s)",
+                      row_id, became, run_id, writer)
+            self._fire_view_hooks("ledger", None)
+        return bool(changed)
+
     def mark_superseded(
         self,
         run_ids: Sequence[str],
