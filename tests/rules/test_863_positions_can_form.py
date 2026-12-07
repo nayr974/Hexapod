@@ -169,7 +169,9 @@ def test_a_goal_finding_filed_by_the_night_keeps_its_host_on_the_row(store) -> N
     assert filed[key].get("hosts") == ["energy.example.com"]
 
 
-def test_step_1_still_holds_no_row_naming_him(store) -> None:
+def test_step_1_shows_a_sourced_row_naming_him_and_no_told_row(store) -> None:
+    #: BRIEF 863c (decision 372): a row with a stored host is a source
+    #: whatever its text says; what he told it is never one.
     page, at = _two_hosts(store)
     _finding(store, pages.load_page(store, page["id"]),
              "What Ryan said about heat pumps: his house runs cold in January.",
@@ -180,8 +182,8 @@ def test_step_1_still_holds_no_row_naming_him(store) -> None:
     out = asyncio.run(P.run(store, page["id"], ask=script, search=one_search))
     assert out["outcome"] == P.HELD, out
     shown = script.user("position_form")
-    assert ROW_A in shown and ROW_B in shown
-    assert "Ryan" not in shown and "January" not in shown
+    assert ROW_A in shown and ROW_B in shown and "January" in shown
+    assert "fact.ryan" not in shown
     assert all(len(c["messages"]) == 2 for c in script.calls)
 
 
@@ -215,7 +217,7 @@ def test_a_page_about_him_or_its_own_workings_may_hold_a_view(store) -> None:
     """Decision 372 (his words on the two guards: "opinions about those two are
     fine"): a page named for him, calling him "he", or on the robot's own
     workings is eligible like any other; only the share rule, the speaker marks,
-    no row naming him shown to step 1, no taste as a source and two hosts hold."""
+    no taste or told row as a source and two hosts hold (863c)."""
     at = H.wall(store)
     for name in ("thoughts about Ryan",
                  "whether the hard manager line he struggled with",

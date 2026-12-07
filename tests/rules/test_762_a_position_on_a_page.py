@@ -177,7 +177,9 @@ def test_reasons_on_one_host_are_refused(store) -> None:
     assert pages.load_page(store, page["id"]).get(P.FIELD) is None
 
 
-def test_a_row_naming_him_is_not_shown_to_step_1(store) -> None:
+def test_a_sourced_row_naming_him_is_shown_and_his_words_are_no_reason(store) -> None:
+    #: BRIEF 863c (decision 372): a row filed with a host is a source
+    #: whatever its text says; was dropped before counting (863c's page).
     page, at = _two_hosts(store)
     page = pages.load_page(store, page["id"])
     _finding(store, page, ROW_HIM, "https://third.example.net/y", at=at,
@@ -185,8 +187,8 @@ def test_a_row_naming_him_is_not_shown_to_step_1(store) -> None:
     script = Script(form=_form())
     _run(store, page["id"], script)
     shown = script.user("position_form")
-    assert ROW_A in shown and ROW_B in shown
-    assert "January" not in shown and "Ryan" not in shown
+    assert ROW_A in shown and ROW_B in shown and "January" in shown
+    assert "is not a reason and may not be cited as one" in P.FORM_SYSTEM
     #: Neither call is given a head, the Self block or a tool: two messages.
     assert all(len(c["messages"]) == 2 for c in script.calls)
     assert script.calls[0]["messages"][0]["content"] == P.FORM_SYSTEM

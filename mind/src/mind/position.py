@@ -19,8 +19,10 @@ launched from a held want (`brain.mind_loop.position_pass`) the way
 head's conversation, the Self block or a memory tool: each is one system
 message written here and one user message of rows.
 
-1. FORM: shown only the page's kept rows that resolve to a URL, any row that
-   names him dropped, no taste ever; one search for the other side, run in
+1. FORM: shown only the page's SOURCES (`sources`: kept found rows with a
+   stored host, never a taste or a told row), a row that names him kept like
+   any other (BRIEF 863c, decision 372), and told that what a row reports him
+   saying or thinking is no reason; one search for the other side, run in
    code before the call. Stored AT ONCE as `untested`.
 2. TEST: shown the stored position and the arguments on the page,
    UNATTRIBUTED. "moved" is refused without a defeated reason and a row newer
@@ -122,8 +124,6 @@ TASTE_PREFIXES: tuple[str, ...] = ("mind.opinions", "opinion")
 TASTE_KINDS: frozenset[str] = frozenset({"taste", "opinion"})
 
 _TOKEN = re.compile(r"(?<![a-z0-9])([rsanw])(\d+)(?![0-9])", re.I)
-_HIS_SAYING = re.compile(r"\bhe (?:said|says|told|tells|asked|mentioned|thinks|thought)\b",
-                         re.I)
 
 Ask = Callable[..., Awaitable[Mapping[str, Any] | None]]
 Search = Callable[[str], Awaitable[Sequence[Mapping[str, Any]]]]
@@ -136,35 +136,6 @@ _BACKOFF: dict[str, float] = {}
 
 
 # ----------------------------------------------------------------- reading
-
-
-def his_names(store: StoreLike | None) -> list[str]:
-    """The words that name him: his page id and his record's name, display
-    and aliases. Never raises."""
-    out = [pages.PRIMARY]
-    try:
-        from . import people
-
-        record = (people.load(store).get("people") or {}).get(people.PRIMARY) \
-            if store is not None else None
-        if isinstance(record, Mapping):
-            for name in [record.get("name"), record.get("display"),
-                         *(record.get(people.ALIASES_FIELD) or ())]:
-                text = " ".join(str(name or "").split()).lower()
-                if text and text not in out:
-                    out.append(text)
-    except Exception:  # noqa: BLE001 - his id is enough to drop his rows
-        log.debug("position: his names could not be read", exc_info=True)
-    return out
-
-
-def names_him(text: object, names: Iterable[str]) -> bool:
-    """Does a row's text name him (his name, or "he said")? Pure."""
-    words = str(text or "")
-    if _HIS_SAYING.search(words):
-        return True
-    return any(re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", words, re.I)
-               for n in names if n)
 
 
 def is_taste(member: Mapping[str, Any]) -> bool:
@@ -201,8 +172,9 @@ def refusal(page: Mapping[str, Any]) -> str:
     refused when more than half of its kept members are `fact.<him>.*` or
     told, counted together. Was "any one fact about him" (112 of 183 pages
     refused) and a separate told rule. What keeps a view off him is
-    unchanged: no row naming him is shown to step 1 (`source_rows`) and a
-    taste is never a source. Pure."""
+    unchanged: a taste or a told row is never a source (`sources`) and step
+    1 may not cite what a row reports him saying or thinking (`FORM_SYSTEM`).
+    Pure."""
     if page.get("forgotten"):
         return WHY_FORGOTTEN
     if is_vague(page):
@@ -250,22 +222,41 @@ def _sourced(member: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> 
             and not is_taste(member) and bool(member_hosts(member, legacy)))
 
 
+def sources(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]
+            ) -> list[dict[str, Any]]:
+    """BRIEF 863c: THE ONE RULE for which of a page's members are a
+    position's sources. `want` (through `eligible`) counts their hosts, step
+    1 is shown them (`source_rows`) and gates on the same count
+    (`source_hosts`), so a page can never be wanted that step 1 cannot form.
+    A source is a KEPT member FOUND by the robot that carries a stored host
+    (`member_hosts`), WHATEVER ITS TEXT SAYS, his name included (decision
+    372: a subject about him is a subject like any other; the old drop of a
+    row naming him made every such page unformable). Never a source: a
+    member with no host, a told row (his words) or a row it only thought,
+    and a taste. What keeps the view its own is step 1's instruction
+    (`FORM_SYSTEM`), the two-host rule and the taste rule. Pure."""
+    return [dict(m) for m in pages.members(page) if _sourced(m, legacy)]
+
+
+def source_hosts(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]
+                 ) -> list[str]:
+    """The distinct hosts of the page's `sources`: the ONE count `want` and
+    step 1 both gate on (`HOSTS_MIN`). Pure."""
+    return distinct_hosts({"hosts": member_hosts(m, legacy)} for m in sources(page, legacy))
+
+
 def source_rows(store: StoreLike, page: Mapping[str, Any], *, day: str | None = None,
-                names: Sequence[str] | None = None,
                 legacy: Mapping[str, Sequence[str]] | None = None) -> list[dict[str, Any]]:
-    """What the FORM call is shown: the page's kept rows that resolve to a URL
-    (found, with a host), never a taste, any row whose text names him
-    dropped (a goal finding is headed with whose it is). Each `{token, ref,
-    kind, when, hosts, filed_at, text}`, the newest `ROWS_MAX`, in filing
-    order, tokens `r1`... Reads only."""
-    names = list(his_names(store) if names is None else names)
+    """What the FORM call is shown: the page's `sources`, each with its
+    words (a goal finding is headed with whose it is); a row naming him is
+    shown like any other (BRIEF 863c). Each `{token, ref, kind, when, hosts,
+    filed_at, text}`, the newest `ROWS_MAX`, in filing order, tokens
+    `r1`... Reads only."""
     legacy = legacy_hosts(store) if legacy is None else legacy
     rows: list[dict[str, Any]] = []
-    for m in pages.members(page):
-        if not _sourced(m, legacy):
-            continue
+    for m in sources(page, legacy):
         when, text = pages.member_text(store, m, day=day)
-        if not text or names_him(text, names):
+        if not text:
             continue
         rows.append({"ref": str(m["ref"]), "kind": m.get("kind"), "when": when,
                      "hosts": member_hosts(m, legacy), "filed_at": m.get("filed_at"),
@@ -326,6 +317,9 @@ FORM_SYSTEM = (
     f"reasons: {REASONS_MIN} to {REASONS_MAX}, each a short line citing in refs the "
     "[r] tokens it rests on. Together they must rest on rows from at least two "
     "different sites. Cite only rows shown.\n"
+    "Anything a row reports the person you live with as saying or thinking is not "
+    "a reason and may not be cited as one: each reason must rest on what the "
+    "sources themselves report.\n"
     "against: the strongest case against your view, from the search results "
     "(cite the [s] tokens), and why it does not carry.\n"
     "would_change: what evidence or argument would change your view."
@@ -570,18 +564,34 @@ def record(store: StoreLike, pid: str, *, now: float, what: str,
     return True
 
 
+@interests.one_writer
+def rearm(store: StoreLike, pid: str, *, now: float, why: str, by: str) -> bool:
+    """BRIEF 863c: a formation that wrote nothing, re-armed: the page's
+    `TRIED_FIELD` cleared (set to None, so a merge cannot bring it back) and
+    ONE `page.position` row, `what: "rearmed"`, saying why and holding the
+    mark it cleared. Nothing deleted. False when the page is gone, forgotten
+    or holds no mark."""
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten"):
+        return False
+    tried = page.get(TRIED_FIELD)
+    if not isinstance(tried, Mapping):
+        return False
+    page[TRIED_FIELD] = None
+    if not pages.save_page(store, page, now=now):
+        return False
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": EVENT, "page": pid, "what": "rearmed", "why": why, "by": by,
+        "cleared": dict(tried), "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+    return True
+
+
 
 # ---------------------------------------------------------------- the want
 
 
 def running() -> bool:
     return bool(_RUNNING)
-
-
-def _eligible_hosts(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]
-                    ) -> list[str]:
-    return distinct_hosts({"hosts": member_hosts(m, legacy)}
-                          for m in pages.members(page) if _sourced(m, legacy))
 
 
 def eligible(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> list[str]:
@@ -593,7 +603,7 @@ def eligible(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> li
     if page.get("merged_into") or page.get("forgotten") or isinstance(
             page.get(FIELD), Mapping) or refusal(page):
         return []
-    hosts = _eligible_hosts(page, legacy)
+    hosts = source_hosts(page, legacy)
     tried = page.get(TRIED_FIELD) if isinstance(page.get(TRIED_FIELD), Mapping) else None
     if tried is not None and set(hosts) <= set(tried.get("hosts") or ()):
         return []
@@ -761,8 +771,10 @@ async def _form(store: StoreLike, page: Mapping[str, Any], *, ask: Ask,
     import asyncio
 
     pid = str(page["id"])
-    rows = await asyncio.to_thread(source_rows, store, page, day=day)
-    hosts = distinct_hosts(rows)
+    legacy = await asyncio.to_thread(legacy_hosts, store)
+    rows = await asyncio.to_thread(source_rows, store, page, day=day, legacy=legacy)
+    #: BRIEF 863c: the SAME count `want` armed on (`source_hosts`).
+    hosts = source_hosts(page, legacy)
     if len(hosts) < HOSTS_MIN:
         await asyncio.to_thread(record, store, pid, now=at, what="none",
                                 tried={"why": WHY_ONE_HOST, "hosts": hosts, "ts": iso(at)})
@@ -876,9 +888,8 @@ __all__ = [
     "FORM_SYSTEM", "HELD", "HOSTS_MIN", "MOVED", "NOT_AN_ARGUMENT", "OUTWEIGHED", "REVISED",
     "TESTED", "TEST_SCHEMA", "TEST_SYSTEM", "TOO_THIN", "TRIED_FIELD", "UNTESTED",
     "WANT_KIND", "arguments", "distinct_hosts", "eligible", "forget_want", "form_messages",
-    "his_names",
-    "is_his", "is_taste", "is_vague", "legacy_hosts", "names_him", "opposing_query",
-    "read_form", "read_test",
-    "recall_lines", "record", "refusal", "run", "running", "source_rows", "test_messages",
-    "view", "wait_refresh", "want", "want_cached",
+    "is_his", "is_taste", "is_vague", "legacy_hosts", "opposing_query", "read_form",
+    "read_test", "rearm", "recall_lines", "record", "refusal", "run", "running",
+    "source_hosts", "source_rows", "sources", "test_messages", "view", "wait_refresh",
+    "want", "want_cached",
 ]
