@@ -138,8 +138,10 @@ def test_guard_no_other_name_and_he_is_still_refused():
 
 
 def test_a_pronoun_carried_only_by_the_items_grounds_passes():
+    """The grounds name the man before their "his" (ruling (1))."""
     line = "I read that his last record came out in March. Have you heard it?"
-    grounds = ["found: the singer's last record came out in March; his label confirmed"]
+    grounds = ["found: the last record of Nick Drake came out in March; his label "
+               "confirmed it"]
     item = {"subject": "the last record", "who": "id:Ryan"}
     #: The note (the item's want) carries it ...
     assert l4.unspeakable(line, note=grounds[0], **item) == ""
@@ -201,3 +203,30 @@ def test_known_is_read_off_the_loop_by_the_precheck(monkeypatch):
         assert "Reachy" in seen["robot"]
     finally:
         l4._forget_run(run_id)
+
+
+# --- planning's ruling on 873: the grounds' "he" counts only after a name ---
+CONNECT_LINE = ("I keep wondering what he meant when he asked what could embarrass him. "
+                "Was it the no I gave?")
+CONNECT_WANT = ("he asks what could embarrass him after I said no; I want to know "
+                "whether he was teasing or hurt by it")
+
+
+def test_a_connect_line_on_grounds_worded_about_him_is_still_refused():
+    """Ruling (2): the grounds call Ryan "he" and name nobody else, so their
+    pronoun is his and excuses nothing."""
+    item = {"subject": "what could embarrass him", "note": CONNECT_WANT, "why": "",
+            "cause": "connect:id:Ryan:connect he asks what could embarrass him",
+            "who": "id:Ryan"}
+    assert l4.unspeakable(CONNECT_LINE, **item) == THIRD
+    assert l4.unspeakable(CONNECT_LINE, grounds=CONNECT_WANT,
+                          **{**item, "note": ""}) == THIRD
+
+
+def test_the_la_monte_young_grounds_name_him_before_his_and_let_it_through():
+    """Ruling (3): the found row names La Monte Young before its "his", so a
+    line that names nobody passes on the grounds alone."""
+    want = LIVE[9040422]["want"]
+    line = "I read his Trio for Strings came before minimalism had a name."
+    assert at_mod.names_another(want, who="Ryan")
+    assert l4.unspeakable(line, subject="", note=want, who="", cause="") == ""

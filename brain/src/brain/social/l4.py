@@ -1362,8 +1362,8 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
     BRIEF 873: the third-person check's context is the item it tells (its
     subject, its note and its grounds, `grounds`), and `known` is the people
     it knows (`known_names.read`, read off the loop by `precheck_run`): a
-    pronoun the item carries, or one that follows a name in the line that is
-    not his or the robot's, is not his. The item's why is the frame's own
+    pronoun that follows a name in the line, or in the item's own texts, that
+    is not his or the robot's, is not his. The item's why is the frame's own
     words ("want to tell him") and is not context.
     """
     from ..context.emotion_tags import parse_reply
@@ -1380,8 +1380,12 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
         return UNSPEAKABLE_THINKING
     if NARRATION_RE.search(speech):
         return UNSPEAKABLE_NARRATION
-    if third_person(speech, context=f"{subject or ''} {note or ''} {grounds or ''}",
-                    who=_listener_name(who), known=known or ()):
+    #: PLANNING'S RULING ON 873: the item's texts as separate sentences, so
+    #: each one's first word is read as sentence-initial; a "he" they carry
+    #: counts only after a name of theirs that is not his (`grounds=True`).
+    item = ". ".join(str(t).strip() for t in (subject, note, grounds) if str(t or "").strip())
+    if third_person(speech, context=item, who=_listener_name(who), known=known or (),
+                    grounds=True):
         return UNSPEAKABLE_THIRD_PERSON
     if not greeting and not bears_on_item(speech, (subject, note, why, cause)):
         return UNSPEAKABLE_OFF_ITEM
