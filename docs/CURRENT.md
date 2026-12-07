@@ -4443,7 +4443,22 @@ a slip, not a pass, its want not reset, and the ask's prompt asks for a REFLECT 
 (his answers to the open list): 840 proven; the FP8 checkpoint deleted on his word (in hand); 861 briefed (a hand on
 the mouse is not occupied; scored on his labels); a mood read owed 12-07 about 19:00Z; the fitted gesture arm waits
 for his second pass. Recorded 2026-12-06 22:19Z.
-Next: 860 (one pass over the unread native libraries) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-07, 860 03c0821b8 (GREEN 00:00:35Z, published 00:00:48Z, brain and perception WARNING 0 ERROR 0), a
+measurement (`docs/results/860-native-libraries-first-run.md`): each native library the live processes load, run as
+we run it for 900 s in a `--network none` container under strace. numpy/openblas, tokenizers, sqlite_vec, OpenCV,
+TensorRT, nemo-speech, llama.cpp and the TTS image: NO connection attempt, no telemetry artefact. Tier B's vLLM copy
+(served, 86 completions): 14 DNS lookups of its own hostname at start (Gloo), nothing else. TIER A'S COPY NEVER SERVED:
+its startup shows the same 14 lookups and vLLM's two local-IP UDP probes, all refused; ITS REQUEST PATH IS UNREAD.
+Not read: nvidia-nvimgcodec 0.9.0.20 (perception). No switch added (`GLOO_SOCKET_IFNAME=lo` untested). INCIDENT
+(incidents.md): the Tier A copy, with the live argv's flags, took gx10-1's memory to zero in a minute (about 121 GB
+held by the driver, outside every process and the container's limit); the kernel killed the brain 23:10:13Z; the
+brain's restart waited on the engine (`ExecStartPre deploy/wait-engine.sh tier-a`) until 23:52:50Z. No rerun: the
+cause is not one the script can remove. Any engine copy on gx10-1 now carries a host-side MemAvailable abort and
+`--oom-score-adj=1000`. FOUND IN THE SAME HOUR: 859's ask ran 32 passes in 95 s against the dead engine (identical
+prompt, empty reply rows) and three intent-only passes in three minutes before it: brief 859c (no inner-life pass
+while the engine-down spell is open; an empty reply writes nothing; a pass spends the pressure that caused it; no
+cap). Brief 862: the brain's start never waits on Tier A (it boots into 842's spell). Recorded 2026-12-07 00:02Z.
+Next: 859c (the ask spends its pressure; nothing of the inner life runs against a dead engine) -> 862 (the brain's start never waits on Tier A) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
