@@ -1,0 +1,40 @@
+{
+ "clips": 1000,
+ "first": "20261206T031011.622Z",
+ "last": "20261207T181357.820Z",
+ "kinds": {
+  "his face, overheard (n_present 1)": 265,
+  "HIS (voice, bound to his face 450ed9, n_present 1)": 209,
+  "unbound/standing: overheard, n_present 1, binding standing_nobody": 146,
+  "unbound/standing: overheard, n_present 1, binding None": 105,
+  "unknown: overheard, n_present 0, binding None": 73,
+  "unknown: overheard, n_present 0, binding standing_nobody": 44,
+  "not joined to a turn row": 43,
+  "unbound/standing: voice, n_present 1, binding standing_nobody": 39,
+  "unbound/standing: voice, n_present 1, binding None": 35,
+  "no text (second_pass_error)": 9,
+  "unknown: voice, n_present 0, binding standing_nobody": 7,
+  "unknown: voice, n_present 0, binding None": 7,
+  "media: song lyrics in scrobble window": 6,
+  "unbound/standing: voice, n_present 1, binding standing_same_face": 2,
+  "unbound/standing: overheard, n_present 1, binding standing_unreadable": 2,
+  "no speech (second_pass_no_speech)": 2,
+  "unknown: overheard, n_present 0, binding standing_unreadable": 2,
+  "robot echo candidate (text >=80% words of a reply <60 s before)": 1,
+  "unbound/standing: voice, n_present 1, binding standing_unreadable": 1,
+  "unbound/standing: overheard, n_present 1, binding standing_same_face": 1,
+  "unknown: overheard, n_present 0, binding standing_same_face": 1
+ },
+ "HIS_by_length": {
+  "<2s": 76,
+  "2-4s": 103,
+  ">4s": 30
+ },
+ "other_face_bound": 0,
+ "face_ids_bound": [
+  "450ed9"
+ ],
+ "before_0310_game_stretch": 0,
+ "tail_0310_0315_unbound_voice": 16,
+ "tail_0310_0315_HIS": 23
+}
