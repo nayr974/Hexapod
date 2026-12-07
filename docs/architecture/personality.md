@@ -2363,7 +2363,9 @@ shuffle unless directly asked"; below), and the
 **self-controls** (rest on request; the mute is one state with four askers, the
 console's button, two knocks on the head, "mute yourself" by voice, and his having
 left, and it has no timer of its own; "mute yourself" is held to his next words when he
-speaks over the acknowledgement, 501, 511; a mute left on comes off by itself only
+speaks over the acknowledgement, 501, 511; asked in any other wording, or heard a word off,
+the reply itself may mute through a tool that must quote the words of his it acts on and
+works only on a reply to him, 882; a mute left on comes off by itself only
 when he has been gone ten minutes without a break, and a return inside that keeps it
 on, 644, decision 244), and **tasks** (reminders with a time, 6.3).
 

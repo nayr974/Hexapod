@@ -4789,7 +4789,25 @@ the gate (`addressing.MUTE_REQUEST_PHRASES`, word-bounded), so a transcript one 
 line rode, and the reply, told nothing about muting, denied it. Last worked 12-02 18:46:53Z (11 mutes in all).
 None of today's landings is in the difference. 882: a reply tool `mute_microphone` on his quoted words; the
 phrase path stays. Recorded 2026-12-07 20:07Z.
-Next: 882 (muting is a tool the reply can call on his words) beside 881 (Cohere Transcribe 2.0 against the live second pass on his clips) ->
+LANDED 12-07, 882 629fd37db (GREEN 20:24:11Z), LIVE 20:24:25Z (0/0; the old brain stopped in 0.038 s, 878
+holding a second time): MUTING IS A TOOL THE REPLY CAN CALL ON HIS WORDS. `mute_microphone(his_words)`
+(`brain/tools/mute.py`, family `mute`, registered beside `rest`): `ToolContext.his_text` is set only on a reply
+to his voice or web turn (empty = refused: unprompted runs, afterthoughts, overheard lines, inner-life passes);
+`his_words` must occur in his transcribed text (case-folded, word-bounded); `GateStack.note_mute_tool` puts it
+into 501's `_mute_pending`, so the mute goes on when the ack's audio drains; refused on a run where the phrase
+already fired; the row's cause carries the route (phrase or tool) and `his_words`; 511's take-back unchanged. No
+phrase and no timer added. Deviations accepted: "not offered" is a refusal when called (decision 70 keeps the
+full tool list as the cached head); the audit row sits in section 9. UNPROVEN until he asks in other words and
+it mutes.
+MEASURED 12-07, 881 (review/881 7c590295c; results to land): Cohere Transcribe 2.0 (B) against the live Parakeet
+v2 (A) on his 313 kept turns, both `--network none` under strace (no network connect by either). 70
+content-word disagreements, marked blind: B right 31, A right 2, both wrong 2, cannot tell 35 (the replies were
+made from A's text). House words (60): A wrong 7, B wrong 1. Non-speech (5 clips): B output on 1 ("Thank
+you."), A on 0; empty on capped 10 s clips B 20 of 156, A 11. Time p50/p95: A 21/30 ms, B 89/174 ms (227 ms
+over 4 s), none past the 400 ms fail-open; B +4.7 GiB beside the live engines. CORRECTION to 880: 240 of the
+overheard clips bound to his face are song lyrics (12-06 17:14-19:00Z), not 6. Put to him with a
+recommendation to swap; the swap is his word. Recorded 2026-12-07 20:26Z.
+Next: 881's results commit -> waiting on his word: the second-pass swap to Cohere Transcribe 2.0; clips with other voices for 880 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
