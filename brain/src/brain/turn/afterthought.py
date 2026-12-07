@@ -99,7 +99,7 @@ import contextvars
 import dataclasses
 import logging
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -510,6 +510,13 @@ DROP_REPEAT = "repeat"
 #: rather than speaking to him -- "he", "him" or "his" with nobody else of
 #: that pronoun in the exchange, "the person" or "the user", or his name used
 #: other than to address him.
+#: BRIEF 873: the pronoun counts only where it can be HIS. A line that names
+#: someone or something else before its "he"/"him"/"his" is not this
+#: reason; the names are read, never kept by hand, from the line (a
+#: capitalised word that is not sentence-initial), the context (the
+#: exchange, or the agenda item and its grounds), and the people it knows
+#: (`known`, `social.known_names`); his own name and the robot's never count,
+#: so "Ryan said his knee hurt", said to him, is still refused.
 DROP_THIRD_PERSON = "third_person"
 DROP_REASONS = (DROP_EMPTY, DROP_TAG_ALONE, DROP_GREETING, DROP_FAREWELL,
                 DROP_THIRD_PERSON, DROP_REPEAT)
@@ -537,16 +544,99 @@ def _plain(text: str) -> str:
     return str(text or "").replace("\u2019", "'").replace("\u2018", "'").lower()
 
 
-def third_person(speech: str, *, context: str = "", who: str = "") -> bool:
+#: BRIEF 873: capitalised words that name nobody: the first person, and the
+#: days and months (a "his" after "Friday" is still nobody's but his).
+_NOT_NAMES = frozenset("""
+i i'm i've i'd i'll ok okay hey hi hello
+monday tuesday wednesday thursday friday saturday sunday
+january february march april may june july august september october november december
+""".split())
+_WORD_RE = r"[A-Za-z][A-Za-z'\u2019-]*"
+
+
+def _capitalised(text: str, *, initial: bool) -> list[tuple[int, str]]:
+    """BRIEF 873: `(position, word)` for each capitalised word of `text`;
+    a sentence's first word only when `initial`. PURE."""
+    import re
+
+    text = str(text or "")
+    out: list[tuple[int, str]] = []
+    for m in re.finditer(_WORD_RE, text):
+        word = m.group(0)
+        if not word[0].isupper():
+            continue
+        before = text[:m.start()].rstrip(" \t\n\"'*_(\u201c\u2018")
+        if not initial and (not before or before[-1] in ".!?:;"):
+            continue
+        out.append((m.start(), word))
+    return out
+
+
+def _his_or_robots(word: str, his: set[str]) -> bool:
+    low = _plain(word).strip("'-")
+    if low in his or low in _NOT_NAMES or len(low) < 2:
+        return True
+    try:
+        from .enrolment_wake import is_robot_name
+
+        return bool(is_robot_name(low))
+    except Exception:  # noqa: BLE001 - unread, the word is nobody's but a name
+        return False
+
+
+def names_another(speech: str, *, context: str = "", who: str = "",
+                  known: Iterable[str] = ()) -> bool:
+    """BRIEF 873: does this line name someone or something other than him
+    (and the robot) before its first "he"/"him"/"his"? PURE.
+
+    The names are the line's own capitalised words that are not
+    sentence-initial, any capitalised word of the line that is a name in
+    `context` (the item's subject and grounds, or the exchange), and any
+    capitalised word that is one of the people it knows (`known`,
+    lowercased, as `social.known_names` reads them)."""
+    import re
+
+    text = str(speech or "").replace("\u2019", "'")
+    first = re.search(_HE, text.lower())
+    if not first:
+        return False
+    his = {w for w in re.findall(r"[a-z']+", _plain(_listener(who)))}
+    named = {_plain(w) for _, w in _capitalised(context, initial=False)}
+    known_set = {_plain(k) for k in known or () if str(k or "").strip()}
+    for at, word in _capitalised(text, initial=True):
+        if at >= first.start() or _his_or_robots(word, his):
+            continue
+        low = _plain(word)
+        if low in named or low in known_set or any(
+                low in k.split() for k in known_set):
+            return True
+    for at, word in _capitalised(text, initial=False):
+        if at < first.start() and not _his_or_robots(word, his):
+            return True
+    return False
+
+
+def _listener(who: str) -> str:
+    name = str(who or "").strip()
+    if name.startswith("id:"):
+        name = name[3:]
+    return "" if ":" in name or name.lower() in ("unknown", "someone", "person") else name
+
+
+def third_person(speech: str, *, context: str = "", who: str = "",
+                 known: Iterable[str] = ()) -> bool:
     """BRIEF 660: does this line speak of him in the third person? PURE.
-    `context` is the exchange (his turn and the reply): a "he" the exchange
-    already used is somebody else."""
+    `context` is the exchange (his turn and the reply), or (873) an unprompted
+    line's agenda item and its grounds: a "he" the context already used is
+    somebody else. BRIEF 873: so is one that follows a name in the line that
+    is not his or the robot's (`names_another`)."""
     import re
 
     low = _plain(speech)
     if re.search(_THE_PERSON, low):
         return True
-    if re.search(_HE, low) and not re.search(_HE, _plain(context)):
+    if re.search(_HE, low) and not re.search(_HE, _plain(context)) \
+            and not names_another(speech, context=context, who=who, known=known):
         return True
     name = str(who or "").strip()
     if name and name.lower() not in ("unknown", "someone", "person"):
@@ -1401,7 +1491,7 @@ __all__ = [
     "ADDITION", "CONSUMER", "CORRECTION", "KINDS", "LEDGER_EVENT", "NONE", "ORIGIN",
     "QUESTION", "SYSTEM", "UNDONE_ACT", "UNDONE_EVENT", "VALUE_BY_KIND", "drop_reason",
     "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up",
-    "exchange_closed", "exchange_of", "restates_him",
+    "exchange_closed", "exchange_of", "names_another", "restates_him",
     "is_correction_offer", "is_correction_run", "note_correction_run",
     "of_its_own_exchange",
     "offer_stands", "reply_cost", "reply_cost_of", "REPLY_MEDIAN_S", "REPLY_P90_S",

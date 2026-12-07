@@ -1347,7 +1347,8 @@ GREETING_ORIGINS = frozenset({"ritual"})
 
 
 def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
-                cause: str = "", who: str = "", greeting: bool = False) -> str:
+                cause: str = "", who: str = "", greeting: bool = False,
+                grounds: str = "", known: Any = ()) -> str:
     """BRIEF 690 (5): why this rung-4 line may not be spoken, or "". PURE.
 
     660's checks for follow-ups, in this order: the thinking filter (515's
@@ -1357,6 +1358,13 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
     against the item's subject, its note, its why and its cause; a ritual's
     greeting is exempt from this one, `GREETING_ORIGINS`). Emotion tags are
     read off first, and a line of tags alone is 660's `tag_alone`.
+
+    BRIEF 873: the third-person check's context is the item it tells (its
+    subject, its note and its grounds, `grounds`), and `known` is the people
+    it knows (`known_names.read`, read off the loop by `precheck_run`): a
+    pronoun the item carries, or one that follows a name in the line that is
+    not his or the robot's, is not his. The item's why is the frame's own
+    words ("want to tell him") and is not context.
     """
     from ..context.emotion_tags import parse_reply
     from ..turn.afterthought import third_person
@@ -1372,7 +1380,8 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
         return UNSPEAKABLE_THINKING
     if NARRATION_RE.search(speech):
         return UNSPEAKABLE_NARRATION
-    if third_person(speech, who=_listener_name(who)):
+    if third_person(speech, context=f"{subject or ''} {note or ''} {grounds or ''}",
+                    who=_listener_name(who), known=known or ()):
         return UNSPEAKABLE_THIRD_PERSON
     if not greeting and not bears_on_item(speech, (subject, note, why, cause)):
         return UNSPEAKABLE_OFF_ITEM
@@ -1392,6 +1401,9 @@ _STORES: dict[str, Any] = {}
 _RECOUNTED: dict[str, str] = {}
 #: BRIEF 730: the grounds a run's line was handed, for its recount's check.
 _GROUNDS: dict[str, list[str]] = {}
+#: BRIEF 873: the people it knows (`known_names.read`), read off the loop by
+#: `precheck_run` for the run's third-person check at the hold's terminal.
+_KNOWN: dict[str, frozenset[str]] = {}
 CONTEXT_KEPT = 64
 
 
@@ -2175,12 +2187,42 @@ def _forget_run(run_id: str) -> str:
     _STORES.pop(str(run_id or ""), None)
     _RECOUNTED.pop(str(run_id or ""), None)
     _GROUNDS.pop(str(run_id or ""), None)
+    _KNOWN.pop(str(run_id or ""), None)
     _NEWS.pop(str(run_id or ""), None)
     _HELD.pop(str(run_id or ""), None)
     _SEEN.pop(str(run_id or ""), None)
     _HEARD.pop(str(run_id or ""), None)
     _DATED.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
+
+
+def robot_names() -> tuple[str, ...]:
+    """BRIEF 873: the robot's own names (`reserved_names.ROBOT_NAMES` and the
+    wake's `fixups.WAKE_NAMES`), whose records `known_names` leaves out."""
+    from ..tools import reserved_names
+    from ..turn import fixups
+
+    return tuple(dict.fromkeys([*(e.word for e in reserved_names.ROBOT_NAMES),
+                                *fixups.WAKE_NAMES]))
+
+
+def _note_known(key: str) -> None:
+    """BRIEF 873: the people it knows, for this run's third-person check.
+    BLOCKING (store reads): `precheck_run`'s worker thread. Never raises; an
+    unread store knows nobody."""
+    store = _STORES.get(key)
+    if store is None:
+        return
+    try:
+        from . import known_names
+
+        known = known_names.read(store, room=None, robot_names=robot_names())
+    except Exception:  # noqa: BLE001 - nobody known: the line names its own
+        log.warning("l4: the people it knows were not read", exc_info=True)
+        known = None
+    _KNOWN[key] = known or frozenset()
+    while len(_KNOWN) > CONTEXT_KEPT:
+        _KNOWN.pop(next(iter(_KNOWN)))
 
 
 def precheck_run(run_id: Any, text: Any) -> str:
@@ -2199,6 +2241,7 @@ def precheck_run(run_id: Any, text: Any) -> str:
             #: (`check_run`, `first_holds_item`).
             _RECOUNTED[key] = ""
             return ""
+        _note_known(key)
         heard, alone = _HEARD.get(key, ([], False))
         reason = overheard_said(text, heard, _HELD.get(key), alone=alone) or \
             unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
@@ -2240,7 +2283,8 @@ def check_run(run_id: Any, text: Any) -> str:
             reason = first_holds_item(text, subject=str(ctx.get("subject") or ""),
                                       note=str(ctx.get("note") or ""))
         else:
-            reason = unspeakable(text, **ctx) or _RECOUNTED.get(str(run_id or ""), "")
+            reason = unspeakable(text, **ctx, known=_KNOWN.get(str(run_id or ""), ())) \
+                or _RECOUNTED.get(str(run_id or ""), "")
         if reason:
             _FLAGGED[str(run_id)] = reason
             while len(_FLAGGED) > CONTEXT_KEPT:
@@ -2603,6 +2647,10 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
            "note": want_text(subject=subject, note=note, store_key=store_key),
            "why": str(item_why or ""), "cause": str(cause or ""),
            "who": str(listener or who or ""),
+           #: BRIEF 873: the item's grounds (the found row, the read, the
+           #: page) and what it already knows, the third-person check's
+           #: context with the subject and the note.
+           "grounds": " ".join(str(g or "") for g in [*(grounds or ()), *knows]),
            #: The ruling: a ritual's greeting is exempt from the item check.
            "greeting": str(origin or "") in GREETING_ORIGINS}
 
