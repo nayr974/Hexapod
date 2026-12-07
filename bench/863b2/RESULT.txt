@@ -39,3 +39,10 @@ Ten table pages: slay-the-spire 42, magic-the-gathering 32,
 bc-conservation-officer-complaints-system 64, mouse-charger-led 6, coldplay 0,
 engage-with-the-unboxed-star-trek-mtg-starter-se 0, headphones-wired-vs-wireless 11,
 code-review 5, voice-model-precision 19, feature-testing 0.
+
+Live dry (gx10-1, store read-only, 8b5624cdc in a temp clone, session catch-up-863b2):
+  tools/catch_up_863b2_file_hosts.py --dry --plan plan.json  -> live_dry.out, live_dry_plan.json
+  2,054 host-bearing reads not yet judged; N = 828 on 82 pages; nowhere 1,226; failed 0;
+  2,054 calls, median 262 ms; eligible 8 -> 79.
+Apply (brain stopped; refused while brain.service is active):
+  tools/catch_up_863b2_file_hosts.py --apply --expect 828 --plan bench/863b2/live_dry_plan.json
