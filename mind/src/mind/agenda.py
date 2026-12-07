@@ -286,6 +286,10 @@ SHELF_LIFE_S: dict[str, float] = {
     #: kept until told (`asked.item_for` sets `until_told`), so no shelf ends
     #: it; this entry declares the origin.
     "asked": DAY_S,
+    #: BRIEF 867: A DAY, AND THE FALLBACK. A view of its own to tell is kept
+    #: until told (`position.agenda_items` sets `until_told`); this entry
+    #: declares the origin.
+    "position": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -437,6 +441,9 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: BRIEF 859: TEN, his own ask brought back (`asked.VALUE`): over a
     #: ritual (9), under the robot's own promise (12).
     "asked": 10.0,
+    #: BRIEF 867: EIGHT, design 3.4's BASE (`reach.value`); each item names
+    #: its value.
+    "position": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

@@ -906,6 +906,11 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(asked.KEY_PREFIX):
         return asked.grounds(store, key)
+    #: BRIEF 867: a view of its own: its reasoning, worded as its.
+    from . import position
+
+    if key.startswith(position.TELL_PREFIX):
+        return position.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:

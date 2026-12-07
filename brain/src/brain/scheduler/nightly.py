@@ -877,6 +877,13 @@ class NightlyWindow:
                  RESUME_JOB, day, RESUME_DELAY_S, len(missing), ", ".join(missing))
         return self.armed
 
+    def close(self) -> None:
+        """BRIEF 867 (rider): the pool stamps nothing more (`NightlyPool.close`),
+        called by the brain's shutdown before its store closes."""
+        close = getattr(self.pool, "close", None)
+        if callable(close):
+            close()
+
     # ------------------------------------------------------------- health
 
     def health(self) -> dict[str, Any]:

@@ -241,7 +241,9 @@ def test_fair_point_is_not_a_concession_and_writes_nothing(store) -> None:
          at + 6.0)
     held = pages.load_page(store, page["id"])[P.FIELD]
     assert held["conceded"] == [{"turn": f"t{talk[1]['id']}", "quote": CONCEDED,
-                                 "talk": str(talk[0]["id"]), "verdict": P.UNWEIGHED}]
+                                 "talk": str(talk[0]["id"]), "verdict": P.UNWEIGHED,
+                                 #: BRIEF 867 (c): stated aloud, rode.
+                                 "stated": False, "rode": False}]
     P.forget_want()
     assert P.want(store, at + 6.0, fresh=True) == page["id"]
 

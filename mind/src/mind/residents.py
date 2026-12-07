@@ -1608,6 +1608,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
 
     if name.startswith(asked.KEY_PREFIX):
         return truncate(asked.note(store, name), int(limit))
+    #: BRIEF 867: a view of its own, told once per state.
+    from . import position
+
+    if name.startswith(position.TELL_PREFIX):
+        return truncate(position.note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

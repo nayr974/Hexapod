@@ -574,7 +574,7 @@ async def test_no_store_read_is_added_on_the_loop(store) -> None:
 
 
 def test_each_producers_note_row_is_the_one_its_note_reads():
-    from mind import asked, feed, followups, found, interests, reach
+    from mind import asked, feed, followups, found, interests, position, reach
 
     #: BRIEF 752: and the interest producer's (an interest's row, a taste's).
     assert reach.NOTE_ROWS == {found.KEY_PREFIX: found.STATE,
@@ -584,9 +584,11 @@ def test_each_producers_note_row_is_the_one_its_note_reads():
                                interests.KEY_PREFIX + interests.TASTE_PREFIX:
                                    "mind.opinions",
                                #: BRIEF 859: his ask's note.
-                               asked.KEY_PREFIX: asked.STATE}
+                               asked.KEY_PREFIX: asked.STATE,
+                               #: BRIEF 867: a view of its own to tell.
+                               position.TELL_PREFIX: position.TELL_STATE}
     assert set(reach.TOLD_ONCE) == {found.ORIGIN, followups.ORIGIN, feed.ORIGIN,
-                                    interests.ORIGIN, asked.ORIGIN}
+                                    interests.ORIGIN, asked.ORIGIN, position.TELL_ORIGIN}
 
 
 @pytest.mark.asyncio

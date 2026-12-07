@@ -1403,6 +1403,12 @@ class NightlyPool:
         #: The test seam. The default spawns a process; a test passes an
         #: in-process runner so a fake store and a fake clock need no pickling.
         self._runner = runner or self._spawn_one
+        #: BRIEF 867 (rider): a leg ending after the brain closed the pool
+        #: (its shutdown, before `stop.store`) is not stamped: its stamp
+        #: would be written to a closed store. The lock makes `close` wait
+        #: for a stamp in flight, so none is written after it returns.
+        self._stamp_lock = threading.Lock()
+        self._closed = False
         self.last: dict[str, Any] = {}
         #: BRIEF 561: the gateway's own wait for a hold to lift, parent-side,
         #: blocking: `hold_wait(timeout_s) -> lifted` (the brain's
@@ -1414,6 +1420,12 @@ class NightlyPool:
         self.window_end: float | None = None
 
     # -------------------------------------------------------------- pieces
+
+    def close(self) -> None:
+        """BRIEF 867 (rider): no leg is stamped from now on; a stamp being
+        written finishes first. The brain calls it before closing its store."""
+        with self._stamp_lock:
+            self._closed = True
 
     def faculties(self) -> list[Faculty]:
         """The registry (or this pool's own list) in run order, timeouts applied."""
@@ -1608,9 +1620,15 @@ class NightlyPool:
                     log.info("nightly: %s yields after pass %d with work due; offered "
                              "again after the other legs", f.name, passes[f.name])
                     return
-            stamp(store, run, target_date, writer=self.writer,
-                  deps=f.deps, timeout_s=f.timeout_s, window=self.window,
-                  cadence=f.cadence)
+            with self._stamp_lock:
+                if self._closed:
+                    #: The leg stays unstamped: the next start resumes it.
+                    log.info("nightly: %s ended after the pool closed; not stamped",
+                             f.name)
+                    return
+                stamp(store, run, target_date, writer=self.writer,
+                      deps=f.deps, timeout_s=f.timeout_s, window=self.window,
+                      cadence=f.cadence)
 
         while pending or in_flight:
             progressed = False

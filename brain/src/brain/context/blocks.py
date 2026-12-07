@@ -2799,7 +2799,9 @@ def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
     view = str(entry.get("view") or "")
     if view:
         lines.insert(min(added, len(own)) + 1, view)
-        lines.insert(1, _position.RIDE_INSTRUCTION)
+    #: BRIEF 867 (b): a card with no tested view carries the no-view clause
+    #: in the same one instruction line; a card with a view does not.
+    lines.insert(1, _position.instruction_for(view=bool(view), no_view=not view))
     return "\n".join(lines)
 
 
@@ -2817,7 +2819,7 @@ def is_view_line(line: str) -> bool:
     instruction. Pure."""
     bare = str(line or "").strip()
     bare = bare[2:] if bare.startswith("- ") else bare
-    return bare.startswith(_position.RIDE_PREFIX) or bare == _position.RIDE_INSTRUCTION
+    return bare.startswith(_position.RIDE_PREFIX) or bare in _position.INSTRUCTIONS
 
 
 def views_rode_in(texts: Iterable[str]) -> tuple[str, ...]:
@@ -2836,14 +2838,30 @@ def views_rode_in(texts: Iterable[str]) -> tuple[str, ...]:
 
 def one_view_instruction(texts: Sequence[str]) -> list[str]:
     """BRIEF 866: the view instruction ONCE per prompt: every text after the
-    first that carries it loses its line. Pure."""
+    first that carries it loses its line. BRIEF 867 (b): the one line that
+    stays says what every text's line said (a view rides, a card rides with
+    none, or both: `position.instruction_for`). Pure."""
+    found = {x for text in texts for x in str(text or "").split("\n")
+             if x in _position.INSTRUCTIONS}
+    if not found:
+        return list(texts)
+    line = _position.instruction_for(
+        view=bool(found & {_position.RIDE_INSTRUCTION, _position.BOTH_INSTRUCTION}),
+        no_view=bool(found & {_position.NO_VIEW_INSTRUCTION, _position.BOTH_INSTRUCTION}))
     seen = False
     out = []
     for text in texts:
-        if _position.RIDE_INSTRUCTION not in (text or ""):
+        parts = str(text or "").split("\n")
+        if not any(x in _position.INSTRUCTIONS for x in parts):
             out.append(text)
             continue
-        out.append("\n".join(x for x in text.split("\n") if x != _position.RIDE_INSTRUCTION)
-                   if seen else text)
-        seen = True
+        kept = []
+        for x in parts:
+            if x in _position.INSTRUCTIONS:
+                if not seen:
+                    kept.append(line)
+                    seen = True
+                continue
+            kept.append(x)
+        out.append("\n".join(kept))
     return out

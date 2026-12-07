@@ -196,6 +196,39 @@ def talk_of(span: Sequence[tuple[float, Mapping[str, Any]]]) -> list[dict[str, A
     return out
 
 
+def rode_in_talk(store: Any, span: Sequence[tuple[float, Mapping[str, Any]]]
+                 ) -> dict[str, bool]:
+    """BRIEF 867: `{page id: its view rode}` for every page whose card or
+    view rode into a reply of the ended talk: the `late_context` rows
+    (`pages_rode`, `views_rode`) of the talk's own runs, read from the talk's
+    first turn on. Never raises."""
+    from ..turn import late_context as _late
+
+    runs = {str(row.get("run_id")) for _at, row in span or ()
+            if row.get("role") == "assistant" and row.get("run_id")}
+    stamps = [str(row.get("ts")) for _at, row in span or () if row.get("ts")]
+    if not runs or not stamps:
+        return {}
+    try:
+        rows = store.query("ledger", where={"source": _late.LEDGER_SOURCE,
+                                            "ts": {">=": min(stamps)}}, order="id asc")
+    except Exception:  # noqa: BLE001 - no read is no ride
+        log.warning("position_pass: the talk's context rows could not be read",
+                    exc_info=True)
+        return {}
+    out: dict[str, bool] = {}
+    for row in rows or ():
+        body = row.get("json") if isinstance(row, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("event") != _late.LEDGER_EVENT \
+                or str(body.get("run_id") or "") not in runs:
+            continue
+        for pid in body.get("pages_rode") or ():
+            out.setdefault(str(pid), False)
+        for pid in body.get("views_rode") or ():
+            out[str(pid)] = True
+    return out
+
+
 async def tag_talk(inner: Any, now: float) -> dict[str, Any] | None:
     """BRIEF O2: THE ONCE-A-TALK TAGGING, run by the ended pass
     (`InnerLife`, trigger `conversation_ended`). The talk is the span that
@@ -215,8 +248,11 @@ async def tag_talk(inner: Any, now: float) -> dict[str, Any] | None:
         ended = inner._ended_at(now)
         span = await asyncio.to_thread(deliver.conversation_rows, store, now=now,
                                        anchor=ended)
+        #: BRIEF 867: the pages that rode in this talk, for the pick, the
+        #: telling's weight and a concession's told outcome.
+        rode = await asyncio.to_thread(rode_in_talk, store, span)
         return await position_engine.tag_talk(store, talk_of(span),
-                                              ask=gateway_ask(gateway), now=now)
+                                              ask=gateway_ask(gateway), now=now, rode=rode)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - a missed tagging never costs the pass
@@ -225,5 +261,6 @@ async def tag_talk(inner: Any, now: float) -> dict[str, Any] | None:
 
 
 __all__ = ["DEADLINE_S", "PRIORITY", "TIER", "WANT_KIND", "gateway_ask", "held_position",
-           "hits_of", "soul_of", "state_lines", "tag_talk", "talk_of", "tool_search",
+           "hits_of", "rode_in_talk", "soul_of", "state_lines", "tag_talk", "talk_of",
+           "tool_search",
            "want_keys"]

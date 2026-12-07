@@ -181,7 +181,11 @@ def test_a_tested_page_on_the_turn_carries_its_view_and_every_card_line_it_had(
     off = plain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9)
     section, before = slot(on, PAGE_ON_TURN_SLOT), slot(off, PAGE_ON_TURN_SLOT)
     assert before, "the card rides without a view"
+    #: BRIEF 867 (b): the plain card carries the no-view line instead.
+    assert P.NO_VIEW_INSTRUCTION in before.splitlines()
     for line in before.splitlines():
+        if line in P.INSTRUCTIONS:
+            continue
         assert line in section.splitlines(), f"a card line was dropped: {line!r}"
     assert ride(BRIEF) in section.splitlines()
     assert section.count(P.RIDE_INSTRUCTION) == 1
@@ -194,7 +198,8 @@ def test_a_tested_page_on_the_turn_carries_its_view_and_every_card_line_it_had(
         b = plain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9)
         assert {s.name: s.text for s in a.slots if s.name != PAGE_ON_TURN_SLOT} == \
             {s.name: s.text for s in b.slots if s.name != PAGE_ON_TURN_SLOT}, budget
-        cards = slot(b, PAGE_ON_TURN_SLOT).splitlines()
+        cards = [c for c in slot(b, PAGE_ON_TURN_SLOT).splitlines()
+                 if c not in P.INSTRUCTIONS]
         assert all(c in slot(a, PAGE_ON_TURN_SLOT).splitlines() for c in cards), budget
 
 

@@ -524,6 +524,8 @@ class Run:
     #: (`AssembledContext.views_rode`, every build, each once); written on the
     #: run's `late_context` row as `views_rode`.
     views_rode: list[str] = dataclasses.field(default_factory=list)
+    #: BRIEF 867: the pages whose card rode (`AssembledContext.pages_rode`).
+    pages_rode: list[str] = dataclasses.field(default_factory=list)
     #: BRIEF 724 (2): the message keys of this run's last recorded request
     #: (`rows.tail_record`), so the next row keeps only what is new.
     request_keys: list[str] = dataclasses.field(default_factory=list)

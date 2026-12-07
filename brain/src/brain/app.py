@@ -10020,6 +10020,13 @@ class Brain:
             #: 00:51:09Z). `stop` waits for that render and makes the rest inert.
             with contextlib.suppress(Exception):
                 self.views.stop()
+        #: BRIEF 867 (rider): a nightly leg still running in its thread ends
+        #: unstamped (resumed at the next start), never stamped after the store
+        #: has closed (12-07 11:28:50Z "Cannot operate on a closed database").
+        self._shutdown_step = "stop.nightly"
+        if self.nightly is not None:
+            with contextlib.suppress(Exception):
+                self.nightly.close()
         self._shutdown_step = "stop.store"
         if self.store is not None:
             #: BRIEF 798b (3): the writes queued on the store's writer are

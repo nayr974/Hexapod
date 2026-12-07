@@ -6622,6 +6622,10 @@ class RunEngine:
             for pid in getattr(built, "views_rode", ()) or ():
                 if str(pid) not in run.views_rode:
                     run.views_rode.append(str(pid))
+            #: BRIEF 867: and the pages whose card rode.
+            for pid in getattr(built, "pages_rode", ()) or ():
+                if str(pid) not in run.pages_rode:
+                    run.pages_rode.append(str(pid))
             #: BRIEF 641: what the invited section carried, for the raise.
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
@@ -7825,6 +7829,8 @@ class RunEngine:
             if row is not None:
                 #: BRIEF O2 (rider): the page ids whose view rode, [] for none.
                 row["views_rode"] = list(getattr(run, "views_rode", None) or ())
+                #: BRIEF 867: the page ids whose card rode, [] for none.
+                row["pages_rode"] = list(getattr(run, "pages_rode", None) or ())
                 self.store.append("ledger", {"source": _late.LEDGER_SOURCE, "json": row},
                                   writer=self.writer)
         except Exception:  # noqa: BLE001 - a record never costs the turn

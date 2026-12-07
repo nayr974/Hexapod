@@ -1052,6 +1052,9 @@ class AssembledContext:
     #: section and the late tail's warm items). The engine records them on
     #: the run's `late_context` row (`views_rode`).
     views_rode: tuple[str, ...] = ()
+    #: BRIEF 867: the page whose card rode in the page section (with a view
+    #: or none), on the `late_context` row as `pages_rode`.
+    pages_rode: tuple[str, ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -1974,6 +1977,8 @@ class ContextAssembler:
         #: BRIEF 633 (1): the talk's state, and what a lively reply may go on to.
         talk = ""
         offered: tuple[tuple[str, str], ...] = ()
+        #: BRIEF 867: the page whose card the page section carried.
+        page_rode: tuple[str, ...] = ()
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -2229,6 +2234,7 @@ class ContextAssembler:
                     section = render_page_on_turn(on_page, room=budget - spent,
                                                   count_tokens=self.count_tokens)
                     if section:
+                        page_rode = (str(on_page.get("id") or ""),)
                         slots.insert([s.name for s in slots].index("recall"),
                                      TailBlock(PAGE_ON_TURN_SLOT, section))
                         #: BRIEF 866 (2): a TESTED view beside the card is
@@ -2246,7 +2252,12 @@ class ContextAssembler:
                 #: section's, when it carries one), and a warm page's view
                 #: paid for by widening the budget by it.
                 page_text = next((s.text for s in slots if s.name == PAGE_ON_TURN_SLOT), "")
-                late = one_view_instruction([page_text, late])[1]
+                merged, late = one_view_instruction([page_text, late])
+                #: BRIEF 867 (b): the page section's line says both, when
+                #: the late tail's view and a card with none ride together.
+                if page_text and merged != page_text:
+                    slots = [TailBlock(PAGE_ON_TURN_SLOT, merged)
+                             if s.name == PAGE_ON_TURN_SLOT else s for s in slots]
                 budget += view_cost(late, self.count_tokens)
                 slots.insert([s.name for s in slots].index("recall") + 1,
                              TailBlock(LATE_SLOT, late))
@@ -2373,7 +2384,9 @@ class ContextAssembler:
             noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
             talk=talk, offered=offered, sightings=sightings,
             views_rode=views_rode_in(b.text for b in fitted
-                                     if b.name in (PAGE_ON_TURN_SLOT, LATE_SLOT)))
+                                     if b.name in (PAGE_ON_TURN_SLOT, LATE_SLOT)),
+            pages_rode=tuple(p for p in page_rode if p)
+            if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ())
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on
