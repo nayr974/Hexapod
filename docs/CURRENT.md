@@ -4828,7 +4828,18 @@ capped clip; the second stood); "Alright." -> empty, 96.8 ms (4.4 s clip, VAD pe
 142.6 ms (5.4 s clip, VAD peak 0.33); the first pass stood on both empties. WATCH: empties on one short word
 inside seconds of room sound (881: 20 of 156 capped clips); to be read on his ADDRESSED short turns once there
 are some. Recorded 2026-12-07 22:42Z.
-Next: 884 (a kept clip joins to its turn by id) -> the second pass's empties on his addressed short turns (a read, when he has spoken) -> waiting on him: clips with other voices for 880 ->
+LANDED 12-07, 884 015174b52 (GREEN 23:03:53Z), LIVE 23:04:09Z (2 WARNING, 0 ERROR): A KEPT CLIP JOINS TO ITS
+TURN BY ID. The gateway keeps each capture's commit instant (`_capture_at`); after `_finish_turn` writes the
+row, `CAPTURES.row(...)` (`turn/capture_fate.py`) waits for the engine's word of what the capture became,
+matched by `_ruling_key`'s `heard_at` (on `Turn.captures`); whichever side arrives second writes
+`run_id`/`became`/`became_why` onto the SAME `turn_marks` row (`Store.set_turn_marks_became`, one worker
+thread, off the loop, in order): admitted, merged (naming the joined run), overheard, dropped (why = the gate
+or reason), empty (why = no_words or the second pass's reason). OPEN: a submission whose words match no noted
+commit stays unlinked. THE 2 WARNINGS are `loop_watch` holds in the NEW brain (267 ms, 206 ms, "task none in
+unsampled", selector read): 175 such lines since 20:00Z 12-07, not tied to 884: brief 885. Since 20:24Z the
+first-pass brief fired 13 times, all overheard; his last addressed voice turn 20:03:12Z.
+Recorded 2026-12-07 23:05Z.
+Next: 885 (what holds the brain's event loop past 200 ms, about once a minute) -> the second pass's empties on his addressed short turns (a read, when he has spoken) -> waiting on him: clips with other voices for 880 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
