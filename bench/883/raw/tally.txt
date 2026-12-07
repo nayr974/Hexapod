@@ -1,0 +1,37 @@
+## connect (mark, destination, result): count first
+  ('start', '/tmp/nvidia-mps/control', 'ENOENT') 1 20:33:42.656730
+  ('start', '/var/run/nscd/socket', 'ENOENT') 4 20:33:39.184331
+  ('start', '127.0.0.1', '?') 466 20:33:32.692657
+  ('start', '127.0.0.1', 'EINPROGRESS') 982 20:33:32.561898
+## socket (mark, family, result): {('start', 'AF_INET', 'ok'): 1248, ('start', 'AF_INET', '?'): 201, ('start', 'AF_UNIX', 'ok'): 6}
+## write-intent calls outside ('/work/',) (mark, call, path, result): count first
+  ('start', 'linkat', '/dev/shm/sem.mp-ou4e5dxw', 'ok') 1 20:33:41.333193
+  ('start', 'linkat', '/tmp/tmpktdci28c/probe-link', 'ok') 1 20:33:35.074601
+  ('start', 'mkdirat', '/tmp/tmpktdci28c', 'ok') 1 20:33:35.074452
+  ('start', 'mkdirat', '/tmp/torchinductor_ubuntu', 'ok') 1 20:33:39.185195
+  ('start', 'openat', '/dev/null', 'ok') 1 20:33:33.096401
+  ('start', 'openat', '/dev/nvidia-uvm', 'ok') 2 20:33:42.659160
+  ('start', 'openat', '/dev/nvidia0', 'ok') 12 20:33:42.660670
+  ('start', 'openat', '/dev/nvidiactl', 'ok') 24 20:33:42.657408
+  ('start', 'openat', '/dev/shm/cuda_injection_path_shm', 'ENOENT') 1 20:33:42.655897
+  ('start', 'openat', '/dev/shm/sem.g3Dl10', 'ok') 1 20:33:41.333044
+  ('start', 'openat', '/proc/self/task/199/comm', 'ok') 1 20:33:42.655714
+  ('start', 'openat', '/proc/self/task/200/comm', 'ok') 1 20:33:43.003230
+  ('start', 'openat', '/tmp/ldox1fzq', 'ok') 1 20:33:35.073276
+  ('start', 'openat', '/tmp/perf-59.map', 'ok') 1 20:33:59.818807
+  ('start', 'openat', '/tmp/tmpktdci28c/probe-source', 'ok') 1 20:33:35.074552
+  ('start', 'symlinkat', '/dev/char/195:0', 'ENOENT') 3 20:33:42.660503
+  ('start', 'symlinkat', '/dev/char/195:255', 'ENOENT') 2 20:33:42.657229
+  ('start', 'symlinkat', '/dev/char/498:0', 'ENOENT') 1 20:33:42.659096
+  ('start', 'unlinkat', '', 'ENOENT') 1 20:33:42.683783
+  ('start', 'unlinkat', '/dev/char/195:0', 'ENOENT') 3 20:33:42.660479
+  ('start', 'unlinkat', '/dev/char/195:255', 'ENOENT') 2 20:33:42.657204
+  ('start', 'unlinkat', '/dev/char/498:0', 'ENOENT') 1 20:33:42.659074
+  ('start', 'unlinkat', '/dev/shm/sem.g3Dl10', 'ok') 1 20:33:41.333261
+  ('start', 'unlinkat', '/dev/shm/sem.mp-ou4e5dxw', 'ok') 1 20:33:41.333317
+  ('start', 'unlinkat', '/tmp/ldox1fzq', 'ok') 1 20:33:35.074370
+  ('start', 'unlinkat', '/tmp/tmpktdci28c', 'ok') 1 20:33:35.074863
+  ('start', 'unlinkat', 'probe-link', 'ok') 1 20:33:35.074796
+  ('start', 'unlinkat', 'probe-source', 'ok') 1 20:33:35.074823
+  ('start', 'utimensat', '/tmp/tmpktdci28c/probe-source', 'ENOENT') 1 20:33:35.074524
+## succeeded write-intent outside, distinct paths: ['/dev/null', '/dev/nvidia-uvm', '/dev/nvidia0', '/dev/nvidiactl', '/dev/shm/sem.g3Dl10', '/dev/shm/sem.mp-ou4e5dxw', '/proc/self/task/199/comm', '/proc/self/task/200/comm', '/tmp/ldox1fzq', '/tmp/perf-59.map', '/tmp/tmpktdci28c', '/tmp/tmpktdci28c/probe-link', '/tmp/tmpktdci28c/probe-source', '/tmp/torchinductor_ubuntu', 'probe-link', 'probe-source']

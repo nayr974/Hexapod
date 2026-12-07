@@ -160,7 +160,11 @@ class VoiceConfig:
     #: pass on every turn and 0 ERROR lines; no turn was taken between the
     #: restart and this fix (0 ``voice: turn ended`` lines since 03:00Z).
     #: It takes effect at the next brain restart, not at this commit.
-    second_pass_url: str = "http://10.0.0.45:18804/v1/audio/transcriptions"
+    #:
+    #: **BRIEF 883 (decision 376): THE DEFAULT IS THE CANDIDATE**,
+    #: `second_pass.CANDIDATE_URL` (gx10-2's one address, :18807). The literal
+    #: above was the Parakeet unit's; gx10-1's `brain.env` names its URL.
+    second_pass_url: str = second_pass_mod.CANDIDATE_URL
     #: Above the measured cold maximum of 180 ms at Ryan's longest turn
     #: (results 103 stage 1(a)), so a miss is a fault and not merely a long
     #: utterance.
@@ -180,10 +184,19 @@ class VoiceConfig:
     #: EMPTY READS AS THE DEFAULT, not as an empty field: the engine would
     #: 400 or silently pick its only model, and "the operator cleared the
     #: knob" must not be a way to send a request with no model in it.
-    second_pass_model: str = second_pass_mod.MODEL
+    #: BRIEF 883 (decision 376): the default is the candidate's id.
+    second_pass_model: str = second_pass_mod.CANDIDATE_MODEL
     #: Read from the environment like the other engine keys; the second-pass
     #: unit is keyed exactly as the streaming one is.
     second_pass_key: str = ""
+    #: BRIEF 883: THE SECOND LISTEN ASKS FOR A LANGUAGE, when this is set,
+    #: and the default is the candidate's `en` (decision 376). Empty sends no
+    #: `language` field: the gateway posts
+    #: through the same `second_pass._post` with the same bytes as before.
+    #: `en` is the swap's value for Cohere Transcribe 2.0, which reads the
+    #: field (its card: pass it on clips under 4 s); NeMo-Speech.cpp ignores
+    #: it on the live Parakeet (710). The way back is the line removed.
+    second_pass_language: str = second_pass_mod.CANDIDATE_LANGUAGE
 
     # -- the clip ring (brief 428) ----------------------------------------
     #: DEFAULT OFF: empty writes nothing. Where the second pass's clip is
@@ -271,15 +284,17 @@ class VoiceConfig:
             #: `tests/rules/test_second_pass.py`; see the field above for why
             #: it moved off the fabric on 2026-10-08.
             second_pass_url=get(
-                "BRAIN_VOICE_SECOND_PASS_URL",
-                "http://10.0.0.45:18804/v1/audio/transcriptions"),
+                "BRAIN_VOICE_SECOND_PASS_URL", second_pass_mod.CANDIDATE_URL),
             second_pass_deadline_ms=float(get(
                 "BRAIN_VOICE_SECOND_PASS_DEADLINE_MS",
                 second_pass_mod.DEADLINE_MS)),
             second_pass_model=(get("BRAIN_VOICE_SECOND_PASS_MODEL", "").strip()
-                               or second_pass_mod.MODEL),
+                               or second_pass_mod.CANDIDATE_MODEL),
             second_pass_key=(get("BRAIN_VOICE_SECOND_PASS_KEY", "")
                              or get("BRAIN_VOICE_STT_KEY", "")),
+            #: unset is the candidate's `en`; set EMPTY turns the field off
+            second_pass_language=get("BRAIN_VOICE_SECOND_PASS_LANGUAGE",
+                                     second_pass_mod.CANDIDATE_LANGUAGE).strip(),
             clip_dir=get("BRAIN_VOICE_CLIP_DIR", "").strip(),
             clip_max_n=int(get("BRAIN_VOICE_CLIP_MAX_N", clip_ring_mod.DEFAULT_MAX_N)),
             clip_max_mb=float(get("BRAIN_VOICE_CLIP_MAX_MB", clip_ring_mod.DEFAULT_MAX_MB)),

@@ -1,0 +1,10 @@
+clips 1000 errors 0 by length {'2-4s': 319, '>4s': 354, '<2s': 327}
+http <2s   n=327 p50=106.7 p95=150.2 max=236.2 over400=0
+http 2-4s  n=319 p50=129.9 p95=181.9 max=296.0 over400=0
+http >4s   n=354 p50=158.5 p95=245.7 max=396.9 over400=0
+http all   n=1000 p50=130.7 p95=211.3 max=396.9 over400=0
+10.0s clips 156 empty 20 | all clips empty 38
+launch {"cold_start_s": 29.41, "spawn_to_ready_s": 29.12, "docker_to_spawn_s": 0.29, "first_timed_ms": 156.0, "shape": {"health": 200, "models_unkeyed": 401, "models_keyed": 200, "served_id": "cohere-transcribe-2.0", "post_unkeyed": 401, "post_bad_language": 400}}
+cohere-asr: ready on 127.0.0.1:18897 load_s 27.2 warm_s 1.8 peak_reserved_MiB 4456
+last access peak_reserved_MiB 4510
+GPU MiB (nvidia-smi, container python, max of 5 s samples) 4743; MemAvailable min 30.9 GiB

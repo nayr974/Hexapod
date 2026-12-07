@@ -1,0 +1,24 @@
+empty n=20 | head within 10 dB of peak (cut mid-sound): 1 | lead to first loud frame median 0.02 s, >=2 s: 2 | loud share median 0.512 | loud span median 9.95 s | peak median -17.4 dBFS | VAD peak median 0.274, >=0.5: 5 | first-listen words median 2.0, <=2 words: 12
+read  n=136 | head within 10 dB of peak (cut mid-sound): 40 | lead to first loud frame median 0.0 s, >=2 s: 6 | loud share median 0.775 | loud span median 10.0 s | peak median -15.7 dBFS | VAD peak median 0.477, >=0.5: 66 | first-listen words median 5.5, <=2 words: 6
+empty joined 20 bound {'no_onset': 20} stt_source {'second_pass_error': 6, 'second_pass': 14} live second text empty 6 first text empty 0
+read  joined 136 bound {'no_onset': 123, 'onset': 13} stt_source {'second_pass': 131, 'second_pass_error': 5} live second text empty 5 first text empty 0
+  20261206T174122.396Z head-pk  20.0 lead  0.06 loud 0.65 peak  -37.1 vadpk 0.0061 | first "Let's see." | live2nd ''
+  20261206T185013.928Z head-pk  12.5 lead  0.00 loud 0.34 peak  -16.2 vadpk 0.4492 | first 'Alright.' | live2nd 'Alright.'
+  20261206T202244.588Z head-pk  22.1 lead  0.78 loud 0.22 peak  -10.6 vadpk 0.6979 | first "I can't I can't do it." | live2nd "I can't I can't then just take it."
+  20261206T204606.223Z head-pk  14.1 lead  0.00 loud 1.00 peak  -21.9 vadpk 0.4784 | first "I'm gonna eight year." | live2nd 'Am I gonna even press?'
+  20261206T222925.993Z head-pk  13.7 lead  0.02 loud 0.56 peak  -32.5 vadpk 0.1701 | first 'I.' | live2nd 'I appreciate that.'
+  20261207T001715.379Z head-pk   4.2 lead  0.00 loud 0.78 peak  -13.7 vadpk 0.7558 | first 'Hello.' | live2nd ''
+  20261207T004057.414Z head-pk  23.0 lead  9.88 loud 0.01 peak  -21.8 vadpk 0.3171 | first 'I.' | live2nd ''
+  20261207T004242.436Z head-pk  12.9 lead  0.00 loud 1.00 peak  -36.7 vadpk 0.0072 | first 'Miss.' | live2nd 'Nice.'
+  20261207T024511.903Z head-pk  13.8 lead  0.02 loud 0.54 peak  -13.0 vadpk 0.6051 | first 'Yeah?' | live2nd ''
+  20261207T025100.564Z head-pk  12.9 lead  0.00 loud 0.50 peak  -17.8 vadpk 0.3553 | first 'If you come out, if it sounds like.' | live2nd "Um that we'll not always find that original.
+  20261207T025639.693Z head-pk  22.0 lead  1.92 loud 0.24 peak  -13.4 vadpk 0.7855 | first "There's a." | live2nd 'There is a very nice thing.'
+  20261207T053854.200Z head-pk  29.2 lead  1.02 loud 0.04 peak  -11.9 vadpk 0.015 | first 'I do gonna be.' | live2nd 'I just want to use your'
+  20261207T054343.088Z head-pk  11.8 lead  0.00 loud 1.00 peak  -28.5 vadpk 0.0128 | first 'Up.' | live2nd ''
+  20261207T063858.918Z head-pk  18.9 lead  0.04 loud 0.53 peak  -17.0 vadpk 0.0544 | first 'Okay.' | live2nd 'Okay.'
+  20261207T064933.605Z head-pk  14.0 lead  0.00 loud 1.00 peak  -30.4 vadpk 0.1529 | first 'Rate on very fond.' | live2nd 'Very fond pattern, very long pattern.'
+  20261207T070206.965Z head-pk  10.9 lead  0.00 loud 0.18 peak  -24.1 vadpk 0.3015 | first 'I got the trial.' | live2nd 'I guess I could try them.'
+  20261207T071003.667Z head-pk  18.9 lead  0.02 loud 0.07 peak   -3.9 vadpk 0.1305 | first 'Good morning.' | live2nd ''
+  20261207T073523.933Z head-pk  24.1 lead  3.60 loud 0.15 peak  -13.9 vadpk 0.2468 | first 'Is there?' | live2nd 'Enter.'
+  20261207T073957.861Z head-pk  12.8 lead  0.00 loud 1.00 peak  -35.8 vadpk 0.0679 | first 'Okay, that works.' | live2nd 'Okay, that works.'
+  20261207T081632.357Z head-pk  25.2 lead  1.56 loud 0.11 peak  -15.6 vadpk 0.5883 | first "We're our friends." | live2nd "Alphabet that's for our friends."

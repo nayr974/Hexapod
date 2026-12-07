@@ -1,0 +1,99 @@
+# ================================================================
+# BRIEF 883 -- THE SECOND LISTEN ON COHERE TRANSCRIBE 2.0 (gx10-2).
+#
+# DECISION 376 (Ryan, 2026-12-07: "ok let's do the swap"). The gateway's
+# defaults dial this unit (`second_pass.CANDIDATE_URL`, :18807); gx10-1's
+# `brain.env` names the engine (results 883, "the swap"). Installed by a
+# symlink into ~/.config/systemd/user like the other speech units, never by
+# this landing and never by `cp`.
+# `stt-second-pass.service` (Parakeet v2, :18804) is not stopped by it and is
+# the way back: brain.env's URL/MODEL back to :18804/parakeet-tdt, LANGUAGE
+# empty, and the brain's ordered restart.
+#
+# WHY. 881 (blind, his 313 turns): where the two listens differ in a content
+# word, this model was right 31 times and Parakeet v2 twice; house words 56/1
+# against 50/7. 883 measured it served this way, through HTTP, under 400 ms.
+#
+# THE FORM. vLLM serves this model only from another repo's weight layout and
+# its own image tag, and neither vLLM on this box registers
+# CohereAsrV2ForConditionalGeneration (read 2026-12-07). So it is in-process:
+# deploy/gx10-2/cohere-asr/serve.py, behind the live second listen's routes
+# (/health unkeyed, /v1/models and /v1/audio/transcriptions keyed, {"text"}).
+#   weights   CohereLabs/cohere-transcribe-2.0 @ 48365bd792a8542f8a833ee468c261106a9dc80d
+#             model.safetensors 4,294,823,566 bytes, sha256 fa297096...19e30
+#   library   transformers git main 4d3c8dcf (5.28.0.dev0), huggingface-hub
+#             2.6.0, tokenizers 0.23.3, no `kernels` -- an overlay on
+#   image     faster-qwen3-tts-dgx-spark:local-u026 (85d459f30d60; torch
+#             2.14.0+cu130), the image the live TTS already runs from
+# deploy/gx10-2/cohere-asr/fetch.sh puts weights and overlay at the paths below.
+#
+# ONE ADDRESS, NEVER 0.0.0.0. `--network host` with the server's own bind to
+# ${HEXAPOD_BIND_ADDR}, as stt-granite and Tier B do; a published port would
+# go through docker-proxy. 883's measurement ran the same server under
+# `--network none` (loopback inside) with strace: no connect.
+#
+# NOTHING LEAVES THE BOX: HF_HUB_OFFLINE, TRANSFORMERS_OFFLINE, telemetry off,
+# USE_HUB_KERNELS=NO, `local_files_only=True` from a local directory, and the
+# server REFUSES to start unless the first two are set
+# (tests/rules/test_883_the_second_listen_swap_is_prepared.py).
+#
+# THE KEY NEVER REACHES AN ARGV. STT_API_KEY comes from speech-box.env (the
+# same value the other speech units serve under) and `-e STT_API_KEY` is bare,
+# so docker forwards the value; the probe hands curl its header on stdin.
+#
+# COST (883, beside every live engine): GPU ~4.7 GiB for the process; the
+# second pass it replaces is ~1.1 GiB. `--memory 12g` is a guard, not a
+# measurement.
+# ================================================================
+
+[Unit]
+Description=STT second pass: Cohere Transcribe 2.0 (in-process, container) on :18807 (Hexapod brief 883)
+Documentation=file:///home/ryan/repos/Hexapod/docs/results/883-second-pass-swap-prep.md
+After=network.target docker.service
+Wants=network.target
+# No Requires= and no barrier: the second listen fails open at the gateway.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ryan
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+ExecStartPre=/bin/sh -c 'test "$$(stat -c %%s /home/ryan/build/cohere-transcribe-2.0/48365bd792a8542f8a833ee468c261106a9dc80d/model.safetensors 2>/dev/null)" = 4294823566 || { echo "cohere weights missing at the pinned revision; run deploy/gx10-2/cohere-asr/fetch.sh" >&2; exit 1; }'
+ExecStartPre=/bin/sh -c 'test -d /home/ryan/build/cohere-transcribe-2.0/overlay-tf-4d3c8dcf/transformers || { echo "transformers overlay 4d3c8dcf missing; run deploy/gx10-2/cohere-asr/fetch.sh" >&2; exit 1; }'
+ExecStartPre=-/usr/bin/docker rm -f stt-second-pass-cohere
+ExecStart=/bin/sh -c '[ -n "$$STT_API_KEY" ] || { echo "stt-second-pass-cohere: STT_API_KEY is empty; refusing to serve an ASR engine on the LAN with no key" >&2; exit 1; }; \
+    export STT_API_KEY; \
+    exec /usr/bin/docker run --rm --restart no \
+    --name stt-second-pass-cohere \
+    --gpus all --network host --user 1000:1000 \
+    --memory 12g --memory-swap 12g \
+    -e HOME=/tmp -e PYTHONPATH=/overlay -e PYTHONNOUSERSITE=1 -e PYTHONDONTWRITEBYTECODE=1 \
+    -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e HF_HUB_DISABLE_TELEMETRY=1 -e DO_NOT_TRACK=1 \
+    -e USE_HUB_KERNELS=NO -e HF_HOME=/tmp/hf \
+    -e STT_API_KEY \
+    -e COHERE_MODEL_DIR=/model \
+    -e COHERE_HOST=${HEXAPOD_BIND_ADDR} -e COHERE_PORT=18807 \
+    -e COHERE_SERVED_ID=cohere-transcribe-2.0 -e COHERE_LANGUAGE=en \
+    -v /home/ryan/build/cohere-transcribe-2.0/48365bd792a8542f8a833ee468c261106a9dc80d:/model:ro \
+    -v /home/ryan/build/cohere-transcribe-2.0/overlay-tf-4d3c8dcf:/overlay:ro \
+    -v /home/ryan/repos/Hexapod/deploy/gx10-2/cohere-asr:/srv:ro \
+    --entrypoint /opt/venv/bin/python3 \
+    faster-qwen3-tts-dgx-spark:local-u026 -s -P /srv/serve.py'
+# READY MEANS SERVING: /health binds only after load and warm-up; then the
+# unkeyed 401 FIRST and the keyed 200 after it, as stt-granite asserts.
+ExecStartPost=/bin/sh -c 'u=http://${HEXAPOD_BIND_ADDR}:18807; i=0; \
+    while [ $$i -lt 150 ]; do curl -sf -m 2 "$$u/health" >/dev/null && break; i=$$((i+1)); sleep 2; done; \
+    c=$$(curl -s -o /dev/null -w "%%{http_code}" --max-time 3 "$$u/v1/models" || true); \
+    [ "$$c" = "401" ] || { echo "stt-second-pass-cohere: unkeyed /v1/models answered $$c, not 401" >&2; exit 1; }; \
+    k=$$(printf "header = \\"Authorization: Bearer %%s\\"\\n" "$$STT_API_KEY" | curl -K - -s -o /dev/null -w "%%{http_code}" --max-time 10 "$$u/v1/models" || true); \
+    [ "$$k" = "200" ] || { echo "stt-second-pass-cohere: keyed /v1/models answered $$k" >&2; exit 1; }; \
+    echo "stt-second-pass-cohere: ready on $$u -- 401 unkeyed, then 200 keyed"'
+ExecStop=-/usr/bin/docker stop -t 30 stt-second-pass-cohere
+Restart=always
+RestartSec=5
+TimeoutStartSec=420
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target
