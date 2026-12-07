@@ -78,3 +78,7 @@ their own faces (or held present and named), or a recorded session of them, kept
 
 Neither arm ran: no TitaNet-Large, no WeSpeaker ResNet221/293, no weight fetch, no `docker run`, no strace,
 no `benchguard`. The per-arm table (accepted / others accepted / last-three average / ms / memory) is empty.
+
+## Audit row
+
+No audit row in `docs/architecture/personality.md` changed: this measurement stopped before either arm ran, and no voice identity exists to record.
