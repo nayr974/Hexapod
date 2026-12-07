@@ -4505,7 +4505,15 @@ A0 against A1 (sharper crops): 12 / 6 / 6 same; against A2 (facts): 11 / 8 / 8. 
 GESTURES: no second session exists (the ledger's 4 rows are the two 12-05 sessions' start and end); the fitted arm
 is off; he asked whether existing models can be reused (answered: MediaPipe's customisation, HaGRID v2's models,
 NTU-120 skeleton action models; a scoring brief waits for his go). Recorded 2026-12-07 02:41Z.
-Next: 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+DECISION 371 (12-07 about 03:00Z): THE VISION READS ARE GENERIC. 861 DROPPED after three arms on his 120 labels
+(Tier B): the desk wording gave free 61->76 of 82 and occupied 22->30 of 31 but `doing: desk` 42->24 of 50 (desk
+frames read `idle`: one occupied reading pulls doing to idle); naming only the three signs his `occupied` clips
+share (controller 13, headphones 15, mic 3) lost the free gain (60) and still dropped desk (23, 25); a separate
+signs call left doing alone (desk 47) but said microphone=yes on 45 of 82 free items (free 37). Nothing landed;
+GIST_SYSTEM is main's; raw on `review/861` 43d23de56. GESTURES CLOSED: no second session, no fitted arm, no outside
+models scored; the watcher is stopped. The yardstick set is a check for a model or path change only.
+`interruptible` stays as decision 341 left it. Recorded 2026-12-07 03:03Z.
+Next: 769 (one verdict on an unprompted line; fresh build on main, the 12-06 greeting in its proof set as a line that must pass), 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

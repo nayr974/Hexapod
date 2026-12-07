@@ -174,7 +174,12 @@ description returned, and the gist's frame with its reading when nothing else wa
 for five minutes, a clip at most once a minute, on gx10-1 for two days (781). From those kept items he freezes one sample on the
 console's Yardstick page and marks each reading (how many people, who, doing what, free
 or occupied, the description right or wrong); every reader tried later is scored on that
-one set (780, decision 348). The same page runs a guided gesture session: it prompts
+one set (780, decision 348). That set is a measuring stick for a general reader and never the
+reader's specification: no instruction is written from what a handful of his marked items share, and
+no list of named situations or gestures is something to detect (decision 371; 861's three tries at
+fitting the free-or-occupied answer to his marks each bent the reading of what he was doing, and
+nothing of it landed). The gesture arms (802) are closed with it: a wave or a pointed finger belongs
+in the description when it happens. The same page runs a guided gesture session: it prompts
 him one gesture at a time, near then far, with lookalikes that are no gesture, and for
 the session every frame is kept as it arrives, so the labels come from the script; a
 landmark model and the vision readers are scored on it as a bench arm, and no live
