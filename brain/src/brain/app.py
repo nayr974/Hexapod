@@ -6454,6 +6454,18 @@ class Brain:
 
         self.mind_reseal = MindReseal(self)
         self.mind_reseal.note_built()
+        #: BRIEF 876: a position write that changes a page's riding view
+        #: owes the off-turn re-seal (869's way for a card written by day),
+        #: whose `reseal_prelude` refreshes `pages_on_turn`: a view held after
+        #: the prelude was built rides on the next turn without a restart.
+        try:
+            from mind import position as _position
+
+            from .context import page_reads
+
+            _position.on_view_changed(page_reads.owe_reseal(self))
+        except Exception:  # noqa: BLE001 - a hook that will not install is not a failed start
+            log.exception("position: the view hook could not be installed")
         try:
             self.store.register_view_hook(
                 "on-my-mind-reseal", self.mind_reseal.signal,
