@@ -2091,41 +2091,35 @@ def recall_lines(page: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+class ViewLine(str):
+    """BRIEF 877: a riding view line that carries its page's id, `page`, set
+    where it is rendered (`ride_line`), so a prompt's riding views are named
+    by page id and never matched back from their words. It is the line in
+    every other way."""
+
+    page: str = ""
+
+    def __new__(cls, line: str, page: str = "") -> ViewLine:
+        out = super().__new__(cls, line)
+        out.page = str(page or "")
+        return out
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (ViewLine, (str(self), self.page))
+
+
 def ride_line(page: Mapping[str, Any] | None) -> str:
     """BRIEF 866 (2): the line a page's view rides as beside its card, "What
     I think: <brief>", or "" when the page holds no TESTED position, or its
     brief is missing or over the bound. An untested position rides nowhere.
-    Pure."""
+    BRIEF 877: the line is a `ViewLine` naming its page by id. Pure."""
     held = (page or {}).get(FIELD) if isinstance(page, Mapping) else None
     if not isinstance(held, Mapping) or held.get("state") not in TESTED:
         return ""
     brief = read_brief(held.get(BRIEF_FIELD))
     if not brief:
         return ""
-    line = f"{RIDE_PREFIX}{brief}"
-    pid = str((page or {}).get("id") or "")
-    if pid:
-        #: BRIEF O2 (rider): which page a riding line is, for `views_rode`.
-        _RODE.pop(line, None)
-        _RODE[line] = pid
-        while len(_RODE) > RODE_KEEP:
-            _RODE.pop(next(iter(_RODE)))
-    return line
-
-
-#: BRIEF O2 (rider): every view line `ride_line` handed out, to its page id,
-#: the newest `RODE_KEEP`: how a prompt's riding lines name their pages on the
-#: turn's row (`view_page`), by either route (the page section, the warm item).
-_RODE: dict[str, str] = {}
-RODE_KEEP = 4096
-
-
-def view_page(line: object) -> str:
-    """BRIEF O2 (rider): the page id of a riding view line ("What I think:
-    ...", bare or as a "- " item), or "". Pure but for the map."""
-    bare = str(line or "").strip()
-    bare = bare[2:] if bare.startswith("- ") else bare
-    return _RODE.get(bare, "")
+    return ViewLine(f"{RIDE_PREFIX}{brief}", str((page or {}).get("id") or ""))
 
 
 def view(page: Mapping[str, Any], lines: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -2158,7 +2152,7 @@ __all__ = [
     "want", "want_cached", "CONCEDED_FIELD", "CONCESSION", "CONSUMER_TAG", "CONTRARY",
     "NEW_ARGUMENT", "TAG_KINDS", "TAG_SCHEMA", "TAG_SYSTEM", "UNWEIGHED", "WEIGHED_ALREADY",
     "is_courtesy", "note_tagged", "read_tag", "revise", "stretches", "tag_messages",
-    "tag_talk", "talk_positions", "unweighed", "view_page",
+    "tag_talk", "talk_positions", "unweighed", "ViewLine",
     "BOTH_INSTRUCTION", "INSTRUCTIONS", "NO_VIEW_INSTRUCTION", "RODE_STATE", "TELL_ORIGIN",
     "TELL_PREFIX", "TELL_STATE", "TOLD_FIELD", "agenda_items", "grounds", "harvest",
     "instruction_for", "mark_told", "new_hosts", "note", "note_rode", "read_rode",

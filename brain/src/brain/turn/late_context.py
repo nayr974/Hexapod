@@ -708,7 +708,9 @@ class LateContext:
         lines: list[str] = []
         try:
             if legs is not None:
-                lines = [str(x) for x in (await legs(lookup.session_id, lookup.query) or ())
+                #: BRIEF 877: a view line keeps its page id (`ViewLine`).
+                lines = [x if isinstance(x, str) else str(x)
+                         for x in (await legs(lookup.session_id, lookup.query) or ())
                          if str(x or "").strip()]
         except asyncio.CancelledError:
             self.holding.drop(lookup, "cancelled")
@@ -1193,6 +1195,8 @@ class LateContext:
         #: BRIEF 866 (2): a page's view rides under ITS card: the view that
         #: follows a card is kept only when that card is, never alone.
         views: dict[int, str] = {}
+        #: BRIEF 877: each riding view's page id, as its `ViewLine` names it.
+        pages: dict[int, str] = {}
         #: BRIEF 869 (867's rider): the kept cards that carry no view.
         bare: set[int] = set()
         kept_card = False
@@ -1206,6 +1210,7 @@ class LateContext:
             if line.startswith(mind_position.RIDE_PREFIX):
                 if kept_card and fresh:
                     views[len(fresh) - 1] = f"- {line}"
+                    pages[len(fresh) - 1] = str(getattr(raw, "page", "") or "")
                 kept_card = False
                 continue
             kept_card = False
@@ -1242,7 +1247,12 @@ class LateContext:
             out.append(line)
             if i in views:
                 out.append(views[i])
-        return "\n".join([*out, *tail])
+        #: BRIEF 877: the block names its riding views by page id, here at
+        #: render, for `views_rode`; never by matching a line back.
+        from ..context.blocks import carrying
+
+        return carrying("\n".join([*out, *tail]),
+                        [pages[i] for i in range(len(kept)) if pages.get(i)])
 
     # -- the windows -------------------------------------------------------
 
@@ -1275,8 +1285,10 @@ class LateContext:
                     if lookup.source == MEMORY and lookup in in_hand:
                         late.memory_in = True
             #: BRIEF 866: the view instruction once in the tail.
-            from ..context.blocks import one_view_instruction
+            from ..context.blocks import carrying, one_view_instruction, views_of
 
+            #: BRIEF 877: the parts' views, by id, carried by the joined tail.
+            carried = [v for part in parts for v in views_of(part)]
             parts = one_view_instruction(parts)
             out = [TAIL_HEADER, TAIL_FRAME, *parts] if parts else []
             #: The line is for a lookup KNOWN to be running. A judgement still
@@ -1288,7 +1300,7 @@ class LateContext:
                 late.in_flight_line = True
             text = "\n".join(out)
             late.tail_tokens = _tokens(text) if text else 0
-            return text
+            return carrying(text, carried)
         except Exception:  # noqa: BLE001 - garnish
             log.debug("late context: no tail for %s", late.run_id, exc_info=True)
             return ""

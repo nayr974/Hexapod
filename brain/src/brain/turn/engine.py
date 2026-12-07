@@ -96,7 +96,7 @@ from .. import speech_onset
 from ..body import frames
 from ..context import canned as _canned
 from ..context.assembly import ROOM_SLOT, apply_system_context
-from ..context.blocks import scene_line
+from ..context.blocks import carrying, scene_line, views_of
 from ..context.emotion_tags import parse_reply, spoken_len
 from ..context.history import USER_LABEL, ends_on_promise, head_labels, opens_with_promise
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
@@ -3503,7 +3503,9 @@ class RunEngine:
         self._restart_attempt(run)
         run.asked_retried = True
         run.prompt_base = None
-        run.late_tail = f"{held}\n\n{line}" if held else line
+        #: BRIEF 877: the tail keeps its views' page ids across the join.
+        run.late_tail = (carrying(f"{held}\n\n{line}", views_of(held)) if held
+                         else line)
         self._asked_guards.pop(run.run_id, None)
         return await self._stream_his(session, run)
 
@@ -9489,7 +9491,7 @@ def _late_tail_of(engine: Any, run: Any) -> str:
         #: BRIEF 842 (1): his words from the engine-down spell, ahead of it.
         note = _held_note(run)
         if note:
-            held = f"{note}\n\n{held}" if held else note
+            held = carrying(f"{note}\n\n{held}", views_of(held)) if held else note
         with contextlib.suppress(Exception):
             run.late_tail = held
     return held

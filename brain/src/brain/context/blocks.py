@@ -2831,18 +2831,50 @@ def is_view_line(line: str) -> bool:
     return bare.startswith(_position.RIDE_PREFIX) or bare in _position.INSTRUCTIONS
 
 
-def views_rode_in(texts: Iterable[str]) -> tuple[str, ...]:
-    """BRIEF O2 (rider): the page ids of the riding view lines in `texts`
-    (`position.view_page`), each once, in the order they ride. Pure but for
-    the map `position.ride_line` keeps."""
-    out: list[str] = []
-    for text in texts:
-        for line in str(text or "").splitlines():
-            if is_view_line(line):
-                pid = _position.view_page(line)
-                if pid and pid not in out:
-                    out.append(pid)
-    return tuple(out)
+class Carried(str):
+    """BRIEF 877: a rendered block that carries the page ids of the views it
+    holds, `views`, named where it was rendered (a warm item's `ViewLine`
+    under its kept card), so `views_rode` names them by id and never matches
+    a line back to a page by its words. It is the text in every other way;
+    a join of it is plain text, so a join that keeps the views says so
+    (`carrying`)."""
+
+    views: tuple[str, ...] = ()
+
+    def __new__(cls, text: str, views: Iterable[str] = ()) -> Carried:
+        out = super().__new__(cls, text)
+        out.views = tuple(dict.fromkeys(str(v) for v in views if v))
+        return out
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (Carried, (str(self), self.views))
+
+
+def views_of(text: object) -> tuple[str, ...]:
+    """BRIEF 877: the page ids a rendered text carries (`Carried.views`),
+    or (). Pure."""
+    return tuple(getattr(text, "views", ()) or ()) if isinstance(text, str) else ()
+
+
+def carrying(text: str, views: Iterable[str]) -> str:
+    """BRIEF 877: `text` carrying `views`, or plain when there are none. Pure."""
+    views = tuple(views)
+    return Carried(text, views) if text and views else text
+
+
+def without_views(text: str) -> str:
+    """BRIEF 877: the block with every riding view line taken out WHOLE, and
+    its instruction with them (a line that said both keeps the no-view half).
+    The way a view yields before any card or fact line is cut. Pure."""
+    out = []
+    for line in str(text or "").split("\n"):
+        bare = line.strip()
+        bare = bare[2:] if bare.startswith("- ") else bare
+        if bare.startswith(_position.RIDE_PREFIX) or line == _position.RIDE_INSTRUCTION:
+            continue
+        out.append(_position.NO_VIEW_INSTRUCTION
+                   if line == _position.BOTH_INSTRUCTION else line)
+    return "\n".join(out)
 
 
 def one_view_instruction(texts: Sequence[str]) -> list[str]:

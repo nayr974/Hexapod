@@ -301,6 +301,8 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     if not line:
         return None
     view = mind_position.ride_line(page)
+    #: BRIEF 877: the view names its page by id from here to `views_rode`.
+    view = mind_position.ViewLine(view, pid) if view else ""
     item = WarmItem(PAGE, pid, line, vector_text(page) or line, view=view,
                     no_view=not view and not mind_position.refusal(page))
     item.vector = _unit((held or {}).get("vector"))

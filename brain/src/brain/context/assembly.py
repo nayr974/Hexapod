@@ -105,7 +105,8 @@ from .blocks import (
     room_sight_of,
     scene_line,
     view_cost,
-    views_rode_in,
+    views_of,
+    without_views,
 )
 from .history import (
     DEFAULT_FOLD_BACKSTOP_BLOCKS,
@@ -1981,6 +1982,9 @@ class ContextAssembler:
         page_rode: tuple[str, ...] = ()
         #: BRIEF 876: the page whose view the page section carried, by id.
         page_view: tuple[str, ...] = ()
+        #: BRIEF 877: the warm route's views, by the page ids the late tail
+        #: carries from render (`blocks.Carried`).
+        late_views: tuple[str, ...] = ()
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -2262,7 +2266,8 @@ class ContextAssembler:
             #: prefix never moves; unprotected and under the budget like any
             #: block, just after recall, so it gives ground after the room,
             #: the self and recall. No slot when there is nothing.
-            if late and not inner_life:
+            def with_late(slots: list[TailBlock], budget: int, late: str
+                          ) -> tuple[list[TailBlock], int]:
                 #: BRIEF 866: the view instruction once per prompt (the page
                 #: section's, when it carries one), and a warm page's view
                 #: paid for by widening the budget by it.
@@ -2273,11 +2278,34 @@ class ContextAssembler:
                 if page_text and merged != page_text:
                     slots = [TailBlock(PAGE_ON_TURN_SLOT, merged)
                              if s.name == PAGE_ON_TURN_SLOT else s for s in slots]
+                else:
+                    slots = list(slots)
                 budget += view_cost(late, self.count_tokens)
                 slots.insert([s.name for s in slots].index("recall") + 1,
                              TailBlock(LATE_SLOT, late))
+                return slots, budget
+
+            plain_slots, plain_budget = list(slots), budget
+            if late and not inner_life:
+                late_views = views_of(late)
+                slots, budget = with_late(plain_slots, plain_budget, late)
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=budget, count_tokens=self.count_tokens)
+            #: BRIEF 877: a warm view line rides whole or not at all. When the
+            #: late tail must be cut, its view lines yield ENTIRE (and their
+            #: instruction) before any card or fact line is cut, and their
+            #: pages are not named; the rest is fitted again without them, in
+            #: the room they were paid (the budget stays as widened).
+            if late and not inner_life and LATE_SLOT in truncated:
+                late_views = ()
+                plain = without_views(late)
+                if plain != late:
+                    if plain.strip():
+                        slots, _plain = with_late(plain_slots, plain_budget, plain)
+                    else:
+                        slots = plain_slots
+                    fitted, tail_tokens, truncated = fit_tail(
+                        slots, budget=budget, count_tokens=self.count_tokens)
             if rendered_room and any(b.name == ROOM_SLOT and b.text for b in fitted):
                 sightings = {
                     "happening_ids": list(getattr(self.live, "shown_events", ()) or ()),
@@ -2399,12 +2427,15 @@ class ContextAssembler:
             noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
             talk=talk, offered=offered, sightings=sightings,
             #: BRIEF 876: the page section's view by page id at render, when
-            #: the section rode whole; the warm route's by its line.
+            #: the section rode whole. BRIEF 877: the warm route's the same
+            #: way, the ids the late tail carried, when it rode uncut.
             views_rode=tuple(dict.fromkeys([
                 *(p for p in page_view if p and any(
                     b.name == PAGE_ON_TURN_SLOT and b.text for b in fitted)
                   and PAGE_ON_TURN_SLOT not in truncated),
-                *views_rode_in(b.text for b in fitted if b.name == LATE_SLOT)])),
+                *(p for p in late_views if p and any(
+                    b.name == LATE_SLOT and b.text for b in fitted)
+                  and LATE_SLOT not in truncated)])),
             pages_rode=tuple(p for p in page_rode if p)
             if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ())
 

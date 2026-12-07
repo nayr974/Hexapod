@@ -139,7 +139,7 @@ def test_a_view_whose_line_the_map_no_longer_holds_is_still_named(store) -> None
         [page_row("heat-pumps", "Heat pumps", held())])
     #: The rendered line no longer matches `ride_line`'s map (evicted, or the
     #: line re-cut by the renderer): the name is the page's, taken at render.
-    P._RODE.clear()
+    #: (877: there is no such map any more; the id rides from render.)
     ctx = brain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9)
     assert ride(BRIEF) in slot(ctx, PAGE_ON_TURN_SLOT).splitlines()
     assert ctx.views_rode == ("heat-pumps",)
