@@ -6,7 +6,8 @@
 `yardstick.label` ledger rows as `id|json`, both read from gx10-1's store
 `mode=ro` with bakeoff's own queries (SAMPLE_SQL, LABELS_SQL), newest row per
 clip. Scoring is `tools/bakeoff.score`; the table counts his label (rows)
-against the arm's answer (columns), `none` for an unparsed line.
+against the arm's answer (columns), `none` for an unparsed line; then
+`doing` right per his class.
 """
 from __future__ import annotations
 
@@ -41,6 +42,16 @@ def main() -> int:
             cells = [sum(1 for g in got if g == a) for a in ANS]
             print(f"| {want} ({len(ids)}) | " + " | ".join(map(str, cells))
                   + f" | {sum(1 for g in got if g not in ANS)} |")
+        doing = t["questions"]["doing"]
+        per = {}
+        for c in sample["clip_ids"]:
+            want = labels[c].get("doing")
+            got = by.get(c, {}).get("doing")
+            cell = per.setdefault(want, [0, 0])
+            cell[1] += 1
+            cell[0] += int(got == want)
+        print(f"doing {bakeoff.fmt(doing['all'])}; by his class (right/n): "
+              + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in sorted(per.items())))
         print()
     return 0
 

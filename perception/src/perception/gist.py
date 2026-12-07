@@ -656,15 +656,6 @@ ROWS_MAX = 64
 #: standing instrument that says if that is ever wrong (132 section 3), and a
 #: cut line parses to `None`, which is a NO-ASK -- the ceiling can cost a name
 #: that should have been asked for, never a name asked for wrongly.
-#:
-#: BRIEF 861: THE INTERRUPTIBLE LINE NAMES HIS CUES (decision 370: a hand on
-#: the mouse at the desk is free, "not a useful measure"). His 31 `occupied`
-#: labels on the yardstick each show a game controller in hand, talking into a
-#: microphone or headphones on; 22 of his 23 one-person `free` items show none.
-#: On his 120 (Tier B, `bench/861/arm861.py`): free 61/82 -> 76/82, occupied
-#: 22/31 -> 30/31 (Tier A 67/82 -> 78/82, 12/31 -> 27/31). The scale and the
-#: other lines are unchanged; OPEN: `activity: desk` falls with it (Tier B
-#: 42/50 -> 24/50, Tier A 33/50 -> 26/50), more desk frames read `idle`.
 GIST_SYSTEM = (
     "You are the robot's eyes. In ONE plain sentence, kept short, "
     "say how many people are in the frame and what they are doing, "
@@ -676,9 +667,7 @@ GIST_SYSTEM = (
     "people_in_frame: <integer>\n"
     "activity: one of idle, desk, eating, talking, moving, resting, unknown\n"
     "interruptible: a number from 0 to 1, how free the person looks to be "
-    "interrupted right now (1 is free, 0 is deeply occupied); sitting at a desk "
-    "with a hand on the mouse or keyboard is free, while holding a game "
-    "controller, wearing headphones or talking into a microphone is occupied"
+    "interrupted right now (1 is free, 0 is deeply occupied)"
 )
 QUESTION = "What is in front of you right now?"
 
