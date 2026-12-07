@@ -2569,6 +2569,17 @@ THINK_OVER_PARAMETERS: Mapping[str, Any] = {
     "additionalProperties": False,
 }
 THINK_OVER_KEPT = "kept: you will think it over, and bring back what you come to."
+#: BRIEF 859d (a): ONE ASK PER SUBJECT. His ask repeated one already held, so
+#: it joined that one and nothing new was kept: a prompt line, so the reply
+#: says it in its own words.
+THINK_OVER_JOINED = (
+    "already held: you were already thinking this over (\"{what}\"); his words "
+    "joined that ask. Tell him, in your own words, that you are already on it, "
+    "not that you will start.")
+THINK_OVER_REOPENED = (
+    "already held, and back to work: you had come to something on this (\"{what}\"), "
+    "and his words give you more, so you are thinking it over again. Tell him, in "
+    "your own words, that you are still on it.")
 THINK_OVER_DROPPED = "dropped: you will not think about it any more."
 THINK_OVER_NONE = "there is nothing he asked you to think over that this names"
 
@@ -3238,13 +3249,27 @@ def build(config: ToolsConfig) -> list[Tool]:
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
         run_id = str(ctx.run_id or "")
+        vectors = None
+        if not dropping:
+            #: BRIEF 859d (a): his ask and every held ask's lines, embedded in
+            #: one call, so a repeat joins the one held and writes no twin.
+            from ..mind_loop import line_repeat
+
+            try:
+                lines = await asyncio.to_thread(mind_asked.held_lines, ctx.store, what=what,
+                                                subject=subject or "")
+            except Exception:  # noqa: BLE001 - no lines is no repeat judged
+                lines = []
+            vectors = await line_repeat.text_vectors(getattr(ctx, "gateway", None), lines)
 
         def work() -> dict[str, Any]:
             turn = None
+            row: Mapping[str, Any] = {}
             if run_id:
                 rows = ctx.store.query("turns", where={"run_id": run_id, "role": "user"},
                                        order="id desc", limit=1)
-                turn = rows[0].get("id") if rows else None
+                row = rows[0] if rows else {}
+                turn = row.get("id") if row else None
             now = time.time()
             if dropping:
                 item = mind_asked.drop(ctx.store, what=what, why=why or "", now=now,
@@ -3253,14 +3278,17 @@ def build(config: ToolsConfig) -> list[Tool]:
                     return {"ok": False, "status": "refused", "error": THINK_OVER_NONE}
                 return {"ok": True, "key": mind_asked.key_of(item), "status": "dropped",
                         "note": THINK_OVER_DROPPED}
-            outcome, item = mind_asked.ask(ctx.store, what=what, why=why or "", turn=turn,
-                                           run_id=run_id, session=str(ctx.session_id or ""),
-                                           now=now, by=mind_asked.BY_TOOL,
-                                           subject=subject or "")
+            outcome, item = mind_asked.ask(
+                ctx.store, what=what, why=why or "", turn=turn, run_id=run_id,
+                session=str(ctx.session_id or ""), now=now, by=mind_asked.BY_TOOL,
+                subject=subject or "", said=str(row.get("text") or ""), vectors=vectors,
+                his_notes=mind_asked.his_lines_before(ctx.store, row) if row else ())
             if item is None:
                 return {"ok": False, "error": "could not keep that"}
+            note = (THINK_OVER_JOINED if outcome == "joined"
+                    else THINK_OVER_REOPENED if outcome == "reopened" else THINK_OVER_KEPT)
             return {"ok": True, "key": mind_asked.key_of(item), "status": outcome,
-                    "note": THINK_OVER_KEPT}
+                    "note": note.format(what=mind_asked.display(item)[:160])}
 
         try:
             return await asyncio.to_thread(work)

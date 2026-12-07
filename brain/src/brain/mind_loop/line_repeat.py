@@ -474,4 +474,35 @@ async def line_vectors(store: Any, gateway: Any, lines: Iterable[Any], *,
         return None
 
 
-__all__ = ["CONSUMER", "AgendaLines", "HeldVectors", "held_of", "hold", "line_vectors"]
+#: BRIEF 859d: his asks and an ask's kept notes, judged by the same check.
+CONSUMER_ASKED = "asked.line_repeat"
+
+
+async def text_vectors(gateway: Any, texts: Sequence[str], *,
+                       consumer: str = CONSUMER_ASKED) -> dict[str, list[float]] | None:
+    """BRIEF 859d: `texts`' vectors in ONE embed call (707's embedder), as the
+    plain mapping `curiosity`'s rule reads (`mind.asked.repeat_score`). None
+    with nothing to embed, no gateway or on any failure: no repeat is judged
+    and the ask or the note is kept as before. Never raises."""
+    todo = [str(t) for t in dict.fromkeys(texts) if str(t or "").strip()]
+    embed = getattr(gateway, "embed", None)
+    if not todo or embed is None:
+        return None
+    try:
+        from ..context.warm_memory import _unit
+
+        got = await embed(todo, deadline_s=EMBED_DEADLINE_S, priority=EMBED_PRIORITY,
+                          tags={"consumer": consumer})
+        out: dict[str, list[float]] = {}
+        for text, vector in zip(todo, got or (), strict=False):
+            unit = _unit(vector)
+            if unit is not None:
+                out[text] = [float(x) for x in unit]
+        return out or None
+    except Exception:  # noqa: BLE001 - a repeat unjudged never costs the ask
+        log.warning("line repeat: the asked lines were not embedded", exc_info=True)
+        return None
+
+
+__all__ = ["CONSUMER", "CONSUMER_ASKED", "AgendaLines", "HeldVectors", "held_of", "hold",
+           "line_vectors", "text_vectors"]

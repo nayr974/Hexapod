@@ -5405,8 +5405,18 @@ class InnerLife:
             from mind import asked as mind_asked
 
             whole = armed_value is None
+            #: BRIEF 859d (b): the item's kept notes and this pass's lines,
+            #: embedded in one call, so a repeat displaces nothing.
+            from . import line_repeat
+
+            noted_lines = list(got.get("noted") or ()) if whole else []
+            gist_line = str(got.get("gist") or "") if whole else ""
+            lines = await asyncio.to_thread(mind_asked.note_lines, store, str(offer["key"]),
+                                            noted=noted_lines, gist=gist_line)
+            vectors = (await line_repeat.text_vectors(getattr(self.mind, "gateway", None), lines)
+                       if lines and not got.get("spoke_instead") else None)
             await asyncio.to_thread(
-                mind_asked.note_pass, store, str(offer["key"]),
+                mind_asked.note_pass, store, str(offer["key"]), vectors=vectors,
                 run_id=str(got.get("run_id") or ""),
                 noted=list(got.get("noted") or ()) if whole else (),
                 gist=str(got.get("gist") or "") if whole else "", now=at,
