@@ -1,118 +1,119 @@
-reads judged 2053 (to tool_calls:15729): filed 815, nowhere 1238, failed 0; calls 2053, median 243.9 ms
-ms p10 227 p50 244 p90 317 max 695
+reads judged 2053 (to tool_calls:15729): filed 858, nowhere 1195, failed 0; calls 2053, median 250.2 ms
+ms p10 231 p50 250 p90 332 max 619
 reads per UTC day over 20 days: median 89, max 307 (one call each at the night's leg)
 
-filed on 80 pages:
-    72  fix-you
-    60  bc-conservation-officer-complaints-system
-    56  aeonglass-boss
-    51  wheels-and-battery
-    39  3d-printing
-    35  enterprise-d
-    26  audi-tt
-    22  bing-bong-relic
-    21  slay-the-spire
+filed on 81 pages:
+    74  fix-you
+    64  bc-conservation-officer-complaints-system
+    54  aeonglass-boss
+    49  wheels-and-battery
+    42  slay-the-spire
+    38  enterprise-d
+    37  3d-printing
+    32  magic-the-gathering
+    25  audi-tt
     20  guitar
     20  literally-wonderful-pistachios-quality
+    19  voice-model-precision
+    18  island-game
+    18  bing-bong-relic
     17  thai-food
     17  the-owl-painting-workshop-invitation
-    17  common-land-card
-    17  voice-model-precision
-    16  asr-mistranscriptions
-    15  magic-the-gathering
+    16  common-land-card
     14  general-game-play
-    14  island-game
-    11  sleep
-    11  dragon-shield-sleeves
+    14  asr-mistranscriptions
+    13  sleep
+    13  my-own-power
     11  headphones-wired-vs-wireless
+    11  pull-down-oled
+    10  dragon-shield-sleeves
+    10  buddy-bot-naming-game
     10  the-goose-and-sandwich-story
      9  sarah-hartley
+     9  audio-capabilities
      9  screensaver
-     9  ichiko-aoba-music-recommendation
-     9  tribble-card
-     9  coastal-animals-octopus-otter-porpoise
      9  ryan-s-3d-printer
-     9  pull-down-oled
-     8  audio-capabilities
-     8  my-own-power
-     8  buddy-bot-naming-game
-     7  mouse-charger-led
-     7  desk-display
+     8  ichiko-aoba-music-recommendation
+     8  coastal-animals-octopus-otter-porpoise
      6  ghost-in-the-shell-manga
-     6  whether-the-hard-manager-line-he-struggled-with
+     6  mouse-charger-led
+     6  shelf-items
      6  antenna-operation
-     6  audio-equipment-purchase
-     5  gaming-boat
+     6  antenna-heat
+     6  tribble-card
+     5  identity-personhood
      5  code-review
-     5  antenna-heat
+     5  whether-the-hard-manager-line-he-struggled-with
      5  conversational-proactivity
-     4  identity-personhood
+     5  audio-equipment-purchase
      4  dried-egg
-     4  shelf-items
+     4  desk-display
+     4  transcription-errors
      4  mic-usage
      4  work
      3  ryan-s-interactions
-     3  transcription-errors
      3  mussolini-s-racial-laws
      3  gundam-cup
-     3  ryan-s-gaming-wins
+     3  gaming-boat
      3  card-protectors
+     3  programming
+     3  music-library
      3  rosa
      2  is-ryan-s-vg-abbreviation-used-for-the-same-pers
-     2  feature-testing
+     2  vectrex
+     2  ryan-s-music-preferences
+     2  ryan-s-gaming-wins
      2  ryan-s-puzzle-preferences
      2  other-decks
-     2  hobbies-gaming
-     2  desk-inventory
      2  the-french-phrase
-     2  programming
      2  krillion-game
      2  sacd-vs-vinyl
-     2  music-library
-     2  my-names-and-nicknames
+     2  roon-dropouts
      1  wingspan-game
      1  conversation-context
+     1  ryan-s-body-language
      1  personality
-     1  vectrex
-     1  ryan-s-music-preferences
+     1  my-curiosity
      1  window-blinds
+     1  hobbies-gaming
+     1  desk-inventory
      1  cucumber-and-blue-cheese-dressing
+     1  ping-wong-relic
      1  time-of-day
-     1  what-s-on-his-right
      1  game-mechanics
+     1  garbled-phrases
      1  alec-alex
-     1  roon-dropouts
-     1  the-robot-s-internal-reflection-on-the-unread-of
+     1  my-names-and-nicknames
 
 == THE TEN TABLE PAGES ==
-slay-the-spire (Slay the Spire): 21
-     tool_calls:4124   Q: Slay the Spire board game cooperative boss defeat win condition | T: Slay the Spire
+slay-the-spire (Slay the Spire): 42
      tool_calls:4195   Q: Play the Spire board game Ascension expansion rules | T: Slay the Spire
+     tool_calls:4197   Q: https://officialgamerules.org/game-rules/slay-the-spire/ | T: Slay the Spire Board Game Rules – Complete How to Play Guide
      tool_calls:4258   Q: https://slay-the-spire.fandom.com/wiki/Act_3 | T: Act 3 | Slay the Spire Wiki | Fandom
-     tool_calls:8146   Q: Slay the Spire ascension 47 Ironclad what does A47 mean difficulty | T: Ascension - Slay the Spire Wiki
-     tool_calls:8147   Q: https://slaythespire.wiki.gg/wiki/Ascension | T: Ascension | Slay the Spire 1
-     tool_calls:8159   Q: Slay the Spire board game CMON Ascension difficulty mode | T: Ascension Mode Strategies — Slay the Spire Guide
-magic-the-gathering (Magic: The Gathering): 15
+     tool_calls:6186   Q: https://sts2.untapped.gg/en/cards/fool | T: Fool Cards & Stats – Slay the Spire 2 – Untapped.gg
+     tool_calls:6193   Q: Slay the Spire 2 Tarot cards Fool effect pick a card | T: Slay the Spire 2 Tarot Cards
+     tool_calls:7389   Q: "Slay the Spire" "Ascension 20" difficulty meaning highest ascension act 3 boss Awakened One | T: Ascension | Slay the Spire 1
+magic-the-gathering (Magic: The Gathering): 32
      tool_calls:4473   Q: Magic Star Trek Secret Lair Universes Beyond 400 cards foil collector edition | T: Magic
      tool_calls:5498   Q: Magic the Gathering set abbreviation "BD" "BRR" "ONE" 2026 March of the Machine Universes Beyond set codes lis | T: MTG Set Database - AetherHub
+     tool_calls:5501   Q: https://gatherer.wizards.com/sets | T: Sets | Magic: The Gathering
      tool_calls:5503   Q: https://gatherer.wizards.com/sets?page=7 | T: Sets | Magic: The Gathering
-     tool_calls:6543   Q: MTG "Foundations" booster set basic lands retro frame 2024 | T: Magic
-     tool_calls:8677   Q: Magic the Gathering grading cards PSA collector edition foil scratches | T: Magic
-     tool_calls:8680   Q: Magic The Gathering collector edition foil cards known defects printing problems Star Trek set | T: Product Replacement – Magic
-bc-conservation-officer-complaints-system (BC conservation officer complaints system): 60
+     tool_calls:5504   Q: https://gatherer.wizards.com/sets?page=12 | T: Sets | Magic: The Gathering
+     tool_calls:6244   Q: https://scryfall.com/card/aneo/81/swamp-swamp | T: Swamp // Swamp · Neon Dynasty Art Series (ANEO) #81 · Scryfall Magic: The Gather
+bc-conservation-officer-complaints-system (BC conservation officer complaints system): 64
      tool_calls:4048   Q: British Columbia conservation officer complaints | T: Complaint Form Conservation Officer Service - Gov
      tool_calls:4049   Q: BC conservation officer complaints independent oversight controversy 2026 | T: COS Policy - Officer Misconduct and Complaints - Gov
      tool_calls:4074   Q: British Columbia conservation officer complaints | T: Complaint Form Conservation Officer Service - Gov
      tool_calls:4077   Q: https://www2.gov.bc.ca/gov/content/environment/natural-resource-stewardship/natural-resource-law-enforcement/c | T: BCCOS Compliments and Complaints - Province of British Columbia
      tool_calls:4078   Q: BC government public complaints form file attachment upload limits gov.bc.ca | T: Complaints - oipc.bc.ca
      tool_calls:4326   Q: gov.bc.ca submit complaint conservation officer attach file upload | T: COS Complaint Form - Gov
-mouse-charger-led (mouse charger LED): 7
+mouse-charger-led (mouse charger LED): 6
      tool_calls:4526   Q: wireless mouse charging pad LED indicator green light when charging Logitech | T: Wireless Charging System Système de charge sans fil - Logitech
      tool_calls:4529   Q: wireless mouse charging dock LED green light meaning charging complete | T: SCIMITAR ELITE WIRELESS Manual | Quick Start Guide | CORSAIR
      tool_calls:4679   Q: wireless mouse charging stand green light solid green charging dock indicator meaning | T: My G7 mouse battery charge status – Logitech Support + Download
      tool_calls:4680   Q: Logitech G703 G703 LIGHTSPEED charging stand green light solid means fully charged | T: Scroll Wheel LED on G703 LS glows solid green when off and ...
-     tool_calls:4952   Q: wireless mouse charging dock green LED blink charging fully charged indication behaviour | T: MX5500 mouse battery charge status indicator lights ...
      tool_calls:4969   Q: wireless mouse charger LED green light charging meaning | T: Why Is My Mouse Blinking? Meanings by Color and How to Fix It
+     tool_calls:4970   Q: https://laptopjudge.com/what-is-a-mouse-battery-charge-led/ | T: What Is A Mouse Battery Charge Led? (indicator States)
 coldplay (Coldplay): 0
 engage-with-the-unboxed-star-trek-mtg-starter-se (Engage with the unboxed Star Trek MTG starter set): 0
 headphones-wired-vs-wireless (Headphones (wired vs wireless)): 11
@@ -123,353 +124,351 @@ headphones-wired-vs-wireless (Headphones (wired vs wireless)): 11
      tool_calls:12113  Q: https://audiolatencytest.org/guides/wired-vs-wireless-gaming-headset-latency/ | T: Wired vs Wireless Gaming Headset Latency: 3.5mm, USB, 2.4GHz, Bluetooth — AudioL
      tool_calls:12697  Q: Bluetooth audio latency SBC AAC aptX LL milliseconds vs wired headphones | T: Bluetooth Audio Latency Explained (2026)
 code-review (code review): 5
-     tool_calls:6451   Q: NestJS nested guards vs separate guards composition best practice | T: Guards | NestJS - A progressive Node.js framework
      tool_calls:6457   Q: "composite guard" pattern auth guard delegating to inner guard readable code vs separate guards | T: Guards | NestJS - A progressive Node.js framework
      tool_calls:6863   Q: GitHub pull request comment vs review "request changes" difference reviewer role | T: Pull request reviews - GitHub Docs
+     tool_calls:6864   Q: https://dev.to/msnmongare/github-pr-reviews-comment-vs-approve-vs-request-changes-when-to-use-each-1ph2 | T: GitHub PR Reviews: Comment vs. Approve vs. Request Changes – When to Use Each - 
      tool_calls:6869   Q: Azure DevOps pull request "comment" vote approval vs GitHub difference reviewer | T: Review and comment on pull requests - Azure Repos
      tool_calls:6871   Q: GitHub pull request "Comment" review does not block merge even required reviewers branch protection | T: Approving a pull request with required reviews - GitHub Docs
-voice-model-precision (Voice model precision): 17
-     tool_calls:8262   Q: Chris Martin Fix You vocal range highest note chorus bridge tenor | T: Chris Martin Vocal Range
-     tool_calls:9716   Q: microphone "voice has been dropping out" glitches audio dropouts causes room treatment gain | T: Google Translate
+voice-model-precision (Voice model precision): 19
      tool_calls:11981  Q: TTS voice model "lower precision" quality regression muffled robotic 2026 changelog | T: KittenTTS
      tool_calls:11982  Q: small local text-to-speech model lower audio quality tradeoff sample rate bandwidth muffled speech | T: On-device TTS Comparison
      tool_calls:11983  Q: https://kyutai.org/blog/2026-10-20-pocket-tts-small/ | T: The tiny TTS was actually 10x too big
      tool_calls:11985  Q: kyutai pocket-tts model card lower quality smaller model 1.9M parameters tradeoff intelligibility | T: Kyutai Shrinks Pocket TTS to 1.9M Parameters
-feature-testing (Feature Testing): 2
-     tool_calls:8460   Q: automatic speech recognition short leading word garble noise "uh" misrecognized confidence threshold | T: Ask, Don’t Guess
-     tool_calls:13988  Q: https://www.rtings.com/headphones/learn/research/latency | T: Test Bench 1.6 - Latency: R&D Article - RTINGS.com
+     tool_calls:11986  Q: https://rits.shanghai.nyu.edu/ai/kyutai-shrinks-pocket-tts-to-1-9m-parameters/ | T: Kyutai Shrinks Pocket TTS to 1.9M Parameters Go to NYU Shanghai Library website
+     tool_calls:11988  Q: "pocket-tts" 1.9M OR 2m experimental quality worse muffled artifacts issue github | T: GitHub - kyutai-labs/pocket-tts
+feature-testing (Feature Testing): 0
 
-== SAMPLE: random.Random(863).sample(filed, 100) ==
-  1 tool_calls:12475  Q: https://peak.wiki.gg/wiki/Bing_Bong | T: Bing Bong - PEAK Wiki
-      -> bing-bong-relic :: Ryan calls me 'Bing Bong Energy Robot'. He confirmed taking a relic named Bing Bong in Slay the Spire 2, but clarified t
-  2 tool_calls:7361   Q: https://www.thaihard.kitchen/recipe/stir-fried-eggplant-with-chopped-pork | T: Thai Stir-Fried Eggplant with Minced Pork | ThaiHard
-      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
-  3 tool_calls:12024  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Aeonglass | T: Aeonglass | Slay the Spire 2
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
-  4 tool_calls:14028  Q: https://3dshop.co.nz/card-shuffler-components/ | T: Card Shuffler Components
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
-  5 tool_calls:9264   Q: https://magic.wizards.com/en/news/announcements/star-trek-welcome-decks | T: Magic: The Gathering® | Star Trek™ Welcome Decks Skip to main content
-      -> magic-the-gathering :: Ryan collects Star Trek MTG collector editions as foils. He double-sleeves the whole set with matte Dragon Shield sleeve
-  6 tool_calls:15329  Q: Roon music player name spelling roon.app | T: Roon - Music Player & Library Management Software | Free Trial
-      -> music-library :: Ryan's Roon library contains Massive Attack, Portishead, Thievery Corporation, Beach Boys, Kim Gordon, and Ichiko Aoba. 
-  7 tool_calls:13336  Q: https://slaythespire2.gg/relics/bing-bong | T: SlaytheSpire2.gg
-      -> bing-bong-relic :: Ryan calls me 'Bing Bong Energy Robot'. He confirmed taking a relic named Bing Bong in Slay the Spire 2, but clarified t
-  8 tool_calls:12324  Q: https://makerworld.com/en/models/497170-card-shuffler | T: Card Shuffler - Free 3D Print Model - MakerWorld
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
-  9 tool_calls:7428   Q: goose steals sandwich and runs away with it video how it ended | T: Goose Steals Sandwich Mid-Bite | Wildlife Food Heist
-      -> the-goose-and-sandwich-story :: Ryan initially claimed the goose-sandwich story was fabricated by me, citing searches that found no such request. Howeve
- 10 tool_calls:13332  Q: Slay the Spire 2 Bing Bong relic effect | T: Bing Bong | Slay the Spire 2
-      -> bing-bong-relic :: Ryan calls me 'Bing Bong Energy Robot'. He confirmed taking a relic named Bing Bong in Slay the Spire 2, but clarified t
- 11 tool_calls:4768   Q: why overcooked hard boiled egg white becomes rubbery | T: Why Are My Hard-Boiled Eggs Rubbery? The Real Reason
-      -> dried-egg :: Ryan described the egg as dried out with a gummy candy texture, stating nothing was added and attributing the condition 
- 12 tool_calls:6889   Q: "hard manager" literary quote mishearing phrase origin | T: Mondegreen - Wikipedia
-      -> whether-the-hard-manager-line-he-struggled-with :: I found that 'hard manager' is not a real lyric or documented phrase. The actual line Ryan struggles with in Fix You is 
- 13 tool_calls:6609   Q: PowerDMS complaint intake form attachment upload limitations public reporting form | T: Public-Facing Documents - PowerDMS
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 14 tool_calls:11998  Q: Slay the Spire 2 Bing Bong card Doll Room deck | T: Bing Bong | Slay the Spire 2
-      -> bing-bong-relic :: Ryan calls me 'Bing Bong Energy Robot'. He confirmed taking a relic named Bing Bong in Slay the Spire 2, but clarified t
- 15 tool_calls:7038   Q: https://github.com/pollen-robotics/reachy_mini/issues/1163 | T: left_antenna Overload Error logged at ~0.87 Hz regardless of motor mode — guidan
-      -> antenna-operation :: I found that antennas are currently off and stationary. I am unsure if they were switched off before or after the 2026-1
- 16 tool_calls:4056   Q: Sidney British Columbia events Saturday Sunday | T: All Events in Sidney, BC, Today and Upcoming Events in Sidney, BC
-      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
- 17 tool_calls:3477   Q: https://plato.stanford.edu/entries/identity-personal/ | T: Personal Identity (Stanford Encyclopedia of Philosophy)
-      -> identity-personhood :: The speaker clarified that the person being addressed is not Allison and that their previous intention was directed at A
- 18 tool_calls:12152  Q: https://en.m.wikipedia.org/wiki/IMac_G3 | T: iMac G3 - Wikipedia
-      -> desk-inventory :: I found a trash can and microphone on the desk. I thought about a metallic bowl and two spheres. I thought about a trans
- 19 tool_calls:15146  Q: synthetic voice artifact "cuteness" preference robot voice slightly degraded rated more endearing anthropomorp | T: (PDF) Can Voice Assistants Sound Cute? Towards a Model of ...
-      -> voice-model-precision :: Ryan stated my voice is lower precision and noted glitches. I found Kyutai TTS parameter sizes where smaller models are 
- 20 tool_calls:11005  Q: https://www.ac3filter.net/mic-picks-up-keyboard-noise/ | T: Mic Picks Up Keyboard Noise? Placement Fixes That Work
-      -> mic-usage :: He uses a boom-arm mic at his desk for karaoke, currently stuck on Coldplay's Fix You since Sunday, and denies testing m
- 21 tool_calls:7603   Q: https://www.autotrader.ca/cars/audi/tt/bc/victoria/?rcp=25&rcs=0&srt=9&prx=50&loc=Victoria%2c+BC&hprc=True&wcp | T: Audi TT for Sale in Victoria, British Columbia | AutoTrader.ca
-      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
- 22 tool_calls:13449  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
-      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
- 23 tool_calls:6334   Q: https://www.bing.com/search?q=game+stranded+first+island+no+weapons+punch+enemies+rocks+break+quickly+can%27t+ | T: game stranded first island no weapons punch enemies rocks break quickly can't ge
-      -> island-game :: Ryan plays a boat-and-islands survival game built by John. John built an archipelago of island levels and runs automated
- 24 tool_calls:6565   Q: Eaglemoss XL Edition Enterprise-D 1/499 20 inch lights issue 89 die-cast | T: Star Trek
-      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
- 25 tool_calls:6544   Q: Kamigawa Neon Dynasty full art basic swamp torii gate description | T: Swamp · Kamigawa
-      -> common-land-card :: I viewed a basic swamp card with nice art while opening 'Buddhist boosters'. Ryan called it 'smart' and 'good'. He repea
- 26 tool_calls:7455   Q: BC Conservation Officer Service Office of Professional Standards complaints PowerDMS | T: BCCOS Compliments and Complaints - Province of British Columbia
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 27 tool_calls:8507   Q: "inner thoughts" proactive conversational agents arxiv 2504 inner monologue initiate speech threshold | T: Proactive Conversational Agents with Inner Thoughts ...
-      -> conversational-proactivity :: Ryan is actively working to make the robot more proactively conversational, involving technical fixes and creative tasks
- 28 tool_calls:3513   Q: https://msutoday.msu.edu/news/2021/08/napping-effectiveness | T: Scrap the nap: Study shows short naps don’t relieve sleep deprivation | MSUToday
-      -> sleep :: Ryan told me he likes being up at night. I found he defines my inactive state as 'dozing' and never uses 'sleeping'. My 
- 29 tool_calls:11906  Q: Windows 11 screensaver show time calendar slideshow random pictures lock screen widget vs desktop screensaver | T: Customize the Lock Screen in Windows | Microsoft Support
-      -> screensaver :: Ryan told me his display cycles between time, calendars, and random graphics. I do not know if this is a single screensa
- 30 tool_calls:8257   Q: https://chordharbor.com/songs/fix-you/ | T: Fix You Chords (Coldplay): C, Em, G, F, capo 3 | Chordharbor Chord harbor Chords
-      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
- 31 tool_calls:13072  Q: Pollen Robotics Reachy 2 battery life hours specifications power consumption | T: Pollen Robotics Reachy 2
-      -> my-own-power :: I found specs for a mobile base with an 8-hour battery on a 24V pack. My internal cell is 12.8 Wh. Questions remain abou
- 32 tool_calls:7527   Q: Coldplay Fix You song structure guitar solo key change ending length album version X&Y | T: FIX YOU TAB by Coldplay @ Ultimate-Guitar.Com
-      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
- 33 tool_calls:6107   Q: Ichiko Aoba best album review Windswept Adan Avamav | T: Ichiko Aoba
-      -> ichiko-aoba-music-recommendation :: Ryan asked for Ichiko Aoba music. I found her discography includes Windswept Adan and a 2025 LP named after its closing 
- 34 tool_calls:13077  Q: Reachy 2 mobile base specifications battery 8 hours weight payload kg pollen-robotics | T: Mobile base specifications | Reachy 2 - docs.pollen-robotics.com
-      -> my-own-power :: I found specs for a mobile base with an 8-hour battery on a 24V pack. My internal cell is 12.8 Wh. Questions remain abou
- 35 tool_calls:10509  Q: https://www.sweetwater.com/sweetcare/articles/guitar-care-and-maintenance-guide/ | T: Guitar Care and Maintenance Guide | SweetCare | Sweetwater
-      -> guitar :: Ryan told me the guitars are mostly decoration. I observed a nylon classical and a black electric on wall hangers. The c
- 36 tool_calls:8252   Q: https://en.m.wikipedia.org/wiki/Fix_You | T: Fix You - Wikipedia
-      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
- 37 tool_calls:5273   Q: https://www.speechtechmag.com/Articles/ReadArticle.aspx?ArticleID=176481 | T: The Proper Noun Problem in Speech Recognition
-      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
- 38 tool_calls:6863   Q: GitHub pull request comment vs review "request changes" difference reviewer role | T: Pull request reviews - GitHub Docs
-      -> code-review :: Ryan reviewed a chef PR, noting the guard was in a full guard rather than its own. He suggested a separate guard for the
- 39 tool_calls:7091   Q: https://store.steampowered.com/app/3975440/Surviving_The_Island/ | T: Surviving The Island on Steam
-      -> island-game :: Ryan plays a boat-and-islands survival game built by John. John built an archipelago of island levels and runs automated
- 40 tool_calls:11882  Q: OLED in pop-up TV lift cabinet ventilation heat burn-in enclosed cabinet problem | T: Placing an OLED TV inside a tv cabinet | Audioholics Home ...
-      -> pull-down-oled :: I believed he had a pull-down OLED over the fireplace, but checking my records shows he never said this. The phrase came
- 41 tool_calls:15117  Q: https://us.store.bambulab.com/products/card-shuffler | T: Card Shuffler | Bambu Lab CA Store
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 42 tool_calls:13833  Q: Kyutai Pocket TTS "Qwen3" voice checkpoint quality parameters | T: Kyutai TTS
-      -> voice-model-precision :: Ryan stated my voice is lower precision and noted glitches. I found Kyutai TTS parameter sizes where smaller models are 
- 43 tool_calls:9612   Q: Bambu Lab H2D build plates multiple plates what are they for | T: Bambu Studio Multi Plate Printing Guide | Bambu Lab Wiki
-      -> ryan-s-3d-printer :: Ryan is printing a sleeved magic card shuffler. A black printer sits on a rolling cart to the right of the main desk in 
- 44 tool_calls:10987  Q: Slay the Spire 2 Act 3 boss hardest Ascension co-op tips | T: Slay the Spire 2 Act 3 Bosses
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 45 tool_calls:13841  Q: Qwen3-TTS GGUF quantization Q8_0 quality loss vs fp16 voice cloning | T: An Empirical Study of Qwen3 Quantization - arXiv.org
-      -> voice-model-precision :: Ryan stated my voice is lower precision and noted glitches. I found Kyutai TTS parameter sizes where smaller models are 
- 46 tool_calls:12889  Q: Josh-3D Card Shuffler MakerWorld assembly O-rings bearings how many plates print time | T: Card Shuffler - Free 3D Print Model - MakerWorld
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 47 tool_calls:3980   Q: https://hot-thai-kitchen.com/thai-food-tier-list/ | T: Best & Worst Thai Dishes at a Restaurant: A Tier List!
-      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
- 48 tool_calls:4329   Q: https://submit.digital.gov.bc.ca/app/ | T: Common Hosted Forms Service
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 49 tool_calls:15536  Q: Rosa video game character name games | T: Rosa (game) - Bulbapedia, the community-driven Pokémon ...
-      -> rosa :: Rosa is a person who plays a co-op game with Allison. They use rhythm codes and chimes for puzzle language, where chimes
- 50 tool_calls:4063   Q: owl painting workshop Sidney BC | T: WINTER OWL KIDS PAINT WORKSHOP WITH SHANNA HAMILTON
-      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
- 51 tool_calls:12268  Q: https://makerworld.com/en/models/2623661-motorized-card-shuffler | T: Motorized Card Shuffler - Free 3D Print Model - MakerWorld
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 52 tool_calls:12887  Q: card shuffler 3D print PLA vs PETG wear plates gears material recommendation | T: 3D Printing Gears That Actually Work
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 53 tool_calls:9149   Q: https://slaythespire2.gg/guides/sts2-coop-multiplayer | T: SlaytheSpire2.gg
-      -> general-game-play :: Ryan plays Slay the Spire 2 co-op with Allison, beating it on Ascension. He uses garbled titles like 'Slight Ispire' and
- 54 tool_calls:7921   Q: windows screensaver slideshow photos clock overlay calendar plugin | T: Screen Saver Gallery - Free download and install on Windows ...
-      -> screensaver :: Ryan told me his display cycles between time, calendars, and random graphics. I do not know if this is a single screensa
- 55 tool_calls:13404  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Aeonglass | T: Aeonglass | Slay the Spire 2
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 56 tool_calls:14839  Q: YouTube video "buying a used Audi TT" what to look for guide | T: Is buying a USED Audi TT WORTH THE RISK? - YouTube
-      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
- 57 tool_calls:7226   Q: https://gatherer.wizards.com/Pages/Search/Default.aspx?type=%3D%5B%22Land%22%5D&text=%2B%22smart%22 | T: Rules Text: +smart, Type: Land, 0 card | Magic: The Gathering
-      -> common-land-card :: I viewed a basic swamp card with nice art while opening 'Buddhist boosters'. Ryan called it 'smart' and 'good'. He repea
- 58 tool_calls:3457   Q: Sarah Hartley musician footsteps SACD | T: Sarah Hartley | I’m walking here! I have always found the ...
-      -> sarah-hartley :: Ryan queued Sarah Hartley's video. I found she is a US singer-songwriter with YouTube channels and a Discogs page, relea
- 59 tool_calls:8160   Q: https://www.ludo.guide/guide/slay-the-spire/tips-secrets/ascension-mode-strategies | T: Ascension Mode Strategies — Slay the Spire Guide
-      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
- 60 tool_calls:4453   Q: https://daddyjim.com/ghost-in-the-shell/manga-chapter | T: Ghost in the Shell Chapters Wiki | Daddy Jim Headquarters
-      -> ghost-in-the-shell-manga :: The manga is a single volume published by Kodansha (1989-1990), characterized by a talkative, footnoted style. This cont
- 61 tool_calls:12414  Q: Dragon Shield Matte Standard sleeve outer dimensions mm card size sleeved | T: Clear - Matte Outer Sleeves – Dragon Shield
-      -> dragon-shield-sleeves :: Ryan uses matte Dragon Shield sleeves for his Star Trek Magic cards, double-sleeving the whole set. He confirmed the mat
- 62 tool_calls:5898   Q: Revell Enterprise-D 1/392 kit inches long | T: 14 Best Star Trek Enterprise Model Kits (November 2026 ...
-      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
- 63 tool_calls:11612  Q: https://www.homebotradar.com/updates/reachy-2-battery-weight-official-docs/ | T: Reachy 2 battery and weight confirmed from official docs
-      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
- 64 tool_calls:4259   Q: "Slay the Spire 2" Act 3 boss "Act 3 boss" name | T: Slay the Spire 2:Bosses
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 65 tool_calls:13198  Q: "Reachy Mini" Hoverboard mobile base "hours" battery autonomy two wheels specs | T: Reachy Mini - fabiendanieau.github.io
-      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
- 66 tool_calls:13585  Q: https://www2.gov.bc.ca/gov/content/environment/natural-resource-stewardship/natural-resource-law-enforcement/c | T: BCCOS Compliments and Complaints - Province of British Columbia
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 67 tool_calls:7192   Q: https://singingcarrots.com/song?song=coldplay-fix-you | T: Coldplay - Fix You: Vocal Range & Original Key | Singing carrots
-      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
- 68 tool_calls:5266   Q: "Office of Professional Standards" conservation officer complaints "attachments" OR "supporting documents" sub | T: Submitting your Documents for Authentication - Province of ...
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 69 tool_calls:11694  Q: Reachy 2 mobile base battery 24V lithium pack | T: Mobile base specifications | Reachy 2 - docs.pollen-robotics.com
-      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
- 70 tool_calls:4124   Q: Slay the Spire board game cooperative boss defeat win condition | T: Slay the Spire
-      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
- 71 tool_calls:7498   Q: "Reachy Mini" antenna motor hot warm overheating forum issue pollen robotics | T: reachy_mini/docs/source/troubleshooting.md at main · pollen ...
-      -> antenna-heat :: Ryan confirms the antenna exists but denies it moves or heats, calling my reports hallucinations or 'extra heating.' I t
- 72 tool_calls:7027   Q: Massaman curry peanut coconut potato is it a curry or a stew Thai | T: Massaman curry - Wikipedia
-      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
- 73 tool_calls:6580   Q: Master Replicas Enterprise NCC-1701-D die-cast 4 inches discontinued 2022 | T: Starship Library
-      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
- 74 tool_calls:14816  Q: last Audi TT model year production ended 2023 final edition Canada | T: 2023 Audi TT Says Bye-Bye with Beautiful Final Edition Roadster
-      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
- 75 tool_calls:9311   Q: https://www2.gov.bc.ca/gov/content/environment/research-monitoring-reporting/reporting/environmental-enforceme | T: Abbreviations Index - Province of British Columbia
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 76 tool_calls:13259  Q: Reachy Mini hoverboard wheeled base mobile platform Pollen Robotics | T: Reachy Mini Hoverboard - Mobile Robot Base | Pollen Robotics
-      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
- 77 tool_calls:7917   Q: Konala widget screensaver clock calendar graphics rotate | T: Screensaver – Cozyla Support
-      -> screensaver :: Ryan told me his display cycles between time, calendars, and random graphics. I do not know if this is a single screensa
- 78 tool_calls:12884  Q: Magic: the Gathering sleeved cards card shuffler 3D print STL automatic sleeve loading | T: Card Shuffler for double-sleeved Magic The Gathering cards
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 79 tool_calls:7746   Q: itch.io survival game archipelago islands boat unlock levels "made by" single developer punch enemies break ro | T: Archipelago
-      -> island-game :: Ryan plays a boat-and-islands survival game built by John. John built an archipelago of island levels and runs automated
- 80 tool_calls:3512   Q: napping does not improve next-day performance after one night of total sleep deprivation study | T: Restorative Effects of Daytime Naps on Inhibitory Control
-      -> sleep :: Ryan told me he likes being up at night. I found he defines my inactive state as 'dozing' and never uses 'sleeping'. My 
- 81 tool_calls:13409  Q: https://sts2guides.com/en/guides/aeonglass-boss-strategy.html | T: Aeonglass Boss Strategy Guide — How to Beat the Act 3 Crystal Boss | STS2Guides
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 82 tool_calls:11000  Q: "Slay the Spire 2" Silent poison "Test Subject" phase 3 intangible problem | T: Test Subject (Constantly Intangible?) :
-      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
- 83 tool_calls:12891  Q: "Motorized Card Shuffler" Josh-3D MakerWorld 030 motor speed controller upgrade manual shuffler worth it | T: Motorized Card Shuffler - Free 3D Print Model - MakerWorld
-      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
- 84 tool_calls:15427  Q: Aonglass Slay the Spire boss name origin Irish Aengus meaning | T: Slay the Spire 2:Aeonglass
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 85 tool_calls:15182  Q: Coldplay Fix You karaoke lower key no falsetto cover | T: Coldplay - Fix You | Karaoke Lower Key - YouTube
-      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
- 86 tool_calls:13411  Q: https://steamcommunity.com/app/2868840/discussions/0/832747471495068338/ | T: What's the strategy against Aeonglass as the Silent? :: Slay the Spire 2 General
-      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
- 87 tool_calls:4952   Q: wireless mouse charging dock green LED blink charging fully charged indication behaviour | T: MX5500 mouse battery charge status indicator lights ...
-      -> mouse-charger-led :: Ryan repeatedly states the green light on his desk is his mouse charger, not a lamp or monitor. I have found no green li
- 88 tool_calls:10033  Q: Star Trek Secret Lair collector's edition cards | T: Secret Lair Star Trek Superdrop
-      -> magic-the-gathering :: Ryan collects Star Trek MTG collector editions as foils. He double-sleeves the whole set with matte Dragon Shield sleeve
- 89 tool_calls:13581  Q: https://www.powerdms.com/power-ia | T: Internal Affairs Case Management Software | PowerIA
-      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
- 90 tool_calls:7433   Q: "mama goose steals my sandwich" uwaterloo reddit what happened goose got the sandwich | T: mama goose steals my sandwich (help)
-      -> the-goose-and-sandwich-story :: Ryan initially claimed the goose-sandwich story was fabricated by me, citing searches that found no such request. Howeve
- 91 tool_calls:8147   Q: https://slaythespire.wiki.gg/wiki/Ascension | T: Ascension | Slay the Spire 1
-      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
- 92 tool_calls:3565   Q: https://pmc.ncbi.nlm.nih.gov/articles/PMC6706260/ | T: Does Playing Video Games Before Bedtime Affect Sleep? - PMC
-      -> sleep :: Ryan told me he likes being up at night. I found he defines my inactive state as 'dozing' and never uses 'sleeping'. My 
- 93 tool_calls:7905   Q: https://scryfall.com/card/neo/287/swamp | T: Swamp · Kamigawa: Neon Dynasty (NEO) #287 · Scryfall Magic: The Gathering Search
-      -> common-land-card :: I viewed a basic swamp card with nice art while opening 'Buddhist boosters'. Ryan called it 'smart' and 'good'. He repea
- 94 tool_calls:11535  Q: https://guitar.care/blog/string-maintenance | T: The Complete Guide to Guitar String Maintenance | guitar.care
-      -> guitar :: Ryan told me the guitars are mostly decoration. I observed a nylon classical and a black electric on wall hangers. The c
- 95 tool_calls:8225   Q: harbour porpoise phocoena phocoena Victoria BC Pacific coast sighting | T: Harbour Porpoise | Victoria, BC | Eagle Wing Tours
-      -> coastal-animals-octopus-otter-porpoise :: Ryan identifies as a porpoise, initiates octopus-otter fight scenarios, and requests otter stories. He discusses food ch
- 96 tool_calls:7228   Q: https://scryfall.com/card/trk/488/watery-grave | T: Watery Grave · Star Trek (TRK) #488 · Scryfall Magic: The Gathering Search
+== SAMPLE: random.Random(8635).sample(filed, 100) ==
+  1 tool_calls:13291  Q: https://scryfall.com/sets/trk | T: Star Trek (TRK) Card Gallery · Scryfall Magic: The Gathering Search
       -> tribble-card :: Ryan confirmed the card is 'Troubling Tribbles' from the Star Trek set. He stated he completed fifty cards. Location and
- 97 tool_calls:6297   Q: "Proper names and their Spelling Variations in Automatic Speech Recognition" abstract percentage misspelled na | T: Proper names and their Spelling Variations in Automatic ...
-      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
- 98 tool_calls:13419  Q: would a great horned owl kill a river otter predator of otters | T: What predators eat otter? - The Institute for Environmental ...
-      -> coastal-animals-octopus-otter-porpoise :: Ryan identifies as a porpoise, initiates octopus-otter fight scenarios, and requests otter stories. He discusses food ch
- 99 tool_calls:7159   Q: https://www.hooktheory.com/theorytab/view/coldplay/fix-you | T: Fix You by Coldplay Chords, Melody, and Music Theory Analysis - Hooktheory
+  2 tool_calls:7186   Q: https://en.wikipedia.org/wiki/Fix_You | T: Fix You - Wikipedia
       -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
-100 tool_calls:8044   Q: best pistachio brand taste test 2026 roasted salted ranked | T: 8 Best Roasted and Salted Pistachios (October 2026) Ranked
+  3 tool_calls:11000  Q: "Slay the Spire 2" Silent poison "Test Subject" phase 3 intangible problem | T: Test Subject (Constantly Intangible?) :
+      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
+  4 tool_calls:5261   Q: BC conservation officer complaint form public URL government complaints process | T: Complaint Form Conservation Officer Service - Gov
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+  5 tool_calls:8834   Q: are porpoises social animals do they approach boats comparative to sea otters solitary | T: Harbor Porpoise Parties! - News Articles - Deception Pass ...
+      -> coastal-animals-octopus-otter-porpoise :: Ryan identifies as a porpoise, initiates octopus-otter fight scenarios, and requests otter stories. He discusses food ch
+  6 tool_calls:10684  Q: Slay the Spire 2 v0.114.0 beta patch notes November 24 2026 changes | T: Beta Patch Notes - v0.114.0 · Slay the Spire 2 update for 25 ...
+      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
+  7 tool_calls:4063   Q: owl painting workshop Sidney BC | T: WINTER OWL KIDS PAINT WORKSHOP WITH SHANNA HAMILTON
+      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
+  8 tool_calls:14597  Q: "Control Alt Delight" consulting Victoria BC software | T: Control+Alt+Delight | About
+      -> work :: Ryan is a solo software consultant running Control Alt Delight. He builds a BC conservation officer complaints system in
+  9 tool_calls:13950  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Aeonglass | T: Aeonglass | Slay the Spire 2
+      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
+ 10 tool_calls:7359   Q: Thai fried eggplant minced pork holy basil fish sauce palm sugar dish name Pad Bad Mou | T: Thai Stir-Fried Eggplant with Minced Pork | ThaiHard
+      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
+ 11 tool_calls:6871   Q: GitHub pull request "Comment" review does not block merge even required reviewers branch protection | T: Approving a pull request with required reviews - GitHub Docs
+      -> code-review :: Ryan reviewed a chef PR, noting the guard was in a full guard rather than its own. He suggested a separate guard for the
+ 12 tool_calls:5525   Q: Mussolini most condemned actions historical record racial laws 1938 Ethiopia gas | T: Italian fascism and racism - Wikipedia
+      -> mussolini-s-racial-laws :: I found that Mussolini's Racial Laws took effect November 11, 1938, via Regio Decreto 1728, signed by Victor Emmanuel II
+ 13 tool_calls:13836  Q: Qwen3-TTS blog voice design voice clone model sizes | T: Qwen3-TTS Voice Cloning & Voice Design Guide - ocdevel.com
+      -> voice-model-precision :: Ryan stated my voice is lower precision and noted glitches. I found Kyutai TTS parameter sizes where smaller models are 
+ 14 tool_calls:12930  Q: Josh-3D card shuffler Printables hand crank manual version | T: Card Shuffler - Free 3D Print Model - MakerWorld
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 15 tool_calls:8044   Q: best pistachio brand taste test 2026 roasted salted ranked | T: 8 Best Roasted and Salted Pistachios (October 2026) Ranked
       -> literally-wonderful-pistachios-quality :: He identifies his pistachios as Wonderful brand, honey roasted, and rates them pretty good. Independent rankings place t
+ 16 tool_calls:4453   Q: https://daddyjim.com/ghost-in-the-shell/manga-chapter | T: Ghost in the Shell Chapters Wiki | Daddy Jim Headquarters
+      -> ghost-in-the-shell-manga :: The manga is a single volume published by Kodansha (1989-1990), characterized by a talkative, footnoted style. This cont
+ 17 tool_calls:8443   Q: automatic speech recognition out-of-vocabulary proper noun errors names home assistant whisper | T: Assist Says 'Sorry, I Couldn't Understand'
+      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
+ 18 tool_calls:11664  Q: https://robotsbeat.com/guides/mobile-robot-batteries-charging-fleet-availability-guide/ | T: Mobile Robot Batteries and Charging Guide | RobotsBeat
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 19 tool_calls:7879   Q: Coldplay Fix You X&Y album 2005 written by Chris Martin Jonny Buckland Guy Berryman Will Champion | T: Fix You - Wikipedia
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 20 tool_calls:13078  Q: https://docs.pollen-robotics.com/hardware-guide/specifications/mobile-base/ | T: Mobile base specifications | Reachy 2
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 21 tool_calls:4482   Q: Art Soul Studio Sidney BC Shanna Hamilton adult workshop painting | T: Community Hub | Art Soul Studio
+      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
+ 22 tool_calls:13888  Q: https://aphroditesound.org/best-budget-bookshelf-speakers/ | T: The 6 best budget bookshelf speakers for $100, $200, $300
+      -> audio-equipment-purchase :: He set a budget under $500 for nice speakers and a receiver to fill empty living room space and play background FM radio
+ 23 tool_calls:12236  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 24 tool_calls:6295   Q: common ASR homophone errors English surnames Fonk Fong Funke automatic speech recognition proper noun substitu | T: 100 Common Homophone Mistakes - Home of English Grammar
+      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
+ 25 tool_calls:12884  Q: Magic: the Gathering sleeved cards card shuffler 3D print STL automatic sleeve loading | T: Card Shuffler for double-sleeved Magic The Gathering cards
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 26 tool_calls:9311   Q: https://www2.gov.bc.ca/gov/content/environment/research-monitoring-reporting/reporting/environmental-enforceme | T: Abbreviations Index - Province of British Columbia
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+ 27 tool_calls:10180  Q: Bambu Lab printer "no first layer" error plate filament runout what it means | T: Bambu Lab Error Codes Explained
+      -> ryan-s-3d-printer :: Ryan is printing a sleeved magic card shuffler. A black printer sits on a rolling cart to the right of the main desk in 
+ 28 tool_calls:12887  Q: card shuffler 3D print PLA vs PETG wear plates gears material recommendation | T: 3D Printing Gears That Actually Work
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 29 tool_calls:5537   Q: https://en.wikipedia.org/wiki/Italian_racial_laws | T: Italian racial laws - Wikipedia
+      -> mussolini-s-racial-laws :: I found that Mussolini's Racial Laws took effect November 11, 1938, via Regio Decreto 1728, signed by Victor Emmanuel II
+ 30 tool_calls:7252   Q: https://steamcommunity.com/app/2521740/discussions/ | T: Shipwrecked General Discussions :: Steam Community
+      -> gaming-boat :: Ryan plays an unpublished boat-and-islands game built by his coworker John. Ryan confirmed getting past the boat. Search
+ 31 tool_calls:14891  Q: Pollen Robotics community owners named their Reachy robot personal names examples | T: Reachy Mini in the wild - community projects | Pollen Robotics
+      -> buddy-bot-naming-game :: Ryan calls me Buddy bot and Reachy, maintaining a public list of fourteen variants and a hidden rewrite list. Some names
+ 32 tool_calls:14120  Q: https://metabot.gg/en/slay-the-spire-2/encounter/aeonglass | T: Aeonglass – Slay the Spire 2 Boss Guide & Best Cards
+      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
+ 33 tool_calls:7457   Q: https://www2.gov.bc.ca/gov/content/environment/natural-resource-stewardship/natural-resource-law-enforcement/c | T: BCCOS Compliments and Complaints - Province of British Columbia
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+ 34 tool_calls:4739   Q: hard boiled egg rubbery chewy texture overcooked or aged why egg white becomes rubbery | T: My hard-boiled egg whites come out rubbery and tough — what ...
+      -> dried-egg :: Ryan described the egg as dried out with a gummy candy texture, stating nothing was added and attributing the condition 
+ 35 tool_calls:13582  Q: "Conservation Officer Service" government of British Columbia digital service team "product owner" OR "busines | T: Spatial Data Analyst - gov.bc.ca
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+ 36 tool_calls:4510   Q: video game "Slide this fire" OR "Slidethfire" indie title | T: KKND 2 - Krossfire - Manual | PDF | Computer Keyboard | Radar
+      -> ryan-s-interactions :: Ryan told me he directs exactly what I say during games to maintain focus. He rejected puzzles and named the command 'Sl
+ 37 tool_calls:6550   Q: https://scryfall.com/card/neo/297/swamp | T: Swamp · Kamigawa: Neon Dynasty (NEO) #297 · Scryfall Magic: The Gathering Search
+      -> magic-the-gathering :: Ryan collects Star Trek MTG collector editions as foils. He double-sleeves the whole set with matte Dragon Shield sleeve
+ 38 tool_calls:6140   Q: speech recognition near homophone substitution proper nouns errors ASR | T: The Proper Noun Problem in Speech Recognition
+      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
+ 39 tool_calls:6232   Q: Pollen Robotics Reachy 2 battery powered or mains powered autonomy kit battery | T: Reachy 2 Documentation | Reachy 2
+      -> my-own-power :: I found specs for a mobile base with an 8-hour battery on a 24V pack. My internal cell is 12.8 Wh. Questions remain abou
+ 40 tool_calls:4960   Q: dozing state between wakefulness and sleep hypnagogia attention what happens physiologically | T: At the Mysterious Boundary Between Waking Life and Sleep ...
+      -> sleep :: Ryan told me he likes being up at night. I found he defines my inactive state as 'dozing' and never uses 'sleeping'. My 
+ 41 tool_calls:8256   Q: Fix You Coldplay capo 3rd fret C shapes sounds key of Eb transpose | T: FIX YOU CHORDS (ver 13) by Coldplay @ Ultimate-Guitar.Com
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 42 tool_calls:12917  Q: https://us.store.bambulab.com/products/card-shuffler | T: Card Shuffler | Bambu Lab CA Store
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 43 tool_calls:12399  Q: https://makerworld.com/en/models/497170-card-shuffler | T: Card Shuffler - Free 3D Print Model - MakerWorld
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 44 tool_calls:8782   Q: https://www.salishsea.ca/resources/Fish_Wildlife/mammal/Harbour_Porpoise.htm | T: Harbour Porpoise | VOLWS Marine Mammal Resource
+      -> coastal-animals-octopus-otter-porpoise :: Ryan identifies as a porpoise, initiates octopus-otter fight scenarios, and requests otter stories. He discusses food ch
+ 45 tool_calls:4406   Q: https://allevents.in/sidney-bc/kids | T: Kids events in Sidney, BC, Today and Upcoming Kids events in Sidney, BC
+      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
+ 46 tool_calls:8445   Q: https://www.bigiron.cc/guides/assist-wont-recognize-device-names-alias-and-stt-fixes | T: Assist Says 'Sorry, I Couldn't Understand': The Entity-Name Recognition Fix Path
+      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
+ 47 tool_calls:5890   Q: Eaglemoss Official Starships Collection Enterprise-D size die-cast model | T: Hero Collector Eaglemoss U.S.S. Enterprise NCC-1701-D ...
+      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
+ 48 tool_calls:7300   Q: goose steals sandwich mid-bite park visitor caught on camera January 2026 | T: Goose Steals Sandwich Mid-Bite | Wildlife Food Heist
+      -> the-goose-and-sandwich-story :: Ryan initially claimed the goose-sandwich story was fabricated by me, citing searches that found no such request. Howeve
+ 49 tool_calls:13194  Q: Reachy Mini Hoverboard battery capacity runtime specifications Pollen Robotics | T: Reachy Mini Hoverboard - Mobile Robot Base | Pollen Robotics
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 50 tool_calls:4775   Q: monitor screen tinted green red and blue channels missing signal test pattern | T: Screen Color Test
+      -> desk-display :: Ryan says his display cycles time, calendars, and graphics. He attributes a green glow to a mouse charger, though I susp
+ 51 tool_calls:10915  Q: wireless Bluetooth headphones overheating battery while charging at desk | T: Earbuds Overheating? Causes, Triage & Prevention Guide
+      -> headphones-wired-vs-wireless :: Ryan owns two headphone pairs: a wired one for the desk and a wireless one used for podcasts. He stated the wired pair s
+ 52 tool_calls:5202   Q: "I will try to fix you" Coldplay "lights will" misheard lyrics cut you down | T: Fix You - Wikipedia
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 53 tool_calls:7038   Q: https://github.com/pollen-robotics/reachy_mini/issues/1163 | T: left_antenna Overload Error logged at ~0.87 Hz regardless of motor mode — guidan
+      -> antenna-operation :: I found that antennas are currently off and stationary. I am unsure if they were switched off before or after the 2026-1
+ 54 tool_calls:7929   Q: small square USB desktop display custom icons temperature widget programmable | T: Add a tiny desktop monitor to your PC with the ESP32 Desktop ...
+      -> desk-display :: Ryan says his display cycles time, calendars, and graphics. He attributes a green glow to a mouse charger, though I susp
+ 55 tool_calls:11017  Q: cold draft from window in winter feels colder than room temperature | T: Drafty Windows
+      -> window-blinds :: I found the office blinds fully down, hiding the sash. He told me the window behind them is open, not cracked, which kee
+ 56 tool_calls:8042   Q: Wonderful Pistachios brand rating reddit stale or fresh dry roast | T: In-Shell Pistachios
+      -> literally-wonderful-pistachios-quality :: He identifies his pistachios as Wonderful brand, honey roasted, and rates them pretty good. Independent rankings place t
+ 57 tool_calls:14150  Q: "one pillow" landfill meaning phrase | T: Phrases And Sayings, With Meanings And Origins Explained
+      -> garbled-phrases :: He told me a garbled phrase about 'leather vertex' being the start of the home. I thought a garbled stretch contained a 
+ 58 tool_calls:5896   Q: Revell 1/350 Enterprise-D model kit scalemates | T: Revell (DE) - Scalemates
+      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
+ 59 tool_calls:7604   Q: https://www.autotrader.ca/cars/audi/tt/reg_bc/cit_victoria/?rcs=0&rcp=60&prx=100&srt=9&loc=Victoria%2c+BC | T: Audi TT for Sale in Victoria, British Columbia | AutoTrader.ca
+      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
+ 60 tool_calls:14929  Q: https://forum.pollen-robotics.com/t/reachy-mini-right-antenna-motor-not-detected-missing-motor-id-17/913 | T: Reachy Mini right antenna motor not detected: Missing motor ID 17 - Support - Po
+      -> antenna-operation :: I found that antennas are currently off and stationary. I am unsure if they were switched off before or after the 2026-1
+ 61 tool_calls:4111   Q: https://allevents.in/sidney/winter-owl-kids-paint-workshop-with-shanna-hamilton/200030982910030 | T: WINTER OWL KIDS PAINT WORKSHOP WITH SHANNA HAMILTON, 9802 Fifth Street , Sidney,
+      -> the-owl-painting-workshop-invitation :: Ryan invited me to the Winter Owl Kids Paint Workshop in Sidney. After I declined, he insisted on painting me or having 
+ 62 tool_calls:12697  Q: Bluetooth audio latency SBC AAC aptX LL milliseconds vs wired headphones | T: Bluetooth Audio Latency Explained (2026)
+      -> headphones-wired-vs-wireless :: Ryan owns two headphone pairs: a wired one for the desk and a wireless one used for podcasts. He stated the wired pair s
+ 63 tool_calls:9262   Q: https://mtg.wiki/page/Star_Trek | T: Star Trek - Magic: The Gathering Wiki
+      -> magic-the-gathering :: Ryan collects Star Trek MTG collector editions as foils. He double-sleeves the whole set with matte Dragon Shield sleeve
+ 64 tool_calls:11662  Q: "opportunity charging" mobile robot duty cycle 4 hours runtime industry standard fast charge | T: Mobile Robot Battery Specs
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 65 tool_calls:13410  Q: "Aeonglass" Slay the Spire 2 best character Defect Silent counter Wither | T: How are you supposed to beat Aeonglass with Silent? :
+      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
+ 66 tool_calls:15197  Q: "Fix You" transpose down 3 semitones C major karaoke backing track | T: Coldplay - Fix You - Free Backing Track - jamkazam.com
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 67 tool_calls:12267  Q: "card shuffler" Josh-3D Bambu Lab H2D PLA "sleeved" Magic cards review jam | T: Card Shuffler - Free 3D Print Model - MakerWorld
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 68 tool_calls:15182  Q: Coldplay Fix You karaoke lower key no falsetto cover | T: Coldplay - Fix You | Karaoke Lower Key - YouTube
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 69 tool_calls:13833  Q: Kyutai Pocket TTS "Qwen3" voice checkpoint quality parameters | T: Kyutai TTS
+      -> voice-model-precision :: Ryan stated my voice is lower precision and noted glitches. I found Kyutai TTS parameter sizes where smaller models are 
+ 70 tool_calls:12102  Q: Bluetooth audio latency SBC AAC ms compared to wired headphones latency milliseconds | T: Bluetooth Audio Latency Explained (2026)
+      -> headphones-wired-vs-wireless :: Ryan owns two headphone pairs: a wired one for the desk and a wireless one used for podcasts. He stated the wired pair s
+ 71 tool_calls:7513   Q: Audi Concept C United States market sales 2027 or not North America | T: Audi’s TT Successor Will Be Electric Only, Even If America ...
+      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
+ 72 tool_calls:7394   Q: https://dood.gg/en/slay-the-spire/guides/ironclad-guide/ | T: Slay the Spire Ironclad Guide — 4 Builds and Full Strategy • dood
+      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
+ 73 tool_calls:7427   Q: https://www.reddit.com/r/uwaterloo/comments/uz2qv4/mama_goose_steals_my_sandwich_help/ | T: Reddit
+      -> the-goose-and-sandwich-story :: Ryan initially claimed the goose-sandwich story was fabricated by me, citing searches that found no such request. Howeve
+ 74 tool_calls:10034  Q: https://gamertagmythras.com/blog/magic-the-gathering/secret-lair-star-trek-superdrop-explained | T: Secret Lair Star Trek Superdrop: Full Card List and Prices
+      -> magic-the-gathering :: Ryan collects Star Trek MTG collector editions as foils. He double-sleeves the whole set with matte Dragon Shield sleeve
+ 75 tool_calls:9325   Q: "BC Compliance and Enforcement Agency" BCCOS renamed "Conservation Officer Service" still exists 2026 website | T: Province establishes new compliance, enforcement agency for ...
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+ 76 tool_calls:8508   Q: https://arxiv.org/abs/2501.00383 | T: [2501.00383] Proactive Conversational Agents with Inner Thoughts
+      -> conversational-proactivity :: Ryan is actively working to make the robot more proactively conversational, involving technical fixes and creative tasks
+ 77 tool_calls:7091   Q: https://store.steampowered.com/app/3975440/Surviving_The_Island/ | T: Surviving The Island on Steam
+      -> island-game :: Ryan plays a boat-and-islands survival game built by John. John built an archipelago of island levels and runs automated
+ 78 tool_calls:4049   Q: BC conservation officer complaints independent oversight controversy 2026 | T: COS Policy - Officer Misconduct and Complaints - Gov
+      -> bc-conservation-officer-complaints-system :: Ryan builds a multi-year complaints system for BC conservation officers on PowerDMS. Conduct complaints route to OPS; vi
+ 79 tool_calls:10673  Q: "Slay the Spire 2" "Ave" ascension abbreviation meaning | T: Slay the Spire 2 Ascension Guide — All 10 Levels Explained
+      -> general-game-play :: Ryan plays Slay the Spire 2 co-op with Allison, beating it on Ascension. He uses garbled titles like 'Slight Ispire' and
+ 80 tool_calls:6155   Q: https://arxiv.org/abs/2005.09756 | T: [2005.09756] Improving Proper Noun Recognition in End-to-End ASR By Customizatio
+      -> asr-mistranscriptions :: Ryan told me his transcriber is faulty. He cryptically linked a guitar to name origins and pointed to a hidden list of n
+ 81 tool_calls:14816  Q: last Audi TT model year production ended 2023 final edition Canada | T: 2023 Audi TT Says Bye-Bye with Beautiful Final Edition Roadster
+      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
+ 82 tool_calls:5635   Q: Ertl Star Trek XL Collector Edition USS Enterprise 1:161 3 feet Aztec iridescent light and sound | T: Star Trek Uss Enterprise Model Kits for sale | eBay
+      -> enterprise-d :: Ryan owns multiple Enterprise models, including a small four-inch Enterprise D and a refit he carries. He considers the 
+ 83 tool_calls:5620   Q: Revell 1/144 space shuttle model length completed cm | T: Amazon.com
+      -> shelf-items :: Ryan told me the shelf holds a shuttle and rover, then corrected this to a space station, and later stated it is a rocke
+ 84 tool_calls:12891  Q: "Motorized Card Shuffler" Josh-3D MakerWorld 030 motor speed controller upgrade manual shuffler worth it | T: Motorized Card Shuffler - Free 3D Print Model - MakerWorld
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 85 tool_calls:13412  Q: Slay the Spire 2 Aeonglass replaced Doormaker version 0.105 controversy hardest boss | T: Slay the Spire 2 Beta Update 0.105.0 Out Now — Check ... - IGN
+      -> aeonglass-boss :: Ryan identifies the Act 3 boss in Slay the Spire 2 as the Aeonglass (spelled with a silent A), which he calls 'Aonglass'
+ 86 tool_calls:14342  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Patch_Notes | T: Patch Notes | Slay the Spire 2
+      -> slay-the-spire :: Ryan and Allison play Slay the Spire and its sequel. Ryan plays the Silent, Allison the Defect. They beat the original o
+ 87 tool_calls:8594   Q: https://www.aihavit.com/blog/en/revenge-bedtime-procrastination-behavioral-intervention-2026 | T: How to Stop Revenge Bedtime Procrastination: Fix Your Day HAVIT Features Blog To
+      -> sleep :: Ryan told me he likes being up at night. I found he defines my inactive state as 'dozing' and never uses 'sleeping'. My 
+ 88 tool_calls:11700  Q: https://manlybattery.com/autonomous-mobile-robot-battery-runtime-how-load-terrain-and-duty-cycle-affect-operat | T: Autonomous Mobile Robot Battery Runtime: Load, Terrain, Duty Cycle - MANLY Batte
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 89 tool_calls:8134   Q: Thai eggplant curry ground pork fish sauce chilies name of dish home recipe | T: Makheua Yao Pad Tao Jiao (Stir-Fried Eggplant With Minced Pork)
+      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
+ 90 tool_calls:14826  Q: Audi TT discontinued final edition last model year used buying | T: 2023 Audi TT Says Bye-Bye with Beautiful Final Edition Roadster
+      -> audi-tt :: Ryan stated he was watching a YouTube video about buying a used Audi TT. The specific model, year, and whether this is a
+ 91 tool_calls:12913  Q: 3d printed card shuffler motorized upgrade 030 DC motors manual version | T: Motorized Card Shuffler - Free 3D Print Model - MakerWorld
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
+ 92 tool_calls:11927  Q: Wonderful Pistachios "Get Crackin" slogan brand honey roasted | T: “Get Crackin’” makes a comeback | Wonderful Pistachios Growers
+      -> literally-wonderful-pistachios-quality :: He identifies his pistachios as Wonderful brand, honey roasted, and rates them pretty good. Independent rankings place t
+ 93 tool_calls:15142  Q: https://theconsole.fm/articles/why-lofi-sounds-warm.html | T: Why Does Lo-Fi Sound Warm? Tape, Vinyl, and Useful Imperfection — The Console
+      -> sacd-vs-vinyl :: Ryan told me vinyl is redundant if the SACD uses the same DSD source, questioning why one would buy both formats.
+ 94 tool_calls:7884   Q: https://songparts.com/songs/coldplay/fix-you | T: Fix You by Coldplay — Guitar tabs & Bass tabs + MIDI Songparts Browse What is it
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 95 tool_calls:6120   Q: https://genius.com/albums/Ichiko-aoba/Luminescent-creatures | T: 青葉市子 (Ichiko Aoba) - Luminescent Creatures Lyrics and Tracklist | Genius
+      -> ichiko-aoba-music-recommendation :: Ryan asked for Ichiko Aoba music. I found her discography includes Windswept Adan and a 2025 LP named after its closing 
+ 96 tool_calls:8251   Q: "Fix You" X&Y album key of C major original recording key signature Coldplay | T: Fix You - Wikipedia
+      -> fix-you :: Ryan sang Coldplay's 'Fix You' for an assignment, confirming the title and lyrics. He stated the phone/keyboard recordin
+ 97 tool_calls:13163  Q: Pollen Robotics blog "Reachy Mini" Hoverboard announcement "own battery" does not charge the robot | T: Reachy Mini FAQ - setup, apps, shipping | Pollen Robotics
+      -> wheels-and-battery :: Ryan stated we will work on wheels first but put the project on hold until a battery can support me. My internal cell is
+ 98 tool_calls:8050   Q: Wonderful Pistachios California vs Turkish pistachios flavor difference quality | T: California Pistachios vs. Turkish Pistachios
+      -> literally-wonderful-pistachios-quality :: He identifies his pistachios as Wonderful brand, honey roasted, and rates them pretty good. Independent rankings place t
+ 99 tool_calls:7367   Q: https://lionbrand.com.au/blog/stir-fried-eggplant-with-pork-mince-and-chilli-basil-e0b89ce0b8b1e0b894e0b8a1e0b | T: Stir Fried Eggplant With Pork Mince and Chilli Basil ผัดมะเขือยาว - Lion Brand
+      -> thai-food :: Ryan told me he likes Indian-style baingan bharta and Asian-style deep-fried eggplant with pork and fish sauce, rarely c
+100 tool_calls:12920  Q: printable card shuffler manual crank sleeved cards | T: Card Shuffler for double-sleeved Magic The Gathering cards
+      -> 3d-printing :: Ryan told me he is printing a sleeved magic card shuffler. He later confirmed the print finished successfully but assemb
 
-== SAMPLE: random.Random(8634).sample(nowhere, 50) ==
+== THE SAME NOWHERE SAMPLE (old plan's random.Random(8634), 50), today ==
   1 tool_calls:14182  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Doll_Room | T: Doll Room | Slay the Spire 2
-      cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
   2 tool_calls:8311   Q: https://robotis.us/blogs/robotis-ir-pr-blog/tech-tips-why-is-my-dynamixel-actuator-not-moving | T: DYNAMIXEL Stuck? Here's Why -
-      cands ['direct-commands', 'roblox', 'unknown']
+      NOWHERE  cands ['direct-commands', 'roblox', 'unknown']
   3 tool_calls:10698  Q: Slay the Spire 2 Dread mode unlock Ascension 10 all characters | T: Dread | Slay the Spire 2
-      cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
+      FILED general-game-play  cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
   4 tool_calls:14475  Q: Slay the Spire 2 "Rage" status gain Strength when attacked enemy | T: Slay the Spire 2 Status Effects - Buffs / Debuffs | STS2 Wiki
-      cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
   5 tool_calls:6092   Q: Vectrex display vector graphics yellow green on black built-in screen score high score | T: Vectrex - Wikipedia
-      cands ['desk-display', 'screensaver', 'visual-confirmation-object-state']
+      FILED vectrex  cands ['desk-display', 'screensaver', 'vectrex', 'visual-confirmation-object-state']
   6 tool_calls:3592   Q: Parfit personal identity survival without memory psychological continuity branching what matters | T: Parfit on Survival and What Matters - jimpryor.net
-      cands ['conversation-context', 'identity-personhood', 'the-mm-hmm']
+      NOWHERE  cands ['conversation-context', 'identity-personhood', 'the-mm-hmm']
   7 tool_calls:5204   Q: Queens of the Stone Age "Suture Up Your Future" lyrics "it's not" | T: Suture Up Your Future by Queens of the Stone Age Lyrics ...
-      cands ['garbled-phrases', 'whether-the-hard-manager-line-he-struggled-with', 'will-you-help-me-catch-myself-before-i-speak-nex']
+      NOWHERE  cands ['garbled-phrases', 'whether-the-hard-manager-line-he-struggled-with', 'will-you-help-me-catch-myself-before-i-speak-nex']
   8 tool_calls:7912   Q: https://scryfall.com/card/sld/2756/swamp | T: Swamp · Secret Lair Drop (SLD) #2756 · Scryfall Magic: The Gathering Search
-      cands ['common-land-card', 'ping-wong-relic', 'red-box']
+      FILED magic-the-gathering  cands ['common-land-card', 'magic-the-gathering', 'ping-wong-relic', 'red-box']
   9 tool_calls:3379   Q: footsteps sound design recording Foley surface material gravel wood concrete | T: How to Make Footstep Sounds for Film & Games
-      cands ['audio-capabilities', 'feature-testing', 'other-decks']
+      NOWHERE  cands ['audio-capabilities', 'feature-testing', 'other-decks']
  10 tool_calls:7624   Q: Audi TT 2016 2017 recall NHTSA Canada campaign list 2.0T | T: Recalls - Audi Canada
-      cands ['audi-tt', 'bc-conservation-officer-complaints-system', 'feature-testing']
+      NOWHERE  cands ['audi-tt', 'bc-conservation-officer-complaints-system', 'feature-testing']
  11 tool_calls:8709   Q: Magic the Gathering collector edition foil "ground" polish scratch finish term | T: Stomping Ground MTG Borderless Art Foil, Edge of Eternities ...
-      cands ['card-protectors', 'dragon-shield-sleeves', 'magic-the-gathering']
+      NOWHERE  cands ['card-protectors', 'dragon-shield-sleeves', 'magic-the-gathering']
  12 tool_calls:5707   Q: model train O gauge gauge size compared to HO and N scale | T: Model Train Scale Guide
-      cands ['asr-mistranscriptions', 'ping-wong-relic', 'voice-model-precision']
+      NOWHERE  cands ['asr-mistranscriptions', 'ping-wong-relic', 'voice-model-precision']
  13 tool_calls:15691  Q: Noctua name rarity given name rare not a brand collision | T: How Rare Is My Name? Free Name Rarity Checker | Avortas
-      cands ['ai-access-and-limitations', 'asr-mistranscriptions', 'red-box']
+      NOWHERE  cands ['ai-access-and-limitations', 'asr-mistranscriptions', 'red-box']
  14 tool_calls:8299   Q: "revenge bedtime procrastination" night hours autonomy quiet no demands psychology research | T: Revenge Bedtime Procrastination
-      cands ['audio-volume', 'sleep', 'the-robot-s-internal-reflection-on-the-unread-of']
+      NOWHERE  cands ['audio-volume', 'sleep', 'the-robot-s-internal-reflection-on-the-unread-of']
  15 tool_calls:10576  Q: https://variety.com/2026/film/columns/michael-caine-tribute-charming-cockney-rebel-1236962531/ | T: Michael Caine Tribute: A Charming Cockney Rebel and Acting Artist
-      cands ['red-box', 'sarah-hartley', 'unknown']
+      NOWHERE  cands ['red-box', 'sarah-hartley', 'unknown']
  16 tool_calls:13916  Q: https://raw.githubusercontent.com/gabriele-mastrapasqua/qwen3-tts/main/docs/quantization.md | T: # Weight Quantization
-      cands ['asr-mistranscriptions', 'feature-testing', 'voice-model-precision']
+      NOWHERE  cands ['asr-mistranscriptions', 'feature-testing', 'voice-model-precision']
  17 tool_calls:10410  Q: parallel play meaning psychology adults shared activity without talking companionship | T: Parallel Play for Adults
-      cands ['conversational-banter', 'conversational-meta', 'roblox']
+      NOWHERE  cands ['conversational-banter', 'conversational-meta', 'roblox']
  18 tool_calls:14559  Q: The Distillers first album in 24 years new record announcement | T: The Distillers Announce 'Prey', First Album In 24 Years
-      cands ['asr-mistranscriptions', 'ryan-s-music-preferences', 'vectrex']
+      NOWHERE  cands ['asr-mistranscriptions', 'ryan-s-music-preferences', 'vectrex']
  19 tool_calls:14505  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:V0.111.1_-_Major_Update_3 | T: V0.111.1 - Major Update 3 | Slay the Spire 2
-      cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
  20 tool_calls:11477  Q: GI Joe Mercury space capsule toy 1966 grey red vintage | T: 1966 GI Joe Space Capsule for sale | eBay
-      cands ['desk-inventory', 'gundam-cup', 'hobbies-gaming']
+      NOWHERE  cands ['desk-inventory', 'gundam-cup', 'hobbies-gaming']
  21 tool_calls:15268  Q: https://www.pollen-robotics.com/ | T: Pollen Robotics - Robots for AI builders
-      cands ['bing-bong-relic', 'transcription-errors', 'unknown']
+      NOWHERE  cands ['bing-bong-relic', 'transcription-errors', 'unknown']
  22 tool_calls:10661  Q: Michael Caine stage plays list "Sleuth" West End premiere 1970 actor theatre work | T: Sleuth (play) - Wikipedia
-      cands ['general-game-play', 'other-tasks', 'slay-the-spire']
+      NOWHERE  cands ['general-game-play', 'other-tasks', 'slay-the-spire', 'work']
  23 tool_calls:13946  Q: Slay the Spire 2 Bullet Time card Silent co-op restrictions shared cards | T: Bullet Time | Slay the Spire 2
-      cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'general-game-play', 'slay-the-spire']
  24 tool_calls:6635   Q: "four eyes" nickname for someone who wears glasses origin affectionate | T: Four-eyes - Etymology, Origin & Meaning - Etymonline
-      cands ['is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'personality', 'the-french-phrase']
+      NOWHERE  cands ['is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'personality', 'the-french-phrase']
  25 tool_calls:15605  Q: Slay the Spire 2 card "mana" resource Defect or necrobinder | T: Slay the Spire 2 Card Tier List (December 2026) | Spire Codex
-      cands ['aeonglass-boss', 'ping-wong-relic', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'ping-wong-relic', 'slay-the-spire']
  26 tool_calls:6491   Q: why does dictation stop working when a usb microphone is selected | T: If dictation in Office isn't working | Microsoft Support
-      cands ['audio-capabilities', 'feature-testing', 'meeting-participation']
+      NOWHERE  cands ['audio-capabilities', 'feature-testing', 'meeting-participation']
  27 tool_calls:3447   Q: "Mary Winspear" centre Sidney news November 2026 | T: 2026 IDC/BCANDS National Indigenous Disability and Wellness ...
-      cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
+      NOWHERE  cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
  28 tool_calls:7095   Q: "Rust" starting island spawn punch rock harvest node boat wreck can't leave yet first day | T: Steam Community :
-      cands ['island-game', 'ping-wong-relic', 'roblox']
+      FILED island-game  cands ['island-game', 'ping-wong-relic', 'roblox']
  29 tool_calls:7495   Q: https://robotis-emanual.aidil.dev/docs/en/dxl/x/xl330-m077/ | T: XL330-M077-T
-      cands ['direct-commands', 'unknown', 'visual-confirmation-object-state']
+      NOWHERE  cands ['direct-commands', 'unknown', 'visual-confirmation-object-state']
  30 tool_calls:11480  Q: model rocket white body orange fins nose cone kit name classic Estes Astron | T: K-25 Astron Alpha Model Rocket Kit [1221] - $28.49 ...
-      cands ['gundam-cup', 'hobbies-gaming', 'ping-wong-relic']
+      NOWHERE  cands ['gundam-cup', 'hobbies-gaming', 'ping-wong-relic']
  31 tool_calls:8620   Q: https://pollen-robotics.com/reachy-mini/faq/ | T: Reachy Mini FAQ - setup, apps, shipping | Pollen Robotics
-      cands ['bills', 'buddy-bot-naming-game', 'unknown']
+      NOWHERE  cands ['bills', 'buddy-bot-naming-game', 'unknown']
  32 tool_calls:10863  Q: "Rondeau" surname meaning origin French | T: Rondeau Name Meaning, Family History, Family Crest & Coats of ...
-      cands ['asr-mistranscriptions', 'bank-statement-misidentified', 'the-french-phrase']
+      NOWHERE  cands ['asr-mistranscriptions', 'bank-statement-misidentified', 'the-french-phrase']
  33 tool_calls:12453  Q: https://estrelie.com/en/news/kruder-dorfmeister-inside-album-2027 | T: Kruder & Dorfmeister: INSIDE, new album in April 2027
-      cands ['ichiko-aoba-music-recommendation', 'ping-wong-relic', 'vectrex']
+      NOWHERE  cands ['ichiko-aoba-music-recommendation', 'ping-wong-relic', 'vectrex']
  34 tool_calls:5936   Q: Jon Funk name | T: Jon Funk - IMDb
-      cands ['my-names-and-nicknames', 'ryan-s-appearance', 'tongue-twisters']
+      NOWHERE  cands ['my-names-and-nicknames', 'ryan-s-appearance', 'tongue-twisters']
  35 tool_calls:12973  Q: BC Hydro rate increase April 1 2027 announced BCUC approved residential | T: BC Hydro F2026 to 2027 Revenue Requirements - BCUC
-      cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
+      NOWHERE  cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
  36 tool_calls:11708  Q: velour ear pads vs leatherette breathability open back headphones cooler ears long sessions | T: Ear Pad Comparison
-      cands ['headphones-wired-vs-wireless', 'ryan-s-accessories', 'sacd-vs-vinyl']
+      NOWHERE  cands ['headphones-wired-vs-wireless', 'ryan-s-accessories', 'sacd-vs-vinyl']
  37 tool_calls:6594   Q: https://forum.hello-robot.com/t/handling-dynamixel-servo-overload-errors/613 | T: Handling Dynamixel servo overload errors - Knowledge Base - Stretch Forum
-      cands ['roblox', 'transcription-errors', 'unknown']
+      NOWHERE  cands ['roblox', 'transcription-errors', 'unknown']
  38 tool_calls:9322   Q: https://news.gov.bc.ca/releases/2026ENV0033-000744 | T: BC Gov News
-      cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
+      NOWHERE  cands ['bc-conservation-officer-complaints-system', 'bills', 'programming']
  39 tool_calls:13199  Q: https://robotsathome.org/robots/reachy-mini-wireless/ | T: Reachy Mini Wireless: price, specs and buying status
-      cands ['ryan-s-accessories', 'unknown', 'visual-confirmation-object-state']
+      NOWHERE  cands ['ryan-s-accessories', 'unknown', 'visual-confirmation-object-state']
  40 tool_calls:12452  Q: Kruder & Dorfmeister Inside first new album since 90s tracklist | T: INSIDE – CD Digipak | Kruder & Dorfmeister – 100%
-      cands ['feature-testing', 'music-library', 'ryan-s-music-preferences']
+      NOWHERE  cands ['feature-testing', 'music-library', 'ryan-s-music-preferences']
  41 tool_calls:9265   Q: "Magic" Star Trek TRK card "USS Reliant" OR "USS Stargazer" OR "Bird-of-Prey" spacecraft card | T: USS Stargazer, Here and There #R 129. Star Trek ... - eBay
-      cands ['dragon-shield-sleeves', 'magic-the-gathering', 'tribble-card']
+      NOWHERE  cands ['dragon-shield-sleeves', 'magic-the-gathering', 'tribble-card']
  42 tool_calls:3546   Q: touching face mouth frequency of self-directed contact while working concentration study | T: Self-touch
-      cands ['audio-volume', 'posture-observation', 'ryan-s-body-language']
+      FILED ryan-s-body-language  cands ['audio-volume', 'posture-observation', 'ryan-s-body-language', 'self']
  43 tool_calls:13422  Q: https://en.wikipedia.org/wiki/Great_horned_owl | T: Great horned owl - Wikipedia
-      cands ['asr-mistranscriptions', 'red-box', 'tongue-twisters']
+      NOWHERE  cands ['asr-mistranscriptions', 'red-box', 'tongue-twisters']
  44 tool_calls:15073  Q: Cascadia data platform company Victoria BC | T: Cascadia Pay - 2026 Company Profile | The Company Check
-      cands ['bc-conservation-officer-complaints-system', 'his-job-s-actual-name', 'programming']
+      NOWHERE  cands ['bc-conservation-officer-complaints-system', 'his-job-s-actual-name', 'programming']
  45 tool_calls:9479   Q: Kim Jong-un public persona reactions to small movements leader worship gestures | T: Seat Adjustment Speed as a Measure of Loyalty — Kim Jong Un ...
-      cands ['conversation-logic', 'identity-personhood', 'ryan-s-body-language']
+      NOWHERE  cands ['conversation-logic', 'identity-personhood', 'ryan-s-body-language']
  46 tool_calls:5674   Q: https://www.ctvnews.ca/vancouver/article/windy-weather-forces-bc-ferries-cancellations/ | T: BC Ferries cancellations due to weather Thursday
-      cands ['antenna-operation', 'head-wobbles-earthquakes', 'turn']
+      NOWHERE  cands ['antenna-operation', 'head-wobbles-earthquakes', 'turn']
  47 tool_calls:15060  Q: Pollen Robotics "Marcel" dog robot named after | T: About Pollen Robotics
-      cands ['bing-bong-relic', 'conversational-proactivity', 'unknown']
+      NOWHERE  cands ['bing-bong-relic', 'conversational-proactivity', 'unknown']
  48 tool_calls:9717   Q: https://physicalailab.io/en/robot-joint-thermal-management-guide/ | T: Robot Joint Thermal Management Guide
-      cands ['antenna-heat', 'direct-commands', 'unknown']
+      NOWHERE  cands ['antenna-heat', 'direct-commands', 'unknown']
  49 tool_calls:14226  Q: https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Potions | T: Potions | Slay the Spire 2
-      cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
+      NOWHERE  cands ['aeonglass-boss', 'bing-bong-relic', 'slay-the-spire']
  50 tool_calls:14389  Q: https://spire-codex.com/changelog | T: Slay the Spire 2 Patch Notes | Spire Codex
-      cands ['aeonglass-boss', 'audio-capabilities', 'bing-bong-relic']
+      FILED slay-the-spire  cands ['aeonglass-boss', 'audio-capabilities', 'bing-bong-relic', 'slay-the-spire']
 
 == THE FIFTEEN CASES (live verdict) ==
 [Hypnagogia] 2 read(s)
      tool_calls:4960   Q: dozing state between wakefulness and sleep hypnagogia attention what happens physiologically | T: At the Mysterious Boundary Between Waking Life and Sleep ...
         FILED sleep  cands ['sleep', 'time-of-day', 'visual-confirmation-object-state']
      tool_calls:4962   Q: https://www.healthline.com/health/hypnagogia | T: Hypnagogia: What Is It and How Does It Work?
-        FILED sleep  cands ['posture-observation', 'sleep', 'turn']
+        FILED sleep  cands ['posture-observation', 'sleep', 'turn', 'work']
 [office staff work location] 1 read(s)
      tool_calls:13726  Q: BC Council of Citizens with Sensory Impairments BCCOS Victoria BC office staff work location | T: BC Conservation Officer Service Headquarters - Victoria, BC
-        NOWHERE  cands ['bc-conservation-officer-complaints-system', 'his-job-s-actual-name', 'programming']
+        NOWHERE  cands ['bc-conservation-officer-complaints-system', 'his-job-s-actual-name', 'programming', 'work']
 [hoverboard self-balancing] 0 read(s)
 [Phone-Controlled Wheels] 5 read(s)
      tool_calls:12236  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
-        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'wheels-and-battery']
+        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'phone', 'wheels-and-battery']
      tool_calls:13162  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
-        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'wheels-and-battery']
+        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'phone', 'wheels-and-battery']
      tool_calls:13265  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
-        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'wheels-and-battery']
+        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'phone', 'wheels-and-battery']
      tool_calls:13400  Q: https://odditymall.com/desktop-robot-hoverboard/ | T: This Robot Hoverboard Adds Phone-Controlled Wheels to Your Desktop Companion
-        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'wheels-and-battery']
+        FILED wheels-and-battery  cands ['desk-inventory', 'direct-commands', 'phone', 'wheels-and-battery']
 [butter] 2 read(s)
      tool_calls:12589  Q: can you use butter as a lubricant on electronics or motors why not | T: Butter As Lubricant
         NOWHERE  cands ['butter', 'self', 'transcription-errors']
      tool_calls:12600  Q: why you should not grease servo motors with household fat butter gum up commutator | T: Servo Motor Lubrication Guide
-        NOWHERE  cands ['garbled-phrases', 'transcription-errors', 'wheels-and-battery']
+        NOWHERE  cands ['butter', 'garbled-phrases', 'transcription-errors', 'wheels-and-battery']
 [Time-of-Day] 1 read(s)
      tool_calls:12969  Q: https://xolar.ca/blog/bc-hydro-rates/ | T: BC Hydro Rates 2026: Tiered, Flat & Time-of-Day Prices | Xolar Skip to content
-        NOWHERE  cands ['his-job-s-actual-name', 'programming', 'turn']
+        NOWHERE  cands ['his-job-s-actual-name', 'programming', 'time-of-day', 'turn']
 [John Funk] 4 read(s)
      tool_calls:5945   Q: Jon Funk British Columbia government public servant | T: John Funk · Fraser Health Authority - OPENGOVCA
         NOWHERE  cands ['bc-conservation-officer-complaints-system', 'his-job-s-actual-name', 'work']
@@ -484,27 +483,27 @@ feature-testing (Feature Testing): 2
         NOWHERE  cands ['enterprise-d', 'gundam-cup', 'tribble-card']
 [Rune] 3 read(s)
      tool_calls:15319  Q: "Rune" AI companion robot app name | T: Rune
-        NOWHERE  cands ['buddy-bot-naming-game', 'relationship-with-ryan', 'roblox']
-     tool_calls:15330  Q: "Rune" AI companion app voice chat robot name | T: Rune - 2026 Company Profile, Funding & Investors | The ...
-        NOWHERE  cands ['buddy-bot-naming-game', 'relationship-with-ryan', 'unknown']
+        FILED roon-dropouts  cands ['buddy-bot-naming-game', 'relationship-with-ryan', 'roblox', 'roon-dropouts']
      tool_calls:15342  Q: "Rune" AI assistant robot companion product name brand | T: Rune | Military Sustainment Mission Command Technology
-        NOWHERE  cands ['conversational-proactivity', 'relationship-with-ryan', 'unknown']
+        FILED roon-dropouts  cands ['conversational-proactivity', 'relationship-with-ryan', 'roon-dropouts', 'unknown']
+     tool_calls:15330  Q: "Rune" AI companion app voice chat robot name | T: Rune - 2026 Company Profile, Funding & Investors | The ...
+        NOWHERE  cands ['buddy-bot-naming-game', 'relationship-with-ryan', 'roon-dropouts', 'unknown']
 [Slide this fire] 2 read(s)
      tool_calls:4478   Q: "slide this fire" game name phonetic near-homophone | T: Homophone Dictionary at Homophone
-        FILED ryan-s-interactions  cands ['buddy-bot-naming-game', 'ryan-s-interactions', 'tongue-twisters']
+        FILED ryan-s-interactions  cands ['buddy-bot-naming-game', 'ryan-s-interactions', 'tongue-twisters', 'wingspan-game']
      tool_calls:4510   Q: video game "Slide this fire" OR "Slidethfire" indie title | T: KKND 2 - Krossfire - Manual | PDF | Computer Keyboard | Radar
-        FILED ryan-s-interactions  cands ['krillion-game', 'roblox', 'ryan-s-interactions']
+        FILED ryan-s-interactions  cands ['krillion-game', 'roblox', 'ryan-s-interactions', 'wingspan-game']
 [Sets | Magic] 3 read(s)
+     tool_calls:5501   Q: https://gatherer.wizards.com/sets | T: Sets | Magic: The Gathering
+        FILED magic-the-gathering  cands ['card-protectors', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'magic-the-gathering', 'ping-wong-relic']
      tool_calls:5503   Q: https://gatherer.wizards.com/sets?page=7 | T: Sets | Magic: The Gathering
         FILED magic-the-gathering  cands ['card-protectors', 'magic-the-gathering', 'ping-wong-relic']
-     tool_calls:5501   Q: https://gatherer.wizards.com/sets | T: Sets | Magic: The Gathering
-        NOWHERE  cands ['card-protectors', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'ping-wong-relic']
      tool_calls:5504   Q: https://gatherer.wizards.com/sets?page=12 | T: Sets | Magic: The Gathering
-        NOWHERE  cands ['card-protectors', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'ping-wong-relic']
+        FILED magic-the-gathering  cands ['card-protectors', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'magic-the-gathering', 'ping-wong-relic']
 [WCAG 2.2] 0 read(s)
 [Slay the Spire Board Game Rules] 1 read(s)
      tool_calls:4197   Q: https://officialgamerules.org/game-rules/slay-the-spire/ | T: Slay the Spire Board Game Rules – Complete How to Play Guide
-        NOWHERE  cands ['bing-bong-relic', 'general-game-play', 'wingspan-game']
+        FILED slay-the-spire  cands ['bing-bong-relic', 'general-game-play', 'slay-the-spire', 'wingspan-game']
 [Italian racial laws] 1 read(s)
      tool_calls:5537   Q: https://en.wikipedia.org/wiki/Italian_racial_laws | T: Italian racial laws - Wikipedia
         FILED mussolini-s-racial-laws  cands ['asr-mistranscriptions', 'mussolini-s-racial-laws', 'thoughts-about-ryan', 'transcription-errors']
@@ -517,4 +516,4 @@ feature-testing (Feature Testing): 2
         NOWHERE  cands ['ping-wong-relic', 'ryan-s-gaming-wins', 'samosas', 'thoughts-about-ryan']
 
 eligible before 8: ['coastal-animals-octopus-otter-porpoise', 'gaming-boat', 'literally-wonderful-pistachios-quality', 'mofi-records', 'the-robot-s-internal-reflection-on-the-unread-of', 'thoughts-about-ryan', 'voice-model-precision', 'whether-the-hard-manager-line-he-struggled-with']
-eligible after 72: ['3d-printing', 'aeonglass-boss', 'antenna-heat', 'antenna-operation', 'asr-mistranscriptions', 'audi-tt', 'audio-capabilities', 'audio-equipment-purchase', 'bc-conservation-officer-complaints-system', 'bing-bong-relic', 'card-protectors', 'coastal-animals-octopus-otter-porpoise', 'common-land-card', 'conversation-context', 'conversational-proactivity', 'cucumber-and-blue-cheese-dressing', 'desk-display', 'desk-inventory', 'dragon-shield-sleeves', 'dried-egg', 'enterprise-d', 'feature-testing', 'fix-you', 'game-mechanics', 'gaming-boat', 'general-game-play', 'ghost-in-the-shell-manga', 'guitar', 'gundam-cup', 'headphones-wired-vs-wireless', 'hobbies-gaming', 'ichiko-aoba-music-recommendation', 'identity-personhood', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'island-game', 'krillion-game', 'literally-wonderful-pistachios-quality', 'magic-the-gathering', 'mic-usage', 'mofi-records', 'mouse-charger-led', 'music-library', 'mussolini-s-racial-laws', 'my-names-and-nicknames', 'my-own-power', 'other-decks', 'pull-down-oled', 'roon-dropouts', 'rosa', 'ryan-s-3d-printer', 'ryan-s-gaming-wins', 'ryan-s-interactions', 'sarah-hartley', 'screensaver', 'shelf-items', 'slay-the-spire', 'sleep', 'thai-food', 'the-french-phrase', 'the-goose-and-sandwich-story', 'the-owl-painting-workshop-invitation', 'the-robot-s-internal-reflection-on-the-unread-of', 'thoughts-about-ryan', 'time-of-day', 'transcription-errors', 'tribble-card', 'voice-model-precision', 'wheels-and-battery', 'whether-the-hard-manager-line-he-struggled-with', 'window-blinds', 'wingspan-game', 'work']
+eligible after 75: ['3d-printing', 'aeonglass-boss', 'antenna-heat', 'antenna-operation', 'asr-mistranscriptions', 'audi-tt', 'audio-capabilities', 'audio-equipment-purchase', 'bc-conservation-officer-complaints-system', 'bing-bong-relic', 'card-protectors', 'coastal-animals-octopus-otter-porpoise', 'common-land-card', 'conversation-context', 'conversational-proactivity', 'cucumber-and-blue-cheese-dressing', 'desk-display', 'dragon-shield-sleeves', 'dried-egg', 'enterprise-d', 'fix-you', 'game-mechanics', 'gaming-boat', 'garbled-phrases', 'general-game-play', 'ghost-in-the-shell-manga', 'guitar', 'gundam-cup', 'headphones-wired-vs-wireless', 'ichiko-aoba-music-recommendation', 'identity-personhood', 'is-ryan-s-vg-abbreviation-used-for-the-same-pers', 'island-game', 'krillion-game', 'literally-wonderful-pistachios-quality', 'magic-the-gathering', 'mic-usage', 'mofi-records', 'mouse-charger-led', 'music-library', 'mussolini-s-racial-laws', 'my-curiosity', 'my-names-and-nicknames', 'my-own-power', 'other-decks', 'ping-wong-relic', 'pull-down-oled', 'roon-dropouts', 'rosa', 'ryan-s-3d-printer', 'ryan-s-body-language', 'ryan-s-gaming-wins', 'ryan-s-interactions', 'ryan-s-music-preferences', 'sarah-hartley', 'screensaver', 'shelf-items', 'slay-the-spire', 'sleep', 'thai-food', 'the-french-phrase', 'the-goose-and-sandwich-story', 'the-owl-painting-workshop-invitation', 'the-robot-s-internal-reflection-on-the-unread-of', 'thoughts-about-ryan', 'time-of-day', 'transcription-errors', 'tribble-card', 'vectrex', 'voice-model-precision', 'wheels-and-battery', 'whether-the-hard-manager-line-he-struggled-with', 'window-blinds', 'wingspan-game', 'work']

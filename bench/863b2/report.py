@@ -2,7 +2,10 @@
 and the streamed rows, prints the samples, the table, the cost, the eligible
 pages and the fifteen cases.
 
-    python bench/863b2/report.py WORKDIR/plan.json ROWS.jsonl
+    python bench/863b2/report.py WORKDIR/plan.json ROWS.jsonl [SEED [OLD_PLAN]]
+
+SEED (default 863) draws the filed sample; with OLD_PLAN the nowhere sample is
+the SAME 50 reads OLD_PLAN's `random.Random(8634)` drew, shown with today's verdict.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ def line(read: dict) -> str:
     return f"{read['ref']:17} Q: {read['query'][:110]} | T: {read['title'][:80]}"
 
 
-def main(plan_path: str, rows_path: str) -> None:
+def main(plan_path: str, rows_path: str, seed: int = 863, old: str = "") -> None:
     plan = json.load(open(plan_path))
     names = plan["names"]
     cards = {}
@@ -63,12 +66,22 @@ def main(plan_path: str, rows_path: str) -> None:
         print(f"{pid} ({names.get(pid, '?')}): {len(got)}")
         for read in got[:6]:
             print(f"     {line(read)}")
-    print("\n== SAMPLE: random.Random(863).sample(filed, 100) ==")
-    for k, f in enumerate(random.Random(863).sample(filings, min(100, len(filings))), 1):
+    print(f"\n== SAMPLE: random.Random({seed}).sample(filed, 100) ==")
+    for k, f in enumerate(random.Random(seed).sample(filings, min(100, len(filings))), 1):
         print(f"{k:3} {line(f['read'])}\n      -> {f['page']} :: {cards.get(f['page'], '')[:120]}")
-    print("\n== SAMPLE: random.Random(8634).sample(nowhere, 50) ==")
-    for k, f in enumerate(random.Random(8634).sample(nowhere, min(50, len(nowhere))), 1):
-        print(f"{k:3} {line(f['read'])}\n      cands {f['candidates']}")
+    if old:
+        was = json.load(open(old))["nowhere"]
+        now = {f["read"]["ref"]: f"FILED {f['page']}" for f in filings}
+        now.update({f["read"]["ref"]: "NOWHERE" for f in nowhere})
+        print("\n== THE SAME NOWHERE SAMPLE (old plan's random.Random(8634), 50), today ==")
+        for k, f in enumerate(random.Random(8634).sample(was, min(50, len(was))), 1):
+            ref = f["read"]["ref"]
+            print(f"{k:3} {line(f['read'])}\n      {now.get(ref, 'FAILED')}  cands "
+                  f"{plan['candidates'].get(ref)}")
+    else:
+        print("\n== SAMPLE: random.Random(8634).sample(nowhere, 50) ==")
+        for k, f in enumerate(random.Random(8634).sample(nowhere, min(50, len(nowhere))), 1):
+            print(f"{k:3} {line(f['read'])}\n      cands {f['candidates']}")
     print("\n== THE FIFTEEN CASES (live verdict) ==")
     every = [(f["read"], f"FILED {f['page']}", plan["candidates"].get(f["read"]["ref"]))
              for f in filings]
@@ -84,4 +97,5 @@ def main(plan_path: str, rows_path: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 863,
+         sys.argv[4] if len(sys.argv) > 4 else "")

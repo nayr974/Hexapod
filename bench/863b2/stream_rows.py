@@ -16,18 +16,30 @@ for row in con.execute("SELECT id, ts, writer, run_id, name, arguments, result F
     print(json.dumps({"t": "tool_calls", "row": dict(zip(
         ("id", "ts", "writer", "run_id", "name", "arguments", "result"), row,
         strict=True))}))
+SUBJECT_IDS = set()
 KEEP_M = ("ref", "kind", "via", "standing", "held", "at", "filed_at", "hosts")
 for key, ts, upd, writer, raw in con.execute(
         "SELECT key, ts, updated_at, writer, json FROM state WHERE key LIKE 'mind.page.%'"):
     page = json.loads(raw)
     if page.get("kind") != "subject":
         continue
+    SUBJECT_IDS.add(str(page.get("id")))
     page["members"] = [{k: m[k] for k in KEEP_M if k in m} for m in page.get("members") or ()]
     for drop in ("known", "missing", "unsure", "earlier", "open", "doing", "short", "stale",
                  "related", "unfiled"):
         page.pop(drop, None)
     print(json.dumps({"t": "state", "key": key, "ts": ts, "updated_at": upd, "writer": writer,
                       "json": page}))
+#: RECALL (863b2): the interests row's subject entries only (id, topic, aliases,
+#: kind, status, merge): what `page_names` reads. No person entry leaves.
+for key, ts, upd, writer, raw in con.execute(
+        "SELECT key, ts, updated_at, writer, json FROM state WHERE key='mind.interests'"):
+    state = json.loads(raw)
+    keep = ("id", "topic", "names", "kind", "status", "merged_into")
+    state["interests"] = [{k: e[k] for k in keep if k in e} for e in state.get("interests") or ()
+                      if isinstance(e, dict) and str(e.get("id")) in SUBJECT_IDS]
+    print(json.dumps({"t": "state", "key": key, "ts": ts, "updated_at": upd, "writer": writer,
+                      "json": {"interests": state["interests"]}}))
 for key, ts, upd, writer, raw in con.execute(
         "SELECT key, ts, updated_at, writer, json FROM state WHERE key='mind.goals'"):
     print(json.dumps({"t": "state", "key": key, "ts": ts, "updated_at": upd, "writer": writer,

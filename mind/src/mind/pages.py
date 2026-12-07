@@ -1308,6 +1308,10 @@ READ_SHOW_CHARS = 300
 CARD_SHOW_CHARS = 240
 #: How many nearest pages are candidates (the pass's own link is added).
 READ_NEAREST = 3
+#: RECALL: at most this many more candidates, nominated by a page's full
+#: name or alias occurring as a phrase in the read's query or title
+#: (`phrase_nominees`). A read is shown at most 3 + 3 + its link.
+PHRASE_NOMINEES_MAX = 3
 #: A read is due on its note-day's night and, unjudged, the next nights to
 #: this many days back (a failed call is asked again; then it rests).
 READ_LOOKBACK_DAYS = 3
@@ -1417,17 +1421,43 @@ def is_read_target(page: Mapping[str, Any]) -> bool:
             and not position.is_vague(page))
 
 
-def read_targets(pages_: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Every page a read may file to, as `{id, name, card, embed}`. Pure."""
+def read_targets(pages_: Iterable[Mapping[str, Any]],
+                 state: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Every page a read may file to, as `{id, name, card, embed, phrases}`:
+    `phrases` are its full name and its aliases (`page_names` of its
+    interests entry, from `state`), normalised (`_phrase`). Pure."""
+    names: dict[str, list[str]] = {}
+    for entry in interests.entries(state or {}, status=None):
+        pid = str(entry.get(interests.ID_FIELD) or "")
+        if pid:
+            names[pid] = page_names(entry)
     out = []
     for page in pages_:
         if not is_read_target(page):
             continue
         name = " ".join(str(page.get("name") or page.get("id")).split())
         card = card_lines(page)
+        said = [p for p in dict.fromkeys(_phrase(n) for n in [name, *names.get(
+            str(page["id"]), ())]) if p]
         out.append({"id": str(page["id"]), "name": name, "card": card,
-                    "embed": f"{name}. {card}" if card else name})
+                    "embed": f"{name}. {card}" if card else name, "phrases": said})
     return sorted(out, key=lambda t: t["id"])
+
+
+def phrase_nominees(read: Mapping[str, Any], targets: Iterable[Mapping[str, Any]], *,
+                    cap: int = PHRASE_NOMINEES_MAX) -> list[str]:
+    """BRIEF 863b2 RECALL: the targets whose full name or an alias occurs
+    WHOLE, as a phrase, in the read's query or title, longest phrase first
+    (ties by id), at most `cap`. The old matcher's rule, used ONLY TO
+    NOMINATE: a nominee is one more candidate for the call, never a filing.
+    Pure."""
+    said = f" {_phrase(f'{read.get("query") or ""} {read.get("title") or ""}')} "
+    hits: list[tuple[int, str]] = []
+    for t in targets:
+        best = max((len(p) for p in t.get("phrases") or () if f" {p} " in said), default=0)
+        if best:
+            hits.append((-best, str(t["id"])))
+    return [pid for _n, pid in sorted(hits)[:max(0, int(cap))]]
 
 
 def nearest(vector: Sequence[float], vectors: Mapping[str, Sequence[float]],
@@ -1494,9 +1524,9 @@ def linked_targets(refs: Iterable[str], pages_: Iterable[Mapping[str, Any]],
 
 def read_candidates(near: Sequence[str], linked: Sequence[str],
                     targets: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The nearest pages and the pass's own link, each a target, ONCE, IN ID
-    ORDER: the link is one candidate among the others, never first by being
-    the link. Pure."""
+    """The nearest pages and the others nominated (the pass's own link, the
+    phrase nominees), each a target, ONCE, IN ID ORDER: a nominee is one
+    candidate among the others, never first by how it came. Pure."""
     ids = sorted({p for p in [*near, *linked] if p in targets})
     return [dict(targets[p]) for p in ids]
 
@@ -1572,17 +1602,20 @@ def due_reads(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ
 
 def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
                      ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
-    """`(targets, {read ref: linked target ids})` for `reads`: one read of
-    the pages and of the passes' links. Raises on a store fault."""
+    """`(targets, {read ref: nominated target ids})` for `reads`: the pass's
+    own link and the phrase nominees (`phrase_nominees`). One read of the
+    pages, the interests row and the passes' links. Raises on a store
+    fault."""
     pages_ = all_pages(store)
-    targets = read_targets(pages_)
+    targets = read_targets(pages_, interests.load(store))
     ids = [t["id"] for t in targets]
     stamps = [epoch(r.get("of")) for r in reads]
     first = min((s for s in stamps if s is not None), default=None)
     links = run_links(store, {str(r.get("run") or "") for r in reads},
                       start=None if first is None else first - 86400.0)
-    linked = {str(r["ref"]): linked_targets(links.get(str(r.get("run") or ""), ()),
-                                            pages_, ids) for r in reads}
+    linked = {str(r["ref"]): sorted({*linked_targets(links.get(str(r.get("run") or ""), ()),
+                                                     pages_, ids),
+                                     *phrase_nominees(r, targets)}) for r in reads}
     return targets, linked
 
 
@@ -2526,4 +2559,5 @@ __all__ = [
     "judged_refs", "linked_targets", "nearest", "note_nowhere", "read_candidates",
     "read_embed_text", "read_of", "read_plan_inputs", "read_rows", "read_targets",
     "read_verdict", "run_links", "verdict_messages", "verdict_schema",
+    "PHRASE_NOMINEES_MAX", "phrase_nominees",
 ]
