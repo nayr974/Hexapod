@@ -359,3 +359,44 @@ async def test_the_turn_row_names_the_page_whose_card_rode(store) -> None:
 
     row = await _turn(store, ON_PUMPS, page_row("heat-pumps", "Heat pumps"))
     assert row["pages_rode"] == ["heat-pumps"] and row["views_rode"] == []
+
+
+def test_the_no_view_line_never_displaces_a_card_line_at_any_fill(store) -> None:
+    """866's rule for the no-view line: after the card's lines, paid by
+    widening, the first to yield; every other slot byte-equal."""
+    from brain.context.assembly import PAGE_ON_TURN_SLOT
+
+    from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import (
+        SESSION,
+        sealed_brain,
+    )
+    from tests.rules.test_866_a_tested_view_rides_with_its_page import ON_PUMPS
+
+    row = page_row("heat-pumps", "Heat pumps")
+    assert P.refusal(row) == "", "a page that could hold a view"
+    brain = sealed_brain(store)
+    held_ = blocks.pages_on_turn([row])
+    short = held_[0]["short"]
+    whole = [short["summary"], *(f"- {k}" for k in short["known"]),
+             blocks.PAGE_MISSING_PREFIX + short["missing"]]
+    brain.assembler.pages_on_turn = ()
+    floor = brain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9).tail_tokens
+    seen: set[int] = set()
+    for budget in range(max(1, floor - 6), floor + 60):
+        brain.assembler.tail_budget = budget
+        brain.assembler.pages_on_turn = ()
+        off = brain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9)
+        brain.assembler.pages_on_turn = held_
+        on = brain.assembler.build(ON_PUMPS, session_id=SESSION, now=1.0e9)
+        assert {s.name: s.text for s in on.slots if s.name != PAGE_ON_TURN_SLOT} == \
+            {s.name: s.text for s in off.slots if s.name != PAGE_ON_TURN_SLOT}, budget
+        section = next((s.text for s in on.slots if s.name == PAGE_ON_TURN_SLOT), "")
+        if not section:
+            continue
+        lines = section.splitlines()[1:]
+        cards = [x for x in lines if x not in P.INSTRUCTIONS]
+        assert cards == whole[:len(cards)] and cards, budget
+        if P.NO_VIEW_INSTRUCTION in lines:
+            assert lines[-1] == P.NO_VIEW_INSTRUCTION, "after the cards"
+        seen.add(len(cards))
+    assert seen >= {1, len(whole)}, sorted(seen)

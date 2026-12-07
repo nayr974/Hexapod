@@ -884,10 +884,11 @@ def test_the_SEVENTH_agenda_writer_is_wired_and_its_knob_SUBTRACTS():
     #: BRIEF 369: `topics` replaced `loom` and `reverie` in the tuple; BRIEF
     #: 449 put `pursuit` after goals, and 456 `correspond` after it.
     #: BRIEF 730 (1): and `found` after it; (3) `followups`, (2) `feed`.
-    #: BRIEF 859: and `asked`, his ask brought back, last.
+    #: BRIEF 859: and `asked`, his ask brought back. BRIEF 867: `position`,
+    #: a view of its own told, last.
     assert ("topics,\n                                    expectation, goals, pursuit, "
             "correspond, found,\n                                    followups, feed, "
-            "interests, asked)") in text
+            "interests, asked, position)") in text
     assert "if not self.config.goals:" in text
     assert "w is not goals" in text
     #: And the signature the collector calls it with.

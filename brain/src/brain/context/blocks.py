@@ -2718,7 +2718,12 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
                               "missing": str(short.get("missing") or "")},
                     "related": tuple(page.get("related_lines") or ()),
                     #: BRIEF 866 (2): its TESTED view's line, or "".
-                    "view": _position.ride_line(page)})
+                    "view": _position.ride_line(page),
+                    #: BRIEF 867 (b): no tested view on a page that could
+                    #: hold one (not refused: a page of facts about him or
+                    #: told by him, or a speaker's label, never will).
+                    "no_view": not _position.ride_line(page)
+                    and not _position.refusal(page)})
     return tuple(out)
 
 
@@ -2799,9 +2804,13 @@ def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
     view = str(entry.get("view") or "")
     if view:
         lines.insert(min(added, len(own)) + 1, view)
-    #: BRIEF 867 (b): a card with no tested view carries the no-view clause
-    #: in the same one instruction line; a card with a view does not.
-    lines.insert(1, _position.instruction_for(view=bool(view), no_view=not view))
+        lines.insert(1, _position.RIDE_INSTRUCTION)
+    elif entry.get("no_view"):
+        #: BRIEF 867 (b): a card with no tested view carries the no-view
+        #: clause in the one instruction line, LAST, after the card's own
+        #: lines that fit: chosen after them and paid by widening
+        #: (`view_cost`), and the first to yield, so it displaces none.
+        lines.append(_position.NO_VIEW_INSTRUCTION)
     return "\n".join(lines)
 
 
