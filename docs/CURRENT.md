@@ -4666,7 +4666,18 @@ or held call or when a write leaves the same span due; then 869's `ask_card`. Ev
 blocks further calls and the cut call writes nothing. No timer, no count. Second clean shutdown since 867's
 `stop.nightly` (no stamp failure). UNPROVEN until a page minted over its bound is drawn the same day.
 Recorded 2026-12-07 16:41Z.
-Next: 873 (`third_person` refuses only a pronoun that can be his; back with its builder for the tighter grounds rule) -> the mood balance read ->
+LANDED 12-07, 873 72cb6f372 (GREEN 16:48:04Z), LIVE 16:48:18Z (0/0): `third_person` REFUSES ONLY A PRONOUN THAT
+CAN BE HIS. `afterthought.names_another` looks before the line's first he/him/his for another name: a
+non-initial capitalised word in the line, a context name the line repeats, or a name of the people store
+(`known_names.read`, read off the loop in `precheck_run`, passed by `check_run`); his name, the robot's names
+(`is_robot_name`), "I" and day or month words never count. Where the line names nobody else, a pronoun in the
+item's subject, note or grounds counts only if the grounds name another before it (so grounds worded about him
+as "he" free nothing). Fixtures: the four live refusals of 21 days (John Funk, Jack Watkins, both La Monte
+Young) and "the Bing Bong doubled his deck" pass; "his taste in hypothetical anime", "the briefing for Ryan",
+"Ryan said his knee hurt" and a connect line calling him "he" are still refused. No bar was run (n=4). OPEN:
+afterthoughts get the line and the exchange, not the people store; 769's verdict has no tests on main.
+UNPROVEN until an unprompted line about someone else with such a pronoun is spoken. Recorded 2026-12-07 16:50Z.
+Next: the mood balance read (about 19:00Z) with the owed items (first `views_rode`, first `mind.position.tagged`, first `mind.position.tell`, NIGHTLY-VERDICT, the emotion-tag share) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

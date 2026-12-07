@@ -877,8 +877,9 @@ and sensors, and its own hearing, seeing and remembering and their errors). One 
 its machinery is kept as the pass's row and goes no further (740; decision 331: its
 workings stay private). Separately they write one line to him of at most fourteen
 words, or none; the line may be in the first person, never speaks of him as "the
-user" or in the third person, never recounts an exchange and never asks about an error
-of its own; only that line names an agenda item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
+user" or in the third person (a he, him or his that follows another name in the line, or
+in the grounds of what it tells, is that other's and is let through: 873), never recounts an
+exchange and never asks about an error of its own; only that line names an agenda item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
 words fell from 37 to 2).
 
 A line that was heard is not called unheard: the gateway marks a clause as being
