@@ -1681,8 +1681,13 @@ write that gives a cardless page a member kicks the night's own card call for th
 as a call that yields to a reply, so the page can be drawn into a turn the same day and not
 the next (869). Which page a turn draws is still decided by words shared with the page's
 names, and that is wrong about half the time (399 of 774 draws over two weeks of his turns,
-124 of them on "robot" as a form of address); checking the draw by the nearness of his turn
-to the card could not tell a subject from a word and was not landed (868).
+most of them on "robot" as a form of address). Two checks were tried and not landed: the
+nearness of his turn to the card could not tell a subject from a word (868), and phrases the
+card call wrote for each subject lost the single ordinary word he names most subjects by
+(870). The matcher is left as it is, because a wrong page almost never reaches the reply (1
+of 120 read against what was said) and costs about 90 ms of first sound on one turn in six;
+a view riding on a wrong page is the case still unseen, and each reply's row names the views
+that rode.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room

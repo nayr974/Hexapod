@@ -4639,7 +4639,25 @@ the no-view line on the warm-memory route (`WarmItem.no_view`, `_memory_text`), 
 OPEN: a page that needs a digest first still waits for the night; a day call cut by a shutdown records a failed
 attempt and that page goes first that night. 867's `stop.nightly`: the 13:14:50Z shutdown had no stamp failure
 (not a forced proof). UNPROVEN until a page minted by day is drawn the same day. Recorded 2026-12-07 13:16Z.
-Next: 870 (the card writes what a subject is said as; a turn draws a page only by one of those or its whole name) ->
+CLOSED UNLANDED 12-07 16:09Z, 870 (review/870 0c4b279c7): `said_as` PHRASES WRITTEN BY THE CARD CALL (one call
+per page over all 219, Tier A, about 27 s each) dropped 332 of the 399 wrong draws (bar 266) and ran the matcher
+at 0.131 ms p95 against 29.0 ms, but LOST 122 of the 375 right draws (bar 18): empty `said_as` on some pages,
+and the model would not list the single ordinary word he names a subject by (coffee, shelf, power). Not reworded.
+THE MATCHER IS LEFT AS IT IS, on two reads (`bench/868/`, 3b9cda66f and the cost read's commit): LIVE SIZE, the
+own line passed only where the live turn carried one (108 of 774): 706 still draw their marked page, 349 right,
+357 wrong, so 1 voice turn in 6.3; 349 of the 357 wrong sit on turns with no own line (733 (B) never sees them);
+top groups "The robot's internal reflection..." 105 ("Hey robot"), coastal animals 18, Mary Winspear 17, his
+jokes 14. COST, 120 of the 357 at random (seed 8680), a blind marker on his turn, the real reply and the page's
+section as it renders now: the reply leaned on the wrong page in 1 (a nickname from the names page), not in 89,
+cannot tell 30 (20 unspoken); 161 tokens median, 173 p90, about 90 ms of first sound by the prefill slope
+(0.563 ms per uncached token over 9,245 `stream_turn` rows; an estimate). NOT SEEN by this sample: a view on a
+wrong page (all 120 predate 866); `views_rode` is the watch. DROPPED 12-07, 872 (an agenda item in flight): its
+premise was false; nothing was spoken twice (in every same-item repeat since 11-30 the first submit resolved
+unspoken), and a withheld line returning reworded is the design. FOUND there: 660's `third_person` withheld two
+true tellings on La Monte Young (15:51Z; "His Trio for Strings") as speaking of Ryan; its four live refusals in
+21 days all look like another's pronoun (John Funk 11-30, Jack Watkins 12-02, these two): brief 873.
+Recorded 2026-12-07 16:18Z.
+Next: 871 (a cardless page that needs a digest first gets it by day) -> 873 (`third_person` refuses only a pronoun that can be his) -> the mood balance read ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
