@@ -4493,7 +4493,19 @@ notes across the four, the newest 12 kept, 37 older and all of 22:50Z's left the
 name 22:51Z-00:38Z (sum -3.48 valence) took the fast layer to -0.708; the outage moved it -0.058; put to Ryan, no
 change made. OPEN, brief 859e: a standing note (where the ask stands) so older notes leave without loss.
 Recorded 2026-12-07 02:03Z.
-Next: 861 (a hand on the mouse is not occupied) -> 859e (an ask's standing note) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-07, 859e e344b3210 (GREEN 02:34:23Z), LIVE 02:34:49Z (brain 0; perception WARNING 2, boot shape): an ask
+carries ONE standing text (`standing_text`), shown to every pass after his words and on the console card, the warm
+route and the agenda item; a pass is asked to restate it (a `REFLECT STANDING:` line) only when a note has left the
+12 since it was written; the old text goes to an `asked.standing` row; joins and merges keep it. t55029's first one,
+drafted from its 62 notes and his 7 turns (bench session, 02:27:27Z), applied between stop and start: Enya-B the
+strongest candidate (he corrected the transcription to it), Mana and Flux ruled out, leaning to let him settle a
+simple sayable name. BLIND PAIRS (787, f5d67d75b, 02:40:37Z): he judged all 51 (02:20:44Z-02:33:38Z). Current path
+A0 against A1 (sharper crops): 12 / 6 / 6 same; against A2 (facts): 11 / 8 / 8. On his `occupied` clips A0 v A1 is
+7 / 3 / 3. A1 IS NOT ADOPTED: it won the one-word call (30/31 against 23/31) and lost on the description he reads.
+GESTURES: no second session exists (the ledger's 4 rows are the two 12-05 sessions' start and end); the fitted arm
+is off; he asked whether existing models can be reused (answered: MediaPipe's customisation, HaGRID v2's models,
+NTU-120 skeleton action models; a scoring brief waits for his go). Recorded 2026-12-07 02:41Z.
+Next: 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

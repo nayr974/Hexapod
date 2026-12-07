@@ -1274,7 +1274,11 @@ bounds the passes. There is one ask per subject: a new ask that repeats a held o
 his word to keep thinking about it, joins the held ask, adds his turn to what it cites
 and reopens it when he gave it more to work on; what he offered himself is kept on the
 ask as his, apart from its own notes, and a note that repeats a kept note is not kept
-(859d). What the ask came to is one agenda item kept until told (3.4).
+(859d). The ask also carries one standing text, where its thinking stands: the
+candidates still live with the reason for each, what is ruled out, what it leans to.
+Every pass reads it after his words, and a pass restates it only when a note has left
+its window of twelve since the text was written, so older notes leave without loss
+(859e). What the ask came to is one agenda item kept until told (3.4).
 Nothing of the inner life starts while the engine-down spell is open (3.6's voice
 paragraph, 842): the mull, the scene pass and the ask's backstop start nothing and
 spend nothing until the engine answers, and a pass whose reply came back empty or
