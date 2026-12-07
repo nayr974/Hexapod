@@ -624,18 +624,27 @@ def _listener(who: str) -> str:
 
 
 def third_person(speech: str, *, context: str = "", who: str = "",
-                 known: Iterable[str] = ()) -> bool:
+                 known: Iterable[str] = (), grounds: bool = False) -> bool:
     """BRIEF 660: does this line speak of him in the third person? PURE.
-    `context` is the exchange (his turn and the reply), or (873) an unprompted
-    line's agenda item and its grounds: a "he" the context already used is
-    somebody else. BRIEF 873: so is one that follows a name in the line that
-    is not his or the robot's (`names_another`)."""
+    `context` is the exchange (his turn and the reply): a "he" the exchange
+    already used is somebody else. BRIEF 873: so is one that follows a name
+    in the line that is not his or the robot's (`names_another`).
+
+    PLANNING'S RULING ON 873 (1): with `grounds`, `context` is an unprompted
+    line's agenda item and its grounds, which are often worded about HIM in
+    the third person ("he asks what could embarrass him"), so a "he" there
+    excuses the line only when the grounds name someone or something else
+    before it: the same `names_another` test, run over the grounds."""
     import re
 
     low = _plain(speech)
     if re.search(_THE_PERSON, low):
         return True
-    if re.search(_HE, low) and not re.search(_HE, _plain(context)) \
+    if grounds:
+        carried = names_another(context, who=who, known=known)
+    else:
+        carried = bool(re.search(_HE, _plain(context)))
+    if re.search(_HE, low) and not carried \
             and not names_another(speech, context=context, who=who, known=known):
         return True
     name = str(who or "").strip()
