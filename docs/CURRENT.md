@@ -4727,7 +4727,28 @@ instruction whole first, the cards refit in that room and those pages go unnamed
 (`read_ahead.off_the_loop` -> `store.append` on a closed database, one row lost and unnamed; `mind.mood` and
 `mind.taste` state reads): the same shutdown-order class as 867's stamp rider, two more callers: brief 878.
 Recorded 2026-12-07 17:56Z.
-Next: 878 (the store closes after everything that reads or writes it has stopped) -> the mood balance read (about 19:00Z) ->
+LANDED 12-07, 878 7a6542187 (GREEN 18:25:14Z after a census red at 18:16:44Z, fixed test-side), LIVE 18:25:43Z:
+THE STORE CLOSES AFTER ITS HOLDERS. Stop order: ... `stop.realign`, one `stop.<name>` each for
+exchange_appraisal, afterthought, late_context, asked_again, voice_admission, close_look, look_first,
+social_answerer, warm_memory, cut_lines_task, `_page_rows_day`, `_page_card_day`; then `stop.integrations`,
+`stop.engine`, `stop.voice_engines`, `stop.gateway`, `stop.store_socket`, `stop.mind`, `stop.views`,
+`stop.nightly`, `stop.store_writer` (refuse, then drain inside the shutdown's 3.0 s; the 10 s writer timer is
+gone), `stop.store`. Every holder `app.py` hands the store is in `STORE_HOLDERS` or `STORE_INERT` (14, each
+with its reason), held by a census test. READ OWED: this restart's 3 WARNING came from the OLD (877) brain's
+stop; 878's own order first runs at the next restart.
+HIS REPORT 12-07 (decision 375): 56003 (18:13:02Z) "Wait, hold on. I've got it written down that yesterday you
+said ... So either I heard it wrong yesterday, or you've forgotten saying it. Which is it?" TRACE: 56001
+(18:12:40Z, unprompted, `curiosity.preoccupation-po-1a24a609230`, formed by `mind.residents` 12-06 08:02:52Z
+from t54368-t54370) asked what the three things were; he said "I didn't say that" (56002); the reply called
+`note_curiosity(about_my_hearing)`, whose coverage match (`memory.py:3174`) hit the old curiosity "Did you
+actually put the Aeonglass down tonight?", resolved 12-06 03:37:03Z by `mind.residents` with turn 54370's
+words as his answer, and returned "he already answered this: <the quote>". The three turns (12-06
+03:35:12-15Z; `source=voice`, speaker null, nobody in view, no overheard mark) WERE HIM, turning to someone out
+of frame (his word). 879: the coverage match is question against question; a resolution quotes the words that
+answer and how; his denial withdraws the item; no detection at the microphone; by rows, t54368-70 marked
+overheard on his word, preoccupation 1a24a609230 and reverie 1a2496ba9ff withdrawn, the Aeonglass answer
+superseded. 856's watcher expired with no artist ask: still unproven. Recorded 2026-12-07 18:27Z.
+Next: 879 (the notes tool matches question to question; an answer must answer; his denial settles it) -> the mood balance read (about 19:00Z) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
