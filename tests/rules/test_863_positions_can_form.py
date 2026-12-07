@@ -198,3 +198,27 @@ def test_a_page_named_for_a_speaker_is_refused(store) -> None:
         assert P.refusal(held) != "", (name, held.get("name"))
         assert P.refusal(held) == P.WHY_VAGUE
     assert P.want(store, at, fresh=True) == ""
+
+
+
+# ------------------------------------------- a page about him or its workings
+
+
+def _sourced_page(store, name: str, at: float) -> dict:
+    page = _page(store, name, at)
+    _finding(store, page, ROW_A, A_URL, at=at)
+    _finding(store, pages.load_page(store, page["id"]), ROW_B, B_URL, at=at)
+    return pages.load_page(store, page["id"])
+
+
+def test_a_page_about_him_or_its_own_workings_may_hold_a_view(store) -> None:
+    """Decision 372 (his words on the two guards: "opinions about those two are
+    fine"): a page named for him, calling him "he", or on the robot's own
+    workings is eligible like any other; only the share rule, the speaker marks,
+    no row naming him shown to step 1, no taste as a source and two hosts hold."""
+    at = H.wall(store)
+    for name in ("thoughts about Ryan",
+                 "whether the hard manager line he struggled with",
+                 "the robot's internal reflection on the unread", "mofi records"):
+        held = _sourced_page(store, name, at)
+        assert P.refusal(held) == "", (name, P.refusal(held))

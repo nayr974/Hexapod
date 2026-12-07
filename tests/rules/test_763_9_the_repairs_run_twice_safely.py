@@ -66,7 +66,11 @@ def test_unstamping_an_earlier_days_answer_keeps_todays_count(store):
     line, his, h = _challenge(store)
     #: The stamp is from an earlier robot-day; today two lines were spent.
     old = h - 2 * 86400.0
-    today = reach_out.robot_day(h)
+    #: "Today" is the robot-day of the repair's own run (`now`), not of the
+    #: seeded turn: at the 04:00 edge the minute between them crosses the
+    #: day (the clock-span edge arm, 863's land).
+    now = h + 60.0
+    today = reach_out.robot_day(now)
     store.set("state", reach_out.STATE, {"json": {"day": today, "used": 2, "lines": [
         {"at": old - 30.0, "ref": t738up.REF, "caller": "topic", "answered_at": old}]}},
         writer="test")
@@ -74,7 +78,7 @@ def test_unstamping_an_earlier_days_answer_keeps_todays_count(store):
         "event": "social.own_line.taken_up", "at": old, "turn": his, "run_id": "r",
         "line_turn": line, "agenda": t738up.REF, "said_answered": True}}, writer="test")
     tool = t738up._tool()
-    out = tool.apply(store, since=ALL, now=h + 60.0)
+    out = tool.apply(store, since=ALL, now=now)
     assert out["unstamped"] == 1, out
     row = store.get("state", reach_out.STATE)["json"]
     assert (row["day"], row["used"]) == (today, 2), row
