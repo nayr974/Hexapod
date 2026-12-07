@@ -4469,7 +4469,17 @@ first-named ask and spent only that one's want; it now works the ask with the hi
 its twin t55084 open. OPEN, brief 859d: a second ask on a subject already held joins the first; a note that repeats
 a kept note does not push an older one out of the item's 12 (two repeats displaced the first reflections, which
 remain in the ledger). Recorded 2026-12-07 00:23Z.
-Next: 862 (the brain's start never waits on Tier A) -> 859d (one ask per subject; a repeated note displaces nothing) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-07, 862 a49994873 (GREEN 00:48:56Z), LIVE 00:49:14Z (brain and perception WARNING 0 ERROR 0): the
+brain's start waits on nothing. The store socket opens first (00:49:14.853), then ONE check of Tier A's `/health`
+(00:49:15.179); a refusal opens 842's `engine_down` spell at boot and the warm-up runs once on the first
+`engine.up`. THE UNIT (gx10-1's installed `brain.service`, a plain file, replaced by one exact-path copy of
+`deploy/brain.service` at 00:49:12Z; loaded unit read back): no `wait-engine.sh` step for Tier A, TTS or STT, the
+engine units off `After=`, `TimeoutStartSec` 2676 -> 60 (Type=simple: it covers two mkdirs; exec to store socket
+is at most 0.8 s over 267 boots). TTS absent at a reply: that reply is dropped with `tts_unavailable` and
+`speech_dropped`, the next one speaks; STT absent: the body's link redials (0.25 s doubling to 5 s). The refused-engine
+boot is proven by test only; no engine was stopped to show it. Also: gx10-2's stale commit-graph (since 12-05)
+reddened the first land at lint; rewritten, no object touched. Recorded 2026-12-07 00:50Z.
+Next: 859d (one ask per subject; a repeated note displaces nothing) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
