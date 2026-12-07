@@ -1676,7 +1676,13 @@ talk with him, so forming follows what he talks about and the telling brings him
 outcome. A point it granted aloud is re-weighed ahead of the rest, and where it had stated
 its view the outcome is told, whichever way it went. A source from a site the view was not
 formed or last weighed on raises a re-weigh; the rows of its own passes raise nothing (867).
-An untested position is never spoken.
+An untested position is never spoken. A subject started by day gets its card that day: the
+write that gives a cardless page a member kicks the night's own card call for that one page,
+as a call that yields to a reply, so the page can be drawn into a turn the same day and not
+the next (869). Which page a turn draws is still decided by words shared with the page's
+names, and that is wrong about half the time (399 of 774 draws over two weeks of his turns,
+124 of them on "robot" as a form of address); checking the draw by the nearness of his turn
+to the card could not tell a subject from a word and was not landed (868).
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room

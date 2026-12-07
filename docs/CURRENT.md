@@ -4618,7 +4618,28 @@ step before `stop.store` (proof is the next restart's shutdown). KNOWN: the 21 p
 hosts, so their own searched rows may arm ONE re-weigh each through the one held want (paced; hosts stored as
 it goes): re-weighs will appear on views nobody argued with. OWED: the no-view line on the warm-memory route,
 first rider of the next brief on that file. UNPROVEN until a view is told unprompted. Recorded 2026-12-07 12:14Z.
-Next: 868 (which page a turn draws is judged by meaning; the no-view line on the warm route) ->
+CLOSED UNLANDED 12-07 12:56Z, 868 (review/868 e05575e14): THE PAGE A TURN DRAWS, CHECKED BY TURN-AGAINST-CARD
+COSINE, MISSED ITS BAR ON BOTH SIDES. Population: today's matcher (`blocks.match_page_on_turn`, words against
+names) replayed read-only over his 2,241 voice turns since 2026-11-23T12:16Z against 219 pages: 774 draw a page,
+505 on one word of a longer name. Two blind markers (turn, previous line, card; frozen in marked868.json before
+any arm): 375 RIGHT, 399 WRONG; one-word draws 140 right / 318 wrong; whole-name or two-word 235 / 81. Largest
+wrong group: 124 draws of "The robot's internal reflection on the unread offer..." on "robot" in "Hey robot";
+then "energy" on coastal-animals (11), light, hear, house, blue, test, space. Arm (`bench/868/arm.py`, bge-small
+in process, floor 0.62 from 24 synthetic pairs): rights lost 75 (bar 18), wrongs dropped 261 (bar 266); no floor
+separates (one-word rights median 0.632, wrongs median 0.562, p90 0.627). Not tuned. THE FAULT STANDS LIVE: about
+one voice turn in six carries an unrelated page, and since 866 its view. 870 is the different signal.
+LANDED 12-07, 869 6ebad87ef (GREEN 13:14:39Z, 19,403 tests), LIVE 13:14:51Z (0/0): A PAGE GETS ITS FIRST CARD BY
+DAY. Before, only the night's card leg wrote cards and `pages_on_turn` skips a page with none, so a subject
+minted today could be drawn by no turn until the next day. Now `pages.file` marks a cardless page that gained a
+member; after `save_page`, `pages.on_card_due` -> `CardDayJob.kick` (page_reads; wired in app.py) runs the
+night's own `first_card` -> `ask_card` -> `write_card` through `card_call` (Tier A, AMBIENT_PRIORITY,
+`ask_deferrable`; in `sampling.CALLERS`); a written card owes a reseal (`MindReseal.dirty` -> `reseal_prelude`)
+so the assembler's `pages_on_turn` holds it. No timer, no count; the night leg unchanged. RIDER (owed from 867):
+the no-view line on the warm-memory route (`WarmItem.no_view`, `_memory_text`), last, widened, yielding first.
+OPEN: a page that needs a digest first still waits for the night; a day call cut by a shutdown records a failed
+attempt and that page goes first that night. 867's `stop.nightly`: the 13:14:50Z shutdown had no stamp failure
+(not a forced proof). UNPROVEN until a page minted by day is drawn the same day. Recorded 2026-12-07 13:16Z.
+Next: 870 (the card writes what a subject is said as; a turn draws a page only by one of those or its whole name) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
