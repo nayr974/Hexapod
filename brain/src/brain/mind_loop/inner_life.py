@@ -5409,6 +5409,9 @@ class InnerLife:
             #: embedded in one call, so a repeat displaces nothing.
             from . import line_repeat
 
+            #: BRIEF 859e: a `REFLECT STANDING:` line among them is the ask's
+            #: restated standing text when its prompt asked for one
+            #: (`asked.standing_owed`); `note_pass` takes it, never as a note.
             noted_lines = list(got.get("noted") or ()) if whole else []
             gist_line = str(got.get("gist") or "") if whole else ""
             lines = await asyncio.to_thread(mind_asked.note_lines, store, str(offer["key"]),

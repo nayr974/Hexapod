@@ -115,6 +115,22 @@ HIS = "his"
 #: to the first gap longer than this between two turns, at most this many.
 EXCHANGE_GAP_S = 120.0
 HIS_NOTES_MAX = 6
+#: BRIEF 859e: WHERE ITS THINKING STANDS. ONE text on the item beside his
+#: words and outside the twelve (`STANDING_TEXT`, with when and by which run
+#: it was written): every pass is shown it after his words, and the console
+#: card, the agenda item and the warm route read it as the ask's state. Not
+#: `standing`, which is the item's pick weight. `LOST_SINCE` is the fact that
+#: a kept note has left the twelve since the text was last written: a pass
+#: then is asked, in the same call, to restate it as one `REFLECT STANDING:`
+#: line (`STANDING_HEAD`), which replaces it; the old text stays in the ledger
+#: on an `asked.standing` row. No count and no interval decides it.
+STANDING_TEXT = "standing_text"
+STANDING_AT = "standing_at"
+STANDING_RUN = "standing_run"
+LOST_SINCE = "lost_since_standing"
+STANDING_HEAD = "STANDING:"
+STANDING_CHARS = 900
+EV_STANDING = "asked.standing"
 #: BRIEF 859b (3): his withdrawal named no single ask: `{turn, at, ids}` on
 #: the row until his next turn has had its request.
 ASK_WHICH = "ask_which"
@@ -951,6 +967,17 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
     if his:
         have += " What he has said on it since he asked (his words, not yours): " \
             + "; ".join(his) + "."
+    #: BRIEF 859e: where its thinking stands, after his words, every pass.
+    if item.get(STANDING_TEXT):
+        have += (" Where your thinking on it stands, as you last wrote it down: \""
+                 f"{item[STANDING_TEXT]}\".")
+    restate = ""
+    if standing_owed(item):
+        restate = (" Some of what you kept on this has dropped out of what you are shown. "
+                   f"In this same reply, write one line REFLECT {STANDING_HEAD} and then "
+                   "two or three sentences on where it stands now: the candidates still "
+                   "live, with the reason for each; what you have ruled out; what you "
+                   "lean to. It replaces the note of where it stands.")
     named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
     slip = str(item.get(SLIP_OPENING) or "")
     #: BRIEF 859c (b): 859b's slip rule with teeth, in the prompt: the last
@@ -965,7 +992,7 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
                 "repeated one you already had. Do not write those again: take it "
                 "further with your tools, or keep a REFLECT line on what blocks it.")
     return (f"He asked you to think this over: \"{item.get('what')}\"{named}{why}, "
-            f"{_age_words(item.get('asked_at'), now)}.{where} {have}{owed} "
+            f"{_age_words(item.get('asked_at'), now)}.{where} {have}{owed}{restate} "
             "Think it through now, on your own; nobody is waiting on an answer. "
             "Never say you will look something up: call the tool, or write your lines -- "
             "a sentence about what you are going to do is lost. Write a "
@@ -1022,10 +1049,65 @@ def _note(item: dict[str, Any], *, kind: str, text: str, now: float, run_id: str
                   **({"source": truncate(source, 300)} if source else {}),
                   **({"run_id": run_id} if run_id else {}),
                   **({"turn": int(turn)} if turn else {})})
+    if len(notes) > NOTES_KEPT:
+        #: BRIEF 859e: a note has left the twelve since the standing text.
+        item[LOST_SINCE] = True
     item["notes"] = notes[-NOTES_KEPT:]
     if source and source not in (item.get("sources") or ()):
         item["sources"] = [*(item.get("sources") or ()), truncate(source, 300)][-NOTES_KEPT:]
     return 1
+
+
+def standing_owed(item: Mapping[str, Any]) -> bool:
+    """BRIEF 859e: is this pass asked to restate where the ask stands? When a
+    kept note has left the twelve since the standing text was last written
+    (`LOST_SINCE`, a fact on the item). PURE."""
+    return bool(item.get(LOST_SINCE))
+
+
+_REFLECT_HEAD = re.compile(r"^\s*REFLECT\s+", re.I)
+
+
+def _standing_body(text: object) -> str | None:
+    """A line's restatement words ("" when it has none), or None when it is not
+    a restatement. Takes the kept text (`STANDING: ...`) or the raw reply line
+    (`REFLECT STANDING: ...`). PURE."""
+    line = _REFLECT_HEAD.sub("", " ".join(str(text or "").split()))
+    if not line.upper().startswith(STANDING_HEAD):
+        return None
+    return line[len(STANDING_HEAD):].strip(" :-")
+
+
+def is_standing_line(text: object) -> bool:
+    """A kept line that is a restatement (`REFLECT STANDING: ...`). PURE."""
+    return _standing_body(text) is not None
+
+
+def standing_from(lines: Iterable[object]) -> str:
+    """BRIEF 859e: the restatement among a pass's kept lines, its head taken
+    off: the last `STANDING:` line with words. "" when there is none. PURE."""
+    got = ""
+    for line in lines:
+        got = _standing_body(line) or got
+    return truncate(got, STANDING_CHARS)
+
+
+def write_standing(item: dict[str, Any], text: str, *, now: float,
+                   run_id: str = "") -> dict[str, Any] | None:
+    """BRIEF 859e: `text` becomes the item's standing text and the window's
+    loss is spent. The `asked.standing` ledger row for it (the OLD text in
+    full, and the new), or None when `text` is empty. PURE but for `item`."""
+    text = truncate(" ".join(str(text or "").split()), STANDING_CHARS)
+    if not text:
+        return None
+    row = {"event": EV_STANDING, "id": str(item.get("id")), "run_id": run_id,
+           "old": str(item.get(STANDING_TEXT) or ""), "old_at": item.get(STANDING_AT),
+           "text": text}
+    item[STANDING_TEXT] = text
+    item[STANDING_AT] = round(float(now), 3)
+    item[STANDING_RUN] = run_id
+    item.pop(LOST_SINCE, None)
+    return row
 
 
 def note_lines(store: StoreLike, key: str, *, noted: Iterable[str] = (),
@@ -1050,11 +1132,21 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
     the brain's) does not enter and displaces nothing; a pass whose every line
     repeats is a slip, shown its own opening next time. Never raises."""
     ident = _ident(key)
-    kept = [str(t) for t in noted if str(t or "").strip()]
-    result = {"took": 0, "repeats": 0, "slipped": bool(slipped)}
+    all_kept = [str(t) for t in noted if str(t or "").strip()]
+    #: BRIEF 859e: a restatement is the standing text's, never a kept note.
+    kept = [t for t in all_kept if not is_standing_line(t)]
+    restated = standing_from(all_kept)
+    result: dict[str, Any] = {"took": 0, "repeats": 0, "slipped": bool(slipped),
+                              "standing": None}
+
+    def stand(item: dict[str, Any]) -> None:
+        #: BRIEF 859e: ONLY A PASS THAT WAS ASKED replaces it, and only with
+        #: words: an empty or intent-only reply (859c's slip) leaves it.
+        if not slipped and restated and standing_owed(item):
+            result["standing"] = write_standing(item, restated, now=now, run_id=run_id)
 
     def op(state: dict[str, Any]) -> None:
-        result.update(took=0, repeats=0, slipped=bool(slipped))
+        result.update(took=0, repeats=0, slipped=bool(slipped), standing=None)
         item = find(state, ident)
         if item is None or item.get("state") not in (OPEN, HAS):
             return
@@ -1078,12 +1170,16 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
                 item[SLIP_OPENING] = truncate(clean_subject(opening or lines[0][1]),
                                               OPENING_CHARS)
                 item[SLIP_KIND] = SLIP_REPEATED
+                stand(item)
                 return
             item["notes"] = probe.get("notes") or []
             item["sources"] = probe.get("sources") or []
+            if probe.get(LOST_SINCE):
+                item[LOST_SINCE] = True
             item.pop(SLIP_OPENING, None)
             item.pop(SLIP_KIND, None)
             item["passes"] = as_int(item.get("passes")) + 1
+            stand(item)
             return
         #: BRIEF 859b: A PASS THAT SPOKE INSTEAD IS NO PASS (465): counted
         #: as a slip and its work is still owed. BRIEF 859c (b): its own
@@ -1102,6 +1198,8 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
                         "kept": 0 if slipped else result["took"],
                         "repeats": result["repeats"],
                         "passes": as_int((item or {}).get("passes"))})
+        if wrote is not None and result["standing"]:
+            _ledger(store, result["standing"])
         return wrote is not None
     except Exception:  # noqa: BLE001 - accounting never costs the pass
         log.warning("asked: a pass on %s was not recorded", ident, exc_info=True)
@@ -1230,6 +1328,8 @@ def rebuild_notes(item: dict[str, Any], more: Iterable[Mapping[str, Any]], *,
     window = kept[-NOTES_KEPT:]
     left += [{"why": "older", "at": k.get("at"), "run_id": k.get("run_id", ""),
               "text": str(k.get("text"))} for k, _m in kept[:-NOTES_KEPT]]
+    if kept[:-NOTES_KEPT]:
+        item[LOST_SINCE] = True
     item["notes"] = [k for k, _m in window]
     return {"entered": sum(1 for _k, m in window if m), "left": left}
 
@@ -1306,11 +1406,15 @@ def item_for(item: Mapping[str, Any]) -> agenda.Item | None:
         return None
     key = key_of(item)
     what = display(item)
+    #: BRIEF 859e: where its thinking stood, beside what it came to.
+    stands = (f"; where your thinking stood: {item[STANDING_TEXT]}"
+              if item.get(STANDING_TEXT) else "")
     return agenda.Item(subject=f"{item.get('id')} {what}"[:120], origin=ORIGIN,
                        best_moment=agenda.MOMENT_ANY, value_asked=VALUE,
                        until_told=key, store_key=key,
                        why=truncate("he asked you to think this over and you came to "
-                                    "something; tell him it is the thing he asked", 240),
+                                    "something; tell him it is the thing he asked"
+                                    + stands, 240 + STANDING_CHARS),
                        topic_key=cooling.topic_key(what))
 
 
@@ -1600,8 +1704,12 @@ def state_words(item: Mapping[str, Any]) -> str:
     if st == HAS:
         return (f"I have run out on it: {came.get('text') or ''}" if came.get("ran_out")
                 else f"I came to something, not told him yet: {came.get('text') or ''}")
-    if not passes:
+    if not passes and not item.get(STANDING_TEXT):
         return "open; I have not got to it yet"
+    #: BRIEF 859e: where its thinking stands is its state, when it has one.
+    if item.get(STANDING_TEXT):
+        return (f"open; {passes} pass{'es' if passes != 1 else ''} on it so far; where it "
+                f"stands: {item[STANDING_TEXT]}")
     notes = [str(n.get("text") or "") for n in (item.get("notes") or ())
              if isinstance(n, Mapping)][-2:]
     so_far = "; ".join(truncate(n, 160) for n in notes if n)
@@ -1632,7 +1740,9 @@ def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, 
             "asked_age_s": (round(max(0.0, now - as_float(item.get("asked_at"))), 1)
                             if item.get("asked_at") else None),
             "turns": list(item.get("turns") or ()), "by": item.get("by"),
-            "has": came.get("text") or "", "ran_out": bool(came.get("ran_out"))}
+            "has": came.get("text") or "", "ran_out": bool(came.get("ran_out")),
+            "standing": str(item.get(STANDING_TEXT) or ""),
+            "standing_at": item.get(STANDING_AT)}
 
 
 def counts(store: StoreLike) -> dict[str, int]:
@@ -1649,7 +1759,10 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["EV_MERGED", "EV_REOPENED", "HIS", "MERGED", "MERGED_INTO", "SLIP_KIND",
+__all__ = ["EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD", "STANDING_RUN",
+           "STANDING_TEXT", "is_standing_line", "standing_from", "standing_owed",
+           "write_standing", "EV_MERGED", "EV_REOPENED", "HIS", "MERGED", "MERGED_INTO",
+           "SLIP_KIND",
            "SLIP_REPEATED", "adds_work", "ask_lines", "backstop_lines", "continues",
            "embed_lines", "held_lines", "his_lines_before", "his_lines_from", "his_words",
            "add_his", "merged_row", "item_lines", "merge", "merge_plan",
