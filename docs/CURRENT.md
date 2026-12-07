@@ -4479,7 +4479,21 @@ is at most 0.8 s over 267 boots). TTS absent at a reply: that reply is dropped w
 `speech_dropped`, the next one speaks; STT absent: the body's link redials (0.25 s doubling to 5 s). The refused-engine
 boot is proven by test only; no engine was stopped to show it. Also: gx10-2's stale commit-graph (since 12-05)
 reddened the first land at lint; rewritten, no object touched. Recorded 2026-12-07 00:50Z.
-Next: 859d (one ask per subject; a repeated note displaces nothing) -> 861 (a hand on the mouse is not occupied) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-07, 859d 50d2e664f (GREEN 02:02:25Z), LIVE 02:02:48Z (brain and perception WARNING 0 ERROR 0): one ask
+per subject. `think_over` and the backstop embed the new ask and call `asked.place`: an 854b repeat on what+subject,
+his word to keep thinking (`continues()`), or shared words join the held ask (his turn added to its citations) and
+write no twin; `has_something` returns to open only on his word to keep thinking, his candidates, or two or more
+content words the ask does not hold. `note_pass` drops a note that repeats a kept one; a pass of only repeats is a
+slip. THE STORE: FOUR asks were open on the name (t55029, t55084 from the reply's own tool call, t55227 and t55255
+from the backstop on his "think on that more" and "keep thinking it over"); `catch_up_859d_merge.py` folded three
+into t55029 between the stop and the start (3 `asked.merged`, 1 `asked.reopened`, 1 `asked.notes_rebuilt`; no row
+deleted). t55029 is open; 7 of his turns are held outside the 12 notes (his candidates among them); 49 distinct
+notes across the four, the newest 12 kept, 37 older and all of 22:50Z's left the window (all in the ledger). Rider:
+`texts_differ` compares the two listens (`second_pass.py`). MOOD, read 00:52Z: 17 `sad` inner-life episodes on the
+name 22:51Z-00:38Z (sum -3.48 valence) took the fast layer to -0.708; the outage moved it -0.058; put to Ryan, no
+change made. OPEN, brief 859e: a standing note (where the ask stands) so older notes leave without loss.
+Recorded 2026-12-07 02:03Z.
+Next: 861 (a hand on the mouse is not occupied) -> 859e (an ask's standing note) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
