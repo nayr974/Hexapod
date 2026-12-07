@@ -272,9 +272,9 @@ def test_a_read_never_mints_a_page(store) -> None:
 #: THE 15 WRONG CASES OF THE FIRST 863b: the read, the page it was filed on,
 #: and whether that page was the pass's own link. With the model's verdict
 #: stubbed to that page, the code decides: a page that is not a candidate is
-#: refused. Where the wrong page IS a candidate (the link, shown with no
-#: priority), the model decides: its live verdict is in `bench/863b2/`, and
-#: here the stub's "none" files nowhere.
+#: refused. Where the wrong page IS a candidate (the link, or its name a
+#: phrase in the read, shown with no priority), the model decides: its live
+#: verdict is in `bench/863b2/`, and here the stub's "none" files nowhere.
 CASES = [
     ("Hypnagogia: What Is It and How Does It Work?", "Work", False),
     ("BCCOS office staff work location", "Work", False),
@@ -306,9 +306,14 @@ def test_the_fifteen_wrong_cases_of_the_first_863b_do_not_file(store, query, wro
     if linked:
         _link(store, page, f"Think about {wrong}", run)
     ref = _search(store, f"{query} heat bread chess", run_id=run)
-    gw = Gateway(lambda req: {"page": page["id"] if not linked else pages.NONE})
+    #: RECALL: a page whose full name occurs as a phrase in the read is a
+    #: candidate too ("work" in "How Does It Work?"); then the model decides.
+    named = f" {' '.join(wrong.lower().replace('-', ' ').split())} " in \
+        f" {' '.join(''.join(c if c.isalnum() else ' ' for c in query.lower()).split())} "
+    shown = linked or named
+    gw = Gateway(lambda req: {"page": pages.NONE if shown else page["id"]})
     _night(store, gw)
-    assert (page["id"] in _shown(gw)) is linked
+    assert (page["id"] in _shown(gw)) is shown
     assert ref not in _filed(store), (query, wrong)
     assert ref in _nowhere(store)
 
@@ -322,3 +327,52 @@ def test_the_nightly_runs_the_leg_after_the_page_vectors() -> None:
     assert src.index('"page_vectors"') < src.index('"page_reads"')
     assert "page_reads.file_reads" in inspect.getsource(N.NightlyWindow._page_reads)
 
+
+
+# ------------------------------------------------------------------ recall
+
+
+def test_a_page_named_in_the_read_is_a_candidate_though_far_by_meaning(store) -> None:
+    wing = _page(store, "Wingspan game")
+    for other in ("Heat pumps", "Sourdough bread", "Chess openings"):
+        _page(store, other)
+    ref = _search(store, "Wingspan game Oceania expansion heat bread chess")
+    gw = Gateway(lambda req: {"page": wing["id"]})
+    _night(store, gw)
+    #: Far by the embedder (no axis), nominated by its whole name.
+    assert wing["id"] in _shown(gw)
+    assert _filed(store) == {ref: wing["id"]}
+
+
+def test_an_alias_nominates_its_page(store) -> None:
+    roon = _page(store, "Roon dropouts")
+    state = interests.load(store)
+    entry = interests.find(state, "Roon dropouts")
+    entry[interests.NAMES_FIELD] = ["music streamer"]
+    interests.save(store, state, now=H.wall(store))
+    for other in ("Heat pumps", "Sourdough bread", "Chess openings"):
+        _page(store, other)
+    _search(store, "music streamer buffering heat bread chess")
+    gw = Gateway(lambda req: {"page": pages.NONE})
+    _night(store, gw)
+    assert roon["id"] in _shown(gw)
+    #: The call's "none" still files nowhere: a nominee is never a filing.
+    assert _filed(store) == {}
+
+
+def test_the_phrase_nominees_are_capped_longest_first(store) -> None:
+    names = ("Garden", "Garden soil", "Garden soil acidity", "Soil", "Acidity")
+    made = {n: _page(store, n) for n in names}
+    _search(store, "garden soil acidity and soil")
+    gw = Gateway(lambda req: {"page": pages.NONE})
+    _night(store, gw)
+    shown = set(_shown(gw)[:-1])
+    nominated = {made[n]["id"] for n in names} & shown
+    #: Every page is near here (all on the garden axis or none); the
+    #: nominees alone are bounded.
+    read = pages.read_of(store.query("tool_calls", order="id desc", limit=1)[0])
+    got = pages.phrase_nominees(read, pages.read_targets(pages.all_pages(store),
+                                                         interests.load(store)))
+    assert len(got) == pages.PHRASE_NOMINEES_MAX == 3
+    assert got[0] == made["Garden soil acidity"]["id"]
+    assert set(got) <= nominated

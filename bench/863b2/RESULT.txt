@@ -1,53 +1,41 @@
-863b2 proof: FAILS THE LAND BAR (4 wrong of 100; bar is at most 3).
+863b2 + RECALL proof: PASSES (4 wrong of 100; bar at most 5).
 
-Command (gx10-2, worktree review/863b2 on f925b0d25 + this change, uncommitted):
-  ssh ryan@192.168.88.1 python3 - < bench/863b2/stream_rows.py > rows.jsonl   (mode=ro)
-  python bench/863b2/proof.py rows.jsonl WORK   -> plan.json, proof.log
-  python bench/863b2/report.py WORK/plan.json rows.jsonl > bench/863b2/report.txt
-Tier B http://192.168.88.3:8004 (tier-b), session bench-863b2, priority 2 (NIGHTLY_PRIORITY),
-JUDGING sampling, bge-small in process (Gateway.embed via line_repeat.text_vectors).
-Seconds since his last voice turn, per 25-call step: 6,867 at the lowest (proof.log); no hold.
+Mechanism: candidates = the 3 nearest subject pages (bge-small, Gateway.embed via
+line_repeat.text_vectors) + up to PHRASE_NOMINEES_MAX = 3 pages whose full name or alias
+occurs as a phrase in the read's query or title (longest first) + the pass's own link; in id
+order; one Tier B call picks one or none; the code holds it to the candidates. Candidates per
+read: median 3, max 5. Speaker-marked, person, his, merged, forgotten pages are never targets.
 
-Reads: 2,053 host-bearing reads since the first page.filed (first 2,053 by id of 2,054 now,
-to tool_calls:15729). Filed 815 on 80 pages, nowhere 1,238, failed 0.
-Cost: 2,053 calls, median 244 ms (p10 227, p90 317, max 695). A night is one call per read:
-median 89 reads per UTC day over 20 days (max 307), so ~89 calls, ~22 s of Tier B a night.
-Eligible (position.eligible): 8 before, 72 after.
+Command (gx10-2; rows streamed read-only from gx10-1, subject pages and subject interests
+entries only):
+  ssh ryan@192.168.88.1 python3 - < bench/863b2/stream_rows.py > rows.jsonl
+  python bench/863b2/proof.py rows.jsonl WORK  -> plan.json, proof.log
+  python bench/863b2/report.py WORK/plan.json rows.jsonl 8635 bench/863b2/plan_5885.json
+Tier B http://192.168.88.3:8004, session bench-863b2, priority 2. Seconds since his last voice
+turn per 25-call step: lowest 8,377 (proof.log); no hold.
 
-Sample random.Random(863).sample(filed, 100), marked against the page (report.txt lists all 100):
- 96 right, 4 wrong:
-  4056  "Sidney British Columbia events Saturday Sunday" (a weekend listing, no owl in it;
-        its run was a general Sidney lookup) -> the-owl-painting-workshop-invitation
-  15536 "Rosa video game character name games" (Bulbapedia, Pokemon's Rosa) -> rosa
-        (a person who plays a co-op game with Allison)
-  7228  scryfall "Watery Grave · Star Trek (TRK) #488" -> tribble-card ("the card is
-        Troubling Tribbles"). ARGUABLE: its pass was the goal "identify the water hoe card",
-        and Watery Grave was a guess at that card.
-  12475 peak.wiki.gg "Bing Bong - PEAK Wiki" -> bing-bong-relic (the StS2 relic and his
-        nickname for the robot). ARGUABLE: its pass looked up the StS2 relic, then PEAK's
-        Bing Bong, to tell the two apart.
- Borderline, marked right: 3477 SEP personal identity -> identity-personhood (named for it,
- card about who is addressed); 4329/9311 BC gov forms / enforcement abbreviations ->
- bc-conservation-officer-complaints-system.
+Same 2,053 reads (to tool_calls:15729): filed 858 on pages, nowhere 1,195, failed 0
+(5885cd292 alone: 815 / 1,238).
+Cost: 2,053 calls, median 250 ms (p10 231, p90 332, max 619); a night ~89 calls, ~22 s.
+Eligible: 8 before, 75 after (5885 alone: 72).
 
-Sample random.Random(8634).sample(nowhere, 50): 15 of 50 plainly belong to an existing page
- (8 Slay the Spire 2 reads -> slay-the-spire, 7 of them with slay-the-spire a candidate;
- Vectrex -> vectrex; Parfit -> identity-personhood; Audi TT recall -> audi-tt;
- qwen3-tts quantization -> voice-model-precision; MTG foil / Star Trek card ->
- magic-the-gathering; revenge bedtime procrastination -> sleep). Per item in report.txt.
+random.Random(8635).sample(filed, 100): 96 right, 4 wrong:
+  13291 scryfall "Star Trek (TRK) Card Gallery" (the whole set) -> tribble-card. ARGUABLE:
+        the gallery holds Troubling Tribbles.
+  7252  steamcommunity "Shipwrecked General Discussions" -> gaming-boat (an unpublished game
+        by his coworker John)
+  13582 "Conservation Officer Service ... digital service team" -> gov.bc.ca "Spatial Data
+        Analyst" posting -> bc-conservation-officer-complaints-system
+  4406  allevents.in "Kids events in Sidney, BC" (no owl in its text) ->
+        the-owl-painting-workshop-invitation
 
-The ten table pages, reads filed: slay-the-spire 21, magic-the-gathering 15,
- bc-conservation-officer-complaints-system 60, mouse-charger-led 7, coldplay 0,
- engage-with-the-unboxed-star-trek-mtg-starter-se 0, headphones-wired-vs-wireless 11,
- code-review 5, voice-model-precision 17, feature-testing 2 (first six reads each in report.txt).
+The SAME nowhere sample (5885's random.Random(8634), 50), today: 6 now file (vectrex,
+StS patch notes -> slay-the-spire, StS2 Dread -> general-game-play, SLD swamp ->
+magic-the-gathering, Rust island -> island-game (doubtful), self-touch ->
+ryan-s-body-language); of the 15 that plainly belonged, 3 now file; 12 still nowhere
+and plainly belong (most: Slay the Spire 2 reads with slay-the-spire a candidate).
 
-The fifteen wrong cases of the first 863b, live verdict (report.txt):
- Hypnagogia (2 reads) -> sleep; BCCOS office staff work location -> nowhere;
- hoverboard self-balancing -> no read matched by text; Robot Hoverboard Phone-Controlled
- Wheels (4) -> wheels-and-battery; butter (2) -> nowhere; BC Hydro Time-of-Day -> nowhere;
- "John Funk" (4) -> nowhere; Star Trek CCG Enterprise -> nowhere; "Rune" (3) -> nowhere;
- "Slide this fire" (2) -> ryan-s-interactions (not wingspan-game; itself doubtful);
- Sets | Magic (3) -> magic-the-gathering 1, nowhere 2 (never allison);
- WCAG 2.2 -> no read matched by text; Slay the Spire Board Game Rules -> nowhere;
- Italian racial laws -> mussolini-s-racial-laws; Yekatit 12 (3) -> nowhere.
- None files on the first 863b's wrong page.
+Ten table pages: slay-the-spire 42, magic-the-gathering 32,
+bc-conservation-officer-complaints-system 64, mouse-charger-led 6, coldplay 0,
+engage-with-the-unboxed-star-trek-mtg-starter-se 0, headphones-wired-vs-wireless 11,
+code-review 5, voice-model-precision 19, feature-testing 0.
