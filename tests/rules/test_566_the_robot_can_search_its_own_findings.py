@@ -22,11 +22,12 @@ import time
 from typing import Any
 
 import pytest
-from brain.context import findings, recall
+from brain.context import findings, page_reads, recall
 from brain.gateway import HashEmbedder
 from brain.mind_loop import inner_life
 from brain.store import Store
 from brain.tools import ToolContext
+from mind.common import DEFAULT_TZ
 
 from mind import curiosity, pages
 from tests.rules import pages_harness as H
@@ -54,6 +55,20 @@ class EmbedGateway:
             named = next((v for k, v in self.table.items() if k in text), None)
             out.append(list(named) if named is not None else self.hash.encode([text])[0])
         return out
+
+
+class JudgeGateway(EmbedGateway):
+    """BRIEF 864: the meaning leg's one call, answering `pid` for the
+    starter-set finding and none for anything else."""
+
+    ambient_hold = None
+
+    def __init__(self, pid: str) -> None:
+        super().__init__()
+        self.pid = pid
+
+    async def complete_json(self, request):
+        return {"page": self.pid if "starter set" in str(request) else pages.NONE}
 
 
 def unit(i: int) -> list[float]:
@@ -171,6 +186,14 @@ def test_a_finding_a_page_keeps_appears_once(store) -> None:
     H.finding(store, H.goal(store, "Collect the Star Trek boosters", subject="boosters",
                             at=at)["id"], other, at=at)
     H.run_pages(store, at)
+    #: BRIEF 864: a finding reaches its subject page by its meaning, in the
+    #: brain's `page_reads` leg: one judging call, here answering the Star Trek
+    #: page for the starter-set finding and none for the boosters one.
+    page = pages.lookup(store, SUBJECT)
+    assert page is not None, page
+    asyncio.run(page_reads.file_reads(
+        store, JudgeGateway(page["id"]), target_date=H.day_of(at), now=H.night_now(at),
+        tz=DEFAULT_TZ))
     page = pages.lookup(store, SUBJECT)
     assert page is not None and ref in H.refs(page), page
 
