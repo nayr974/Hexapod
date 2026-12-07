@@ -1,0 +1,176 @@
+"""BRIEF 878: a holder of the store, stopped and awaited before the store closes.
+
+`docs/architecture/personality.md` section 3: the store closes after everything
+that reads or writes it has stopped. Live 2026-12-07 17:54:53Z three callers
+ran after `stop.store` (the nightly stamp, 867; the off-loop writer's row; the
+mind's `mind.mood`/`mind.taste` reads). Cancelling a task does not stop the
+thread it is awaiting: `asyncio.to_thread` work runs on after the cancel, and a
+mind tick's thread read the state after the database had closed.
+
+A `Holder` counts the threads its work started and refuses a new one after its
+stop. Which holder a thread is the work of is the context it was started from
+(`HOLDER`, bound by `bound`): `asyncio.to_thread` submits on the loop, inside
+the task's context, to the loop's default executor, and `HeldExecutor` is that
+executor, so not one `to_thread` call site needs to change. Its `stop()` waits
+(an event, no poll) until the holder's threads have returned; the shutdown's
+one budget (`Brain.shutdown`) bounds it -- no timer of its own.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import concurrent.futures
+import contextlib
+import contextvars
+import logging
+import threading
+from collections.abc import Iterator
+from typing import Any
+
+log = logging.getLogger("brain.store.holders")
+
+
+class HolderStopped(RuntimeError):
+    """Work refused because its holder of the store has stopped."""
+
+
+class Holder:
+    """One holder of the store: its threads in flight, and whether it stopped."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self._lock = threading.Lock()
+        self._in_flight = 0
+        self._stopped = False
+        self._idle: asyncio.Event | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        #: Set when `stop()` begins (a test waits on it; health can read it).
+        self.stopping = threading.Event()
+        self._said: set[str] = set()
+        self.refused = 0
+
+    @property
+    def stopped(self) -> bool:
+        return self._stopped
+
+    @property
+    def in_flight(self) -> int:
+        return self._in_flight
+
+    def enter(self) -> bool:
+        """Count one thread in. False (counted nothing) once stopped."""
+        with self._lock:
+            if self._stopped:
+                return False
+            self._in_flight += 1
+            return True
+
+    def leave(self) -> None:
+        with self._lock:
+            self._in_flight -= 1
+            idle, loop = self._idle, self._loop
+            wake = self._in_flight <= 0 and idle is not None
+        if wake and loop is not None and idle is not None:
+            with contextlib.suppress(RuntimeError):  # its loop has closed
+                loop.call_soon_threadsafe(idle.set)
+
+    def refuse(self, what: str) -> None:
+        """A call after this holder's stop: refused here, said at WARNING once
+        per `what` (the row's key, or the call's name)."""
+        with self._lock:
+            self.refused += 1
+            first = what not in self._said
+            self._said.add(what)
+        if first:
+            log.warning("%s: stopped; refused %s (it was never attempted on the "
+                        "store)", self.name, what)
+
+    async def stop(self) -> int:
+        """Refuse new work, then wait for the threads in flight to return.
+        Returns how many were in flight. Bounded by its caller's budget."""
+        self.stopping.set()
+        with self._lock:
+            self._stopped = True
+            waiting = self._in_flight
+            if waiting <= 0:
+                return 0
+            self._idle = asyncio.Event()
+            self._loop = asyncio.get_running_loop()
+        log.info("%s: stopping; awaiting %d thread(s) in flight", self.name, waiting)
+        await self._idle.wait()
+        return waiting
+
+
+#: The holder whose work the current context is (`bound`). None: nobody's.
+HOLDER: contextvars.ContextVar[Holder | None] = contextvars.ContextVar(
+    "store_holder", default=None)
+
+
+@contextlib.contextmanager
+def bound(holder: Holder | None) -> Iterator[None]:
+    """Tasks created and threads started inside are `holder`'s work."""
+    token = HOLDER.set(holder)
+    try:
+        yield
+    finally:
+        HOLDER.reset(token)
+
+
+def bind(holder: Holder | None) -> contextvars.Token[Holder | None]:
+    return HOLDER.set(holder)
+
+
+def unbind(token: contextvars.Token[Holder | None]) -> None:
+    HOLDER.reset(token)
+
+
+def call_name(fn: Any) -> str:
+    inner = getattr(fn, "func", fn)  # a `functools.partial`
+    if getattr(inner, "__self__", None) is not None and hasattr(inner, "__func__"):
+        inner = inner.__func__
+    #: `asyncio.to_thread` hands the executor `partial(ctx.run, fn, ...)`.
+    if getattr(inner, "__qualname__", "") == "Context.run" and getattr(fn, "args", ()):
+        return call_name(fn.args[0])
+    return str(getattr(inner, "__qualname__", None) or getattr(inner, "__name__", None)
+               or type(inner).__name__)
+
+
+class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
+    """The loop's default executor, counting each holder's threads."""
+
+    def submit(self, fn: Any, /, *args: Any, **kwargs: Any) -> concurrent.futures.Future[Any]:
+        holder = HOLDER.get()
+        if holder is None:
+            return super().submit(fn, *args, **kwargs)
+        if not holder.enter():
+            what = call_name(fn)
+            holder.refuse(what)
+            refused: concurrent.futures.Future[Any] = concurrent.futures.Future()
+            refused.set_exception(HolderStopped(f"{holder.name}: stopped; {what} refused"))
+            return refused
+
+        def held() -> Any:
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                holder.leave()
+
+        try:
+            return super().submit(held)
+        except BaseException:
+            holder.leave()
+            raise
+
+
+def install(loop: asyncio.AbstractEventLoop | None = None) -> bool:
+    """Make `HeldExecutor` the loop's default executor. True when installed
+    now; False when it already was. Called first thing at boot."""
+    loop = loop or asyncio.get_running_loop()
+    if isinstance(getattr(loop, "_default_executor", None), HeldExecutor):
+        return False
+    loop.set_default_executor(HeldExecutor(thread_name_prefix="asyncio"))
+    return True
+
+
+__all__ = ["HOLDER", "HeldExecutor", "Holder", "HolderStopped", "bind", "bound",
+           "call_name", "install", "unbind"]

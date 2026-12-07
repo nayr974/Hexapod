@@ -86,6 +86,7 @@ from mind import taste as taste_engine
 from .. import job_meter
 from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
+from ..store import holders as _holders
 from ..turn import gates as gates_mod
 from . import brief as brief_mod
 from . import deliver, freshness, presence, residents, route_effects, taste_verdict
@@ -814,6 +815,10 @@ class MindLoop:
         voice_health: Any = None,
     ) -> None:
         self.store = store
+        #: BRIEF 878: the mind as a holder of the store. Its jobs' threads are
+        #: counted under it (`Scheduler.hold_threads`); `aclose` awaits them
+        #: and refuses new ones, the `stop.mind` step, before `stop.store`.
+        self.threads = _holders.Holder("mind")
         self.gateway = gateway
         self.engine = engine
         #: BRIEF 535: set by `timers.register_jobs` at attach.
@@ -2939,6 +2944,19 @@ class MindLoop:
                                wall_cap_s=INTERPRET_S, quiet=True))
         return tuple(out)
 
+    def _hold_threads(self, scheduler: Any, name: str) -> None:
+        """BRIEF 878: job `name` runs as the mind's work (`self.threads`)."""
+        hold = getattr(scheduler, "hold_threads", None)
+        if callable(hold):
+            hold(name, self.threads)
+
+    async def aclose(self) -> int:
+        """BRIEF 878, `stop.mind`: no new thread of the mind's starts, and the
+        ones in flight (a cancelled job's `to_thread` runs on) return before
+        the store closes. Bounded by the shutdown's budget. Returns how many
+        were awaited."""
+        return await self.threads.stop()
+
     def attach(self, scheduler: Any) -> list[str]:
         """Register the ten jobs. The integration probes' own shape (Part D).
 
@@ -2995,6 +3013,7 @@ class MindLoop:
                 continue
             try:
                 scheduler.add_job(spec, handlers[spec.name])
+                self._hold_threads(scheduler, spec.name)
             except Exception:  # noqa: BLE001 - one bad job is not a dead brain
                 log.warning("mind: job %s could not be registered", spec.name, exc_info=True)
                 continue
@@ -3005,6 +3024,7 @@ class MindLoop:
         for spec in self.knob_jobs():
             try:
                 scheduler.add_job(spec, handlers[spec.name])
+                self._hold_threads(scheduler, spec.name)
             except Exception:  # noqa: BLE001 - one bad job is not a dead brain
                 log.warning("mind: job %s could not be registered", spec.name,
                             exc_info=True)

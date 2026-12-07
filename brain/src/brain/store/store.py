@@ -285,6 +285,11 @@ class Store:
         self._conn = conn
         self._path = path
         self._lock = threading.RLock()
+        #: BRIEF 878: a store opened is one the off-loop writer serves again
+        #: (a stopped brain's `stop.store_writer` refused writes to its own).
+        from .read_ahead import store_writer_opened
+
+        store_writer_opened()
         self._tables: dict[str, _Table] = {}
         self._hooks: list[tuple[str, ViewHook, frozenset[str] | None]] = []
         #: BRIEF 496: told the `source` of every append (`register_append_hook`).

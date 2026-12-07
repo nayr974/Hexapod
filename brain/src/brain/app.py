@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import contextlib
 import dataclasses
 import functools
@@ -162,6 +163,7 @@ from .row_keys import (
 )
 from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
+from .store import holders as _holders
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .tools.memory import recall_budgets as _recall_budgets
 from .turn import sampling as _sampling_table
@@ -251,6 +253,121 @@ DEFAULT_SHUTDOWN_TIMEOUT_S = 5.0
 #: `await asyncio.sleep(0.1)` after `connection.shutdown()` is most of it.
 #: The rest of the budget belongs to the teardown, which is where the work is.
 DEFAULT_SHUTDOWN_DRAIN_S = 2.0
+
+#: BRIEF 878 (`docs/architecture/personality.md` section 3): the store closes
+#: after everything that reads or writes it has stopped. EVERY attribute of
+#: `Brain` handed the store (or the brain itself) is named here with the stop
+#: step that stops it, each ordered before `stop.store`, or in
+#: `STORE_INERT` with why it has nothing to stop. `tests/rules/
+#: test_878_the_store_closes_after_its_holders.py` reads `app.py`'s wiring: a
+#: new holder with no entry, or an entry whose step is not before
+#: `stop.store`, is red.
+STORE_HOLDERS: dict[str, str] = {
+    "scheduler": "scheduler",
+    "boot_probes": "warm",
+    "engine_reverify": "warm",
+    "mind_reseal": "warm",
+    "periodic_warm": "warm",
+    "curiosity_answers": "warm",
+    "gaze_relay": "gaze_relay",
+    "rest_watch": "rest_watch",
+    "social_moment_task": "social_settling",
+    "social_scene": "social_scene",
+    "gates": "gates",
+    "social_gate": "gates",
+    "body_telemetry": "body_telemetry",
+    "exchange_appraisal": "stop.exchange_appraisal",
+    "afterthought": "stop.afterthought",
+    "late_context": "stop.late_context",
+    "asked_again": "stop.asked_again",
+    "voice_admission": "stop.voice_admission",
+    "close_look": "stop.close_look",
+    "look_first": "stop.look_first",
+    "social_answerer": "stop.social_answerer",
+    "warm_memory": "stop.warm_memory",
+    "cut_lines_task": "stop.cut_lines_task",
+    "_page_rows_day": "stop._page_rows_day",
+    "_page_card_day": "stop._page_card_day",
+    "integrations": "stop.integrations",
+    "engine": "stop.engine",
+    "gateway": "stop.gateway",
+    "store_server": "stop.store_socket",
+    "mind": "stop.mind",
+    "views": "stop.views",
+    "nightly": "stop.nightly",
+    "loop_watch": "stop.loop_watch",
+}
+
+#: BRIEF 878: holders with no task or thread of their own -- each is called on
+#: the loop (or inside a write) by something stopped above, so it cannot touch
+#: the store after its caller has stopped.
+STORE_INERT: dict[str, str] = {
+    "camera_look_ms": "a number read once at boot",
+    "tool_families": "tools, run by a turn (stop.engine)",
+    "assembler": "the context's assembly, called by a turn (stop.engine)",
+    "look_at": "a frame tap in the broadcast chain, called by a turn",
+    "emotion": "a frame tap in the broadcast chain; its row goes on the writer",
+    "app": "the body's routes, served by uvicorn and drained before the teardown",
+    "identity": "read when the body connects, on the loop",
+    "mute": "a switch called by the hub, on the loop",
+    "social_moment": "the moment's object; its task is social_moment_task",
+    "mood_push": "a store hook, run inside a write",
+    "console": "routes served by uvicorn, drained before the teardown",
+    "prelude": "the prelude's text, read by the assembler",
+    "rewarm": "a callable the warm calls (stop at `warm`)",
+    "_social_store_reads": "the social layer's read-ahead, called by its tasks",
+}
+
+#: BRIEF 878: the holders stopped by `_stop_held`, in this order, each the step
+#: `stop.<name>`, after `stop.realign` and before the gateway closes.
+HELD_STOPS: tuple[str, ...] = (
+    "exchange_appraisal", "afterthought", "late_context", "asked_again",
+    "voice_admission", "close_look", "look_first", "social_answerer",
+    "warm_memory", "cut_lines_task", "_page_rows_day", "_page_card_day",
+)
+
+
+def _attr_values(obj: Any) -> list[Any]:
+    try:
+        return list(vars(obj).values())
+    except TypeError:
+        return []
+
+
+def _held_tasks(obj: Any) -> list[asyncio.Task[Any]]:
+    """The asyncio tasks `obj` holds: itself, its attributes, the items of
+    its containers, and the attributes of those items (a per-turn record's
+    `task`). An attribute that is another object (its gateway, its store) is
+    NOT entered: that object is its own holder with its own step."""
+    if isinstance(obj, asyncio.Task):
+        return [obj]
+    found: list[asyncio.Task[Any]] = []
+    for value in _attr_values(obj):
+        if isinstance(value, asyncio.Task):
+            found.append(value)
+        elif isinstance(value, (dict, list, tuple, set, frozenset, collections.deque)):
+            items = list(value.values()) if isinstance(value, dict) else list(value)
+            for item in items:
+                if isinstance(item, asyncio.Task):
+                    found.append(item)
+                else:
+                    found.extend(v for v in _attr_values(item) if isinstance(v, asyncio.Task))
+    return found
+
+
+async def _stop_held(obj: Any, hold: Any = None) -> None:
+    """BRIEF 878: one holder of the store stopped: its tasks cancelled and
+    awaited, then the threads its work started (`hold`) awaited, new ones
+    refused. Bounded by `Brain.shutdown`'s one budget, no timer here."""
+    me = asyncio.current_task()
+    for task in _held_tasks(obj):
+        if task is me or task.done():
+            continue
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+    if hold is not None:
+        await hold.stop()
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_STORE_PATH = "~/.local/share/hexapod/hexapod.db"
 DEFAULT_PROMPTS_ROOT = "prompts"
@@ -2385,6 +2502,8 @@ class Brain:
         self._warm_dropped = 0
         self._warm_resumed = 0
         self._stopped = False
+        #: BRIEF 878: a boot task's holder of the store, by its attribute.
+        self._holds: dict[str, Any] = {}
         from .scheduler import SpeechHold
         from .voice_admission import VoiceAdmission
         self.voice_admission = VoiceAdmission(self, enabled=config.voice_admission)
@@ -2755,6 +2874,10 @@ class Brain:
 
     async def start(self) -> Any:
         import datetime as _dt
+
+        #: BRIEF 878: first, before any `to_thread`: the default executor
+        #: counts each holder's threads, so its stop step can await them.
+        _holders.install()
 
         from .body import BodyTelemetry, BrainIdentity, Hub, build_app
         from .body import emotion as body_emotion
@@ -4495,8 +4618,9 @@ class Brain:
         #: the boot load above done.
         warm = getattr(self, "warm_memory", None)
         if warm is not None:
-            self._warm_memory_task = asyncio.create_task(
-                warm.keep(self.gateway), name="warm-memory")
+            with _holders.bound(self._hold("warm_memory")):
+                self._warm_memory_task = asyncio.create_task(
+                    warm.keep(self.gateway), name="warm-memory")
         if self.config.prefix_warm and self.boot_engine.down_at_boot:
             # BRIEF 862: the warm is owed with the seal; `ready`, because
             # readiness is the brain answering, as for a warm that failed.
@@ -4650,8 +4774,9 @@ class Brain:
         if self.store is not None and getattr(self, "engine", None) is not None:
             from .mind_loop import cut_lines
 
-            self.cut_lines_task = cut_lines.start(self.store,
-                                                  bound=int(self.engine.max_tokens))
+            with _holders.bound(self._hold("cut_lines_task")):
+                self.cut_lines_task = cut_lines.start(self.store,
+                                                      bound=int(self.engine.max_tokens))
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the
@@ -4668,7 +4793,8 @@ class Brain:
 
             self._page_rows_day = page_reads.DayJob(self.store, self.gateway)
             page_reads.install(self._page_rows_day)
-            self._page_rows_task = asyncio.create_task(self._page_rows_day.run())
+            with _holders.bound(self._hold("_page_rows_day")):
+                self._page_rows_task = asyncio.create_task(self._page_rows_day.run())
             # BRIEF 869: a page minted, or with no card and a new member, gets
             # its first card by day: the night leg's card call for that page,
             # deferrable, kicked by the write (`pages.on_card_due`); the card
@@ -4676,7 +4802,8 @@ class Brain:
             self._page_card_day = page_reads.CardDayJob(
                 self.store, self.gateway, on_card=page_reads.owe_reseal(self))
             page_reads.install_cards(self._page_card_day)
-            self._page_card_task = asyncio.create_task(self._page_card_day.run())
+            with _holders.bound(self._hold("_page_card_day")):
+                self._page_card_task = asyncio.create_task(self._page_card_day.run())
         # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
         # registered before the loop starts. `attach` arms them and probes
         # nothing; the first probe lands a couple of seconds into the loop.
@@ -9988,11 +10115,20 @@ class Brain:
         store.append("ledger", {"source": LOOP_REPLY_HOLD_SOURCE, "json": row},
                      writer="brain.loop_watch")
 
+    def _hold(self, name: str) -> Any:
+        """BRIEF 878: the holder `stop.<name>` awaits; work started inside
+        `_holders.bound(self._hold(name))` is counted under it."""
+        hold = self._holds.get(name)
+        if hold is None:
+            hold = self._holds[name] = _holders.Holder(name)
+        return hold
+
     async def stop(self) -> None:
         """Abort every run, close the pools, the socket and the store. Idempotent."""
         if self._stopped:
             return
         self._stopped = True
+        self._shutdown_step = "stop.loop_watch"
         if self.loop_watch is not None:
             with contextlib.suppress(Exception):
                 self.loop_watch.stop()
@@ -10013,6 +10149,14 @@ class Brain:
                 # seen. It is not what held the loop; it was found reading for
                 # what did.
                 await self._history_task
+        #: BRIEF 878: every other holder of the store, each its own step: its
+        #: tasks cancelled and awaited, and the threads its work started
+        #: (`_hold`) awaited, refusing new ones. Before the gateway closes, so
+        #: a call in flight is cancelled rather than failed into a row.
+        for name in HELD_STOPS:
+            self._shutdown_step = f"stop.{name}"
+            with contextlib.suppress(Exception):
+                await _stop_held(getattr(self, name, None), self._holds.get(name))
         self._shutdown_step = "stop.integrations"
         if self.integrations is not None:
             with contextlib.suppress(Exception):
@@ -10034,6 +10178,14 @@ class Brain:
         if self.store_server is not None:
             with contextlib.suppress(Exception):
                 await self.store_server.stop()
+        #: BRIEF 878: the mind loop. `scheduler` cancelled its jobs; a job's
+        #: `to_thread` runs on after the cancel (12-07 17:54:53Z: `mind.mood`
+        #: and `mind.taste` read after `stop.store`). Its threads return here,
+        #: and a new one is refused. Before the views: a mind write renders.
+        self._shutdown_step = "stop.mind"
+        if self.mind is not None and callable(getattr(self.mind, "aclose", None)):
+            with contextlib.suppress(Exception):
+                await self.mind.aclose()
         self._shutdown_step = "stop.views"
         if self.views is not None:
             #: BRIEF 483: the views stop BEFORE the store. A write's hook can
@@ -10049,14 +10201,18 @@ class Brain:
         if self.nightly is not None:
             with contextlib.suppress(Exception):
                 self.nightly.close()
-        self._shutdown_step = "stop.store"
+        #: BRIEF 878 (798b (3)'s drain, now its own step): the writer refuses
+        #: new writes FIRST, then drains, so every write queued before its stop
+        #: lands and none queues behind the drain to run after `close` (12-07
+        #: 17:54:53Z's lost row). No timer of its own: `shutdown`'s budget.
+        self._shutdown_step = "stop.store_writer"
         if self.store is not None:
-            #: BRIEF 798b (3): the writes queued on the store's writer are
-            #: made before the store closes under them (bounded).
-            from .store.read_ahead import drain_store_writer
+            from .store.read_ahead import stop_store_writer
 
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(drain_store_writer(), timeout=10.0)
+                await stop_store_writer()
+        self._shutdown_step = "stop.store"
+        if self.store is not None:
             self.store.close()
         log.info("brain stopped")
 

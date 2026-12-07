@@ -63,6 +63,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .. import job_meter
+from ..store import holders as _holders
 from ..store.read_ahead import write_off_the_loop, written_off_the_loop
 from .cron import PREVIOUS_FIRE_WINDOW_DAYS, CronSpec
 from .hold import AMBIENT_JOBS, SpeechHold
@@ -149,6 +150,8 @@ class Scheduler:
         self._running: set[str] = set()
         self._next: dict[str, _dt.datetime] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
+        #: BRIEF 878: job name -> the holder of the store whose work it is.
+        self._holds: dict[str, Any] = {}
         self._loop_task: asyncio.Task[Any] | None = None
         self._catch_up_task: asyncio.Task[Any] | None = None
         self._stopping = False
@@ -489,6 +492,10 @@ class Scheduler:
         if stages is not None:
             meter.stages = stages
         token = job_meter.bind(meter)
+        #: BRIEF 878: a job a holder of the store registered as its own runs
+        #: as that holder's work, so its threads are awaited by the holder's
+        #: stop step (`brain.store.holders`), before the store closes.
+        held = _holders.bind(self._holds.get(spec.name))
         try:
             try:
                 result = handler()
@@ -499,6 +506,7 @@ class Scheduler:
                 return self._outcome(result)
             work = asyncio.ensure_future(result)
         finally:
+            _holders.unbind(held)
             job_meter.unbind(token)
         try:
             return await self._await_capped(spec, work, meter)
@@ -708,6 +716,10 @@ class Scheduler:
     async def _fire(self, spec: JobSpec) -> None:
         with contextlib.suppress(Exception):
             await self.run_job(spec)
+
+    def hold_threads(self, name: str, holder: Any) -> None:
+        """BRIEF 878: job `name`'s runs are `holder`'s work (`run_job`)."""
+        self._holds[name] = holder
 
     async def stop(self) -> None:
         """Stop the loop and every job in flight. Rows end terminal."""

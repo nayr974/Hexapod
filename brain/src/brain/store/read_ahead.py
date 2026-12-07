@@ -461,6 +461,67 @@ async def awaited_on_own_thread(name: str, fn: Any, *args: Any) -> Any:
 STORE_WRITER = "store-writer"
 
 
+#: BRIEF 878: the writer's stop (`stop_store_writer`): writes queued before it
+#: land; one arriving after it is refused HERE, its key said at WARNING once,
+#: and never attempted on a closed database. A new `Store` opens it again.
+_WRITER_CLOSED = False
+_WRITER_SAID: set[str] = set()
+_KEYISH = ("key", "source", "event", "name", "kind")
+
+
+def write_key(fn: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+    """BRIEF 878: a refused write named by its row: `table:key` when the call
+    carries a table, else the call's name and a key-ish field of its row."""
+    from .holders import call_name
+
+    values = list(args)
+    table = next((a for a in values if isinstance(a, str)), None)
+    key: Any = None
+    if table is not None:
+        rest = values[values.index(table) + 1:]
+        key = next((a for a in rest if isinstance(a, str)), None)
+    if key is None:
+        rows = values + [kwargs.get("value"), kwargs.get("row")]
+        row = next((a for a in rows if isinstance(a, dict)), None) or {}
+        key = next((row[k] for k in _KEYISH if row.get(k) not in (None, "")), None)
+    head = str(table) if table is not None else call_name(fn)
+    return f"{head}:{key}" if key is not None else head
+
+
+def store_writer_opened() -> None:
+    """BRIEF 878: the writer takes writes again (a `Store` was opened)."""
+    global _WRITER_CLOSED
+    _WRITER_CLOSED = False
+    _WRITER_SAID.clear()
+
+
+def store_writer_closed() -> bool:
+    return _WRITER_CLOSED
+
+
+async def stop_store_writer() -> None:
+    """BRIEF 878, `stop.store_writer`: refuse every write from now on, THEN
+    drain: what was queued before the stop is made (never dropped); a write
+    made while the drain is awaited -- 12-07 17:54:53Z's lost row, queued
+    behind the old drain and run after `close` -- is refused and named.
+    No timer of its own: `Brain.shutdown`'s budget bounds it."""
+    global _WRITER_CLOSED
+    _WRITER_CLOSED = True
+    await drain_store_writer()
+
+
+def _refused(fn: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str | None:
+    """The refused write's key, said once; None while the writer is open."""
+    if not _WRITER_CLOSED:
+        return None
+    key = write_key(fn, args, kwargs)
+    if key not in _WRITER_SAID:
+        _WRITER_SAID.add(key)
+        log.warning("store writer: stopped; refused the write of %s (it was never "
+                    "attempted on the store)", key)
+    return key
+
+
 def _write_failed(done: concurrent.futures.Future[Any]) -> None:
     exc = None if done.cancelled() else done.exception()
     if exc is not None:
@@ -474,6 +535,8 @@ def write_off_the_loop(fn: Any, *args: Any,
     drain`). Off the loop (a worker, a script, a test's sync call) it is
     made here, now, and None is returned. A failure is said, never raised
     into the caller."""
+    if _refused(fn, args, kwargs) is not None:
+        return None
     call = functools.partial(fn, *args, **kwargs)
     if not _on_loop():
         try:
@@ -490,6 +553,11 @@ async def written_off_the_loop(fn: Any, *args: Any, **kwargs: Any) -> Any:
     """BRIEF 798b (3): a write whose caller needs it made (its result, or
     the row before the next read), AWAITED on the store's writer in its
     order: the loop runs other coroutines meanwhile. Raises what it raises."""
+    key = _refused(fn, args, kwargs)
+    if key is not None:
+        from .holders import HolderStopped
+
+        raise HolderStopped(f"store writer: stopped; {key} refused")
     call = functools.partial(fn, *args, **kwargs)
     if not _on_loop():
         return call()
