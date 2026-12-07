@@ -1651,8 +1651,15 @@ many open subjects are worked over days and not in a burst (864). What it reads
 reaches a subject by meaning, not by shared words: each night every web read is put to the
 pages nearest it and the pages it names, and one call files it to one of them or to none
 (863b2; by words one read in five went to the wrong subject); its own notes and questions
-on a subject it already holds reach the page the same way, by day as they are written (864). An untested position is never
-spoken; the tagging of his arguments and the speaking (O2, O3) are not built.
+on a subject it already holds reach the page the same way, by day as they are written (864). A tested view reaches a
+reply by itself in a short form (decision 374): the forming call also writes one or two
+sentences in its own voice, and wherever the subject's card rides into a reply's context
+that line rides after it as what it thinks, paid for by widening the budget and never by a
+card line; the reply may say it, grant a point against it or leave it unsaid, and has no
+way to change it. The whole view, with its reasons, the case against and what would change
+it, is what a lookup of the subject returns (866). An untested position is never spoken;
+the tagging of his arguments, "I have not worked that out yet" and the unprompted telling
+(O2, the rest of O3) are not built.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room

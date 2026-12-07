@@ -4576,7 +4576,18 @@ position want is ONE held want spent per pass, the page just worked passed over:
 passes against 75; live since, 1 formed and 3 tested in an hour. (3) FORM and TEST user messages in the first
 person; the other-side search on the short subject; positions stored whole. DECISION 374: brief 866 (a tested
 view rides with its page's card in a short form; the deep form stays a lookup). Recorded 2026-12-07 08:03Z.
-Next: 866 (a view rides with its page, in a short form) -> O2 (the once-a-talk tagging and step 2 as revision) -> the rest of O3 (not worked out yet; the unprompted telling) ->
+LANDED 12-07, 866 cb85e2ad3 (GREEN 08:28:14Z after a 613 figures red), LIVE 08:28:26Z (0/0): A TESTED VIEW RIDES
+WITH ITS PAGE. The FORM call writes `brief` (at most `BRIEF_CHARS` 240; over it is refused, never cut); a page
+holding a tested position carries "What I think: <brief>" after its card on both routes a card rides: the turn's
+page section (`blocks.pages_on_turn` -> `render_page_on_turn`, budget widened by `view_cost` in `assembly.build`)
+and the warm PAGE item (`WarmMemory.search` -> `late_context._memory_text`); never without its card; one
+instruction line per prompt when a view rides. 32-52 tokens a view (median 43), 41 for the instruction. Recall's
+deep form unchanged; an untested position rides nowhere. The catch-up wrote `brief` on the 21 held positions
+between stop and start. Bench reply (soul and the porpoise section only): it addressed him as "your" and re-said
+the brief nearly word for word: to watch in his real turns. Of his ten recent turns that warmed such a page, two
+("Would you rather be a dragon") drew dragon-shield-sleeves: the page matcher's own miss. UNPROVEN until a view
+is heard in a real reply. Recorded 2026-12-07 08:29Z.
+Next: O2 (the once-a-talk tagging and step 2 as revision) -> the rest of O3 (not worked out yet; the unprompted telling) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
