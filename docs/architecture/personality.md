@@ -1268,7 +1268,7 @@ pass on it, one that kept a note or one that only said what it meant to do, spen
 that want, so the next pass waits for the want to regrow and is shown the earlier
 pass's opening when that pass kept nothing (859, 859b, 859c). No count or interval
 bounds the passes. What the ask came to is one agenda item kept until told (3.4).
-Nothing of the inner life starts while the engine-down spell is open (3.9's voice
+Nothing of the inner life starts while the engine-down spell is open (3.6's voice
 paragraph, 842): the mull, the scene pass and the ask's backstop start nothing and
 spend nothing until the engine answers, and a pass whose reply came back empty or
 failed writes no turn and counts as not run (859c). Awake and idle, the mull has an occasion
