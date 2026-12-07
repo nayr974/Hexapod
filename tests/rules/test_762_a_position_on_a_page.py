@@ -228,11 +228,14 @@ def test_a_factual_page_yields_no_row(store) -> None:
     assert P.want(store, at, fresh=True) == ""
 
 
-def test_a_page_holding_a_fact_about_him_is_refused(store) -> None:
+def test_a_page_mostly_facts_about_him_is_refused(store) -> None:
+    #: BRIEF 863 (a): by share, not by any one fact (that page is eligible:
+    #: `test_863_positions_can_form`).
     page, at = _two_hosts(store)
     page = pages.load_page(store, page["id"])
-    assert pages.file(store, page, "fact.ryan.diet.no-meat", kind=pages.K_FACT,
-                      via=pages.VIA_KEY, standing=pages.TOLD, now=at)
+    for ref in ("fact.ryan.diet.no-meat", "fact.ryan.diet.no-dairy", "fact.ryan.home.cold"):
+        assert pages.file(store, page, ref, kind=pages.K_FACT,
+                          via=pages.VIA_KEY, standing=pages.THOUGHT, now=at)
     pages.save_page(store, page, now=at)
     script = Script(form=_form())
     out = _run(store, page["id"], script)
@@ -252,7 +255,7 @@ def test_a_page_mostly_told_is_refused(store) -> None:
         if m["kind"] == pages.K_TURN:
             pages.keep(store, page, m["ref"], now=at)
     pages.save_page(store, page, now=at)
-    assert P.refusal(pages.load_page(store, page["id"])) == P.WHY_TOLD
+    assert P.refusal(pages.load_page(store, page["id"])) == P.WHY_HIM
 
 
 # -------------------------------------------------------------- step 2

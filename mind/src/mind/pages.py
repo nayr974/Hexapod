@@ -117,8 +117,11 @@ K_TURN = "turn"
 K_MOMENT = "moment"
 K_DAY = "day"
 K_NOTE = "note"
+#: BRIEF 863 (b): a web read the robot made (a `tool_calls` row of
+#: `web_search` or `web_fetch` that came back), ref `tool_calls:<id>`.
+K_READ = "read"
 KINDS: tuple[str, ...] = (K_FACT, K_CURIOSITY, K_GOAL, K_FINDING, K_PERSON, K_TURN,
-                          K_MOMENT, K_DAY, K_NOTE)
+                          K_MOMENT, K_DAY, K_NOTE, K_READ)
 
 #: Whose turns are HIS (`brain.row_keys.HIS_TURN_SOURCES`, respelled: `mind`
 #: does not import `brain`; `interests.HIS_SOURCES` is the same pair).
@@ -361,6 +364,23 @@ def hosts_in(value: object) -> list[str]:
             host = host[4:] if host.startswith("www.") else host
             if host and "." in host and host not in out:
                 out.append(host)
+    return out
+
+
+def given_hosts(value: Iterable[object]) -> list[str]:
+    """BRIEF 863 (b): the hosts a filing route hands `file`, each a URL or a
+    host already read off one (`hosts_in`'s spelling), distinct, in order.
+    Before 863 `file` read them with `hosts_in` alone, which finds hosts only
+    inside URLs: the bare hosts route 1 handed it for a goal's finding and a
+    searched answer (`hosts_in(...)` already) were dropped at filing, and
+    only a finding filed with none given (`row_hosts`) kept its host. Pure."""
+    out: list[str] = []
+    for item in value:
+        text = str(item or "").strip().lower()
+        got = hosts_in(text) if "://" in text else (
+            [text[4:] if text.startswith("www.") else text]
+            if text and "." in text and not re.search(r"[\s/]", text) else [])
+        out += [h for h in got if h not in out]
     return out
 
 
@@ -729,7 +749,7 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     if moved_from:
         #: The nightly writer ruled it out of that page and named this one.
         row["from"] = moved_from
-    got_hosts = hosts_in(list(hosts)) if hosts is not None else row_hosts(store, ref, kind)
+    got_hosts = given_hosts(hosts) if hosts is not None else row_hosts(store, ref, kind)
     if got_hosts:
         row["hosts"] = got_hosts
     if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
@@ -1253,6 +1273,154 @@ def collect_answers(store: StoreLike,
     return out
 
 
+# ------------------------------------------- BRIEF 863 (b): the web reads
+
+#: **BRIEF 863 (b): WHAT IT READS IS FILED WITH ITS HOST.** Before 863 the
+#: only rows that reached a page with the hosts they were read from were a
+#: goal's findings (`goals.finding_sources`, `_filing(hosts=)` in route 1
+#: and `row_hosts`, which reads K_FINDING alone) and a searched answer. A web
+#: read itself -- the `tool_calls` row every reader writes, whether a mull,
+#: a goal step, an ask's pass, a reply's lookup or a briefing turn made it --
+#: was a row no route collected: route 1 reads facts, people, questions,
+#: goals and interest evidence; route 3 reads turns, moments, episodes and
+#: facts. What a mull or a reply kept from a read reached a page as a
+#: question, a fact or a moment, its URL dropped. So every read now files BY
+#: ROUTE 1'S SUBJECT RULE (`resolve_entry(subject=)`, the one matcher's
+#: `interests.subject_entry`: ONE entry, the strongest) on what it was about
+#: (a search's query, a fetched page's title), kept, with its hosts stored at
+#: filing; it MINTS NO PAGE. A position pass's own search for the other side
+#: (`READ_OPPOSING`) files nothing: its own rows arm nothing.
+READ_PREFIX = "tool_calls:"
+WEB_READS: tuple[str, ...] = ("web_search", "web_fetch")
+#: `position.opposing_query`'s tail (position imports pages, not back).
+READ_OPPOSING = "criticism and the case against"
+#: A fetched page's title is its text's first line, at most this long.
+READ_TITLE_CHARS = 200
+_HIT_URL = re.compile(r"\[(https?://[^\]\s]+)\]")
+
+
+def _read_json(value: object) -> dict[str, Any]:
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            got = json.loads(value)
+        except ValueError:
+            return {}
+        return got if isinstance(got, dict) else {}
+    return {}
+
+
+def read_filing(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 863 (b): one `tool_calls` row as a filing, or None when it is not
+    a web read that came back with a host. Its subject is what it was about
+    (a search's query, a fetched page's title, else its URL); its hosts are
+    the URLs it read (a search's result links, a fetch's URL); its text, the
+    read in a line, is kept on the member. Mints nothing. Pure."""
+    name = str(row.get("name") or "")
+    if name not in WEB_READS or row.get("id") is None:
+        return None
+    args, result = _read_json(row.get("arguments")), _read_json(row.get("result"))
+    if result.get("ok") is not True:
+        return None
+    body = str(result.get("text") or "")
+    if name == "web_search":
+        subject = " ".join(str(args.get("query") or result.get("query") or "").split())
+        if not subject or subject.lower().endswith(READ_OPPOSING):
+            return None
+        hosts = hosts_in(_HIT_URL.findall(body))
+        lines = [x.strip(" -") for x in body.splitlines()[1:] if x.strip(" -")]
+        text = f"I searched for {subject}: " + " ".join(lines)
+    else:
+        url = str(args.get("url") or result.get("url") or "").strip()
+        hosts = hosts_in(url)
+        first = next((x.strip() for x in body.splitlines() if x.strip()), "")
+        subject = truncate(" ".join(first.split()), READ_TITLE_CHARS) or url
+        text = f"I read {url}: " + " ".join(body.split())
+    if not hosts or not subject:
+        return None
+    return _filing(ref=f"{READ_PREFIX}{row['id']}", kind=K_READ, standing=FOUND,
+                   of=row.get("ts"), subject=subject, may_mint=False, hosts=hosts,
+                   text=truncate(" ".join(text.split()), TEXT_CHARS))
+
+
+def read_rows(store: StoreLike, *, start: float | None = None, end: float | None = None
+              ) -> list[dict[str, Any]]:
+    """The web reads' `tool_calls` rows stamped in `[start, end)` (all, for
+    None), oldest first. Raises on a store fault, as route 1 does."""
+    where: dict[str, Any] = {"name": list(WEB_READS)}
+    span: dict[str, str] = {}
+    if start is not None:
+        span[">="] = iso(start)
+    if end is not None:
+        span["<"] = iso(end)
+    if span:
+        where["ts"] = span
+    return [dict(r) for r in store.query("tool_calls", where=where, order="id")]
+
+
+def collect_reads(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ
+                  ) -> list[dict[str, Any]]:
+    """BRIEF 863 (b): the reads of the target note-day and the one before
+    (a night missed is filed the next), as filings. A read already on its
+    page files nothing twice. Raises on a store fault."""
+    from . import daynotes
+
+    start, _ = daynotes.note_day_bounds(target_date - _timedelta(days=1), tz)
+    _, end = daynotes.note_day_bounds(target_date, tz)
+    return [f for f in (read_filing(r) for r in read_rows(store, start=start, end=end))
+            if f is not None]
+
+
+def plan_reads(state: Mapping[str, Any], filings: Iterable[Mapping[str, Any]], *,
+               lexicon: Any = None, forgotten: Iterable[str] = ()
+               ) -> list[tuple[dict[str, Any], str]]:
+    """BRIEF 863 (b): `(filing, page id)` for each read whose subject has a
+    page (`resolve_entry`, followed through a merge), a forgotten page left
+    out. No page is minted. Pure."""
+    gone = set(forgotten)
+    out: list[tuple[dict[str, Any], str]] = []
+    for item in filings:
+        entry = resolve_entry(state, subject=item["subject"], lexicon=lexicon)
+        pid = str((entry or {}).get(interests.ID_FIELD) or "")
+        if pid and pid not in gone:
+            out.append((dict(item), pid))
+    return out
+
+
+@interests.one_writer
+def file_reads(store: StoreLike, filings: Sequence[Mapping[str, Any]], *, now: float
+               ) -> dict[str, int]:
+    """BRIEF 863 (b): file reads (`read_filing`) on their pages through the
+    one filer (`file`, hosts stored at filing), each changed page saved once.
+    The catch-up's writer; the nightly pass files them in its own `apply`.
+    Returns `{filed, no_page}`."""
+    from . import subject as _subject
+
+    state = interests.load(store)
+    planned = plan_reads(state, filings, lexicon=_subject.lexicon(store, interests_state=state),
+                         forgotten=forgotten_ids(store))
+    held: dict[str, dict[str, Any]] = {}
+    filed = 0
+    for item, pid in planned:
+        if pid not in held:
+            entry = interests.by_id(state, pid) or {}
+            page = load_page(store, pid) or empty_page(pid)
+            page["name"] = str(page.get("name") or entry.get("topic") or "")
+            page["kind"] = str(page.get("kind") or interests.kind_of(entry))
+            held[pid] = page
+        page = held[pid]
+        if page.get("forgotten"):
+            continue
+        if file(store, page, item["ref"], kind=item["kind"], via=VIA_KEY,
+                standing=item["standing"], now=now, of=item["of"], text=item["text"],
+                hosts=item["hosts"]):
+            filed += 1
+    for page in held.values():
+        save_page(store, page, now=now)
+    return {"filed": filed, "no_page": len(list(filings)) - len(planned)}
+
+
 # ---------------------------------------------------------- the nightly pass
 
 
@@ -1369,6 +1537,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     apply(filings)
     #: 3.6: the answers to the questions the pages already hold.
     apply(collect_answers(store, held))
+    #: BRIEF 863 (b): the day's web reads, by their subject, with their hosts.
+    apply(collect_reads(store, target_date, tz=tz))
     #: Route 3 after route 1, so a page minted tonight is matched tonight.
     apply(collect_matched(store, state, digest, target_date, tz=tz))
     #: BRIEF 590: a page minted tonight cuts no interest (the cap is gone).
@@ -2160,4 +2330,7 @@ __all__ = [
     "register_faculties", "resolve_entry", "run_source", "save_page", "series",
     "tombstone", "turn_standing", "unfile",
     "EV_POSITION", "hosts_in", "row_hosts",
+    "K_READ", "READ_OPPOSING", "READ_PREFIX", "WEB_READS", "collect_reads", "file_reads",
+    "given_hosts",
+    "plan_reads", "read_filing", "read_rows",
 ]

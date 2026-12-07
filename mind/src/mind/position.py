@@ -89,16 +89,19 @@ FORM_MAX_TOKENS = 900
 TEST_MAX_TOKENS = 900
 CONSUMER_FORM = "pages.position.form"
 CONSUMER_TEST = "pages.position.test"
-#: Design section 2: formation is refused where most of the page is told.
-TOLD_SHARE_MAX = 0.5
+#: BRIEF 863 (a): formation is refused where MORE THAN HALF of the page's
+#: kept rows are facts about him as a person or what he told it, counted
+#: together (his answer 2 in the design's section 8: "about facts of him as a
+#: person, not about his things").
+HIS_SHARE_MAX = 0.5
 #: `want` re-reads every page at most this often (it rides `held_wants`).
 WANT_EVERY_S = 600.0
 #: A page whose call reached no model waits this long before it is wanted again.
 BACKOFF_S = 1800.0
 
 WHY_FORGOTTEN = "the page is forgotten"
-WHY_HIM = "the page holds a fact about him as a person"
-WHY_TOLD = "most of the page's rows are what he told it"
+WHY_HIM = ("most of the page's kept rows are facts about him as a person or what "
+           "he told it")
 WHY_ONE_HOST = "its sources rest on fewer than two hosts"
 WHY_FEW_REASONS = "fewer than two reasons cite the rows shown"
 WHY_NO_AGAINST = "no opposing case"
@@ -164,19 +167,29 @@ def is_taste(member: Mapping[str, Any]) -> bool:
     return ref.startswith(TASTE_PREFIXES) or str(member.get("kind") or "") in TASTE_KINDS
 
 
+def is_his(member: Mapping[str, Any]) -> bool:
+    """A kept row about him as a person (`fact.<him>.*`) or told by him.
+    Pure."""
+    return (str(member.get("kind") or "") == pages.K_FACT
+            and pages.fact_who(member.get("ref")) == pages.PRIMARY) \
+        or str(member.get("standing") or "") == pages.TOLD
+
+
 def refusal(page: Mapping[str, Any]) -> str:
     """Why no position may be formed on this page, or "". Design section 2,
     NOT ABOUT HIM: by the page's members, never its kind (his diet is a
-    subject page minted from his answers). Pure."""
+    subject page minted from his answers). BRIEF 863 (a): BY SHARE, ONE RULE:
+    refused when more than half of its kept members are `fact.<him>.*` or
+    told, counted together. Was "any one fact about him" (112 of 183 pages
+    refused) and a separate told rule. What keeps a view off him is
+    unchanged: no row naming him is shown to step 1 (`source_rows`) and a
+    taste is never a source. Pure."""
     if page.get("forgotten"):
         return WHY_FORGOTTEN
     kept = pages.members(page, held=pages.HELD_KEPT)
-    if any(str(m.get("kind") or "") == pages.K_FACT
-           and pages.fact_who(m.get("ref")) == pages.PRIMARY for m in kept):
+    his = sum(1 for m in kept if is_his(m))
+    if kept and his > HIS_SHARE_MAX * len(kept):
         return WHY_HIM
-    told = sum(1 for m in kept if str(m.get("standing") or "") == pages.TOLD)
-    if kept and told > TOLD_SHARE_MAX * len(kept):
-        return WHY_TOLD
     return ""
 
 
@@ -274,7 +287,9 @@ def arguments(store: StoreLike, page: Mapping[str, Any], *, day: str | None = No
 def opposing_query(page: Mapping[str, Any]) -> str:
     """The one search for the other side, made before the form call."""
     name = " ".join(str(page.get("name") or page.get("id") or "").split())
-    return f"{name} criticism and the case against"
+    #: BRIEF 863 (b): the tail `pages.read_filing` knows, so this search
+    #: files nothing (a pass's own rows arm nothing).
+    return f"{name} {pages.READ_OPPOSING}"
 
 
 # ------------------------------------------------------------ the two calls
@@ -550,6 +565,22 @@ def _eligible_hosts(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]
                           for m in pages.members(page) if _sourced(m, legacy))
 
 
+def eligible(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> list[str]:
+    """The hosts a page with no position would be wanted on, or [] when it
+    is not (merged, forgotten, holding a position, refused, a formation that
+    wrote nothing and no host it has not seen, or under `HOSTS_MIN` hosts).
+    `want`'s own rule for a new formation, read by the catch-up's census
+    (BRIEF 863). Pure."""
+    if page.get("merged_into") or page.get("forgotten") or isinstance(
+            page.get(FIELD), Mapping) or refusal(page):
+        return []
+    hosts = _eligible_hosts(page, legacy)
+    tried = page.get(TRIED_FIELD) if isinstance(page.get(TRIED_FIELD), Mapping) else None
+    if tried is not None and set(hosts) <= set(tried.get("hosts") or ()):
+        return []
+    return hosts if len(hosts) >= HOSTS_MIN else []
+
+
 def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
     """The ONE page a position want is held for, or "". An untested position
     (its test was cancelled or reached no model) goes first; then a page with
@@ -580,13 +611,8 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
                     rank = (0, 0, pid)
                     best = rank if best is None or rank < best else best
                 continue  # BRIEF 762: the re-weigh on a new host is O2's
-            if refusal(page):
-                continue
-            hosts = _eligible_hosts(page, legacy)
-            tried = page.get(TRIED_FIELD) if isinstance(page.get(TRIED_FIELD), Mapping) else None
-            if tried is not None and set(hosts) <= set(tried.get("hosts") or ()):
-                continue
-            if len(hosts) >= HOSTS_MIN:
+            hosts = eligible(page, legacy)
+            if hosts:
                 rank = (1, -len(hosts), pid)
                 best = rank if best is None or rank < best else best
     except Exception:  # noqa: BLE001 - an unreadable store wants nothing
@@ -830,8 +856,9 @@ __all__ = [
     "A_FACT", "A_VIEW", "CONSUMER_FORM", "CONSUMER_TEST", "EVENT", "FIELD", "FORM_SCHEMA",
     "FORM_SYSTEM", "HELD", "HOSTS_MIN", "MOVED", "NOT_AN_ARGUMENT", "OUTWEIGHED", "REVISED",
     "TESTED", "TEST_SCHEMA", "TEST_SYSTEM", "TOO_THIN", "TRIED_FIELD", "UNTESTED",
-    "WANT_KIND", "arguments", "distinct_hosts", "forget_want", "form_messages", "his_names",
-    "is_taste", "legacy_hosts", "names_him", "opposing_query", "read_form", "read_test",
+    "WANT_KIND", "arguments", "distinct_hosts", "eligible", "forget_want", "form_messages",
+    "his_names",
+    "is_his", "is_taste", "legacy_hosts", "names_him", "opposing_query", "read_form", "read_test",
     "recall_lines", "record", "refusal", "run", "running", "source_rows", "test_messages",
     "view", "wait_refresh", "want", "want_cached",
 ]
