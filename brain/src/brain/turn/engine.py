@@ -8501,13 +8501,20 @@ class RunEngine:
         if run.prompt_tokens:
             self.last_prompt_tokens[run.session_id] = int(run.prompt_tokens)
         self._disarm_watchdog(run)
-        if run.user_turn_deferred and not held:
+        #: BRIEF 859c (c): AN INNER-LIFE PASS WHOSE REPLY CAME BACK EMPTY OR
+        #: ERRORED WRITES NO TURN PAIR: its observation is not written and no
+        #: empty reply row stands under it. 12-06 22:54:52Z-22:56:27Z wrote 32
+        #: identical 1,860-char observations, each over an empty row, with
+        #: Tier A down. The `runs` row keeps the terminal.
+        unwritten = held or (run.turn.trigger == INNER_LIFE_TRIGGER and (
+            state is RunState.ERROR or not (run.text or "").strip()))
+        if run.user_turn_deferred and not unwritten:
             #: BRIEF 600: the pass's observation row, written once, by the run
             #: that completes, before its reply's row.
             run.user_turn_deferred = False
             run.user_seq, user_turn_id = self._persist_user_turn(run)
             self._embed_row(run, user_turn_id, run.turn.text)
-        if not held and (state is not RunState.ABORTED or reason != MERGE_REASON):
+        if not unwritten and (state is not RunState.ABORTED or reason != MERGE_REASON):
             # `engine.py:1471-1477`: a superseded-merge abort writes no
             # assistant row -- "its half-reply stub is noise".
             assistant_turn_id = self._persist_assistant_turn(run)

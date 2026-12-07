@@ -1,0 +1,1384 @@
+{
+ "about": "BRIEF 859c: the ledger rows of 2026-12-06 22:50Z-22:57Z the launcher needs, read mode=ro from gx10-1's store: every social.initiate mull occasion (value, floor, decision, wants), every mind.inner_life.mull and asked.pass row (the live passes), the engine spell edges; and the two open asks as the state row held them at 22:50Z (last_pass_at from the mull rows of their passes, 8936336 and 8940073).",
+ "items": [
+  {
+   "id": "t55029",
+   "asked_at": 1796585349.958,
+   "last_pass_at": 1796591792.069,
+   "passes": 1,
+   "turns": [
+    55029,
+    55038
+   ],
+   "what": "I actually don't have one picked out. I was wondering if you might think about it.",
+   "subject": "a new name for itself, since thousands of kits are called Reachy"
+  },
+  {
+   "id": "t55084",
+   "asked_at": 1796592713.158,
+   "last_pass_at": 1796593122.118,
+   "passes": 1,
+   "turns": [
+    55084,
+    55086
+   ],
+   "what": "Pick out a new name for myself",
+   "subject": "a new name for itself, since thousands of kits are called Reachy"
+  }
+ ],
+ "occasions": [
+  {
+   "ledger_id": 8946309,
+   "ts": "2026-12-06T22:50:36.418Z",
+   "value": 27.8665,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946483,
+   "ts": "2026-12-06T22:51:49.046Z",
+   "value": 14.1079,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:voice model precision",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946489,
+   "ts": "2026-12-06T22:51:52.571Z",
+   "value": 14.2017,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:voice model precision",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946763,
+   "ts": "2026-12-06T22:53:43.726Z",
+   "value": 15.5407,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:colleagues",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946912,
+   "ts": "2026-12-06T22:54:51.736Z",
+   "value": 14.7018,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:cooking eating history",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946929,
+   "ts": "2026-12-06T22:54:53.677Z",
+   "value": 13.2682,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:ryan s personal views",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946942,
+   "ts": "2026-12-06T22:54:55.414Z",
+   "value": 13.262,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:samosas",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946958,
+   "ts": "2026-12-06T22:54:57.529Z",
+   "value": 13.2742,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:ryan s gaming wins",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946959,
+   "ts": "2026-12-06T22:54:58.172Z",
+   "value": 13.2991,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:ryan s gaming wins",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946973,
+   "ts": "2026-12-06T22:55:00.041Z",
+   "value": 13.2712,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the french phrase",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8946987,
+   "ts": "2026-12-06T22:55:01.509Z",
+   "value": 13.269,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:activity talking phone",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947002,
+   "ts": "2026-12-06T22:55:02.965Z",
+   "value": 13.271,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the gaze past the screens",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947004,
+   "ts": "2026-12-06T22:55:04.349Z",
+   "value": 13.3126,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the gaze past the screens",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947017,
+   "ts": "2026-12-06T22:55:05.912Z",
+   "value": 13.2736,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:disk space",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947031,
+   "ts": "2026-12-06T22:55:07.700Z",
+   "value": 13.2774,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:kathy",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947032,
+   "ts": "2026-12-06T22:55:08.412Z",
+   "value": 13.3041,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:kathy",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947044,
+   "ts": "2026-12-06T22:55:10.203Z",
+   "value": 13.28,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:daily routine",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947059,
+   "ts": "2026-12-06T22:55:12.194Z",
+   "value": 13.2847,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the fridge",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947062,
+   "ts": "2026-12-06T22:55:12.864Z",
+   "value": 13.312,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the fridge",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947074,
+   "ts": "2026-12-06T22:55:14.331Z",
+   "value": 13.2822,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the standing up",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947075,
+   "ts": "2026-12-06T22:55:14.805Z",
+   "value": 13.3028,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the standing up",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947089,
+   "ts": "2026-12-06T22:55:16.761Z",
+   "value": 13.2885,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:furniture",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947103,
+   "ts": "2026-12-06T22:55:22.430Z",
+   "value": 13.435,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:furniture",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947119,
+   "ts": "2026-12-06T22:55:23.991Z",
+   "value": 13.2935,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:audio equipment purchase",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947124,
+   "ts": "2026-12-06T22:55:28.398Z",
+   "value": 13.4052,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:audio equipment purchase",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947138,
+   "ts": "2026-12-06T22:55:30.110Z",
+   "value": 13.2975,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:enterprise d",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947156,
+   "ts": "2026-12-06T22:55:31.874Z",
+   "value": 13.301,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:roblox",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947171,
+   "ts": "2026-12-06T22:55:33.781Z",
+   "value": 13.3067,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:roon dropouts",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947174,
+   "ts": "2026-12-06T22:55:35.353Z",
+   "value": 13.3499,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:roon dropouts",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947191,
+   "ts": "2026-12-06T22:55:37.731Z",
+   "value": 13.3196,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:time of day",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947195,
+   "ts": "2026-12-06T22:55:39.805Z",
+   "value": 13.3792,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:time of day",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947213,
+   "ts": "2026-12-06T22:55:41.472Z",
+   "value": 13.3145,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:tongue twisters",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947237,
+   "ts": "2026-12-06T22:55:43.596Z",
+   "value": 13.317,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:gundam cup",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947262,
+   "ts": "2026-12-06T22:55:45.436Z",
+   "value": 13.321,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:unclear fragments",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947272,
+   "ts": "2026-12-06T22:55:47.376Z",
+   "value": 13.3774,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:unclear fragments",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947289,
+   "ts": "2026-12-06T22:55:49.452Z",
+   "value": 13.3258,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:personality",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947305,
+   "ts": "2026-12-06T22:55:51.131Z",
+   "value": 13.3242,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:cucumber and blue cheese dressing",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947320,
+   "ts": "2026-12-06T22:55:52.578Z",
+   "value": 13.3247,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:common land card",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947338,
+   "ts": "2026-12-06T22:55:54.118Z",
+   "value": 13.3247,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:sacd vs vinyl",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947353,
+   "ts": "2026-12-06T22:55:55.867Z",
+   "value": 13.327,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:jon funk",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947369,
+   "ts": "2026-12-06T22:55:57.961Z",
+   "value": 13.3368,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:turn",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947371,
+   "ts": "2026-12-06T22:55:59.584Z",
+   "value": 13.3836,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:turn",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947385,
+   "ts": "2026-12-06T22:56:01.253Z",
+   "value": 13.3373,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the goose and sandwich story",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947387,
+   "ts": "2026-12-06T22:56:02.383Z",
+   "value": 13.3732,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the goose and sandwich story",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947405,
+   "ts": "2026-12-06T22:56:04.202Z",
+   "value": 13.3361,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:white phone non existent",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947421,
+   "ts": "2026-12-06T22:56:05.822Z",
+   "value": 13.3344,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the mm hmm",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947425,
+   "ts": "2026-12-06T22:56:07.641Z",
+   "value": 13.3866,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:the mm hmm",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947444,
+   "ts": "2026-12-06T22:56:09.044Z",
+   "value": 13.341,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:engage with the unboxed star trek mtg starter set",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947450,
+   "ts": "2026-12-06T22:56:10.469Z",
+   "value": 13.3826,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:engage with the unboxed star trek mtg starter set",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947468,
+   "ts": "2026-12-06T22:56:21.640Z",
+   "value": 13.5942,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:bc conservation officer complaints system",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947469,
+   "ts": "2026-12-06T22:56:22.487Z",
+   "value": 13.6128,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:bc conservation officer complaints system",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947485,
+   "ts": "2026-12-06T22:56:24.968Z",
+   "value": 13.3731,
+   "floor": 11.0,
+   "why": "posterior",
+   "chosen": false,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:ping wong relic",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947487,
+   "ts": "2026-12-06T22:56:26.624Z",
+   "value": 13.4001,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:ping wong relic",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  },
+  {
+   "ledger_id": 8947504,
+   "ts": "2026-12-06T22:56:28.845Z",
+   "value": 13.3715,
+   "floor": 11.0,
+   "why": "act",
+   "chosen": true,
+   "wants": [
+    "interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the",
+    "goal_new:i:aeonglass boss",
+    "asked:t55029",
+    "asked:t55084"
+   ]
+  }
+ ],
+ "mulls": [
+  {
+   "ledger_id": 8946304,
+   "ts": "2026-12-06T22:50:35.051Z",
+   "at": 1796597325.938,
+   "about": "goal find a singable version of fix you",
+   "ran": true,
+   "run_id": null
+  },
+  {
+   "ledger_id": 8946480,
+   "ts": "2026-12-06T22:51:47.739Z",
+   "at": 1796597436.421,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rdaa52420c313"
+  },
+  {
+   "ledger_id": 8946757,
+   "ts": "2026-12-06T22:53:42.432Z",
+   "at": 1796597512.572,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r3d2f1436c81a"
+  },
+  {
+   "ledger_id": 8946907,
+   "ts": "2026-12-06T22:54:50.594Z",
+   "at": 1796597623.728,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rf7689c9ca4b3"
+  },
+  {
+   "ledger_id": 8946927,
+   "ts": "2026-12-06T22:54:52.673Z",
+   "at": 1796597691.737,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r1b2acc4664dd"
+  },
+  {
+   "ledger_id": 8946940,
+   "ts": "2026-12-06T22:54:54.260Z",
+   "at": 1796597693.678,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r5dfe76bd33c0"
+  },
+  {
+   "ledger_id": 8946956,
+   "ts": "2026-12-06T22:54:56.443Z",
+   "at": 1796597695.417,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rb6b7dabd4a24"
+  },
+  {
+   "ledger_id": 8946972,
+   "ts": "2026-12-06T22:54:58.944Z",
+   "at": 1796597698.173,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rb99a457dc4be"
+  },
+  {
+   "ledger_id": 8946985,
+   "ts": "2026-12-06T22:55:00.634Z",
+   "at": 1796597700.044,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r4caa447829c8"
+  },
+  {
+   "ledger_id": 8946998,
+   "ts": "2026-12-06T22:55:02.119Z",
+   "at": 1796597701.51,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r73f4dc4ad194"
+  },
+  {
+   "ledger_id": 8947015,
+   "ts": "2026-12-06T22:55:04.945Z",
+   "at": 1796597704.35,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r4e15669a57bf"
+  },
+  {
+   "ledger_id": 8947027,
+   "ts": "2026-12-06T22:55:06.608Z",
+   "at": 1796597705.915,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rf4b5a00bf047"
+  },
+  {
+   "ledger_id": 8947042,
+   "ts": "2026-12-06T22:55:09.099Z",
+   "at": 1796597708.413,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rf3df1dc8dfe2"
+  },
+  {
+   "ledger_id": 8947057,
+   "ts": "2026-12-06T22:55:11.014Z",
+   "at": 1796597710.206,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rc01807650882"
+  },
+  {
+   "ledger_id": 8947072,
+   "ts": "2026-12-06T22:55:13.434Z",
+   "at": 1796597712.865,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "ra159c6741910"
+  },
+  {
+   "ledger_id": 8947086,
+   "ts": "2026-12-06T22:55:15.572Z",
+   "at": 1796597714.807,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rb96931dfb2f5"
+  },
+  {
+   "ledger_id": 8947116,
+   "ts": "2026-12-06T22:55:23.063Z",
+   "at": 1796597722.431,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "reddeae421924"
+  },
+  {
+   "ledger_id": 8947136,
+   "ts": "2026-12-06T22:55:28.934Z",
+   "at": 1796597728.399,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r023baf81faa3"
+  },
+  {
+   "ledger_id": 8947153,
+   "ts": "2026-12-06T22:55:30.721Z",
+   "at": 1796597730.111,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r11aeb048a6f3"
+  },
+  {
+   "ledger_id": 8947170,
+   "ts": "2026-12-06T22:55:32.657Z",
+   "at": 1796597731.875,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rb98a5b577de8"
+  },
+  {
+   "ledger_id": 8947186,
+   "ts": "2026-12-06T22:55:36.534Z",
+   "at": 1796597735.355,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r9e59e9508ac5"
+  },
+  {
+   "ledger_id": 8947209,
+   "ts": "2026-12-06T22:55:40.562Z",
+   "at": 1796597739.806,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r5ceb0e1d77e0"
+  },
+  {
+   "ledger_id": 8947230,
+   "ts": "2026-12-06T22:55:42.263Z",
+   "at": 1796597741.473,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r41a834d24a32"
+  },
+  {
+   "ledger_id": 8947254,
+   "ts": "2026-12-06T22:55:44.468Z",
+   "at": 1796597743.598,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "re37a727a5aa2"
+  },
+  {
+   "ledger_id": 8947287,
+   "ts": "2026-12-06T22:55:48.285Z",
+   "at": 1796597747.377,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "refe94fa673d6"
+  },
+  {
+   "ledger_id": 8947302,
+   "ts": "2026-12-06T22:55:50.199Z",
+   "at": 1796597749.453,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r711cc682fdb9"
+  },
+  {
+   "ledger_id": 8947318,
+   "ts": "2026-12-06T22:55:51.832Z",
+   "at": 1796597751.142,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r151b418090ce"
+  },
+  {
+   "ledger_id": 8947335,
+   "ts": "2026-12-06T22:55:53.207Z",
+   "at": 1796597752.583,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rce129fb072b9"
+  },
+  {
+   "ledger_id": 8947350,
+   "ts": "2026-12-06T22:55:54.781Z",
+   "at": 1796597754.127,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r1d61fb8ad3d1"
+  },
+  {
+   "ledger_id": 8947367,
+   "ts": "2026-12-06T22:55:56.869Z",
+   "at": 1796597755.87,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r8b7df0eef43e"
+  },
+  {
+   "ledger_id": 8947384,
+   "ts": "2026-12-06T22:56:00.441Z",
+   "at": 1796597759.585,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "ra1131496da67"
+  },
+  {
+   "ledger_id": 8947401,
+   "ts": "2026-12-06T22:56:02.938Z",
+   "at": 1796597762.384,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r3319d42cff7f"
+  },
+  {
+   "ledger_id": 8947419,
+   "ts": "2026-12-06T22:56:04.728Z",
+   "at": 1796597764.203,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r6d94372b6857"
+  },
+  {
+   "ledger_id": 8947441,
+   "ts": "2026-12-06T22:56:08.298Z",
+   "at": 1796597767.644,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r23c0d8a22539"
+  },
+  {
+   "ledger_id": 8947467,
+   "ts": "2026-12-06T22:56:21.232Z",
+   "at": 1796597770.47,
+   "about": "goal_new",
+   "ran": true,
+   "run_id": null
+  },
+  {
+   "ledger_id": 8947484,
+   "ts": "2026-12-06T22:56:23.868Z",
+   "at": 1796597782.489,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "rc2ae23cc5e26"
+  },
+  {
+   "ledger_id": 8947503,
+   "ts": "2026-12-06T22:56:27.756Z",
+   "at": 1796597786.627,
+   "about": "quiet_pressure",
+   "ran": true,
+   "run_id": "r2894bc30894d"
+  }
+ ],
+ "passes": [
+  {
+   "ledger_id": 8946479,
+   "ts": "2026-12-06T22:51:47.732Z",
+   "id": "t55029",
+   "run_id": "rdaa52420c313",
+   "slipped": false,
+   "passes": 2
+  },
+  {
+   "ledger_id": 8946755,
+   "ts": "2026-12-06T22:53:42.408Z",
+   "id": "t55029",
+   "run_id": "r3d2f1436c81a",
+   "slipped": false,
+   "passes": 3
+  },
+  {
+   "ledger_id": 8946906,
+   "ts": "2026-12-06T22:54:50.587Z",
+   "id": "t55029",
+   "run_id": "rf7689c9ca4b3",
+   "slipped": false,
+   "passes": 4
+  },
+  {
+   "ledger_id": 8946926,
+   "ts": "2026-12-06T22:54:52.666Z",
+   "id": "t55029",
+   "run_id": "r1b2acc4664dd",
+   "slipped": false,
+   "passes": 5
+  },
+  {
+   "ledger_id": 8946939,
+   "ts": "2026-12-06T22:54:54.251Z",
+   "id": "t55029",
+   "run_id": "r5dfe76bd33c0",
+   "slipped": false,
+   "passes": 6
+  },
+  {
+   "ledger_id": 8946955,
+   "ts": "2026-12-06T22:54:56.434Z",
+   "id": "t55029",
+   "run_id": "rb6b7dabd4a24",
+   "slipped": false,
+   "passes": 7
+  },
+  {
+   "ledger_id": 8946971,
+   "ts": "2026-12-06T22:54:58.937Z",
+   "id": "t55029",
+   "run_id": "rb99a457dc4be",
+   "slipped": false,
+   "passes": 8
+  },
+  {
+   "ledger_id": 8946984,
+   "ts": "2026-12-06T22:55:00.627Z",
+   "id": "t55029",
+   "run_id": "r4caa447829c8",
+   "slipped": false,
+   "passes": 9
+  },
+  {
+   "ledger_id": 8946997,
+   "ts": "2026-12-06T22:55:02.109Z",
+   "id": "t55029",
+   "run_id": "r73f4dc4ad194",
+   "slipped": false,
+   "passes": 10
+  },
+  {
+   "ledger_id": 8947014,
+   "ts": "2026-12-06T22:55:04.937Z",
+   "id": "t55029",
+   "run_id": "r4e15669a57bf",
+   "slipped": false,
+   "passes": 11
+  },
+  {
+   "ledger_id": 8947026,
+   "ts": "2026-12-06T22:55:06.596Z",
+   "id": "t55029",
+   "run_id": "rf4b5a00bf047",
+   "slipped": false,
+   "passes": 12
+  },
+  {
+   "ledger_id": 8947041,
+   "ts": "2026-12-06T22:55:09.092Z",
+   "id": "t55029",
+   "run_id": "rf3df1dc8dfe2",
+   "slipped": false,
+   "passes": 13
+  },
+  {
+   "ledger_id": 8947056,
+   "ts": "2026-12-06T22:55:11.005Z",
+   "id": "t55029",
+   "run_id": "rc01807650882",
+   "slipped": false,
+   "passes": 14
+  },
+  {
+   "ledger_id": 8947071,
+   "ts": "2026-12-06T22:55:13.429Z",
+   "id": "t55029",
+   "run_id": "ra159c6741910",
+   "slipped": false,
+   "passes": 15
+  },
+  {
+   "ledger_id": 8947085,
+   "ts": "2026-12-06T22:55:15.565Z",
+   "id": "t55029",
+   "run_id": "rb96931dfb2f5",
+   "slipped": false,
+   "passes": 16
+  },
+  {
+   "ledger_id": 8947115,
+   "ts": "2026-12-06T22:55:23.055Z",
+   "id": "t55029",
+   "run_id": "reddeae421924",
+   "slipped": false,
+   "passes": 17
+  },
+  {
+   "ledger_id": 8947135,
+   "ts": "2026-12-06T22:55:28.926Z",
+   "id": "t55029",
+   "run_id": "r023baf81faa3",
+   "slipped": false,
+   "passes": 18
+  },
+  {
+   "ledger_id": 8947152,
+   "ts": "2026-12-06T22:55:30.712Z",
+   "id": "t55029",
+   "run_id": "r11aeb048a6f3",
+   "slipped": false,
+   "passes": 19
+  },
+  {
+   "ledger_id": 8947169,
+   "ts": "2026-12-06T22:55:32.652Z",
+   "id": "t55029",
+   "run_id": "rb98a5b577de8",
+   "slipped": false,
+   "passes": 20
+  },
+  {
+   "ledger_id": 8947185,
+   "ts": "2026-12-06T22:55:36.528Z",
+   "id": "t55029",
+   "run_id": "r9e59e9508ac5",
+   "slipped": false,
+   "passes": 21
+  },
+  {
+   "ledger_id": 8947208,
+   "ts": "2026-12-06T22:55:40.557Z",
+   "id": "t55029",
+   "run_id": "r5ceb0e1d77e0",
+   "slipped": false,
+   "passes": 22
+  },
+  {
+   "ledger_id": 8947229,
+   "ts": "2026-12-06T22:55:42.250Z",
+   "id": "t55029",
+   "run_id": "r41a834d24a32",
+   "slipped": false,
+   "passes": 23
+  },
+  {
+   "ledger_id": 8947253,
+   "ts": "2026-12-06T22:55:44.460Z",
+   "id": "t55029",
+   "run_id": "re37a727a5aa2",
+   "slipped": false,
+   "passes": 24
+  },
+  {
+   "ledger_id": 8947286,
+   "ts": "2026-12-06T22:55:48.273Z",
+   "id": "t55029",
+   "run_id": "refe94fa673d6",
+   "slipped": false,
+   "passes": 25
+  },
+  {
+   "ledger_id": 8947301,
+   "ts": "2026-12-06T22:55:50.189Z",
+   "id": "t55029",
+   "run_id": "r711cc682fdb9",
+   "slipped": false,
+   "passes": 26
+  },
+  {
+   "ledger_id": 8947317,
+   "ts": "2026-12-06T22:55:51.820Z",
+   "id": "t55029",
+   "run_id": "r151b418090ce",
+   "slipped": false,
+   "passes": 27
+  },
+  {
+   "ledger_id": 8947334,
+   "ts": "2026-12-06T22:55:53.202Z",
+   "id": "t55029",
+   "run_id": "rce129fb072b9",
+   "slipped": false,
+   "passes": 28
+  },
+  {
+   "ledger_id": 8947349,
+   "ts": "2026-12-06T22:55:54.769Z",
+   "id": "t55029",
+   "run_id": "r1d61fb8ad3d1",
+   "slipped": false,
+   "passes": 29
+  },
+  {
+   "ledger_id": 8947366,
+   "ts": "2026-12-06T22:55:56.856Z",
+   "id": "t55029",
+   "run_id": "r8b7df0eef43e",
+   "slipped": false,
+   "passes": 30
+  },
+  {
+   "ledger_id": 8947383,
+   "ts": "2026-12-06T22:56:00.434Z",
+   "id": "t55029",
+   "run_id": "ra1131496da67",
+   "slipped": false,
+   "passes": 31
+  },
+  {
+   "ledger_id": 8947400,
+   "ts": "2026-12-06T22:56:02.933Z",
+   "id": "t55029",
+   "run_id": "r3319d42cff7f",
+   "slipped": false,
+   "passes": 32
+  },
+  {
+   "ledger_id": 8947418,
+   "ts": "2026-12-06T22:56:04.723Z",
+   "id": "t55029",
+   "run_id": "r6d94372b6857",
+   "slipped": false,
+   "passes": 33
+  },
+  {
+   "ledger_id": 8947440,
+   "ts": "2026-12-06T22:56:08.287Z",
+   "id": "t55029",
+   "run_id": "r23c0d8a22539",
+   "slipped": false,
+   "passes": 34
+  },
+  {
+   "ledger_id": 8947483,
+   "ts": "2026-12-06T22:56:23.859Z",
+   "id": "t55029",
+   "run_id": "rc2ae23cc5e26",
+   "slipped": false,
+   "passes": 35
+  },
+  {
+   "ledger_id": 8947500,
+   "ts": "2026-12-06T22:56:27.737Z",
+   "id": "t55029",
+   "run_id": "r2894bc30894d",
+   "slipped": false,
+   "passes": 36
+  }
+ ],
+ "spells": [
+  {
+   "ledger_id": 8946764,
+   "ts": "2026-12-06T22:53:43.768Z",
+   "event": "engine.up",
+   "tier": "b",
+   "spell": 1,
+   "at": 1796597623.769
+  },
+  {
+   "ledger_id": 8946918,
+   "ts": "2026-12-06T22:54:52.474Z",
+   "event": "engine.down",
+   "tier": "a",
+   "spell": 2,
+   "at": 1796597692.475
+  }
+ ]
+}
