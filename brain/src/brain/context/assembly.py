@@ -92,6 +92,7 @@ from .blocks import (
     match_page_on_turn,
     noticed_line,
     on_my_mind_on_turn_matched,
+    one_view_instruction,
     pick_noticed,
     render_now,
     render_on_my_mind_on_turn,
@@ -103,6 +104,7 @@ from .blocks import (
     render_thought,
     room_sight_of,
     scene_line,
+    view_cost,
 )
 from .history import (
     DEFAULT_FOLD_BACKSTOP_BLOCKS,
@@ -2223,6 +2225,10 @@ class ContextAssembler:
                     if section:
                         slots.insert([s.name for s in slots].index("recall"),
                                      TailBlock(PAGE_ON_TURN_SLOT, section))
+                        #: BRIEF 866 (2): a TESTED view beside the card is
+                        #: paid for by widening the budget by its line and
+                        #: the instruction, never by a card line.
+                        budget += view_cost(section, self.count_tokens)
             #: BRIEF 645 (spec 3, window 1): what was looked up early for this
             #: turn, and the one line while a lookup is in flight, read once by
             #: the engine (`RunEngine._late_tail`). In the TAIL, so the sealed
@@ -2230,6 +2236,12 @@ class ContextAssembler:
             #: block, just after recall, so it gives ground after the room,
             #: the self and recall. No slot when there is nothing.
             if late and not inner_life:
+                #: BRIEF 866: the view instruction once per prompt (the page
+                #: section's, when it carries one), and a warm page's view
+                #: paid for by widening the budget by it.
+                page_text = next((s.text for s in slots if s.name == PAGE_ON_TURN_SLOT), "")
+                late = one_view_instruction([page_text, late])[1]
+                budget += view_cost(late, self.count_tokens)
                 slots.insert([s.name for s in slots].index("recall") + 1,
                              TailBlock(LATE_SLOT, late))
             fitted, tail_tokens, truncated = fit_tail(

@@ -107,6 +107,18 @@ WHOLE_CHARS = FORM_MAX_TOKENS * 6
 #: BRIEF 864 (rider): the other side's search is built from the page's short
 #: subject, at most this many words (`short_subject`).
 SHORT_WORDS = 6
+#: BRIEF 866 (1): the short form, `brief`: one or two sentences in its own
+#: voice, the view and its main why, stored whole. Over this it is refused at
+#: read (the position is kept without it, and rides nothing until rewritten).
+BRIEF_FIELD = "brief"
+BRIEF_CHARS = 240
+#: BRIEF 866 (2): the line a TESTED view rides as beside its page's card,
+#: worded as its own view (741), and the ONE instruction where the page
+#: section is introduced, once per prompt and only when a view rides. A reply
+#: has no write path to a position, so it never claims a change of mind.
+RIDE_PREFIX = "What I think: "
+RIDE_INSTRUCTION = ("(A \"What I think:\" line is my own view: I can say it, grant a point "
+                    "against it, or leave it unsaid; I do not claim to have changed my mind.)")
 CONSUMER_FORM = "pages.position.form"
 CONSUMER_TEST = "pages.position.test"
 #: BRIEF 863 (a): formation is refused where MORE THAN HALF of the page's
@@ -493,7 +505,9 @@ FORM_SYSTEM = (
     "sources themselves report.\n"
     "against: the strongest case against my view, from the search results "
     "(cite the [s] tokens), and why it does not carry.\n"
-    "would_change: what evidence or argument would change my view."
+    "would_change: what evidence or argument would change my view.\n"
+    f"brief: my view and its main why in one or two sentences, in my own voice, at most "
+    f"{BRIEF_CHARS} characters."
 )
 
 #: BRIEF 865 (1): the heading over what it cares about and leans toward.
@@ -519,8 +533,9 @@ FORM_SCHEMA: dict[str, Any] = {
                                    "refs": {"type": "array", "items": {"type": "string"}}},
                     "required": ["text", "refs"]},
         "would_change": {"type": "string"},
+        "brief": {"type": "string"},
     },
-    "required": ["verdict", "claim", "reasons", "against", "would_change"],
+    "required": ["verdict", "claim", "reasons", "against", "would_change", "brief"],
 }
 
 TEST_SYSTEM = (
@@ -531,7 +546,9 @@ TEST_SYSTEM = (
     f"{MOVED}\" only when it defeats one of my reasons (named in defeats) "
     "AND I cite in evidence a newer row [n] or a row I looked up [w] that "
     "bears it out. If any verdict is moved, I write in claim the view I now "
-    "hold; otherwise I write my claim as it is."
+    "hold, and in brief that view and its main why in one or two sentences in my own "
+    f"voice, at most {BRIEF_CHARS} characters; otherwise I write my claim as it is and "
+    "leave brief empty."
 )
 
 TEST_SCHEMA: dict[str, Any] = {
@@ -548,8 +565,9 @@ TEST_SCHEMA: dict[str, Any] = {
                            "why": {"type": "string"}},
             "required": ["n", "verdict", "defeats", "stands", "evidence", "why"]}},
         "claim": {"type": "string"},
+        "brief": {"type": "string"},
     },
-    "required": ["arguments", "claim"],
+    "required": ["arguments", "claim", "brief"],
 }
 
 
@@ -653,6 +671,13 @@ def _whole(text: object) -> str:
     return head[:ends[-1]].strip() if ends else said[:WHOLE_CHARS]
 
 
+def read_brief(raw: object) -> str:
+    """BRIEF 866: the short form as stored: its whitespace joined, whole, or
+    "" when empty or over `BRIEF_CHARS` (refused, never cut). Pure."""
+    said = " ".join(str(raw or "").split())
+    return said if len(said) <= BRIEF_CHARS else ""
+
+
 def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]],
               hits: Sequence[Mapping[str, Any]], own: Sequence[Mapping[str, Any]] = ()
               ) -> tuple[dict[str, Any] | None, str]:
@@ -693,11 +718,19 @@ def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
     would = _whole(reply.get("would_change"))
     if not would:
         return None, WHY_NO_CHANGE
-    return {"claim": claim, "reasons": reasons, "hosts": hosts,
+    out: dict[str, Any] = {"claim": claim, "reasons": reasons, "hosts": hosts,
             "against": {"text": _whole(against.get("text")),
                         "sources": [str(by_hit[t].get("url") or "")
                                     for t in _tokens(against.get("refs"), "s") if t in by_hit]},
-            "would_change": would, "offered": [], "state": UNTESTED, "history": []}, ""
+            "would_change": would, "offered": [], "state": UNTESTED, "history": []}
+    #: BRIEF 866: a brief over the bound is refused; the position is kept.
+    brief = read_brief(reply.get(BRIEF_FIELD))
+    if brief:
+        out[BRIEF_FIELD] = brief
+    elif str(reply.get(BRIEF_FIELD) or "").strip():
+        log.info("position: a brief of %d characters was refused (over %d)",
+                 len(" ".join(str(reply.get(BRIEF_FIELD)).split())), BRIEF_CHARS)
+    return out, ""
 
 
 def read_test(reply: Mapping[str, Any] | None, position: Mapping[str, Any],
@@ -813,6 +846,66 @@ def rearm(store: StoreLike, pid: str, *, now: float, why: str, by: str) -> bool:
         "cleared": dict(tried), "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
     return True
 
+
+
+#: BRIEF 866 (1): the catch-up's call for a position held before the FORM
+#: wrote a brief: its soul, no state lines, its stored view, one field back.
+BRIEF_SYSTEM = (
+    "I hold the view below, worked out earlier from what I read, with my reasons, "
+    "the case against it I weighed and what would change my mind. I write it short "
+    "now, for myself to have at hand when the subject comes up.\n"
+    "brief: my view and its main why in one or two sentences, in my own voice, at "
+    f"most {BRIEF_CHARS} characters. The view stays the one I hold; I add nothing new."
+)
+
+BRIEF_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {"brief": {"type": "string"}},
+    "required": ["brief"],
+}
+
+
+def brief_messages(page: Mapping[str, Any], position: Mapping[str, Any], *,
+                   self_block: str = "") -> list[dict[str, str]]:
+    """BRIEF 866: the catch-up's ONE call on a held position: the soul and
+    `BRIEF_SYSTEM`, then the subject and the view as stored. No state line,
+    no conversation, no tool. Pure."""
+    body = [f"Subject: {page.get('name') or page.get('id')}", "",
+            f"My view: {position.get('claim')}", "My reasons:"]
+    body += [f"{n}. {r.get('text')}" for n, r in enumerate(position.get("reasons") or (), 1)
+             if isinstance(r, Mapping)]
+    against = position.get("against") if isinstance(position.get("against"), Mapping) else {}
+    if against.get("text"):
+        body.append(f"The case against it I weighed: {against.get('text')}")
+    if position.get("would_change"):
+        body.append(f"What would change my mind: {position.get('would_change')}")
+    return [{"role": "system", "content": _system(self_block, (), BRIEF_SYSTEM)},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+@interests.one_writer
+def write_brief(store: StoreLike, pid: str, brief: str, *, now: float, by: str,
+                expect_call: str) -> bool:
+    """BRIEF 866 (1), the catch-up: `brief` written on the page's position
+    and NOTHING ELSE, then ONE `page.position` row (`what: "brief"`). False
+    when the page is gone or forgotten, holds no position, its position is
+    not the one drafted on (`expect_call`), or the brief is refused."""
+    said = read_brief(brief)
+    page = pages.load_page(store, pid)
+    if not said or page is None or page.get("forgotten"):
+        return False
+    held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+    if held is None or str(held.get("call") or "") != str(expect_call or ""):
+        return False
+    page[FIELD] = {**dict(held), BRIEF_FIELD: said}
+    if not pages.save_page(store, page, now=now):
+        return False
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": EVENT, "page": pid, "what": "brief", "brief": said, "by": by,
+        "call": held.get("call"), "state": held.get("state"),
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+    return True
 
 
 # ---------------------------------------------------------------- the want
@@ -1107,6 +1200,7 @@ async def _test(store: StoreLike, page: Mapping[str, Any], position: Mapping[str
     for n, row in enumerate(newer, 1):
         row["token"] = f"n{n}"
     out = dict(position)
+    reply: Mapping[str, Any] | None = None
     if args:
         reply = await _asked(ask, test_messages(page, position, args, newer,
                                                 self_block=soul, state=state), TEST_SCHEMA,
@@ -1125,6 +1219,13 @@ async def _test(store: StoreLike, page: Mapping[str, Any], position: Mapping[str
             "claim": position.get("claim"), "call": position.get("call"), "ts": iso(when),
             "why": [g.get("why") for g in offered if g.get("defeats")]}]
         out["claim"] = claim
+        #: BRIEF 866: the same call rewrites the short form; none, or one
+        #: over the bound, and the old one goes (it was the old view's).
+        brief = read_brief(reply.get(BRIEF_FIELD)) if isinstance(reply, Mapping) else ""
+        if brief:
+            out[BRIEF_FIELD] = brief
+        else:
+            out.pop(BRIEF_FIELD, None)
     out.update(offered=[*(position.get("offered") or ()), *offered], state=state,
                tested_at=iso(when))
     if not await asyncio.to_thread(record, store, pid, now=when, what="tested", position=out,
@@ -1161,6 +1262,18 @@ def recall_lines(page: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def ride_line(page: Mapping[str, Any] | None) -> str:
+    """BRIEF 866 (2): the line a page's view rides as beside its card, "What
+    I think: <brief>", or "" when the page holds no TESTED position, or its
+    brief is missing or over the bound. An untested position rides nowhere.
+    Pure."""
+    held = (page or {}).get(FIELD) if isinstance(page, Mapping) else None
+    if not isinstance(held, Mapping) or held.get("state") not in TESTED:
+        return ""
+    brief = read_brief(held.get(BRIEF_FIELD))
+    return f"{RIDE_PREFIX}{brief}" if brief else ""
+
+
 def view(page: Mapping[str, Any], lines: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The console's page view of the position: the field as stored, each
     reason with its rows' own lines, and the last formation that wrote
@@ -1177,7 +1290,9 @@ def view(page: Mapping[str, Any], lines: Mapping[str, str] | None = None) -> dic
 
 
 __all__ = [
-    "A_FACT", "A_VIEW", "CONSUMER_FORM", "CONSUMER_TEST", "EVENT", "FIELD", "FORM_SCHEMA",
+    "A_FACT", "A_VIEW", "BRIEF_CHARS", "BRIEF_FIELD", "RIDE_INSTRUCTION", "RIDE_PREFIX",
+    "BRIEF_SCHEMA", "BRIEF_SYSTEM", "brief_messages", "read_brief", "ride_line",
+    "write_brief", "CONSUMER_FORM", "CONSUMER_TEST", "EVENT", "FIELD", "FORM_SCHEMA",
     "FORM_SYSTEM", "HELD", "HOSTS_MIN", "MOVED", "NOT_AN_ARGUMENT", "OUTWEIGHED", "REVISED",
     "TESTED", "TEST_SCHEMA", "TEST_SYSTEM", "TOO_THIN", "TRIED_FIELD", "UNTESTED",
     "WANT_KIND", "arguments", "distinct_hosts", "eligible", "forget_want", "form_messages",

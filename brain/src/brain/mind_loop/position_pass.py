@@ -61,9 +61,12 @@ def want_keys(store: Any, now: float) -> list[str]:
     return [f"{WANT_KIND}:{pid}"] if pid else []
 
 
-def gateway_ask(gateway: Any) -> Any:
+def gateway_ask(gateway: Any, *, session_id: str = "") -> Any:
     """One Tier A `complete_json` per call: the messages `mind.position`
-    wrote and nothing else."""
+    wrote and nothing else. BRIEF 866: `session_id` tags a bench caller's
+    calls (the catch-up's), never the robot's session."""
+    extra = {"session_id": session_id} if session_id else {}
+
     async def ask(messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any], *,
                   schema_name: str, consumer: str, max_tokens: int) -> Mapping[str, Any]:
         return await gateway.complete_json(JsonRequest(
@@ -72,7 +75,7 @@ def gateway_ask(gateway: Any) -> Any:
             max_tokens=max_tokens,
             #: BRIEF 721: a faculty's pass is the robot thinking.
             **_sampling.request_kwargs(_sampling.THINKING),
-            tags={"consumer": consumer}))
+            tags={"consumer": consumer, **extra}))
 
     return ask
 

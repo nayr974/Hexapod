@@ -1183,13 +1183,25 @@ class LateContext:
     def _memory_text(late: _RunLate, query: str, body: Any) -> str:
         if not isinstance(body, Mapping) or not body.get("ok"):
             return ""
+        from mind import position as mind_position
+
         from ..context.recall import snippet
 
         carried = [_norm(snippet(t)) for t in late.recall_texts if t]
         block = _norm(late.recall_block)
         fresh = []
+        #: BRIEF 866 (2): a page's view rides under ITS card: the view that
+        #: follows a card is kept only when that card is, never alone.
+        views: dict[int, str] = {}
+        kept_card = False
         for raw in body.get("memories") or ():
             line = snippet(str(raw or ""))
+            if line.startswith(mind_position.RIDE_PREFIX):
+                if kept_card and fresh:
+                    views[len(fresh) - 1] = f"- {line}"
+                kept_card = False
+                continue
+            kept_card = False
             if not line or str(raw).lstrip().startswith("#"):
                 continue
             core = _norm(line.rsplit(" · ", 1)[-1])
@@ -1200,9 +1212,22 @@ class LateContext:
                                       if len(c) >= 12):
                 continue
             fresh.append(f"- {line}")
+            kept_card = True
         if not fresh:
             return ""
-        return bounded([MEMORY_HEAD.format(query=query), *fresh])
+        head = MEMORY_HEAD.format(query=query)
+        #: The cards are chosen first, under the block's own bound; the views
+        #: of the cards kept are added after, the bound widened by them.
+        kept = bounded([head, *fresh]).split("\n")[1:]
+        riding = [views[i] for i in range(len(kept)) if i in views]
+        if not riding:
+            return "\n".join([head, *kept])
+        out = [head, mind_position.RIDE_INSTRUCTION]
+        for i, line in enumerate(kept):
+            out.append(line)
+            if i in views:
+                out.append(views[i])
+        return "\n".join(out)
 
     # -- the windows -------------------------------------------------------
 
@@ -1234,6 +1259,10 @@ class LateContext:
                     parts.append(lookup.text)
                     if lookup.source == MEMORY and lookup in in_hand:
                         late.memory_in = True
+            #: BRIEF 866: the view instruction once in the tail.
+            from ..context.blocks import one_view_instruction
+
+            parts = one_view_instruction(parts)
             out = [TAIL_HEADER, TAIL_FRAME, *parts] if parts else []
             #: The line is for a lookup KNOWN to be running. A judgement still
             #: out says nothing yet: its lookups land in a later window.
