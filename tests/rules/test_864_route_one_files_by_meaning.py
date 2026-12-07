@@ -313,6 +313,11 @@ def test_the_other_side_is_searched_by_the_short_subject() -> None:
     assert P.opposing_query({"id": "z", "name": "Long name, with clauses",
                              "subject": "pistachios"}) == \
         "pistachios criticism and the case against"
+    assert P.opposing_query({"id": "m", "name": "Magic: The Gathering"}) == \
+        "Magic: The Gathering criticism and the case against"
+    assert P.short_subject({"id": "h", "name": 'Whether the "hard manager" line he '
+                                                "struggled with is a lyric"}) == \
+        'Whether the "hard manager" line'
     #: Still never read as a read.
     assert q.lower().endswith(pages.READ_OPPOSING)
 

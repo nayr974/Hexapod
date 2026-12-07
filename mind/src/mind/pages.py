@@ -1582,8 +1582,10 @@ def _keyed_messages(item: Mapping[str, Any], candidates: Sequence[Mapping[str, A
         "row is about. Sharing a word, a place, a company, a person's first name or a "
         "general area is NOT enough: a question about one story belongs on that "
         "story's page, not on a broader page that happens to share its words, and a "
-        "row naming its own subject belongs on that subject's page or none. When no "
-        "candidate is "
+        "row naming its own subject belongs on that subject's page or none. KEYED "
+        "UNDER, when shown, is the subject the row was written about: that subject's "
+        "own page, when it is a candidate, is its page unless the row is plainly about "
+        "something else. When no candidate is "
         f"plainly about the same thing, answer \"{NONE}\". Answer only "
         "{\"page\": \"<candidate id>\"} or {\"page\": \"none\"}.")
     lines = []
@@ -1653,7 +1655,9 @@ def due_reads(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ
 def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
                      ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """`(targets, {read ref: nominated target ids})` for `reads`: the pass's
-    own link and the phrase nominees (`phrase_nominees`). One read of the
+    own link, the phrase nominees (`phrase_nominees`) and, BRIEF 864, a
+    route-1 row's `nominees` (the page its old word rule named, or holds it:
+    one more candidate, no priority). One read of the
     pages, the interests row and the passes' links. Raises on a store
     fault."""
     pages_ = all_pages(store)
@@ -1666,6 +1670,7 @@ def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
     linked = {str(r["ref"]): sorted({*linked_targets([*links.get(str(r.get("run") or ""), ()),
                                                       *(r.get("links") or ())],
                                                      pages_, ids),
+                                     *(p for p in r.get("nominees") or () if p in ids),
                                      *phrase_nominees(r, targets)}) for r in reads}
     return targets, linked
 
@@ -1721,21 +1726,60 @@ def deferred(item: Mapping[str, Any], entry: Mapping[str, Any] | None) -> bool:
             and entry is not None and interests.kind_of(entry) == interests.KIND_SUBJECT)
 
 
+_ABOUT = re.compile(r"^about\s+(.+?):\s", re.I)
+
+
+def _own_words(store: StoreLike, ref: str, kind: str) -> tuple[str, str]:
+    """`(subject, words)` a row carries itself: a question's own question
+    (and its answer) under its `topic`, its `about`, or the "About <page>:"
+    its page's card wrote it with; a note's `who`; a goal's subject. ("", "")
+    when none is read. Reads only; never raises."""
+    from . import goals
+
+    try:
+        if kind == K_CURIOSITY:
+            row = (store.get("state", ref) or {}).get("json")
+            if not isinstance(row, Mapping):
+                return "", ""
+            question = " ".join(str(row.get("question") or row.get("text") or "").split())
+            said = _ABOUT.match(question)
+            subject = (str(row.get("topic") or "").strip() or str(row.get("about") or "").strip()
+                       or (said.group(1) if said else ""))
+            answer = " ".join(str(row.get("answer") or "").split())
+            return subject, question + (f" Answer: {answer}" if answer else "")
+        if kind == K_FACT:
+            row = (store.get("state", ref) or {}).get("json")
+            return (str(row.get("who") or "").strip(), "") if isinstance(row, Mapping) else ("", "")
+        if kind in (K_GOAL, K_FINDING):
+            ident = ref[len("mind.goals.finding:"):].rsplit("#", 1)[0] if kind == K_FINDING \
+                else ref
+            state = goals.load(store)
+            goal = goals.find(state, ident) or next(
+                (g for g in state.get("archived") or () if isinstance(g, Mapping)
+                 and str(g.get("id") or "") == ident), None)
+            return (goals.goal_subject(goal) if goal else ""), ""
+    except Exception:  # noqa: BLE001 - an unread row is judged by its text alone
+        log.warning("pages: route 1 row %s could not be read", ref, exc_info=True)
+    return "", ""
+
+
 def keyed_item(store: StoreLike, filing: Mapping[str, Any]) -> dict[str, Any] | None:
     """One route-1 row as the mechanism's item: `{ref, kind, standing, of,
-    query (the subject it was keyed under), title, show, text, hosts, links
-    (its pass's own rows: a finding's goal)}`. None when its row cannot be
-    read. Reads only."""
+    query (the subject it was keyed under, else the one it carries itself),
+    title, show (a question's own words, else the member's), text, hosts,
+    links (its pass's own rows: a finding's goal)}`. None when its row cannot
+    be read. Reads only."""
     ref, kind = str(filing.get("ref") or ""), str(filing.get("kind") or "")
+    own_subject, own = _own_words(store, ref, kind)
     _when, said = member_text(store, {"ref": ref, "kind": kind,
                                       "text": filing.get("text") or ""})
-    said = " ".join(str(said or filing.get("text") or "").split())
+    said = " ".join(str(own or said or filing.get("text") or "").split())
     if not ref or not said:
         return None
     links = []
     if kind == K_FINDING and ref.startswith("mind.goals.finding:"):
         links.append(ref[len("mind.goals.finding:"):].rsplit("#", 1)[0])
-    subject = " ".join(str(filing.get("subject") or "").split())
+    subject = " ".join(str(filing.get("subject") or own_subject or "").split())
     return {"ref": ref, "kind": kind, "standing": str(filing.get("standing") or THOUGHT),
             "of": filing.get("of"), "query": subject, "run": "",
             "title": truncate(said, READ_TITLE_CHARS), "show": truncate(said, READ_SHOW_CHARS),
@@ -1759,15 +1803,28 @@ def due_keyed(store: StoreLike, target_date: _date) -> list[dict[str, Any]]:
     page, never judged (filed `VIA_MEANING` or answered `NONE`). A failed
     call writes nothing, so the row is here again the next night. Reads
     only; raises on a store fault."""
+    from . import subject as _subject
+
     held = {str(m.get("ref") or "") for p in all_pages(store) for m in members(p)}
     done = judged_refs(store, prefix="")
+    state = interests.load(store)
+    lex = None
     out = []
     for f in keyed_filings(store, day=target_date.isoformat()):
         if f["ref"] in held or f["ref"] in done:
             continue
         item = keyed_item(store, f)
-        if item is not None:
-            out.append(item)
+        if item is None:
+            continue
+        if lex is None:
+            lex = _subject.lexicon(store, interests_state=state)
+        #: The old rule's page, ONLY NOMINATED: one candidate among the others.
+        entry = resolve_entry(state, pid=f["pid"], subject=f["subject"], lexicon=lex) or (
+            resolve_entry(state, subject=f["fallback"], lexicon=lex) if f.get("fallback")
+            else None)
+        if entry is not None:
+            item["nominees"] = [str(entry.get(interests.ID_FIELD) or "")]
+        out.append(item)
     return out
 
 

@@ -1,0 +1,26 @@
+864 sample marks: random.Random(864).sample(moves, 50) over the live dry plan's moves
+(bench/864/live_dry_plan.json; python bench/864/sample.py bench/864/live_dry_plan.json > sample.txt).
+Live dry: gx10-1, store read-only, tools/catch_up_864_refile.py --dry (commit tree in /tmp, session
+catch-up-864, Tier B 192.168.88.3:8004 at the nightly's priority), 06:46-06:51Z 12-07; live_dry.out.
+Population 1,032 members (962 rows); moves 283 (to a page 196, to no page 87); stays 749; failed 0.
+
+LAND BAR (at most 3 wrong of 50): FAILS, 5 wrong. Marked by the builder (each move judged on whether
+its new place, page or none, is where the row belongs; a move off the right page is wrong):
+  1  "About Nickname rewrite list: Who gave you the nickname 'Four Eyes'?"
+       my-names-and-nicknames -> buddy-bot-naming-game
+  6  "the Magic set he just bought | quiet_settled - the Star Trek set only"
+       magic-the-gathering -> (no page); magic-the-gathering was a candidate
+  10 "About Play the Spire: The identity or role of the person Ryan calls 'Grumpy Allison'."
+       slay-the-spire -> general-game-play (it is about Allison)
+  25 finding "clarify hard manager role#1" (the line is Holmes, "The Three Students")
+       whether-the-hard-manager-line-he-struggled-with -> (no page)
+  38 "About the take-over-the-world joke: Did you ever tell a joke that I actually found funny?"
+       coastal-animals-octopus-otter-porpoise -> conversational-meta
+Arguable, marked right: 7 (sleeve brand -> magic-the-gathering, keyed "About Magic"), 22, 28, 48.
+
+ROUNDS (same code path; each a full live dry, the seed's sample redrawn over that round's moves):
+  r1 population was route 1's current filings only: 353 members (narrow; not sampled).
+  r2 1,032 members, row text only, no keyed subject: 362 moves; 11 of 50 wrong.
+  r3 + the row's own subject (topic / about / "About <page>:") and question: 330 moves; 7 wrong in
+     the first 25 (stopped).
+  r4 + the page the old rule chose, ONLY NOMINATED as one more candidate: 283 moves; 5 of 50 wrong.

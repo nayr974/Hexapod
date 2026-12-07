@@ -13,7 +13,8 @@ mints, never a speaker page), then `pages.refile` (the move).
 
 THE POPULATION: every kept member of a live subject page (not merged, not
 forgotten) of route 1's kinds (`pages.KEYED_KINDS`), filed by key or by its
-writer, that route 1 now files by meaning. A question's answer (`#answer`) is
+writer. One route 1 no longer lists (its key gone from the entry's kept
+evidence, its question closed) is judged by its own words. A question's answer (`#answer`) is
 not judged: it moves with its question (3.6).
 
 A member whose verdict is its own page STAYS (no row). Every other is MOVED:
@@ -116,18 +117,28 @@ def population(store: Any, *, day: str) -> dict[str, Any]:
                     or str(m.get("via") or "") not in SOURCE_VIA \
                     or ref.endswith(pages.ANSWER_SUFFIX):
                 continue
-            if ref not in filings:
-                skipped["not route 1's by meaning"] += 1
-                continue
             members.append((pid, ref))
+            if ref not in filings:
+                #: Its key no longer in an entry's kept evidence (`EVIDENCE_KEEP`)
+                #: or its question closed: judged by its own words alone.
+                skipped["judged without its keyed subject"] += 1
+                filings[ref] = {"ref": ref, "kind": str(m.get("kind") or ""),
+                                "standing": str(m.get("standing") or pages.THOUGHT),
+                                "of": m.get("at"), "text": str(m.get("text") or ""),
+                                "subject": "", "hosts": m.get("hosts")}
     items: dict[str, dict[str, Any]] = {}
     for _pid, ref in members:
         if ref not in items:
             got = pages.keyed_item(store, filings[ref])
             if got is not None:
                 items[ref] = got
+                got["nominees"] = []
             else:
                 skipped["row unreadable"] += 1
+    for pid, ref in members:
+        if ref in items:
+            #: The page holding it, ONLY NOMINATED (`read_plan_inputs`).
+            items[ref]["nominees"].append(pid)
     return {"members": [(p, r) for p, r in members if r in items], "items": items,
             "names": names, "skipped": dict(skipped)}
 
