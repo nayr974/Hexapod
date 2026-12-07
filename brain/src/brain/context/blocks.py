@@ -53,6 +53,7 @@ from mind.vitals import ROOM_UNKNOWN_AFTER_S
 
 from mind import goals as _goals
 from mind import intentions as _intentions
+from mind import position as _position
 from mind import residents as _residents
 from mind import subject as _subject
 
@@ -2715,7 +2716,9 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
                     "short": {"summary": str(short.get("summary") or ""),
                               "known": _known_now(page, short),
                               "missing": str(short.get("missing") or "")},
-                    "related": tuple(page.get("related_lines") or ())})
+                    "related": tuple(page.get("related_lines") or ()),
+                    #: BRIEF 866 (2): its TESTED view's line, or "".
+                    "view": _position.ride_line(page)})
     return tuple(out)
 
 
@@ -2787,4 +2790,46 @@ def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
             break
         lines.append(part)
         added += 1
-    return "\n".join(lines) if added and own else ""
+    if not (added and own):
+        return ""
+    #: BRIEF 866 (2): a TESTED view rides beside the card, after the page's
+    #: own lines that fit and before its related ones, with the instruction
+    #: under the header. Chosen AFTER the card's lines, so it costs none of
+    #: them: the caller widens the budget by what it adds (`view_cost`).
+    view = str(entry.get("view") or "")
+    if view:
+        lines.insert(min(added, len(own)) + 1, view)
+        lines.insert(1, _position.RIDE_INSTRUCTION)
+    return "\n".join(lines)
+
+
+def view_cost(with_view: str, count_tokens: TokenCounter = approx_tokens) -> int:
+    """BRIEF 866: what a block's riding views and their instruction add to
+    its count: the block against itself without them. Pure."""
+    if not with_view:
+        return 0
+    plain = "\n".join(line for line in with_view.splitlines() if not is_view_line(line))
+    return max(0, count_tokens(with_view) - (count_tokens(plain) if plain else 0))
+
+
+def is_view_line(line: str) -> bool:
+    """A riding view ("What I think: ...", bare or as a "- " item) or its
+    instruction. Pure."""
+    bare = str(line or "").strip()
+    bare = bare[2:] if bare.startswith("- ") else bare
+    return bare.startswith(_position.RIDE_PREFIX) or bare == _position.RIDE_INSTRUCTION
+
+
+def one_view_instruction(texts: Sequence[str]) -> list[str]:
+    """BRIEF 866: the view instruction ONCE per prompt: every text after the
+    first that carries it loses its line. Pure."""
+    seen = False
+    out = []
+    for text in texts:
+        if _position.RIDE_INSTRUCTION not in (text or ""):
+            out.append(text)
+            continue
+        out.append("\n".join(x for x in text.split("\n") if x != _position.RIDE_INSTRUCTION)
+                   if seen else text)
+        seen = True
+    return out

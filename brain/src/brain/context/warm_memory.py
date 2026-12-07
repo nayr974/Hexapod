@@ -180,6 +180,8 @@ class WarmItem:
     #: BRIEF 799c: the item's row as read: `state.updated_at` for a fact, the
     #: ledger row's `ts` for a moment ("" when the reader had none).
     stamp: str = ""
+    #: BRIEF 866 (2): a page's TESTED view, "What I think: <brief>", or "".
+    view: str = ""
 
 
 def text_hash(words: str) -> str:
@@ -284,6 +286,7 @@ def _terms(text: str) -> set[str]:
 def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
                ) -> WarmItem | None:
     from mind import page_cards, page_links
+    from mind import position as mind_position
 
     from .page_vectors import vector_text
 
@@ -294,7 +297,8 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     line = " · ".join(p for p in (gist, summary if summary and summary != gist else "") if p)
     if not line:
         return None
-    item = WarmItem(PAGE, pid, line, vector_text(page) or line)
+    item = WarmItem(PAGE, pid, line, vector_text(page) or line,
+                    view=mind_position.ride_line(page))
     item.vector = _unit((held or {}).get("vector"))
     return item
 
@@ -1003,13 +1007,18 @@ class WarmMemory:
         bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES,
                  ASKED: ASKED_LINES}
         taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: [], ASKED: []}
+        views: dict[str, str] = {}
         for _score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
                 continue
             if item.kind == FACT and not fact_in_force(item.payload or {}, today):
                 continue
             taken[item.kind].append(item.line)
-        return [*taken[ASKED], *taken[PAGE], *taken[FACT], *taken[MOMENT]]
+            if item.kind == PAGE and item.view:
+                views[item.line] = item.view
+        #: BRIEF 866 (2): each page's TESTED view right under its own card.
+        paged = [x for line in taken[PAGE] for x in (line, views.get(line, "")) if x]
+        return [*taken[ASKED], *paged, *taken[FACT], *taken[MOMENT]]
 
     def health(self) -> dict[str, Any]:
         with self._lock:
