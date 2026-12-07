@@ -67,6 +67,29 @@ thread. Log lines, not rows, as outside a reply: a ledger row would wait on
 the store's writer lock, one of the suspected holders; and neither is
 throttled by `REPORT_MIN_S`. Healthy, it costs one comparison a wake-up; the
 loop only appends to a list under the watch's own lock.
+
+BRIEF 885 (2): A HOLD NAMES THE FRAMES THAT HELD IT. 2,701 WARNINGs on 12-07,
+725 of them `(task none) in unsampled; stack: unsampled` and most of the rest
+in the idle `select` or the next callback: the thread took ONE sample, once the
+floor was past, so a hold through two frames was named by its first, and a hold
+in C under the GIL (a collection, one C call) left it nothing to read until it
+was over. Now, from the moment the beat is overdue, the SAME thread wakes every
+`1 / SAMPLE_PARTS` of the tick (no new timer: the wait it already makes is
+shorter while a hold lasts, and back to the tick when the beat comes) and reads
+the loop thread's stack each time from `sys._current_frames()` (from a quarter
+of the floor late, so jitter takes none); each sample is
+tagged with the beat it belongs to, so one taken after the loop came back is
+never counted in the hold. It never holds the loop: it runs on its own thread,
+takes the GIL for the few microseconds a frame walk needs (no source lines are
+read), and the loop only swaps a list under the watch's lock at the beat. The
+line adds `frames:` (each `file:line function` seen, innermost, with its count,
+most seen first), `ours:` (the outermost frames of this repository's code in
+the most seen sample) and the CPU the loop's own thread spent in the hold, read
+from its thread clock at each beat: a hold on the loop's own work (Python, a C
+call, a collection) spends it, a loop waiting on the GIL another thread held,
+on a blocking call, or on a starved process does not. `in` names the innermost
+frame of ours, else the innermost frame sampled, and `unsampled` only when no
+sample was taken at all.
 """
 
 from __future__ import annotations
@@ -115,6 +138,14 @@ REPLY_TICK_PARTS = 4
 HOLD_DUMP_S = 1.0
 #: BRIEF 796: frames kept per thread in that line, innermost first.
 HOLD_DUMP_FRAMES = 30
+#: BRIEF 885 (2): wake-ups per tick while a hold is in progress, each a sample.
+SAMPLE_PARTS = 4
+#: BRIEF 885 (2): the shortest wait between two samples, s.
+SAMPLE_MIN_S = 0.002
+#: BRIEF 885 (2): distinct frames named on a line, most seen first.
+FRAMES_NAMED = 5
+#: BRIEF 885 (2): the outermost frames of ours named on a line.
+OURS_NAMED = 2
 
 _STDLIB = os.path.dirname(os.__file__)
 
@@ -180,8 +211,13 @@ class LoopLagWatch:
         self._stop = threading.Event()
         self._handle: asyncio.TimerHandle | None = None
         self._beat_at = 0.0
-        #: What the sampler saw during the stall in progress, first sample.
-        self._sample: dict[str, Any] | None = None
+        #: BRIEF 885 (2): every sample taken while the beat was overdue, each
+        #: tagged with the `_beat_at` of the hold it was taken in.
+        self._samples: list[tuple[float, dict[str, Any]]] = []
+        #: BRIEF 885 (2): the loop thread's CPU clock and its reading at the
+        #: last beat (None where the platform has no thread clock).
+        self._cpu_clock: int | None = None
+        self._cpu_at = 0.0
         self._lock = threading.Lock()
         self._last_report = -1e9
         self.stalls = 0
@@ -213,6 +249,11 @@ class LoopLagWatch:
             return True
         self._loop = loop or asyncio.get_running_loop()
         self._loop_ident = threading.get_ident()
+        try:
+            self._cpu_clock = time.pthread_getcpuclockid(self._loop_ident)
+        except (AttributeError, OSError):
+            self._cpu_clock = None
+        self._cpu_at = self._cpu_now()
         #: BRIEF 793 (3): the store's reads on this thread, timed from now.
         READS.watch(self._loop_ident)
         self._stop.clear()
@@ -284,34 +325,67 @@ class LoopLagWatch:
         if ms > self._gc_worst[0]:
             self._gc_worst = (ms, int(info.get("generation", -1)))
 
+    def _cpu_now(self) -> float:
+        """The loop thread's CPU time, s; 0.0 without a thread clock."""
+        if self._cpu_clock is None:
+            return 0.0
+        try:
+            return time.clock_gettime(self._cpu_clock)
+        except OSError:
+            return 0.0
+
+    def _held_sample(self, cpu_s: float) -> dict[str, Any] | None:
+        """BRIEF 885 (2): the samples of the hold this beat closes, summed into
+        one: the most seen sample's task, callee and stack, every frame seen
+        with its count, the outermost frames of ours, and the loop's CPU."""
+        with self._lock:
+            taken, self._samples = self._samples, []
+        mine = [s for at, s in taken if at == self._beat_at]
+        out: dict[str, Any] = {}
+        if self._cpu_clock is not None:
+            out["cpu_ms"] = round(cpu_s * 1000.0)
+        if not mine:
+            return out or None
+        counts: dict[str, int] = {}
+        first: dict[str, dict[str, Any]] = {}
+        for s in mine:
+            key = s.get("frame") or "no frames"
+            counts[key] = counts.get(key, 0) + 1
+            first.setdefault(key, s)
+        ranked = sorted(counts, key=lambda k: -counts[k])
+        top = first[ranked[0]]
+        out.update(top)
+        out["callee"] = top.get("callee") or top.get("callee_any")
+        out["frames"] = [f"{k} x{counts[k]}" for k in ranked[:FRAMES_NAMED]]
+        out["samples"] = len(mine)
+        return out
+
     def _beat(self) -> None:
         now = self.clock()
         late = now - self._beat_at - self._tick_due
+        cpu = self._cpu_now()
+        cpu_s, self._cpu_at = cpu - self._cpu_at, cpu
         gc_worst, self._gc_worst = self._gc_worst, (0.0, -1)
         replies, self._replies_seen = self._replies_seen, set(self._replies)
         #: BRIEF 793 (3): the store reads made on the loop since the last beat.
         reads = READS.take()
         if replies and self._reply_armed():
             if late >= self.reply_floor_s:
-                with self._lock:
-                    sample, self._sample = self._sample, None
+                sample = self._held_sample(cpu_s)
                 if gc_worst[0] >= 1.0:
                     sample = {**(sample or {}), "gc_ms": round(gc_worst[0]),
                               "gc_gen": gc_worst[1]}
                 self._reply_hold(late, sample, replies, reads)
             else:
-                with self._lock:
-                    self._sample = None
+                self._held_sample(cpu_s)
         elif late >= self.threshold_s:
-            with self._lock:
-                sample, self._sample = self._sample, None
+            sample = self._held_sample(cpu_s)
             if gc_worst[0] >= 1.0:
                 sample = {**(sample or {}), "gc_ms": round(gc_worst[0]),
                           "gc_gen": gc_worst[1]}
             self._report(late, sample)
         else:
-            with self._lock:
-                self._sample = None
+            self._held_sample(cpu_s)
         with self._lock:
             #: BRIEF 796: this beat ends a hold whose stacks were written.
             if self._dumped_for is not None and self._dumped_for == self._beat_at:
@@ -382,11 +456,19 @@ class LoopLagWatch:
             ready = True
         gc_said = (f"; a gen {sample.get('gc_gen')} garbage collection held "
                    f"{sample.get('gc_ms')} ms of it" if sample.get("gc_ms") else "")
+        #: BRIEF 885 (2): every frame sampled in it, ours outermost, the CPU.
+        frames = sample.get("frames") or []
+        named = (f"; frames: {', '.join(frames)} ({sample.get('samples', 0)} samples)"
+                 if frames else "; frames: none sampled")
+        if sample.get("ours"):
+            named += "; ours: " + " -> ".join(sample["ours"])
+        if sample.get("cpu_ms") is not None:
+            named += f"; the loop's thread ran {sample['cpu_ms']} ms of CPU"
         log.log(logging.WARNING if ready else logging.INFO,
                 "loop watch: the event loop was held %d ms (task %s) in %s; "
-                "stack: %s%s%s",
+                "stack: %s%s%s%s",
                 ms, sample.get("task") or "none", sample.get("callee") or "unsampled",
-                " <- ".join(reversed(sample.get("stack") or [])) or "unsampled", gc_said,
+                " <- ".join(reversed(sample.get("stack") or [])) or "unsampled", named, gc_said,
                 f" ({self.suppressed} more since the last line)" if self.suppressed else "")
         self.suppressed = 0
 
@@ -451,9 +533,26 @@ class LoopLagWatch:
                 f"stack, innermost first: " + " | ".join(parts))
 
     # -- the thread side -----------------------------------------------------
+    def _overdue(self) -> bool:
+        """BRIEF 885 (2): the beat is late by a `SAMPLE_PARTS`th of the floor
+        (the reply's inside one, else the threshold), so a hold is in progress.
+        A beat a few ms late on a healthy loop is jitter and takes no frames
+        (796); a hold of the floor is still sampled `SAMPLE_PARTS` - 1 times."""
+        floor = (self.reply_floor_s if self._replies and self._reply_armed()
+                 else self.threshold_s)
+        late = self.clock() - self._beat_at - self._tick_due
+        return late > 0 and late >= floor / SAMPLE_PARTS
+
+    def _wait_s(self) -> float:
+        """The tick, or a `SAMPLE_PARTS`th of it while a hold is in progress."""
+        tick = self._tick()
+        if self._overdue():
+            return max(SAMPLE_MIN_S, tick / SAMPLE_PARTS)
+        return tick
+
     def _watch(self) -> None:
         while not self._stop.is_set():
-            self._nudge.wait(self._tick())
+            self._nudge.wait(self._wait_s())
             self._nudge.clear()
             if self._stop.is_set():
                 return
@@ -462,17 +561,16 @@ class LoopLagWatch:
                 self._dump_if_held()
                 self._write_lines()
                 self._write_rows()
-                in_reply = bool(self._replies) and self._reply_armed()
-                floor = self.reply_floor_s if in_reply else self.threshold_s
-                if self.clock() - self._beat_at < floor:
+                # BRIEF 885 (2): every wake-up inside a hold is a sample.
+                beat_at = self._beat_at
+                if not self._overdue():
                     continue
-                with self._lock:
-                    if self._sample is not None:
-                        continue
                 sample = self._take()
+                if (sample.get("frame") or "").find("loop_watch.py") >= 0:
+                    continue  # the beat that ends the hold, not the holder
                 with self._lock:
-                    if self._sample is None:
-                        self._sample = sample
+                    if self._beat_at == beat_at:
+                        self._samples.append((beat_at, sample))
             except Exception:  # noqa: BLE001 - the watch never takes anything down
                 continue
 
@@ -481,8 +579,14 @@ class LoopLagWatch:
             frame = sys._current_frames().get(self._loop_ident or -1)
         stack: list[str] = []
         callee = None
+        callee_any = None
+        innermost = None
+        ours: list[str] = []
         if frame is not None:
-            summary = traceback.extract_stack(frame)
+            #: BRIEF 885 (2): no source lines are read; outermost first.
+            summary = traceback.StackSummary.extract(traceback.walk_stack(frame),
+                                                     lookup_lines=False)
+            summary.reverse()
             # From the loop's own dispatch inward: the frames above it are the
             # loop machinery and the process's start, the same on every hold.
             for i in range(len(summary) - 1, -1, -1):
@@ -495,8 +599,22 @@ class LoopLagWatch:
                 if _own(entry.filename):
                     callee = f"{entry.name} ({os.path.basename(entry.filename)}:{entry.lineno})"
                     break
+            if len(summary):
+                last = summary[-1]
+                innermost = f"{os.path.basename(last.filename)}:{last.lineno} {last.name}"
+                callee_any = f"{last.name} ({os.path.basename(last.filename)}:{last.lineno})"
+                # The innermost frame of ours names the holder's line; the
+                # frame counted is that one, else the innermost of any code.
+                for entry in reversed(summary):
+                    if _own(entry.filename):
+                        innermost = (f"{os.path.basename(entry.filename)}:{entry.lineno} "
+                                     f"{entry.name}")
+                        break
+            ours = [f"{os.path.basename(e.filename)}:{e.lineno} {e.name}"
+                    for e in summary if _own(e.filename)][:OURS_NAMED]
         task = _running_task(self._loop) if self._loop is not None else None
-        return {"task": task, "callee": callee, "stack": stack}
+        return {"task": task, "callee": callee, "stack": stack, "frame": innermost,
+                "callee_any": callee_any, "ours": ours}
 
     def snapshot(self) -> dict[str, Any]:
         return {"threshold_ms": round(self.threshold_s * 1000), "stalls": self.stalls,
