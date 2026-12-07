@@ -674,8 +674,11 @@ def restates_him(text: str, heard: str) -> bool:
     return bool(own) and len(own & his) / len(own) >= RESTATES_SHARE
 
 
-def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str:
-    """Why this follow-up is not spoken, or "" when it may be. PURE."""
+def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "",
+                known: Iterable[str] = ()) -> str:
+    """Why this follow-up is not spoken, or "" when it may be. PURE.
+    BRIEF 874: `known` is the people it knows (`l4.known_people`, read off the
+    loop by `Afterthought._offer`), for the third-person check as 873's."""
     import re
 
     from mind.cooling import tokens
@@ -696,7 +699,8 @@ def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str
         if any(line == f or line.startswith(f + " ") for f in FAREWELLS):
             return DROP_FAREWELL
     reply_speech = parse_reply(str(reply or ""), head=True)[0]
-    if third_person(speech, context=f"{heard or ''} {reply_speech}", who=who):
+    if third_person(speech, context=f"{heard or ''} {reply_speech}", who=who,
+                    known=known or ()):
         return DROP_THIRD_PERSON
     own = tokens(speech)
     said = tokens(reply_speech)
@@ -885,6 +889,9 @@ class _Offer:
     kind: str = ""
     #: BRIEF 660: whom it is said to, for the third-person drop.
     who: str = ""
+    #: BRIEF 874: the people it knows (`l4.known_people`), read on `_offer`'s
+    #: worker thread, for the follow-up's third-person drop (`guard`).
+    known: frozenset[str] = frozenset()
 
 
 class Afterthought:
@@ -1257,8 +1264,12 @@ class Afterthought:
                 if self.late.holding.use(lookup, _late.OFFERED, "afterthought"):
                     taken.append(lookup)
         self._open_now(now)
+        #: BRIEF 874: who it knows, read here, off the loop (`_offer` runs on
+        #: a worker thread), as 873's `precheck_run` reads them for l4's line.
+        from ..social.l4 import known_people
+
         return _Offer(ident=item.ident(), run_id=ex.run_id, at=now, lookups=taken,
-                      kind=verdict.kind, who=ex.who)
+                      kind=verdict.kind, who=ex.who, known=known_people(self.store))
 
     def _open_now(self, now: float) -> None:
         """A `noticed` opening, so the gate is asked now (592's way)."""
@@ -1407,7 +1418,8 @@ class Afterthought:
         try:
             offer = self.offers[-1] if self.offers else None
             heard, said = (exchange_of(offer.run_id) or ("", "")) if offer else ("", "")
-            reason = drop_reason(text, said, who=offer.who if offer else "", heard=heard)
+            reason = drop_reason(text, said, who=offer.who if offer else "", heard=heard,
+                                 known=offer.known if offer else ())
             if reason == DROP_REPEAT and offer is not None and offer.kind == UNDONE_ACT:
                 #: BRIEF 670: "now it really is gone" after the call shares the
                 #: claim's words and is the point; nothing of it is suppressed.

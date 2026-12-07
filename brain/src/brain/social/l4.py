@@ -2210,13 +2210,11 @@ def robot_names() -> tuple[str, ...]:
                                 *fixups.WAKE_NAMES]))
 
 
-def _note_known(key: str) -> None:
-    """BRIEF 873: the people it knows, for this run's third-person check.
-    BLOCKING (store reads): `precheck_run`'s worker thread. Never raises; an
-    unread store knows nobody."""
-    store = _STORES.get(key)
-    if store is None:
-        return
+def known_people(store: Any) -> frozenset[str]:
+    """BRIEF 873/874: the people it knows (`known_names.read`, the robot's
+    own names left out), for a third-person check. BLOCKING (store reads):
+    call it off the loop (`precheck_run`'s worker thread; 874: the
+    afterthought's `_offer`). Never raises; an unread store knows nobody."""
     try:
         from . import known_names
 
@@ -2224,7 +2222,16 @@ def _note_known(key: str) -> None:
     except Exception:  # noqa: BLE001 - nobody known: the line names its own
         log.warning("l4: the people it knows were not read", exc_info=True)
         known = None
-    _KNOWN[key] = known or frozenset()
+    return known or frozenset()
+
+
+def _note_known(key: str) -> None:
+    """BRIEF 873: the people it knows, for this run's third-person check.
+    BLOCKING (store reads): `precheck_run`'s worker thread. Never raises."""
+    store = _STORES.get(key)
+    if store is None:
+        return
+    _KNOWN[key] = known_people(store)
     while len(_KNOWN) > CONTEXT_KEPT:
         _KNOWN.pop(next(iter(_KNOWN)))
 
@@ -3042,6 +3049,7 @@ __all__ = [
     "UNSPEAKABLE",
     "bears_on_item",
     "check_run",
+    "known_people",
     "precheck_run",
     "follow_audio",
     "heard_of",
