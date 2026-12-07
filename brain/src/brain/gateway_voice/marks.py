@@ -60,6 +60,8 @@ from typing import Any
 
 from ..row_keys import (
     DIARIZATION_EVENT,
+    MARKS_BECAME,
+    MARKS_BECAME_WHY,
     MARKS_CLIP_PATH,
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_FIRST_PASS_LOST,
@@ -375,6 +377,8 @@ def build_turn_marks_row(
     speech_end_key: float | str | None = None,
     stt_source: Mapping[str, Any] | None = None,
     from_partial: bool = False,
+    became: str | None = None,
+    became_why: str | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -508,6 +512,11 @@ def build_turn_marks_row(
         "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
         #: BRIEF 803: closed from the latest partial by the commit watchdog.
         MARKS_FROM_PARTIAL: bool(from_partial),
+        #: BRIEF 884: what the capture became, when known as the row is
+        #: built (`empty`); else `None` until `Store.set_turn_marks_became`
+        #: writes the engine's answer onto this row.
+        MARKS_BECAME: became,
+        MARKS_BECAME_WHY: became_why,
     }
     # TASK 95 B.6: THE TRUE LEG, computed here because everything it needs is
     # already on this row. `speech_end_key` is a wall-clock stamp on the same
@@ -605,6 +614,31 @@ def build_diarization_row(
     }
 
 
+class _StoreMarksSink:
+    """`store_marks_sink`'s callable: the row's append, and BRIEF 884's
+    `became`, the one update of a row this sink wrote."""
+
+    def __init__(self, store: Any, writer: str) -> None:
+        self._store = store
+        self._writer = writer
+
+    def __call__(self, row: Mapping[str, Any]) -> int:
+        return self._store.append(
+            "ledger", {"source": LEDGER_SOURCE, "json": dict(row)}, writer=self._writer
+        )
+
+    def became(self, row_id: int, *, run_id: str | None, became: str,
+               why: str | None) -> bool:
+        """BRIEF 884: what the capture of row `row_id` became, written onto
+        that row by the store's update. Blocking: called off the loop
+        (`turn/capture_fate.py`)."""
+        update = getattr(self._store, "set_turn_marks_became", None)
+        if not callable(update):
+            return False
+        return bool(update(int(row_id), run_id=run_id, became=became, why=why,
+                           writer=self._writer))
+
+
 def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[str, Any]], int]:
     """Adapt a store to the one call this module makes, without importing it.
 
@@ -620,11 +654,8 @@ def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[s
     be read beside the transcript and the chain that produced it. Every caller
     that ignores the return is unaffected, and a sink that returns None (every
     test double that is a list's `append`) is handled at the call site.
+
+    BRIEF 884: the sink also carries `became` (`_StoreMarksSink`), so the
+    row's writer is the one that later writes its run id onto it.
     """
-
-    def write(row: Mapping[str, Any]) -> int:
-        return store.append(
-            "ledger", {"source": LEDGER_SOURCE, "json": dict(row)}, writer=writer
-        )
-
-    return write
+    return _StoreMarksSink(store, writer)

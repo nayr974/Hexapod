@@ -530,6 +530,15 @@ __all__ = [
     "MARKS_SECOND_PASS_RULE",
     "MARKS_FIRST_TEXT",
     "MARKS_FROM_PARTIAL",
+    "MARKS_BECAME",
+    "MARKS_BECAME_WHY",
+    "BECAME_ADMITTED",
+    "BECAME_MERGED",
+    "BECAME_OVERHEARD",
+    "BECAME_DROPPED",
+    "BECAME_EMPTY",
+    "BECAME_VALUES",
+    "BECAME_WHY_NO_WORDS",
     "MARKS_SECOND_TEXT",
     "MARKS_FIRST_PASS_LOST",
     "MARKS_SECOND_PASS_CHARS",
@@ -3224,6 +3233,29 @@ MARKS_FIRST_PASS_LOST = "first_pass_lost"
 #: every other turn and on a reply's row. Contract ambiguity 4 had no field
 #: for it; `mind.fragment` reads it as one way his turn ends cut.
 MARKS_FROM_PARTIAL = "from_partial"
+#: BRIEF 884: WHAT THIS CAPTURE BECAME, so a kept clip (`clip_path`) joins
+#: its turn by `run_id` and not by time and text (results 880: `run_id` null
+#: on 971 of 992 rows, 52 clips lost). The deployed microphone (`drive=0`)
+#: writes the row before the Pi's `chat.send` is admitted, so the engine's
+#: answer is written onto the row afterwards by `Store.set_turn_marks_became`
+#: (`turn/capture_fate.py` pairs the two), never as a new row kind:
+#: `admitted` (its own run), `merged` (`run_id` is the one joined run that
+#: answered), `overheard` and `dropped` (no run; `became_why` names the
+#: gate), `empty` (closed with no words; written with the row). `None`: not
+#: yet known, a reply's row, or a capture no submission matched.
+MARKS_BECAME = "became"
+#: BRIEF 884: why, for `dropped` (the deciding gate) and `empty`
+#: (`no_words`, or the second listen's refusal reason); else `None`.
+MARKS_BECAME_WHY = "became_why"
+BECAME_ADMITTED = "admitted"
+BECAME_MERGED = "merged"
+BECAME_OVERHEARD = "overheard"
+BECAME_DROPPED = "dropped"
+BECAME_EMPTY = "empty"
+BECAME_VALUES: frozenset[str] = frozenset({
+    BECAME_ADMITTED, BECAME_MERGED, BECAME_OVERHEARD, BECAME_DROPPED, BECAME_EMPTY})
+#: BRIEF 884: an `empty` capture's why when the final simply had no words.
+BECAME_WHY_NO_WORDS = "no_words"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3319,6 +3351,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_FIRST_PASS_LOST,
     #: Brief 803: the watchdog closed the turn from a partial.
     MARKS_FROM_PARTIAL,
+    #: Brief 884: what the capture became, and why.
+    MARKS_BECAME, MARKS_BECAME_WHY,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -3351,6 +3385,8 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     #: Brief 746's DONE: over his next 200 turns, how often each rule fired.
     MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
     MARKS_SECOND_PASS_PRE_ROLL_S,
+    #: Brief 884: the clip-to-turn join (results 880) reads both.
+    MARKS_CLIP_PATH, MARKS_RUN_ID, MARKS_BECAME, MARKS_BECAME_WHY,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`

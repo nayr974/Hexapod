@@ -72,6 +72,8 @@ from ..context.emotion_tags import BRACKET_COUNTS, parse_delta
 from ..context.history import head_labels
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
+    BECAME_EMPTY,
+    BECAME_WHY_NO_WORDS,
     MARKS_CLIP_PATH,
     MARKS_FIRST_PASS_LOST,
     MARKS_FIRST_TEXT,
@@ -102,6 +104,7 @@ from ..store.store import utcnow
 from ..turn import rows as turn_rows
 from ..turn import speculation as spec_causes
 from ..turn import why  # noqa: F401
+from ..turn.capture_fate import CAPTURES
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
@@ -931,6 +934,13 @@ class VoiceSession:
         #: ruling 1: `aclose` closes the record and THEN cancels.
         self._audio_run_id: str | None = None
         self._run_done = False  #: the run's terminal frame has been handled
+        #: BRIEF 884: this capture's commit instant, the key it was noted
+        #: under in `COMMITS` and the one the engine tells its fate by
+        #: (`turn/capture_fate.py`); taken by `_finish_turn` with the row.
+        self._capture_at: float | None = None
+        #: BRIEF 884: `(became, why)` when the capture's fate is known at its
+        #: own row (`empty`), else None; taken by `_finish_turn`.
+        self._became: tuple[str, str | None] | None = None
         #: Task 30 Part B: the `why.GateOutcome` for a turn that ended with no
         #: run, held from the moment it is known until `_finish_turn` has the
         #: `turn_marks` row id to join it to. `None` on every turn that got a
@@ -4337,9 +4347,10 @@ class VoiceSession:
         if commit_mark is not None:
             #: BRIEF 390: with the words committed, so the submission these
             #: words come back as is keyed by its own commit (`key_for`).
-            COMMITS.note(
-                self.session_id, time.time() - (time.monotonic() - commit_mark),
-                text=text)
+            at = time.time() - (time.monotonic() - commit_mark)
+            #: BRIEF 884: the same instant keys this capture's row.
+            self._capture_at = at
+            COMMITS.note(self.session_id, at, text=text)
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))
         #: BRIEF 800: the final is out; a failing push may now say so.
@@ -4379,6 +4390,13 @@ class VoiceSession:
                     reason=f"no alphanumeric character in the final ({reason})",
                     room=why.RoomSeen(),
                 )
+            if not has_speech(text):
+                #: BRIEF 884: closed with no words: no submission will come
+                #: back for it, so the row says so as written, and why.
+                block = self._stt_source if isinstance(self._stt_source, dict) else {}
+                self._became = (BECAME_EMPTY,
+                                block.get(MARKS_SECOND_PASS_REASON)
+                                or BECAME_WHY_NO_WORDS)
             #: BRIEF 437: the row is written here, at once, so the clip's
             #: write lands first and the row names the file it kept.
             await self._await_clip_write()
@@ -5426,6 +5444,13 @@ class VoiceSession:
         # the turn it belongs to and the next turn starts with none.
         speakers, self._turn_speakers = self._turn_speakers, None
         from_partial, self._turn_from_partial = self._turn_from_partial, False
+        #: BRIEF 884: the capture's key and any fate known now, taken with
+        #: his half of the turn (a word barge leaves them for his row).
+        capture_at: float | None = None
+        became: tuple[str, str | None] | None = None
+        if not keeping:
+            capture_at, self._capture_at = self._capture_at, None
+            became, self._became = self._became, None
         if not keeping:
             # His word tags belong to his turn's final (task 34 D.2); a word
             # barge leaves them for it.
@@ -5474,6 +5499,10 @@ class VoiceSession:
                     stt_source=None if keeping else self._take_stt_source(),
                     #: BRIEF 803: the watchdog closed the turn from a partial.
                     from_partial=False if keeping else from_partial,
+                    #: BRIEF 884: `empty` is known here; every other fate
+                    #: comes from the engine, onto this row (below).
+                    became=None if became is None else became[0],
+                    became_why=None if became is None else became[1],
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which
                     #: is the deployed app and every test double -- absent, not
@@ -5508,6 +5537,12 @@ class VoiceSession:
                 marks_id = written if isinstance(written, int) else None
             except Exception:  # noqa: BLE001 - the ledger never breaks a turn
                 log.exception("voice: writing the turn_marks row failed")
+            if became is None and capture_at is not None:
+                #: BRIEF 884: the engine tells this capture's fate by the
+                #: same key; whichever is second writes `run_id` and
+                #: `became` onto this row (off the loop, `capture_fate.py`).
+                CAPTURES.row(self.session_id, capture_at, marks_id,
+                             getattr(self.ledger, "became", None))
         if trace is not None and trace.clauses:
             # A SECOND row, same `source='gateway'`, event `tts_trace`, joined
             # to the first by `run_id` + `socket_id` and to the Pi's `ws-speak

@@ -112,6 +112,10 @@ from ..gateway import (
 from ..gateway.errors import TIER_NOT_ANSWERING
 from ..gateway.pool import HIS_TURN_TAG
 from ..row_keys import (
+    BECAME_ADMITTED,
+    BECAME_DROPPED,
+    BECAME_MERGED,
+    BECAME_OVERHEARD,
     DROPPED_EMPTY_REASON,
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
@@ -134,6 +138,7 @@ from . import rows as turn_rows
 from . import sampling as _sampling
 from . import speculation as _spec
 from . import word_bias as _word_bias
+from .capture_fate import CAPTURES
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
 from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
@@ -1295,6 +1300,10 @@ class RunEngine:
         heard_at, unmatched = (self._ruling_key(turn)
                                if turn.trigger in speech_onset.VOICE_TRIGGERS
                                else (None, False))
+        #: BRIEF 884: the capture these words came from, by the same key, so
+        #: its `turn_marks` row can be told what it became.
+        if heard_at is not None and not turn.captures:
+            turn.captures = (float(heard_at),)
         decision = await self._gate_decision(turn)
         if not decision.admit:
             # Contract 4.1 and invariant 1: the null-run ack is the only frame
@@ -1306,7 +1315,9 @@ class RunEngine:
             # written nowhere, so until now a gate drop could not be counted at
             # all -- silent since it was written.
             self._turn_dropped(turn, reason=str(decision.which or "gate"),
-                               phase_idle=True)
+                               phase_idle=True,
+                               became=(BECAME_OVERHEARD if decision.overhear
+                                       else BECAME_DROPPED))
             if decision.overhear:
                 #: TASK 228: THE DROP STORES THE UTTERANCE AS `overheard`.
                 #: The gate decided it was not addressed to the robot, and
@@ -1631,6 +1642,8 @@ class RunEngine:
         #: is written (`_persist_user_turn`), oldest first.
         turn.merged_over = (*active.turn.merged_over, *turn.merged_over, supersedes)
         turn.merged_fragments = int(active.turn.merged_fragments) + 1
+        #: BRIEF 884: the captures folded in are this run's now too.
+        turn.captures = (*active.turn.captures, *turn.captures)
         # The incoming turn now carries the ACTIVE turn's words as well as its
         # own, and it keeps its own `trigger`, `via` and `client_msg_id` --
         # so nothing else on it says that its text has two authors.
@@ -1853,6 +1866,8 @@ class RunEngine:
         queued.supersedes_run_id = incoming.supersedes_run_id or queued.supersedes_run_id
         #: BRIEF 687: both turns' folded runs travel with the joined one.
         queued.merged_over = (*queued.merged_over, *incoming.merged_over)
+        #: BRIEF 884: and both turns' captures.
+        queued.captures = (*queued.captures, *incoming.captures)
         if incoming.system_context:
             # "COMBINE directives, never replace" (`engine.py:392-397`).
             queued.system_context = (
@@ -1882,6 +1897,7 @@ class RunEngine:
         session.queued_decision = None
         if turn is None or run_id is None:
             return None
+        self._tell_captures(turn, None, BECAME_DROPPED, reason)
         if reason == "queue-age-cap":
             self._gate_dropped(run_id)
         elif reason == BARGE_DROP_REASON:
@@ -2567,7 +2583,20 @@ class RunEngine:
         log.info("speaker binder: %d faces in frame, %s left unbound -- %s",
                  decision.faces, speaker, decision.reason)
 
-    def _turn_dropped(self, turn: Turn, *, reason: str, phase_idle: bool) -> None:
+    def _tell_captures(self, turn: Turn, run_id: str | None, became: str,
+                       why_: str | None = None) -> None:
+        """BRIEF 884: what this turn's captures became, for their
+        `turn_marks` rows (`capture_fate.CAPTURES`; the row's write is off the
+        loop there). Never raises."""
+        for at in turn.captures:
+            try:
+                CAPTURES.became(turn.session_id, at, run_id=run_id,
+                                became=became, why=why_)
+            except Exception:  # noqa: BLE001 - a record never costs the turn
+                log.warning("capture fate: not told", exc_info=True)
+
+    def _turn_dropped(self, turn: Turn, *, reason: str, phase_idle: bool,
+                      became: str = BECAME_DROPPED) -> None:
         """One `turn_dropped` row per refused turn. Never raises.
 
         RESULTS 111 NEXT-SLICE 26. **A DROP THAT LEAVES NO ROW CANNOT BE
@@ -2588,7 +2617,12 @@ class RunEngine:
         decision is the `return None, Admission.DROPPED` that has already
         happened by the time it is written, the same sentence
         `body/telemetry.py` writes about `state.body_pose`.
+
+        BRIEF 884: and the turn's captures are told so (`became`: `dropped`,
+        or `overheard` when the addressing gate filed it), with the reason.
         """
+        self._tell_captures(
+            turn, None, became, None if became == BECAME_OVERHEARD else reason)
         why.write_row(
             self.store,
             turn_rows.build_turn_dropped_row(
@@ -8914,6 +8948,11 @@ class RunEngine:
         Never raises: a bookkeeping row must not cost the turn.
         """
         turn = run.turn
+        #: BRIEF 884: admitted. A joined turn's captures all name this run.
+        self._tell_captures(
+            turn, run.run_id,
+            BECAME_MERGED if (turn.merged_fragments or turn.text_joined)
+            else BECAME_ADMITTED)
         committed, source = turn.committed_at, "body"
         if committed is None:
             committed = COMMITS.take(run.session_id)
