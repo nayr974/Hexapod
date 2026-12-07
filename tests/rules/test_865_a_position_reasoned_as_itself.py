@@ -236,7 +236,7 @@ def test_short_state_lines_come_before_the_rows_and_nothing_after_but_the_other_
     short = mood.short_line(mood.read_state(store, mood.STATE))
     assert short.startswith("Mood: sad; underneath,")
     assert P.STATE_HEAD in user and short in user
-    assert user.index(P.STATE_HEAD) < user.index(short) < user.index("Rows you read:")
+    assert user.index(P.STATE_HEAD) < user.index(short) < user.index("Rows I read:")
     #: The long line's cause notes and its history are absent.
     assert NUANCE not in user and WHY not in user and mood.CAUSE_AGAIN not in user
     tail = user[user.index("The other side"):]
