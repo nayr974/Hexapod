@@ -88,6 +88,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from . import __version__
+from .boot_engine import OWED_ALIGN, OWED_WARM, BootEngine
 from .boot_probes import BootProbes
 from .context import blocks as _blocks
 from .context import history as _history_mod
@@ -2190,6 +2191,10 @@ class Brain:
         #: defeats. Built beside `periodic_warm` because it waits on the
         #: same thing and runs on the same cadence.
         self.boot_probes: Any = None
+        #: BRIEF 862: Tier A read once at boot, and the seal and warm it owes
+        #: when the engine was down (`boot_engine`); its watch task.
+        self.boot_engine = BootEngine()
+        self._boot_engine_task: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -2833,9 +2838,14 @@ class Brain:
             # success after a connection failure checks the engine's key.
             reachability=self.engine_reverify.note_transport,
             # BRIEF 849: each down spell's opening and closing on the ledger
-            # (`engine.down`, `engine.up`), the opening felt.
-            spells=_felt_faults().spell_writer(self.store),
+            # (`engine.down`, `engine.up`), the opening felt. BRIEF 862: and
+            # the boot's engine watch is woken by `engine.up`.
+            spells=self.boot_engine.spell_tap(_felt_faults().spell_writer(self.store)),
         )
+        # BRIEF 862: ONE bounded read of Tier A, after the store socket and
+        # before anything that needs the model. Down, it opens 842's spell now
+        # and the seal and the warm below are owed until it answers.
+        await self._engine_at_boot()
 
         # Task 12 Part B, moved AHEAD of the alignment by the closing
         # additions. The registry is built and the four core families are
@@ -4486,13 +4496,25 @@ class Brain:
         if warm is not None:
             self._warm_memory_task = asyncio.create_task(
                 warm.keep(self.gateway), name="warm-memory")
-        if self.config.prefix_warm:
+        if self.config.prefix_warm and self.boot_engine.down_at_boot:
+            # BRIEF 862: the warm is owed with the seal; `ready`, because
+            # readiness is the brain answering, as for a warm that failed.
+            self.boot_engine.owe(OWED_WARM)
+            self.warm = {"ran": False, "ok": False, "deferred": True,
+                         "reason": "engine_down_at_boot", "ms": 0}
+            self.ready = True
+        elif self.config.prefix_warm:
             # `seal_first`: defect D-E3. The robot session's region is padded
             # to its block boundary BEFORE this request is built, so the start
             # pays one warm on the prefix its first real turn sends instead of
             # one on an unsealed region plus the reseal's re-warm behind it.
             self._warm_task = asyncio.create_task(
                 self.warm_prefix(seal_first=True), name="prefix-warm")
+        if self.boot_engine.down_at_boot:
+            # BRIEF 862: the engine watch; the owed work runs once on `engine.up`.
+            self._boot_engine_task = asyncio.create_task(
+                self.boot_engine.wait_and_run(self._run_owed_boot_work),
+                name="boot-engine")
         # Task 38 Part E.4. On the running loop, like the scheduler, and for
         # the same reason: nothing it does belongs on the startup path. Its
         # only await is an `asyncio.sleep`, so the teardown's cancel is a loop
@@ -5976,6 +5998,12 @@ class Brain:
         counted, in order: `_on_tools_changed` is not yet subscribed then, so
         `start()` replays them once it is.
         """
+        if self.boot_engine.down_at_boot:
+            # BRIEF 862: Tier A did not answer at boot; the seal is owed and
+            # runs when it does (`_run_owed_boot_work`), not before the socket.
+            self.boot_engine.owe(OWED_ALIGN)
+            log.info("context: the boot seal is owed until Tier A answers")
+            return []
         specs = self.warm_tool_specs()
         missed: list[str] = []
         unsubscribe = None
@@ -5987,6 +6015,24 @@ class Brain:
             if unsubscribe is not None:
                 unsubscribe()
         return missed
+
+    async def _engine_at_boot(self) -> bool | None:
+        """BRIEF 862: Tier A, read once through the gateway. Never raises."""
+        return await self.boot_engine.at_boot(self.gateway, url=self.config.tier_a_url)
+
+    async def _run_owed_boot_work(self) -> dict[str, Any]:
+        """BRIEF 862: what the boot owed Tier A, run once when it answers:
+        the seal (unless something else has sealed meanwhile), then the
+        startup warm on it."""
+        out: dict[str, Any] = {}
+        owed = self.boot_engine.owed
+        if OWED_ALIGN in owed and self.config.align and self.aligned is None:
+            await asyncio.to_thread(self._align, self.warm_tool_specs())
+            out["aligned"] = self.aligned is not None
+        if OWED_WARM in owed and self.config.prefix_warm:
+            warm = await self.warm_prefix(seal_first=True)
+            out["warm_ok"] = bool((warm or {}).get("ok"))
+        return out
 
     def _align(self, specs: Any = _SPECS_UNREAD) -> None:
         """Task 08 Part D.3: pad once at startup and log before and after.
@@ -9065,6 +9111,9 @@ class Brain:
             #: second publishes an empty `outstanding` list.
             "boot_probes": (self.boot_probes.snapshot()
                             if self.boot_probes else None),
+            #: BRIEF 862: Tier A at boot, the spell holding now, the owed work.
+            "boot_engine": (self.boot_engine.snapshot()
+                            if getattr(self, "boot_engine", None) else None),
             "version": __version__,
             "session_id": self.store.current_session_id() if self.store else None,
             "store": str(self.store.path) if self.store else None,
@@ -9752,6 +9801,7 @@ class Brain:
         judge = getattr(self, "curiosity_answers", None)
         for task in (self._warm_task, self._warm_resume, self._warm_voice_waiter,
                      self._engine_verify_task, self._boot_tracebacks_task,
+                     getattr(self, "_boot_engine_task", None),
                      getattr(self, "_warm_memory_task", None),
                      #: BRIEF 638: the one-time pass and a judgement in flight.
                      getattr(judge, "sweep_task", None), getattr(judge, "task", None)):

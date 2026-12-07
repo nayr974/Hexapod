@@ -2701,6 +2701,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: exactly what it did on this change's first whole-tree run, the rule
     #: catching its author rather than a stranger.
     "boot_probes",
+    #: BRIEF 862: Tier A at boot, the spell holding now, the work it owes.
+    "boot_engine",
     "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
     #: BRIEF 405: the filler measured once per tokenizer and the alignment
