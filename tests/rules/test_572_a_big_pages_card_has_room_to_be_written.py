@@ -243,6 +243,8 @@ def today_fullest_card() -> dict[str, Any]:
             "known": [cited] * page_cards.KNOWN_MAX,
             "missing": [line] * page_cards.MISSING_MAX,
             "unsure": [cited] * page_cards.UNSURE_MAX,
+            #: BRIEF 870: `said_as` is required, so the ceiling holds it full.
+            "said_as": [_words(page_cards.SAID_AS_WORDS)] * page_cards.SAID_AS_MAX,
             "not_about": [{"ref": "r100", "reason": line,
                            "belongs_to": _words(page_cards.GIST_WORDS)}] * 3}
 
@@ -250,8 +252,8 @@ def today_fullest_card() -> dict[str, Any]:
 def test_a_page_of_three_rows_gets_the_ceiling_it_has_today(store, loop, monkeypatch) -> None:
     """Three rows sent: the ceiling is today's card (553's fullest, three
     rulings), now in the model's tokens; at the old four a token it is
-    today's 1,233 exactly. MUTATION: size the rulings at the cap whatever is
-    sent and the small page's ceiling moves."""
+    today's 1,233 exactly (870: with its `said_as`). MUTATION: size the
+    rulings at the cap whatever is sent and the small page's ceiling moves."""
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
     H.his_turn(store, "Allison said the clinic is busy this week", source="overheard")
@@ -265,4 +267,5 @@ def test_a_page_of_three_rows_gets_the_ceiling_it_has_today(store, loop, monkeyp
     today = json.dumps(today_fullest_card())
     assert body["max_tokens"] == math.ceil(len(today) / page_cards.REPLY_CHARS_PER_TOKEN)
     monkeypatch.setattr(page_cards, "REPLY_CHARS_PER_TOKEN", 4.0)
-    assert page_cards.card_ceiling(pages.load_page(store, "allison"), sent=3) == 1233
+    #: BRIEF 870: 1,233 and the fullest `said_as` (175 characters) at four a token.
+    assert page_cards.card_ceiling(pages.load_page(store, "allison"), sent=3) == 1276

@@ -218,6 +218,12 @@ FIGURES: tuple[Figure, ...] = (
            "page_cards._words(gist, GIST_WORDS)"),
           ("summary words", r"summary: at most \{(?P<expr>[^}]+)\} words", "SUMMARY_WORDS",
            "page_cards._words(summary, SUMMARY_WORDS)"),
+          #: BRIEF 870: `accept_said_as` keeps at most SAID_AS_MAX phrases
+          #: and refuses one over SAID_AS_WORDS words.
+          ("said_as phrases", r"said_as: at most \{(?P<expr>[^}]+)\} short phrases",
+           "SAID_AS_MAX", "page_cards.accept_said_as keeps at most SAID_AS_MAX"),
+          ("said_as words", r"short phrases of at most \{(?P<expr>[^}]+)\} words",
+           "SAID_AS_WORDS", "page_cards.accept_said_as refuses a phrase over SAID_AS_WORDS"),
           ("digest lines", r"into at most \{(?P<expr>[^}]+)\} short lines", "DIGEST_LINES_MAX",
            "page_cards: digest lines kept while fewer than DIGEST_LINES_MAX"))),
     # ---- the nightly ---------------------------------------------------

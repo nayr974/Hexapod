@@ -151,10 +151,23 @@ CARD_SCHEMA: dict[str, Any] = {
             "required": ["ref", "reason"]}},
         #: 3.3, 3.5: other words this subject goes by. Not required.
         "names": {"type": "array", "items": {"type": "string"}},
+        #: BRIEF 870: what he says when he means this subject; required, so
+        #: every card written from 870 on carries one (`accept_said_as`).
+        "said_as": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["gist", "summary", "gist_from", "summary_from", "known", "missing",
-                 "unsure", "not_about"],
+                 "unsure", "not_about", "said_as"],
 }
+
+#: **BRIEF 870: WHAT A SUBJECT IS CALLED IS WRITTEN WITH ITS CARD.** 868
+#: showed a turn's likeness to a card cannot tell a subject from a word. The
+#: card call (the night leg's and 869's day call: the same one call) also
+#: returns `said_as`, the few short phrases he would say when he means THIS
+#: subject; the turn draws a page only on one of those said whole, or on the
+#: page's whole name (`blocks.match_page_on_turn`). A bound on a list of
+#: short phrases, as `NAMES_MAX` is on names; working values, not measured.
+SAID_AS_MAX = 6
+SAID_AS_WORDS = 4
 
 #: **BRIEF 572: THE CEILING FOLLOWS WHAT THE CALL IS ASKED TO WRITE.** The
 #: wingspan-game card (58 members) ended `finish_reason: length` twice on the
@@ -199,7 +212,8 @@ PER_ROW_FIELDS: dict[str, tuple[Mapping[str, Any], int]] = {
 FIXED_FIELDS: dict[str, str] = {
     "gist_from": "KNOWN_MAX", "summary_from": "KNOWN_MAX", "known": "KNOWN_MAX",
     "known.refs": "REFS_SIZED", "missing": "MISSING_MAX", "unsure": "UNSURE_MAX",
-    "unsure.refs": "REFS_SIZED", "names": "NAMES_MAX", "links": "a proposed link each",
+    "unsure.refs": "REFS_SIZED", "names": "NAMES_MAX", "said_as": "SAID_AS_MAX",
+    "links": "a proposed link each",
     "links.refs": "REFS_SIZED",
 }
 
@@ -233,7 +247,15 @@ SYSTEM = (
     "what was heard, thought or is not known, in those terms (\"he has mentioned\", "
     "\"I overheard\", \"I don't know yet\").\n"
     "names: other words the rows themselves use for this same subject (a "
-    "nickname, a short form), if any. Only words a row uses."
+    "nickname, a short form), if any. Only words a row uses.\n"
+    #: BRIEF 870: general, and worded from no sample of his turns.
+    f"said_as: at most {SAID_AS_MAX} short phrases of at most {SAID_AS_WORDS} words "
+    "each, the ones he would say when he means THIS subject and nothing else: "
+    "its name as he would say it, and where the subject holds instances (one "
+    "of its kind, one of its members, one of its parts), each instance the rows "
+    "name. A single word only where that word alone means this subject. Never a "
+    "word he uses to call or greet me, and never a word that is only part of the "
+    "name and means other things on its own."
 )
 
 
@@ -1589,6 +1611,45 @@ def strike_names(page: dict[str, Any], ref: str) -> bool:
     return True
 
 
+def address_form(phrase: object) -> bool:
+    """BRIEF 870: does `phrase` hold a form of address: one of the robot's
+    names (`overheard.ROBOT_NAMES`, the gate's `addressing_openers`: its wake
+    names, their seeded mishearings and `robot`, held equal by test 858), or
+    is it only the words a call opens with (`overheard.CALL_OPENER_WORDS`,
+    `addressing.CALL_OPENERS`' words)? No list of its own. Pure."""
+    from . import overheard
+    from . import subject as _subject
+
+    key = _subject.phrase_key(phrase)
+    names = {k for n in overheard.ROBOT_NAMES for k in _subject.phrase_key(n)}
+    raw = {w.lower() for w in re.findall(r"[A-Za-z0-9']+", str(phrase or ""))}
+    return bool(set(key) & names) or bool(raw) and raw <= (
+        set(overheard.CALL_OPENER_WORDS) | {n.lower() for n in overheard.ROBOT_NAMES})
+
+
+def accept_said_as(raw: object) -> tuple[list[str], int]:
+    """BRIEF 870: the writer's `said_as`, each phrase kept only when it holds
+    a word a turn can say (`subject.phrase_key`), is at most `SAID_AS_WORDS`
+    words, and holds no form of address (`address_form`); at most
+    `SAID_AS_MAX`, the first given first, each once. `(phrases, refused)`.
+    Pure."""
+    from . import subject as _subject
+
+    kept: list[str] = []
+    keys: set[tuple[str, ...]] = set()
+    refused = 0
+    for item in raw if isinstance(raw, Sequence) and not isinstance(raw, str) else ():
+        phrase = " ".join(str(item or "").split())
+        key = _subject.phrase_key(phrase)
+        if not key or len(phrase.split()) > SAID_AS_WORDS or address_form(phrase):
+            refused += 1
+            continue
+        if key not in keys and len(kept) < SAID_AS_MAX:
+            keys.add(key)
+            kept.append(phrase)
+    return kept, refused
+
+
 def keyed_to(page: Mapping[str, Any], m: Mapping[str, Any]) -> bool:
     """Did this row come to this page by a key that NAMES the page (a
     `fact.<who>` row on `<who>`'s page, the person's own record)? Such a row
@@ -1831,6 +1892,9 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
             if ops is not None:
                 ops.append(put_names)
             run["interests_changed"] = True
+    #: BRIEF 870: what he calls this subject, written with its card; a
+    #: phrase holding a form of address is refused here and counted.
+    page["said_as"], run["said_as_refused"] = accept_said_as(reply.get("said_as"))
     #: A candidate the writer was shown and did not rule out is KEPT.
     for row in shown:
         m = pages.member(page, str(row["ref"]))
@@ -1929,6 +1993,12 @@ def wants_card(page: Mapping[str, Any], now: float | None = None) -> bool:
     if page.get("forgotten") or page.get("merged_into") or not pages.members(page):
         return False
     if not has_card(page) or bool(page.get("dirty")) or empty_card(page):
+        return True
+    #: BRIEF 870: THE CATCH-UP. A card written before 870 has no `said_as`
+    #: and draws by its whole name only, until one card call (this leg's, so
+    #: deferrable and yielding to a reply as every call of the leg is)
+    #: writes it.
+    if "said_as" not in page:
         return True
     #: BRIEF 547: a page still over the bound after a night's one digest
     #: (or with a lower layer distilled again and the longer one left) is due
@@ -2536,7 +2606,9 @@ def fullest_card(rulings: int = 0, *, sent: int = 0) -> dict[str, Any]:
         "summary": _words_full(SUMMARY_WORDS), "summary_from": every,
         "known": [_cited_full() for _ in range(KNOWN_MAX)],
         "missing": [_full_line() for _ in range(MISSING_MAX)],
-        "unsure": [_cited_full() for _ in range(UNSURE_MAX)]}
+        "unsure": [_cited_full() for _ in range(UNSURE_MAX)],
+        #: BRIEF 870: required, so the ceiling has room for the fullest.
+        "said_as": [_words_full(SAID_AS_WORDS) for _ in range(SAID_AS_MAX)]}
     for field, (item, cap) in PER_ROW_FIELDS.items():
         card[field] = [dict(item) for _ in range(min(max(0, int(sent)), cap))]
     if rulings:
@@ -3046,6 +3118,7 @@ __all__ = [
     "arms",
     "question_for", "steers",
     "NAMES_MAX", "accept_names", "name_refs", "strike_names",
+    "SAID_AS_MAX", "SAID_AS_WORDS", "accept_said_as", "address_form",
     "CARD_FOR_HEADER", "card_for",
     "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
     "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",

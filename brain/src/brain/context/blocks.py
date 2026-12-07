@@ -2707,8 +2707,14 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
             continue
         name = str(page.get("name") or page["id"])
         also = [str(n) for n in ((names or {}).get(str(page["id"])) or ()) if str(n).strip()]
+        said_as = tuple(str(p) for p in (page.get("said_as") or ()) if str(p).strip())
+        every = tuple(dict.fromkeys([name, *also]))
         out.append({"id": str(page["id"]), "name": name,
-                    "names": tuple(dict.fromkeys([name, *also])),
+                    "names": every,
+                    #: BRIEF 870: what he calls it, as its card wrote it, and
+                    #: every phrase a turn draws it on, keyed off the turn.
+                    "said_as": said_as,
+                    "phrases": page_phrases(every, said_as),
                     "gist": _cards.gist_of(page),
                     #: BRIEF 741 (2): the known lines re-cut at read
                     #: (`cut_short`, pure), so a card stored before the
@@ -2740,33 +2746,71 @@ def _known_now(page: Mapping[str, Any], short: Mapping[str, Any]) -> tuple[str, 
     return tuple(str(k) for k in (short.get("known") or ()))
 
 
+#: BRIEF 870: how a phrase drew its page (`matched.via`).
+VIA_SAID_AS = "said_as"
+VIA_NAME = "name"
+
+
+def page_phrases(names: Sequence[str], said_as: Sequence[str] = ()
+                 ) -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    """BRIEF 870: every phrase a page is drawn on, `(text, key, via)`: each
+    whole name it goes by, then each `said_as` phrase, keyed as a turn is
+    (`subject.phrase_key`). A phrase with no word a turn can say, or one
+    holding a form of address (`page_cards.address_form`), is none. Pure."""
+    from mind import page_cards as _cards
+
+    out: list[tuple[str, tuple[str, ...], str]] = []
+    seen: set[tuple[str, ...]] = set()
+    for via, texts in ((VIA_NAME, names), (VIA_SAID_AS, said_as)):
+        for text in texts:
+            key = _subject.phrase_key(text)
+            if key and key not in seen and not _cards.address_form(text):
+                seen.add(key)
+                out.append((str(text), key, via))
+    return tuple(out)
+
+
 def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
                        lexicon: Any = None, line: str = "") -> dict[str, Any] | None:
-    """The ONE page a turn of his is on, by THE ONE MATCHER's turn mode
-    (`mind.subject.turn_on`) against each name a page goes by; the page
-    matched on the most words, the lower id on a tie. None when his turn is
-    on no page. Pure: an in-memory list, no store read, no model call.
+    """The ONE page a turn of his is on. BRIEF 870: A PAGE IS DRAWN ONLY BY
+    WHAT IT IS CALLED: by a phrase of its (`page_phrases`: its whole name, a
+    name it goes by, a `said_as` phrase its card wrote) said WHOLE in the
+    turn (`subject.said_grams`); the longest phrase wins, the lower id on a
+    tie. A word of a longer name said alone draws nothing, and a card written
+    before 870 (no `said_as`) draws by its whole names only. None when his
+    turn is on no page. Pure: an in-memory list, no store read, no model call.
 
     BRIEF 733 (B): `line` is the robot's own line his turn answers (the
     `own_line` section), when it is carried. His turn is then on the
-    exchange, and a page is his turn's only when the line is on it too: live
-    12-02 15:11:36Z "I literally have no idea what you're talking about"
+    exchange, and a page is his turn's only when the line is on it too (THE
+    ONE MATCHER's turn mode, `subject.turn_on`, against the page's phrases):
+    live 12-02 15:11:36Z "I literally have no idea what you're talking about"
     answered a question about "designed for C" and was handed the page
     "Literally Wonderful pistachios quality" on "literally" alone."""
     if not entries or not turn:
         return None
+    keyed = [(entry, entry["phrases"] if "phrases" in entry
+              else page_phrases(tuple(entry.get("names") or ()),
+                                tuple(entry.get("said_as") or ())))
+             for entry in entries]
+    longest = max((len(k) for _, phrases in keyed for _, k, _ in phrases), default=0)
+    if not longest:
+        return None
+    said = _subject.said_grams(turn, longest)
+    if not said:
+        return None
     best: tuple[int, str, dict[str, Any]] | None = None
-    for entry in entries:
-        for name in entry.get("names") or ():
-            found = _subject.turn_on(turn, name, lexicon=lexicon)
-            if not found:
-                continue
-            if line and not _subject.turn_on(line, name, lexicon=lexicon):
-                continue
-            key = (-len(found.words), str(entry.get("id")))
-            if best is None or key < (best[0], best[1]):
-                best = (key[0], key[1], {**entry, "matched": found.record()})
-            break
+    for entry, phrases in keyed:
+        hits = [(len(k), text, k, via) for text, k, via in phrases if k in said]
+        if not hits:
+            continue
+        size, text, key, via = max(hits, key=lambda h: h[0])
+        if line and not any(_subject.turn_on(line, t, lexicon=lexicon) for t, _, _ in phrases):
+            continue
+        rank = (-size, str(entry.get("id")))
+        if best is None or rank < (best[0], best[1]):
+            best = (rank[0], rank[1], {**entry, "matched": {
+                "phrase": text, "words": list(key), "via": via}})
     return best[2] if best is not None else None
 
 

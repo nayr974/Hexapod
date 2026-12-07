@@ -378,7 +378,9 @@ def test_at_most_one_page_reaches_a_turn_and_it_is_the_one_matcher(store, monkey
 
     from mind import subject
 
-    monkeypatch.setattr(subject, "turn_on", lambda *a, **kw: subject.Match())
+    #: BRIEF 870: the one matcher a page is drawn by is a whole phrase said
+    #: (`subject.said_grams`); refused, no page reaches the turn.
+    monkeypatch.setattr(subject, "said_grams", lambda *a, **kw: frozenset())
     refused = brain.assembler.build(ON_ALLISON, session_id=SESSION)
     assert slot(refused, PAGE_ON_TURN_SLOT) == ""
 

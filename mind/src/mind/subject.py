@@ -564,6 +564,38 @@ def turn_on(turn: object, *subjects: object, lexicon: Lexicon | None = None) -> 
     return turn_on_words(words(turn), union(*(words(s) for s in subjects)), lexicon)
 
 
+# ------------------------------------- BRIEF 870: A PAGE BY WHAT IT IS CALLED
+
+#: **BRIEF 870: A WHOLE PHRASE, NOT A SHARED WORD.** A turn draws a page only
+#: when it says one of the page's phrases WHOLE (its name, or a `said_as`
+#: phrase its card wrote): the phrase's words, in order and next to each
+#: other, in the turn. Both sides are keyed alike (`phrase_key`): lowercased,
+#: a possessive its noun, the short function words (`_SHORT_STOP`: "the",
+#: "of") out on both sides, each word stemmed to a fixed point (`stem` twice,
+#: so "octopus" and "octopuses" key alike). Pure.
+_PHRASE_RE = re.compile(r"[a-z0-9]+(?:['’][a-z]+)?")
+
+
+def phrase_key(text: object) -> tuple[str, ...]:
+    """BRIEF 870: `text`'s words as a phrase is matched on. Pure."""
+    raw = _TAG_RE.sub(" ", str(text or "")).lower()
+    out: list[str] = []
+    for found in _PHRASE_RE.findall(raw):
+        w = found.replace("’", "'").removesuffix("'s").strip("'")
+        if not w or w in _SHORT_STOP:
+            continue
+        out.append(stem(stem(w)))
+    return tuple(out)
+
+
+def said_grams(turn: object, longest: int) -> frozenset[tuple[str, ...]]:
+    """BRIEF 870: every run of up to `longest` consecutive keyed words of
+    `turn` (`phrase_key`): a phrase is said whole when its key is one. Pure."""
+    key = phrase_key(turn)
+    n = max(0, int(longest))
+    return frozenset(key[i:i + k] for k in range(1, n + 1) for i in range(len(key) - k + 1))
+
+
 # ---------------------------------------------------------------- the lines
 
 
@@ -930,4 +962,5 @@ __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "said_lately", "said_lately_words", "LINE_TEXT",
            "max_turn_id", "read_turns", "same_question", "session_turns", "shared", "stem",
            "turn_on", "turn_on_words", "union",
+           "phrase_key", "said_grams",
            "words"]

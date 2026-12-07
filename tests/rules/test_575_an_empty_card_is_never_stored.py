@@ -144,7 +144,7 @@ def test_the_schema_rejects_an_empty_gist_and_summary_and_puts_them_first() -> N
     check = jsonschema.Draft202012Validator(page_cards.CARD_SCHEMA)
     reply = {"gist": GIST, "summary": SUMMARY, "gist_from": [1], "summary_from": [1],
              "known": [{"text": "She is his partner", "refs": ["r1"]}], "missing": [],
-             "unsure": [], "not_about": []}
+             "unsure": [], "not_about": [], "said_as": []}
     check.validate(reply)
     for member in ("gist", "summary"):
         with pytest.raises(jsonschema.ValidationError):
