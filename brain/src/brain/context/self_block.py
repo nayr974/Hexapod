@@ -1083,6 +1083,22 @@ def compose(state: Mapping[str, Any], *, now: float, soma_enabled: bool = True,
     return lines
 
 
+def one_line(name: str, state: Mapping[str, Any], *, now: float,
+             tz: str = DEFAULT_TZ) -> str:
+    """BRIEF 865: ONE of the Self block's lines by its spec name, rendered by
+    the same renderer `compose` uses (an inner pass's), or "". For a caller
+    that carries one line of how the robot is (the position calls' rest
+    line), never a second spelling of it. Never raises."""
+    spec = next((s for s in LINES if s.name == name), None)
+    if spec is None:
+        return ""
+    try:
+        text = spec.render(Ctx(state=state, now=now, tz=tz, inner=True))
+    except Exception:  # noqa: BLE001 - one bad row is no line
+        return ""
+    return " ".join(str(text or "").split())
+
+
 def integration_lines(state: Mapping[str, Any]) -> list[str]:
     """Task 12 Part D: one line per **unreachable** integration, appended
     after §6's order.

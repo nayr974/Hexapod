@@ -2741,6 +2741,21 @@ def line_word(state: Mapping[str, Any]) -> str:
     return feel_words(valence, arousal).split(",", 1)[0]
 
 
+def short_line(state: Mapping[str, Any] | None) -> str:
+    """BRIEF 865 (amendment): the mood line in its SHORT form, from the one
+    composer (`mood_line`): the mood's word and the layer underneath, with no
+    cause note (the episode's nuance, the row's `why`) and no trend or its
+    cause ("again and again"). For the position calls, muted against a turn.
+    "" with no mood row. Pure."""
+    if not isinstance(state, Mapping) or not state:
+        return ""
+    valence = as_float(state.get("valence"), BASE_V)
+    arousal = as_float(state.get("arousal"), CIRC_CENTER)
+    top = str(state.get("suggested_emotion") or "")
+    return mood_line(valence=valence, arousal=arousal, lean=[core_tag(valence, arousal)],
+                     why=None, episode=(top, None) if top else None)
+
+
 def history_row(state: Mapping[str, Any], now: float, *,
                 moves: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """Rule 71 (`mood.py:981-991`), re-derived as a `ledger` row.

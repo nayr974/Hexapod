@@ -252,6 +252,20 @@ def render_bootstrap(files: list[BootstrapFile],
     return "\n\n".join(render_section(f, variables, elastic_drop) for f in files)
 
 
+#: BRIEF 865: the identity file a position call opens with (the soul).
+SOUL = "SOUL"
+
+
+def soul_section(files: list[BootstrapFile] | tuple[BootstrapFile, ...],
+                 variables: Mapping[str, str] | None = None) -> str:
+    """BRIEF 865: the soul's `## SOUL.md` section exactly as the prompt head
+    the mull carries renders it (`render_section` over the files the
+    assembler loaded, its override and night re-seal included), or "" when
+    none is loaded. Pure."""
+    f = next((f for f in files or () if f.name == SOUL), None)
+    return render_section(f, variables) if f is not None else ""
+
+
 def render_section(f: BootstrapFile, variables: Mapping[str, str] | None = None,
                    elastic_drop: int = 0) -> str:
     """One file's `## NAME.md` section, its `{{name}}` values filled.

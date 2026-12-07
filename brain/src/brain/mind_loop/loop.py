@@ -790,6 +790,11 @@ class MindLoop:
         #: the warm before a Tier A look with the first one after it. None:
         #: no guard reading, and the look is not refused for it.
         warm_last: Any = None,
+        #: **BRIEF 865: `() -> str`**, the soul's `## SOUL.md` section as the
+        #: mull's prompt head carries it (`bootstrap.soul_section` over the
+        #: assembler's loaded files), late-bound (`app.py`). A position call
+        #: opens with it (`position_pass.soul_of`). None: no soul.
+        soul: Any = None,
         #: **BRIEF 538: `(roster key) -> bool`**, "be quiet": the dismissal's
         #: withdrawal from that person (`Moment.withdrawn_from`), late-bound
         #: (`app.py` passes a lambda over `self.social_moment`). The room raise
@@ -848,6 +853,7 @@ class MindLoop:
         self.camera_transport = camera_transport
         self.answerer = answerer
         self.warm_last = warm_last
+        self.soul = soul
         #: 318: built lazily by `activities_task`, so a loop whose knob is off
         #: never constructs it and `/health` says `enabled: false` from the
         #: config rather than from an object that exists and does nothing.
