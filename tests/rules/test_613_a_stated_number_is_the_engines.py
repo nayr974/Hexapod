@@ -169,6 +169,11 @@ FIGURES: tuple[Figure, ...] = (
            r"At most \{(?P<expr>[^}]+)\}, the one that matters most first",
            lambda: _m("mind.followups").ITEMS_MAX,
            "followups.accept keeps the first ITEMS_MAX the call returns"),
+    #: BRIEF 866 (1): a held view's short form, at most so many characters.
+    Figure("a view's brief", "mind/src/mind/position.py",
+           r"at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.position").BRIEF_CHARS,
+           "position.read_form refuses a brief over BRIEF_CHARS (never cut)"),
     #: BRIEF 702b (2): the Tier A look's list of names a detector can be given.
     Figure("the look's object names", "brain/src/brain/mind_loop/look.py",
            r"at most \{(?P<expr>[^}]+)\} things in view",
