@@ -4167,7 +4167,7 @@ class VoiceSession:
             #: BRIEF 710: counted at the commit, once per turn; the row's
             #: `stt_source` and reason above are the ledger half.
             second_pass.REFUSALS.note()
-        if result.used_second_pass and result.differs:
+        if result.used_second_pass and result.differs and result.text != text:
             log.info("voice: second pass replaced the final (%d -> %d chars, "
                      "%.0f ms)", result.streaming_chars,
                      result.second_pass_chars or 0, result.latency_ms or 0.0)

@@ -1140,8 +1140,12 @@ async def transcribe(
                              first_stands_under_s=first_stands_under_s)
     return SecondPassResult(
         SOURCE_SECOND_PASS, final, round(ms, 1), n_stream, len(text),
-        #: Compared on the normalised strings, so casing and trailing
-        #: punctuation do not read as a disagreement about the words.
-        (final or "").strip().lower() != (streaming_text or "").strip().lower(),
+        #: Compared on the normalised strings, so casing and surrounding
+        #: space do not read as a disagreement about the words. BRIEF 859d
+        #: (rider): THE TWO LISTENS are compared -- the second listen's own
+        #: text, not the settled one -- so a rule that kept the first
+        #: (`first_pass_brief`: "Okay." against "Over?") still reads as the
+        #: two differing.
+        (text or "").strip().lower() != (streaming_text or "").strip().lower(),
         model=model, rule=rule, second_text=text,
     )
