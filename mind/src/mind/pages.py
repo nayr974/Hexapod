@@ -117,8 +117,11 @@ K_TURN = "turn"
 K_MOMENT = "moment"
 K_DAY = "day"
 K_NOTE = "note"
+#: BRIEF 863b2: a web read the robot made (a `tool_calls` row of
+#: `web_search` or `web_fetch` that came back), ref `tool_calls:<id>`.
+K_READ = "read"
 KINDS: tuple[str, ...] = (K_FACT, K_CURIOSITY, K_GOAL, K_FINDING, K_PERSON, K_TURN,
-                          K_MOMENT, K_DAY, K_NOTE)
+                          K_MOMENT, K_DAY, K_NOTE, K_READ)
 
 #: Whose turns are HIS (`brain.row_keys.HIS_TURN_SOURCES`, respelled: `mind`
 #: does not import `brain`; `interests.HIS_SOURCES` is the same pair).
@@ -1270,6 +1273,345 @@ def collect_answers(store: StoreLike,
     return out
 
 
+# ------------------------------------------ BRIEF 863b2: the web reads
+
+#: **BRIEF 863b2: A READ FILES BY MEANING, AND THE CODE HOLDS THE VERDICT.**
+#: A web read (the `tool_calls` row every reader writes: a mull, a goal step,
+#: an ask's pass, a reply's lookup) was a row no route collected. 863b's word
+#: and alias rules filed 15% of a sample wrong. Now, for each read:
+#:   * ITS CANDIDATES are the `READ_NEAREST` subject pages nearest to it by
+#:     the embedder the store already keeps (the read's query and title
+#:     against each page's name and card's first lines), plus the page its
+#:     producing pass names (the goal its run's finding was written to, the
+#:     curiosity its mull was working), shown with NO PRIORITY over the
+#:     others (the candidates go to the model in id order);
+#:   * ONE Tier B call (the nightly's, `brain.context.page_reads`) is shown
+#:     the read's query, title and first `READ_SHOW_CHARS` characters and the
+#:     candidates' names with their card's first lines, and answers the one
+#:     page the read is about, or `NONE`;
+#:   * THE CODE HOLDS IT (`read_verdict`): an answer that is not one of the
+#:     candidates' ids files nowhere; a parse failure, a timeout or a cancel
+#:     files nowhere AND WRITES NOTHING, so the read is due again the next
+#:     night (`due_reads`); a `NONE` is one `EV_READ_NOWHERE` row.
+#: Never mints; never a page named for a speaker (`position.is_vague`), a
+#: person's page, his page, a merged or forgotten one (`read_targets`). Kept,
+#: found, hosts stored at filing (863's `given_hosts`). A position pass's own
+#: search for the other side is no read.
+READ_PREFIX = "tool_calls:"
+WEB_READS: tuple[str, ...] = ("web_search", "web_fetch")
+#: `position.opposing_query`'s tail, respelled (position imports pages).
+READ_OPPOSING = "criticism and the case against"
+READ_TITLE_CHARS = 200
+#: What the call is shown of the read's own body.
+READ_SHOW_CHARS = 300
+#: What the call is shown of a candidate's card.
+CARD_SHOW_CHARS = 240
+#: How many nearest pages are candidates (the pass's own link is added).
+READ_NEAREST = 3
+#: A read is due on its note-day's night and, unjudged, the next nights to
+#: this many days back (a failed call is asked again; then it rests).
+READ_LOOKBACK_DAYS = 3
+#: The read's member `via`: filed by the verdict on its meaning (kept).
+VIA_MEANING = "meaning"
+#: One row per read the call answered `NONE` for: judged, filed nowhere.
+EV_READ_NOWHERE = "page.read_nowhere"
+NONE = "none"
+_HIT_URL = re.compile(r"\[(https?://[^\]\s]+)\]")
+_HIT_TITLE = re.compile(r"^-\s*(.+?)(?::\s|\s\[https?://|$)")
+_RUN_WHY = re.compile(r"^(working|look|goal)\s+(.+)$", re.I)
+_NOT_WORD = re.compile(r"[^a-z0-9]+")
+
+
+def _read_json(value: object) -> dict[str, Any]:
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            got = json.loads(value)
+        except ValueError:
+            return {}
+        return got if isinstance(got, dict) else {}
+    return {}
+
+
+def _phrase(text: object) -> str:
+    return " ".join(_NOT_WORD.sub(" ", str(text or "").lower()).split())
+
+
+def read_of(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 863b2: one `tool_calls` row as a read, or None when it is not a
+    web read that came back with a host: `{ref, run, query, title, show,
+    hosts, of, text}`. A search's query is its query and its title its first
+    hit's; a fetch's query is its URL and its title its text's first line.
+    `show` is the body's first `READ_SHOW_CHARS` characters. Pure."""
+    name = str(row.get("name") or "")
+    if name not in WEB_READS or row.get("id") is None:
+        return None
+    args, result = _read_json(row.get("arguments")), _read_json(row.get("result"))
+    if result.get("ok") is not True:
+        return None
+    body = str(result.get("text") or "")
+    if name == "web_search":
+        query = " ".join(str(args.get("query") or result.get("query") or "").split())
+        if not query or query.lower().endswith(READ_OPPOSING):
+            return None
+        hosts = hosts_in(_HIT_URL.findall(body))
+        lines = [x.strip() for x in body.splitlines()[1:] if x.strip()]
+        hit = next((_HIT_TITLE.match(x) for x in lines if x.startswith("-")), None)
+        title = " ".join(hit.group(1).split()) if hit else ""
+        said = " ".join(x.strip(" -") for x in lines)
+        text = f"I searched for {query}: {said}"
+    else:
+        query = str(args.get("url") or result.get("url") or "").strip()
+        hosts = hosts_in(query)
+        first = next((x.strip() for x in body.splitlines() if x.strip()), "")
+        title = " ".join(first.split())
+        said = " ".join(body.split())
+        text = f"I read {query}: {said}"
+    if not hosts or not query:
+        return None
+    return {"ref": f"{READ_PREFIX}{row['id']}", "run": str(row.get("run_id") or ""),
+            "query": query, "title": truncate(title, READ_TITLE_CHARS),
+            "show": truncate(" ".join(said.split()), READ_SHOW_CHARS),
+            "hosts": hosts, "of": row.get("ts"),
+            "text": truncate(" ".join(text.split()), TEXT_CHARS)}
+
+
+def read_rows(store: StoreLike, *, start: float | None = None, end: float | None = None
+              ) -> list[dict[str, Any]]:
+    """The web reads' `tool_calls` rows stamped in `[start, end)` (all, for
+    None), oldest first. Raises on a store fault."""
+    where: dict[str, Any] = {"name": list(WEB_READS)}
+    span: dict[str, str] = {}
+    if start is not None:
+        span[">="] = iso(start)
+    if end is not None:
+        span["<"] = iso(end)
+    if span:
+        where["ts"] = span
+    return [dict(r) for r in store.query("tool_calls", where=where, order="id")]
+
+
+def read_embed_text(read: Mapping[str, Any]) -> str:
+    """What a read is embedded by: its query and its title."""
+    return " ".join(f"{read.get('query') or ''}. {read.get('title') or ''}".split())
+
+
+def card_lines(page: Mapping[str, Any]) -> str:
+    """A page's card's first lines (its summary, else its gist), or ""."""
+    from . import page_cards
+
+    card = page_cards.summary_of(page) or page_cards.gist_of(page)
+    return truncate(" ".join(str(card or "").split()), CARD_SHOW_CHARS)
+
+
+def is_read_target(page: Mapping[str, Any]) -> bool:
+    """May a read file here? A live SUBJECT page (not his, not a person's,
+    not merged or forgotten), never one named for a speaker. Pure."""
+    from . import position
+
+    return (bool(str(page.get("id") or ""))
+            and str(page.get("id")) != PRIMARY
+            and str(page.get("kind") or interests.KIND_SUBJECT) == interests.KIND_SUBJECT
+            and not page.get("merged_into") and not page.get("forgotten")
+            and not position.is_vague(page))
+
+
+def read_targets(pages_: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Every page a read may file to, as `{id, name, card, embed}`. Pure."""
+    out = []
+    for page in pages_:
+        if not is_read_target(page):
+            continue
+        name = " ".join(str(page.get("name") or page.get("id")).split())
+        card = card_lines(page)
+        out.append({"id": str(page["id"]), "name": name, "card": card,
+                    "embed": f"{name}. {card}" if card else name})
+    return sorted(out, key=lambda t: t["id"])
+
+
+def nearest(vector: Sequence[float], vectors: Mapping[str, Sequence[float]],
+            k: int = READ_NEAREST) -> list[str]:
+    """The `k` ids whose unit vectors are nearest `vector` (cosine), nearest
+    first, ties by id. Pure."""
+    scored = sorted(((-sum(a * b for a, b in zip(vector, v, strict=False)), pid)
+                     for pid, v in vectors.items()), key=lambda t: (t[0], t[1]))
+    return [pid for _s, pid in scored[:max(0, int(k))]]
+
+
+def run_links(store: StoreLike, runs: Iterable[str], *, start: float | None = None
+              ) -> dict[str, list[str]]:
+    """BRIEF 863b2: `{run id: [row refs the pass was working]}`: the goal
+    whose finding the run wrote (`goals` findings' `run_id`), and the mull's
+    own row's `why` ("working <curiosity key>", "look <key>", "goal
+    <title>"). Reads only; raises on a store fault."""
+    from . import goals
+
+    want = {r for r in runs if r}
+    out: dict[str, list[str]] = {}
+    if not want:
+        return out
+    state = goals.load(store)
+    every = [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
+             if isinstance(g, Mapping) and str(g.get("id") or "").strip()]
+    by_title = {_phrase(g.get("title")): str(g["id"]).strip() for g in every
+                if _phrase(g.get("title"))}
+    for goal in every:
+        for f in goal.get(goals.FINDINGS_FIELD) or ():
+            run = str((f or {}).get("run_id") or "") if isinstance(f, Mapping) else ""
+            if run in want:
+                out.setdefault(run, []).append(str(goal["id"]).strip())
+    where: dict[str, Any] = {"source": "route", "event": "mind.inner_life"}
+    if start is not None:
+        where["ts"] = {">=": iso(start)}
+    for row in store.query("ledger", where=where, order="id"):
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or str(payload.get("run_id") or "") not in want:
+            continue
+        found = _RUN_WHY.match(" ".join(str(payload.get("why") or "").split()))
+        if not found:
+            continue
+        verb, what = found.group(1).lower(), found.group(2).strip()
+        ref = by_title.get(_phrase(what), "") if verb == "goal" else what
+        if ref:
+            out.setdefault(str(payload["run_id"]), []).append(ref)
+    return out
+
+
+def linked_targets(refs: Iterable[str], pages_: Iterable[Mapping[str, Any]],
+                   targets: Iterable[str]) -> list[str]:
+    """The target pages holding (kept) one of the pass's linked rows, in id
+    order. Pure."""
+    want, allowed = {str(r) for r in refs if r}, set(targets)
+    out = set()
+    for page in pages_:
+        pid = str(page.get("id") or "")
+        if pid in allowed and any(str(m.get("ref") or "") in want
+                                  for m in members(page, held=HELD_KEPT)):
+            out.add(pid)
+    return sorted(out)
+
+
+def read_candidates(near: Sequence[str], linked: Sequence[str],
+                    targets: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The nearest pages and the pass's own link, each a target, ONCE, IN ID
+    ORDER: the link is one candidate among the others, never first by being
+    the link. Pure."""
+    ids = sorted({p for p in [*near, *linked] if p in targets})
+    return [dict(targets[p]) for p in ids]
+
+
+def verdict_messages(read: Mapping[str, Any], candidates: Sequence[Mapping[str, Any]]
+                     ) -> list[dict[str, str]]:
+    """The one call's messages: the read's query, title and first characters;
+    each candidate's id, name and card's first lines. Pure."""
+    system = (
+        "You file a web page the robot read onto ONE of its topic pages, or onto "
+        "none. A read belongs on a page only when the page's subject is what the "
+        "read is about. Sharing a word, a place, a company, a person's first name "
+        "or a general area is NOT enough: a read about a game's rules does not "
+        "belong on a page about games in general, and a read about history does "
+        "not belong on a page about the person who asked. When no candidate is "
+        f"plainly about the same thing, answer \"{NONE}\". Answer only "
+        "{\"page\": \"<candidate id>\"} or {\"page\": \"none\"}.")
+    lines = [f"QUERY: {read.get('query') or ''}",
+             f"TITLE: {read.get('title') or ''}",
+             f"TEXT: {read.get('show') or ''}", "", "CANDIDATE PAGES:"]
+    for c in candidates:
+        lines.append(f"- id: {c['id']} | name: {c['name']}"
+                     + (f" | card: {c['card']}" if c.get("card") else ""))
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(lines)}]
+
+
+def verdict_schema(candidates: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The reply's shape: one page id from the candidates, or `NONE`."""
+    return {"type": "object", "additionalProperties": False, "required": ["page"],
+            "properties": {"page": {"type": "string",
+                                    "enum": [*(str(c["id"]) for c in candidates), NONE]}}}
+
+
+def read_verdict(reply: object, candidates: Sequence[Mapping[str, Any]]) -> str:
+    """THE CODE HOLDS IT: the page id the reply names when it is one of the
+    candidates' ids, else "" (files nowhere): `NONE`, any other id, a page
+    named rather than its id, or a reply with no `page`. Pure."""
+    if not isinstance(reply, Mapping):
+        return ""
+    said = str(reply.get("page") or "").strip()
+    return said if said in {str(c["id"]) for c in candidates} else ""
+
+
+def judged_refs(store: StoreLike) -> set[str]:
+    """Reads already judged: filed on a page, or answered `NONE`. Raises on
+    a store fault."""
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE,
+                                        "event": [EV_FILED, EV_READ_NOWHERE]}, order="id")
+    out: set[str] = set()
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, Mapping) and str(payload.get("ref") or "").startswith(
+                READ_PREFIX):
+            out.add(str(payload["ref"]))
+    return out
+
+
+def due_reads(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ
+              ) -> list[dict[str, Any]]:
+    """The night's reads: those of the target note-day and the
+    `READ_LOOKBACK_DAYS - 1` before, not yet judged (a failed call wrote
+    nothing, so its read is here again). Raises on a store fault."""
+    from . import daynotes
+
+    start, _ = daynotes.note_day_bounds(
+        target_date - _timedelta(days=READ_LOOKBACK_DAYS - 1), tz)
+    _, end = daynotes.note_day_bounds(target_date, tz)
+    done = judged_refs(store)
+    return [r for r in (read_of(x) for x in read_rows(store, start=start, end=end))
+            if r and r["ref"] not in done]
+
+
+def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
+                     ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    """`(targets, {read ref: linked target ids})` for `reads`: one read of
+    the pages and of the passes' links. Raises on a store fault."""
+    pages_ = all_pages(store)
+    targets = read_targets(pages_)
+    ids = [t["id"] for t in targets]
+    stamps = [epoch(r.get("of")) for r in reads]
+    first = min((s for s in stamps if s is not None), default=None)
+    links = run_links(store, {str(r.get("run") or "") for r in reads},
+                      start=None if first is None else first - 86400.0)
+    linked = {str(r["ref"]): linked_targets(links.get(str(r.get("run") or ""), ()),
+                                            pages_, ids) for r in reads}
+    return targets, linked
+
+
+@interests.one_writer
+def file_read(store: StoreLike, read: Mapping[str, Any], pid: str, *, now: float) -> bool:
+    """File one judged read on its page through the one filer: kept, found,
+    its hosts stored at filing. Refused (False) when the page is gone or no
+    longer a target. Never mints."""
+    page = load_page(store, pid)
+    if page is None or not is_read_target(page):
+        return False
+    if not file(store, page, str(read["ref"]), kind=K_READ, via=VIA_MEANING,
+                standing=FOUND, now=now, of=read.get("of"), text=str(read.get("text") or ""),
+                hosts=list(read.get("hosts") or ())):
+        return False
+    save_page(store, page, now=now)
+    return True
+
+
+def note_nowhere(store: StoreLike, read: Mapping[str, Any],
+                 candidates: Sequence[Mapping[str, Any]], *, now: float) -> bool:
+    """The call answered `NONE` (or a non-candidate): one `EV_READ_NOWHERE`
+    row, so the read is judged and not asked again."""
+    return append_ledger(store, LEDGER_SOURCE, {
+        "event": EV_READ_NOWHERE, "ref": str(read["ref"]),
+        "candidates": [str(c["id"]) for c in candidates],
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is not None
+
+
 # ---------------------------------------------------------- the nightly pass
 
 
@@ -2178,4 +2520,10 @@ __all__ = [
     "tombstone", "turn_standing", "unfile",
     "EV_POSITION", "hosts_in", "row_hosts",
     "given_hosts",
+    "CARD_SHOW_CHARS", "EV_READ_NOWHERE", "K_READ", "NONE", "READ_LOOKBACK_DAYS",
+    "READ_NEAREST", "READ_OPPOSING", "READ_PREFIX", "READ_SHOW_CHARS", "VIA_MEANING",
+    "WEB_READS", "card_lines", "due_reads", "file_read", "is_read_target",
+    "judged_refs", "linked_targets", "nearest", "note_nowhere", "read_candidates",
+    "read_embed_text", "read_of", "read_plan_inputs", "read_rows", "read_targets",
+    "read_verdict", "run_links", "verdict_messages", "verdict_schema",
 ]
