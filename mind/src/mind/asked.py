@@ -107,7 +107,9 @@ MERGED_INTO = "merged_into"
 #: (859b/c) or every line it kept repeated one already kept.
 SLIP_KIND = "slip_kind"
 SLIP_REPEATED = "repeated"
-#: BRIEF 859d (A): a note that is HIS words (his candidates), not the robot's.
+#: BRIEF 859d (A), planning's ruling: HIS OWN WORDS on an ask (his candidates,
+#: "Could be EB.") are held on the item apart from its kept notes, never in
+#: the twelve and never pushed out while the ask lives; every pass sees them.
 HIS = "his"
 #: His turns kept beside a join: the run of the exchange just before it, back
 #: to the first gap longer than this between two turns, at most this many.
@@ -338,7 +340,7 @@ def _activity(item: Mapping[str, Any]) -> float:
 #: Words that carry nothing to work on: "Okay.", "Yeah."
 _FILLER = frozenset(
     "okay ok yeah yes yep no nope hmm um uh ah oh sure right alright cool nice thanks thank "
-    "you hi hello hey buddy well so and the a just".split())
+    "you hi hello hey buddy robot reachy well so and the a just".split())
 
 
 def _filler(text: object) -> bool:
@@ -361,31 +363,75 @@ def adds_work(item: Mapping[str, Any], words: object) -> bool:
     return len(fresh) >= JOIN_MIN_SHARED
 
 
+#: A question of his to the robot now ("What have you been doing?") is not
+#: a word on the ask.
+_QUESTION_NOW = re.compile(r"^\W*(?:and\s+|so\s+)?(?:what|how|why|when|where|who|which|do|does|did"
+                           r"|are|is|have|has|can|will|would)\b.*\?\W*$", re.I)
+
+
+def his_words(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 859d (A): a turn of his as a word on an ask, `{turn, at, text}`,
+    or None: his own channel, words that carry something (not "okay"), not a
+    question to it now, not a withdrawal. PURE."""
+    text = " ".join(str(row.get("text") or "").split())
+    #: "Could be EB." names a candidate in words too short to be keywords; an
+    #: ask with nothing of its own ("Yeah, just think it over.") says nothing.
+    if (not _his(row) or not text or _filler(text) or (is_ask(text) and bare(text))
+            or _QUESTION_NOW.match(text) or is_withdrawal(text)):
+        return None
+    return {"turn": as_int(row.get("id")), "at": round(as_float(epoch(row.get("ts"))), 3),
+            "text": truncate(text, TEXT_CHARS)}
+
+
+def his_lines_from(rows_desc: Iterable[Mapping[str, Any]],
+                   row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 859d (A): his words in the exchange just before `row`
+    (`rows_desc`: the session's earlier turns, newest first), back to the
+    first gap longer than `EXCHANGE_GAP_S`; not asks themselves; oldest
+    first. PURE."""
+    out: list[dict[str, Any]] = []
+    after = as_float(epoch(row.get("ts")))
+    for r in rows_desc:
+        at = as_float(epoch(r.get("ts")))
+        if not at or after - at > EXCHANGE_GAP_S:
+            break
+        after = at
+        got = None if is_ask(r.get("text")) else his_words(r)
+        if got is not None:
+            out.append(got)
+        if len(out) >= HIS_NOTES_MAX:
+            break
+    return list(reversed(out))
+
+
 def his_lines_before(store: StoreLike, row: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """BRIEF 859d (A): his own words in the exchange just before this turn of
-    his: walking back through the session's turns until a gap longer than
-    `EXCHANGE_GAP_S`, his turns that carry words (not "okay"), not asks or
-    withdrawals themselves; oldest first, `{turn, at, text}`. Never raises."""
+    """`his_lines_from` over the store's turns before `row`. Never raises."""
     try:
         rows = store.query("turns", where={"session_id": str(row.get("session_id") or ""),
                                            "id": {"<": as_int(row.get("id"))}},
                            order="id desc", limit=HIS_NOTES_MAX * 4)
     except Exception:  # noqa: BLE001
         return []
-    out: list[dict[str, Any]] = []
-    after = as_float(epoch(row.get("ts")))
-    for r in rows:
-        at = as_float(epoch(r.get("ts")))
-        if not at or after - at > EXCHANGE_GAP_S:
-            break
-        after = at
-        text = " ".join(str(r.get("text") or "").split())
-        if (_his(r) and text and not _filler(text) and not is_ask(text)
-                and not is_withdrawal(text)):
-            out.append({"turn": as_int(r.get("id")), "at": round(at, 3), "text": text})
-        if len(out) >= HIS_NOTES_MAX:
-            break
-    return list(reversed(out))
+    return his_lines_from(rows, row)
+
+
+def add_his(item: dict[str, Any], words: Iterable[Mapping[str, Any]]) -> int:
+    """His words onto the ask's own list (`HIS`), oldest first, a turn or a
+    text already there not again. Never trimmed. The number added. PURE but
+    for `item`."""
+    have = [dict(h) for h in item.get(HIS) or () if isinstance(h, Mapping)]
+    added = 0
+    for w in words:
+        text = truncate(" ".join(str(w.get("text") or "").split()), TEXT_CHARS)
+        turn = as_int(w.get("turn"))
+        if not text or any((turn and as_int(h.get("turn")) == turn) or h.get("text") == text
+                           for h in have):
+            continue
+        have.append({"turn": turn, "at": round(as_float(w.get("at")), 3), "text": text})
+        added += 1
+    have.sort(key=lambda h: as_float(h.get("at")))
+    item[HIS] = have
+    return added
 
 
 # ------------------------------------------------------------- the row
@@ -505,16 +551,22 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
         target["standing"] = STANDING
         #: BRIEF 859d (A): his own words in the exchange since the ask was
         #: last asked or came to something are kept on it, marked as his.
-        fresh = [n for n in his_notes if as_float(n.get("at")) > since
+        #: Only his word to keep at it brings the exchange before it: there his
+        #: candidates are what the asking points at.
+        fresh = [n for n in his_notes if how == "continued" and as_float(n.get("at")) > since
                  and as_int(n.get("turn")) != as_int(turn) and str(n.get("text") or "").strip()]
+        #: And the words of the asking turn itself, when they carry more than
+        #: the asking ("... but calling you energy just doesn't sound like a
+        #: name").
+        own = his_words({"id": turn, "ts": iso(now), "role": "user", "source": "voice",
+                         "text": heard}) if turn else None
+        fresh += [own] if own is not None else []
         reopened = False
         if target.get("state") == HAS and (how == "continued" or fresh
                                             or adds_work(target, heard)):
             _reopen(target, now)
             reopened = True
-        for note in fresh:
-            _note(target, kind=HIS, text=str(note.get("text") or ""),
-                  now=as_float(note.get("at")), turn=as_int(note.get("turn")))
+        add_his(target, fresh)
         target["last_asked_at"] = round(float(now), 3)
         return ("reopened" if reopened else "joined"), target
     item = {"id": _new_id(turn, what, now), "what": truncate(" ".join(what.split()), WHAT_CHARS),
@@ -532,13 +584,25 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
     return "opened", item
 
 
-def _reopen(item: dict[str, Any], now: float) -> None:
+def _came_note(item: Mapping[str, Any]) -> dict[str, Any] | None:
+    came = item.get("came_to")
+    if not isinstance(came, Mapping) or not came.get("text"):
+        return None
+    return {"at": round(as_float(came.get("at")), 3), "kind": "came_to",
+            "text": truncate(" ".join(str(came.get("text")).split()), TEXT_CHARS),
+            **({"run_id": str(came["run_id"])} if came.get("run_id") else {})}
+
+
+def _reopen(item: dict[str, Any], now: float, *, note: bool = True) -> None:
     """BRIEF 859d (a): a held ask back to open: what it came to stays on it
-    as a note of its own (and in `came_before`), and it is worked again."""
+    as a note of its own (`note`; a merge rebuilds the window with it) and in
+    `came_before`, and it is worked again."""
     came = item.get("came_to")
     if isinstance(came, Mapping) and came.get("text"):
-        _note(item, kind="came_to", text=str(came.get("text")),
-              now=as_float(came.get("at"), now), run_id=str(came.get("run_id") or ""))
+        made = _came_note(item)
+        if note and made is not None:
+            _note(item, kind="came_to", text=made["text"], now=made["at"],
+                  run_id=str(made.get("run_id") or ""))
         item["came_before"] = [*(item.get("came_before") or ()), dict(came)][-NOTES_KEPT:]
     item["came_to"] = None
     item["state"] = OPEN
@@ -877,12 +941,16 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
         return ""
     why = f" (his reason: {item['why']})" if item.get("why") else ""
     where = f" It came up in this exchange: {item['context']}." if item.get("context") else ""
-    #: BRIEF 859d (A): his own words on it read as his.
-    notes = [(f"he said \"{truncate(str(n.get('text') or ''), 200)}\""
-              if n.get("kind") == HIS else truncate(str(n.get("text") or ""), 200))
-             for n in (item.get("notes") or ())[-4:] if isinstance(n, Mapping)]
+    notes = [truncate(str(n.get("text") or ""), 200) for n in (item.get("notes") or ())[-4:]
+             if isinstance(n, Mapping)]
     have = ("What you have on it so far: " + "; ".join(notes) + "."
             if notes else "You have nothing on it yet.")
+    #: BRIEF 859d (A): his own words on it, every one, as his.
+    his = [f"\"{truncate(str(h.get('text') or ''), 200)}\"" for h in item.get(HIS) or ()
+           if isinstance(h, Mapping)]
+    if his:
+        have += " What he has said on it since he asked (his words, not yours): " \
+            + "; ".join(his) + "."
     named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
     slip = str(item.get(SLIP_OPENING) or "")
     #: BRIEF 859c (b): 859b's slip rule with teeth, in the prompt: the last
@@ -1089,14 +1157,18 @@ def on_line(store: StoreLike, key: str, *, kind: str, text: str = "", source: st
 
 
 def merge_plan(state: dict[str, Any], src: str, dst: str, *, now: float,
-               vectors: Mapping[str, Sequence[float]] | None = None) -> dict[str, Any] | None:
+               vectors: Mapping[str, Sequence[float]] | None = None,
+               his_notes: Iterable[Mapping[str, Any]] = (),
+               notes: Iterable[Mapping[str, Any]] | None = None) -> dict[str, Any] | None:
     """BRIEF 859d: ask `src` joins held ask `dst` on `state` (changed in
-    place), as a repeat found after both were kept (his second ask, or a
-    subject derived later): `dst` cites `src`'s turns and runs, takes its
-    notes (oldest first, a repeat entering nothing) and sources, and is open
+    place), as a repeat found after both were kept (his second ask, his word
+    to keep at it, or a subject derived later): `dst` cites `src`'s turns and
+    runs, takes his words on it (`src`'s and `his_notes`, apart from the
+    twelve), its sources, and its notes through `rebuild_notes`, and is open
     again if `src` was still being worked; `src` stays, `merged`, naming
-    `dst`. Nothing is deleted. None when either is not held. PURE but for
-    `state`."""
+    `dst`. `notes`, when given, are the notes offered in place of `src`'s
+    (a catch-up pooling several asks' notes into one rebuild). Nothing is
+    deleted. None when either is not held. PURE but for `state`."""
     a, b = find(state, src), find(state, dst)
     if a is None or b is None or a is b or a.get("state") not in (OPEN, HAS) \
             or b.get("state") not in (OPEN, HAS):
@@ -1111,11 +1183,15 @@ def merge_plan(state: dict[str, Any], src: str, dst: str, *, now: float,
     for src_ in a.get("sources") or ():
         if src_ not in (b.get("sources") or ()):
             b["sources"] = [*(b.get("sources") or ()), src_][-NOTES_KEPT:]
-    took = rebuild_notes(b, [n for n in a.get("notes") or () if isinstance(n, Mapping)],
-                         vectors=vectors)
+    his = add_his(b, [*(a.get(HIS) or ()), *his_notes])
+    more = [n for n in (a.get("notes") or () if notes is None else notes)
+            if isinstance(n, Mapping)]
     reopened = b.get("state") == HAS and a.get("state") == OPEN
     if reopened:
-        _reopen(b, now)
+        came = _came_note(b)
+        _reopen(b, now, note=False)
+        more += [came] if came is not None else []
+    got = rebuild_notes(b, more, vectors=vectors)
     b["last_asked_at"] = round(max(as_float(b.get("last_asked_at")),
                                    as_float(a.get("last_asked_at"))), 3)
     b["standing"] = STANDING
@@ -1123,29 +1199,39 @@ def merge_plan(state: dict[str, Any], src: str, dst: str, *, now: float,
     a["state"] = MERGED
     a[MERGED_INTO] = str(b.get("id"))
     a["merged_at"] = round(float(now), 3)
-    return {"id": str(a.get("id")), "into": str(b.get("id")), "notes_taken": took,
-            "reopened": reopened, "turns": list(b.get("turns") or ())}
+    return {"id": str(a.get("id")), "into": str(b.get("id")), "notes_taken": got["entered"],
+            "his_added": his, "left": got["left"], "reopened": reopened,
+            "turns": list(b.get("turns") or ())}
 
 
 def rebuild_notes(item: dict[str, Any], more: Iterable[Mapping[str, Any]], *,
-                  vectors: Mapping[str, Sequence[float]] | None = None) -> int:
-    """BRIEF 859d (b): the kept-notes window made again from the item's notes
-    and `more`, oldest first, each entering only if it repeats none already
-    in, the newest `NOTES_KEPT` kept. The number of `more` in the window
-    kept. PURE but for `item`."""
+                  vectors: Mapping[str, Sequence[float]] | None = None) -> dict[str, Any]:
+    """BRIEF 859d (b), planning's ruling: the kept-notes window made again
+    from the item's notes and `more`. Repeats leave first: oldest first, a
+    note that repeats one already in (854b's check) does not enter; then the
+    NEWEST `NOTES_KEPT` distinct notes stay. `{entered: the number of `more`
+    in the window, left: [{why: "repeat" | "older", at, run_id, text}]}`,
+    every note that is not in the window. PURE but for `item`."""
     have = [dict(n) for n in item.get("notes") or () if isinstance(n, Mapping)]
     extra = [dict(n) for n in more]
     marked = [(n, False) for n in have] + [(n, True) for n in extra]
     marked.sort(key=lambda p: as_float(p[0].get("at")))
     kept: list[tuple[dict[str, Any], bool]] = []
+    left: list[dict[str, Any]] = []
     for note, is_more in marked:
         text = str(note.get("text") or "")
-        if not text or _repeats_kept([k for k, _m in kept], text, vectors):
+        if not text:
+            continue
+        if _repeats_kept([k for k, _m in kept], text, vectors):
+            left.append({"why": "repeat", "at": note.get("at"),
+                         "run_id": note.get("run_id", ""), "text": text})
             continue
         kept.append((note, is_more))
     window = kept[-NOTES_KEPT:]
+    left += [{"why": "older", "at": k.get("at"), "run_id": k.get("run_id", ""),
+              "text": str(k.get("text"))} for k, _m in kept[:-NOTES_KEPT]]
     item["notes"] = [k for k, _m in window]
-    return sum(1 for _k, m in window if m)
+    return {"entered": sum(1 for _k, m in window if m), "left": left}
 
 
 def merge(store: StoreLike, src: str, dst: str, *, now: float, by: str = BY_BACKSTOP,
@@ -1168,13 +1254,20 @@ def merge(store: StoreLike, src: str, dst: str, *, now: float, by: str = BY_BACK
         return None
     if wrote is None or not got:
         return None
-    _ledger(store, {"event": EV_MERGED, "id": src, "into": dst, "by": by,
-                    "turns": got["turns"], "notes_taken": got["notes_taken"],
-                    "reopened": got["reopened"]})
+    _ledger(store, merged_row(got, by=by))
     _take_off_agenda(store, src, now=now)
     if got["reopened"]:
         _reopened(store, dst, turn=None, by=by, now=now)
     return got
+
+
+def merged_row(got: Mapping[str, Any], *, by: str) -> dict[str, Any]:
+    """The `asked.merged` ledger row: both ids, and every note that left the
+    window by the merge, in full (planning: every note stays in the ledger)."""
+    return {"event": EV_MERGED, "id": got["id"], "into": got["into"], "by": by,
+            "turns": got["turns"], "notes_taken": got["notes_taken"],
+            "his_added": got.get("his_added", 0), "reopened": got["reopened"],
+            "left": list(got.get("left") or ())}
 
 
 def repeat_pairs(state: Mapping[str, Any],
@@ -1558,7 +1651,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
 
 __all__ = ["EV_MERGED", "EV_REOPENED", "HIS", "MERGED", "MERGED_INTO", "SLIP_KIND",
            "SLIP_REPEATED", "adds_work", "ask_lines", "backstop_lines", "continues",
-           "embed_lines", "held_lines", "his_lines_before", "item_lines", "merge", "merge_plan",
+           "embed_lines", "held_lines", "his_lines_before", "his_lines_from", "his_words",
+           "add_his", "merged_row", "item_lines", "merge", "merge_plan",
            "note_lines", "rebuild_notes", "repeat_pairs", "repeat_score", "same_ask",
            "ASK_WHICH", "ask_which_block", "OPENING_CHARS", "SLIP_OPENING", "opening",
            "ASK_WANT_MAX", "WANT_PREFIX", "clean_subject",
