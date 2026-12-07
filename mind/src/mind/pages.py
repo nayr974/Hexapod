@@ -117,8 +117,11 @@ K_TURN = "turn"
 K_MOMENT = "moment"
 K_DAY = "day"
 K_NOTE = "note"
+#: BRIEF 863b: a web read the robot made (a `tool_calls` row of
+#: `web_search` or `web_fetch` that came back), ref `tool_calls:<id>`.
+K_READ = "read"
 KINDS: tuple[str, ...] = (K_FACT, K_CURIOSITY, K_GOAL, K_FINDING, K_PERSON, K_TURN,
-                          K_MOMENT, K_DAY, K_NOTE)
+                          K_MOMENT, K_DAY, K_NOTE, K_READ)
 
 #: Whose turns are HIS (`brain.row_keys.HIS_TURN_SOURCES`, respelled: `mind`
 #: does not import `brain`; `interests.HIS_SOURCES` is the same pair).
@@ -1270,6 +1273,253 @@ def collect_answers(store: StoreLike,
     return out
 
 
+# ------------------------------------------ BRIEF 863b: the web reads
+
+#: **BRIEF 863b: A READ FILES BY A STRICT SUBJECT MATCH, WITH ITS HOSTS.** A
+#: web read (the `tool_calls` row every reader writes: a mull, a goal step,
+#: an ask's pass, a reply's lookup, a briefing pass) was a row no route
+#: collected. 863's first cut filed it by route 1's subject rule (the one
+#: matcher: one shared word was enough) and a seeded sample of its dry run
+#: was mostly wrong ("Wellness Gathering" on Magic: The Gathering). So a read
+#: files to a page ONLY when
+#:   (i) THE PASS'S OWN LINK says so: the goal its run's finding was written
+#:       to, or the curiosity the mull says it was working ("working <key>",
+#:       "look <key>"), or a goal it names by title ("goal <title>"), held by
+#:       exactly one page; else
+#:   (ii) THE PAGE'S WHOLE SUBJECT PHRASE (its topic or an alias, lower case,
+#:       punctuation as spaces) occurs whole in the read's query or title;
+#:       the longest phrase wins, and a tie between two pages files nowhere.
+#: Never on shared single words, never to a page named for a speaker
+#: (`position.is_vague`), never minting. Kept, hosts stored at filing. A
+#: position pass's own search for the other side files nothing.
+READ_PREFIX = "tool_calls:"
+WEB_READS: tuple[str, ...] = ("web_search", "web_fetch")
+#: `position.opposing_query`'s tail (position imports pages, not back).
+READ_OPPOSING = "criticism and the case against"
+READ_TITLE_CHARS = 200
+VIA_LINK = "link"
+VIA_PHRASE = "phrase"
+_HIT_URL = re.compile(r"\[(https?://[^\]\s]+)\]")
+_NOT_WORD = re.compile(r"[^a-z0-9]+")
+_RUN_WHY = re.compile(r"^(working|look|goal)\s+(.+)$", re.I)
+
+
+def _read_json(value: object) -> dict[str, Any]:
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            got = json.loads(value)
+        except ValueError:
+            return {}
+        return got if isinstance(got, dict) else {}
+    return {}
+
+
+def phrase(text: object) -> str:
+    """A subject phrase normalised: lower case, every run of non-letters and
+    non-digits one space. Pure."""
+    return " ".join(_NOT_WORD.sub(" ", str(text or "").lower()).split())
+
+
+def read_of(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 863b: one `tool_calls` row as a read, or None when it is not a
+    web read that came back with a host: `{ref, run, subject, hosts, text,
+    of}`. The subject is a search's query or a fetched page's title (its
+    text's first line), else its URL. Pure."""
+    name = str(row.get("name") or "")
+    if name not in WEB_READS or row.get("id") is None:
+        return None
+    args, result = _read_json(row.get("arguments")), _read_json(row.get("result"))
+    if result.get("ok") is not True:
+        return None
+    body = str(result.get("text") or "")
+    if name == "web_search":
+        subject = " ".join(str(args.get("query") or result.get("query") or "").split())
+        if not subject or subject.lower().endswith(READ_OPPOSING):
+            return None
+        hosts = hosts_in(_HIT_URL.findall(body))
+        lines = [x.strip(" -") for x in body.splitlines()[1:] if x.strip(" -")]
+        text = f"I searched for {subject}: " + " ".join(lines)
+    else:
+        url = str(args.get("url") or result.get("url") or "").strip()
+        hosts = hosts_in(url)
+        first = next((x.strip() for x in body.splitlines() if x.strip()), "")
+        subject = truncate(" ".join(first.split()), READ_TITLE_CHARS) or url
+        text = f"I read {url}: " + " ".join(body.split())
+    if not hosts or not subject:
+        return None
+    return {"ref": f"{READ_PREFIX}{row['id']}", "run": str(row.get("run_id") or ""),
+            "subject": subject, "hosts": hosts, "of": row.get("ts"),
+            "text": truncate(" ".join(text.split()), TEXT_CHARS)}
+
+
+def read_rows(store: StoreLike, *, start: float | None = None, end: float | None = None
+              ) -> list[dict[str, Any]]:
+    """The web reads' `tool_calls` rows stamped in `[start, end)` (all, for
+    None), oldest first. Raises on a store fault, as route 1 does."""
+    where: dict[str, Any] = {"name": list(WEB_READS)}
+    span: dict[str, str] = {}
+    if start is not None:
+        span[">="] = iso(start)
+    if end is not None:
+        span["<"] = iso(end)
+    if span:
+        where["ts"] = span
+    return [dict(r) for r in store.query("tool_calls", where=where, order="id")]
+
+
+MULL_SOURCE = "route"
+MULL_EVENT = "mind.inner_life"
+
+
+def run_links(store: StoreLike, runs: Iterable[str], *, start: float | None = None
+              ) -> dict[str, list[str]]:
+    """BRIEF 863b (i): `{run id: [row refs the pass was working]}`: the goal
+    whose finding the run wrote (`goals` findings' `run_id`), and the mull's
+    own row's `why` ("working <curiosity key>", "look <key>", "goal
+    <title>"). Reads only; raises on a store fault."""
+    from . import goals
+
+    want = {r for r in runs if r}
+    out: dict[str, list[str]] = {}
+    if not want:
+        return out
+    state = goals.load(store)
+    every = [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
+             if isinstance(g, Mapping) and str(g.get("id") or "").strip()]
+    by_title = {phrase(g.get("title")): str(g["id"]).strip() for g in every
+                if phrase(g.get("title"))}
+    for goal in every:
+        for f in goal.get(goals.FINDINGS_FIELD) or ():
+            run = str((f or {}).get("run_id") or "") if isinstance(f, Mapping) else ""
+            if run in want:
+                out.setdefault(run, []).append(str(goal["id"]).strip())
+    where: dict[str, Any] = {"source": MULL_SOURCE, "event": MULL_EVENT}
+    if start is not None:
+        where["ts"] = {">=": iso(start)}
+    for row in store.query("ledger", where=where, order="id"):
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or str(payload.get("run_id") or "") not in want:
+            continue
+        found = _RUN_WHY.match(" ".join(str(payload.get("why") or "").split()))
+        if not found:
+            continue
+        verb, what = found.group(1).lower(), found.group(2).strip()
+        ref = by_title.get(phrase(what), "") if verb == "goal" else what
+        if ref:
+            out.setdefault(str(payload["run_id"]), []).append(ref)
+    return out
+
+
+def _is_vague(pid: str, name: str) -> bool:
+    from . import position
+
+    return position.is_vague({"id": pid, "name": name})
+
+
+def plan_reads(state: Mapping[str, Any], all_pages_: Iterable[Mapping[str, Any]],
+               reads: Iterable[Mapping[str, Any]], links: Mapping[str, Sequence[str]],
+               *, forgotten: Iterable[str] = ()) -> list[tuple[dict[str, Any], str, str]]:
+    """BRIEF 863b: `(read, page id, how)` for each read that files: by the
+    pass's own link (`VIA_LINK`) or by a page's whole subject phrase
+    (`VIA_PHRASE`). Live, unforgotten, not vague pages only; none minted.
+    Pure."""
+    gone = set(forgotten)
+    names: dict[str, str] = {}
+    phrases: list[tuple[str, str]] = []
+    for entry in interests.entries(state, status=None):
+        pid = str(entry.get(interests.ID_FIELD) or "")
+        if not pid or entry.get(interests.MERGED_INTO_FIELD) or pid in gone \
+                or entry.get(interests.FORGOTTEN_FIELD) or pid == PRIMARY:
+            continue
+        names[pid] = str(entry.get("topic") or "")
+        if _is_vague(pid, names[pid]):
+            names.pop(pid)
+            continue
+        phrases += [(p, pid) for p in dict.fromkeys(phrase(n) for n in page_names(entry)) if p]
+    holders: dict[str, set[str]] = {}
+    for page in all_pages_:
+        pid = str(page.get("id") or "")
+        if pid not in names:
+            continue
+        for m in members(page, held=HELD_KEPT):
+            if str(m.get("kind") or "") in (K_GOAL, K_CURIOSITY):
+                holders.setdefault(str(m.get("ref") or ""), set()).add(pid)
+    out: list[tuple[dict[str, Any], str, str]] = []
+    for read in reads:
+        linked = {pid for ref in links.get(str(read.get("run") or ""), ())
+                  for pid in holders.get(ref, ())}
+        if len(linked) == 1:
+            out.append((dict(read), linked.pop(), VIA_LINK))
+            continue
+        said = f" {phrase(read.get('subject'))} "
+        best: tuple[int, set[str]] = (0, set())
+        for p, pid in phrases:
+            if f" {p} " in said:
+                if len(p) > best[0]:
+                    best = (len(p), {pid})
+                elif len(p) == best[0]:
+                    best[1].add(pid)
+        if len(best[1]) == 1:
+            out.append((dict(read), next(iter(best[1])), VIA_PHRASE))
+    return out
+
+
+def read_filing(read: Mapping[str, Any], pid: str) -> dict[str, Any]:
+    """A planned read as route 1's filing, on its page by id. Pure."""
+    return _filing(ref=str(read["ref"]), kind=K_READ, standing=FOUND, of=read.get("of"),
+                   pid=pid, may_mint=False, hosts=list(read.get("hosts") or ()),
+                   text=str(read.get("text") or ""))
+
+
+def collect_reads(store: StoreLike, state: Mapping[str, Any], target_date: _date, *,
+                  tz: str = DEFAULT_TZ,
+                  current: Mapping[str, Mapping[str, Any]] | None = None
+                  ) -> list[dict[str, Any]]:
+    """BRIEF 863b: the reads of the target note-day and the one before (a
+    night missed is filed the next), planned (`plan_reads`), as filings. A
+    read already on its page files nothing twice. `current`: the pass's own
+    page views, newer than the stored rows (a goal filed tonight). Raises on
+    a store fault."""
+    from . import daynotes
+
+    start, _ = daynotes.note_day_bounds(target_date - _timedelta(days=1), tz)
+    _, end = daynotes.note_day_bounds(target_date, tz)
+    reads = [r for r in (read_of(x) for x in read_rows(store, start=start, end=end)) if r]
+    if not reads:
+        return []
+    links = run_links(store, {r["run"] for r in reads}, start=start - 86400.0)
+    held = {str(p.get("id") or ""): p for p in all_pages(store)}
+    held.update(current or {})
+    planned = plan_reads(state, held.values(), reads, links, forgotten=forgotten_ids(store))
+    return [read_filing(read, pid) for read, pid, _how in planned]
+
+
+@interests.one_writer
+def file_reads(store: StoreLike, planned: Sequence[tuple[Mapping[str, Any], str, str]], *,
+               now: float) -> int:
+    """BRIEF 863b: planned reads filed through the one filer (`file`, hosts
+    stored at filing), each changed page saved once. The catch-up's writer;
+    the nightly pass files them in its own `apply`. Returns how many filed."""
+    held: dict[str, dict[str, Any]] = {}
+    filed = 0
+    for read, pid, _how in planned:
+        if pid not in held:
+            page = load_page(store, pid)
+            if page is None or page.get("forgotten"):
+                continue
+            held[pid] = page
+        item = read_filing(read, pid)
+        if file(store, held[pid], item["ref"], kind=item["kind"], via=VIA_KEY,
+                standing=item["standing"], now=now, of=item["of"], text=item["text"],
+                hosts=item["hosts"]):
+            filed += 1
+    for page in held.values():
+        save_page(store, page, now=now)
+    return filed
+
+
 # ---------------------------------------------------------- the nightly pass
 
 
@@ -1386,6 +1636,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     apply(filings)
     #: 3.6: the answers to the questions the pages already hold.
     apply(collect_answers(store, held))
+    #: BRIEF 863b: the day's web reads, by the strict subject match.
+    apply(collect_reads(store, state, target_date, tz=tz, current=pages))
     #: Route 3 after route 1, so a page minted tonight is matched tonight.
     apply(collect_matched(store, state, digest, target_date, tz=tz))
     #: BRIEF 590: a page minted tonight cuts no interest (the cap is gone).
@@ -2178,4 +2430,7 @@ __all__ = [
     "tombstone", "turn_standing", "unfile",
     "EV_POSITION", "hosts_in", "row_hosts",
     "given_hosts",
+    "K_READ", "READ_OPPOSING", "READ_PREFIX", "VIA_LINK", "VIA_PHRASE", "WEB_READS",
+    "collect_reads", "file_reads", "phrase", "plan_reads", "read_filing", "read_of",
+    "read_rows", "run_links",
 ]

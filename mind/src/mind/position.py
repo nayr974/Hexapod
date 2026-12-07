@@ -308,7 +308,9 @@ def arguments(store: StoreLike, page: Mapping[str, Any], *, day: str | None = No
 def opposing_query(page: Mapping[str, Any]) -> str:
     """The one search for the other side, made before the form call."""
     name = " ".join(str(page.get("name") or page.get("id") or "").split())
-    return f"{name} criticism and the case against"
+    #: BRIEF 863b: the tail `pages.read_of` knows, so this search files
+    #: nothing (a pass's own rows arm nothing).
+    return f"{name} {pages.READ_OPPOSING}"
 
 
 # ------------------------------------------------------------ the two calls
