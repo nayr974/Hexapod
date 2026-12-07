@@ -164,6 +164,23 @@ def test_a_goal_finding_filed_by_the_night_keeps_its_host_on_the_row(store) -> N
         {"kind": "DETAIL", "text": ROW_A, "source": A_URL}]}, now=H.wall(store), by="test")
     key = goals.finding_key(goal["id"], int(out["finding"]))
     H.run_pages(store, H.wall(store))
+    #: BRIEF 864: a finding keyed under a subject page's name is filed by its
+    #: meaning, in the brain's leg (the verdict stubbed to that page).
+    from brain.context import page_reads
+    from mind.common import DEFAULT_TZ
+
+    class _Gateway:
+        ambient_hold = None
+
+        async def embed(self, texts, **_kw):
+            return [[1.0] + [0.0] * 383 for _t in texts]
+
+        async def complete_json(self, request):
+            return {"page": page["id"]}
+
+    at = H.wall(store)
+    asyncio.run(page_reads.file_reads(store, _Gateway(), target_date=H.day_of(at),
+                                      now=H.night_now(at), tz=DEFAULT_TZ))
     filed = {r["ref"]: r for r in H.events(store, pages.EV_FILED)}
     assert filed[key]["page"] == page["id"]
     assert filed[key].get("hosts") == ["energy.example.com"]

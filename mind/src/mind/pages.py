@@ -898,13 +898,16 @@ def _filing(*, ref: str, kind: str, standing: str, of: object = None, text: str 
             pid: str = "", subject: str = "", name: str = "",
             page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
             via: str = VIA_KEY, words: Sequence[str] = (), fallback: str = "",
-            link_to: str = "", hosts: Sequence[str] | None = None) -> dict[str, Any]:
+            link_to: str = "", hosts: Sequence[str] | None = None,
+            by_meaning: bool = False) -> dict[str, Any]:
     return {"ref": ref, "kind": kind, "standing": standing, "of": of, "text": text,
             "pid": pid, "subject": subject, "name": name or subject,
             "page_kind": page_kind, "may_mint": may_mint, "via": via,
             "words": [str(w) for w in words], "fallback": fallback, "link_to": link_to,
             #: BRIEF 762: what the row was read from; None, read off the row.
-            "hosts": None if hosts is None else list(hosts)}
+            "hosts": None if hosts is None else list(hosts),
+            #: BRIEF 864: on a subject page only by its meaning (`deferred`).
+            "by_meaning": bool(by_meaning)}
 
 
 #: BRIEF 734 (3): a question's research is `brain.context.findings`'s
@@ -1066,7 +1069,8 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
             #: minted as a subject, never as a person.
             out.append(_filing(ref=key, kind=K_FACT, standing=standing,
                                of=payload.get("last_seen") or payload.get("first_seen"),
-                               subject=str(payload.get("who") or who), may_mint=True))
+                               subject=str(payload.get("who") or who), may_mint=True,
+                               by_meaning=True))
             continue
         out.append(_filing(ref=key, kind=K_FACT, standing=standing,
                            of=payload.get("last_seen") or payload.get("first_seen"),
@@ -1113,7 +1117,7 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
             out.append(_filing(**base, pid=person_id(about), name=about,
                                page_kind=interests.KIND_PERSON,
                                may_mint=standing in MINTING and is_a_name(about)))
-            out.append(_filing(**base, subject=about))
+            out.append(_filing(**base, subject=about, by_meaning=True))
         elif topic and person and person_id(said) == person_id(topic):
             #: BRIEF 734 (4): "Who is the Jon/John Funk ..." under the topic
             #: "Jon Funk" names a person: `person:<name>`, 669's page.
@@ -1122,7 +1126,7 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                                may_mint=standing in MINTING))
         elif topic:
             out.append(_filing(**base, subject=topic,
-                               may_mint=standing in MINTING))
+                               may_mint=standing in MINTING, by_meaning=True))
     goals_state = goals.load(store)
     by_name: set[str] = set()
     for goal in (*goals_state.get("goals", ()), *goals_state.get("archived", ())):
@@ -1145,8 +1149,9 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                      "link_to": goal_broad(goal) or subject}
             if person:
                 where.update(pid=person_id(named), page_kind=interests.KIND_PERSON)
+        mean = "pid" not in where
         out.append(_filing(ref=ident, kind=K_GOAL, standing=THOUGHT, of=goal.get("created"),
-                           text=str(goal.get("title") or ""), **where))
+                           text=str(goal.get("title") or ""), by_meaning=mean, **where))
         for finding in goal.get(goals.FINDINGS_FIELD) or ():
             if isinstance(finding, Mapping) and isinstance(finding.get("n"), int):
                 ref = goals.finding_key(ident, finding["n"])
@@ -1155,7 +1160,8 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                 out.append(_filing(ref=ref, kind=K_FINDING,
                                    standing=FOUND, of=finding.get("at"),
                                    text=str(finding.get("text") or ""), may_mint=True,
-                                   hosts=hosts_in(goals.finding_sources(finding)), **where))
+                                   hosts=hosts_in(goals.finding_sources(finding)),
+                                   by_meaning=mean, **where))
     for entry in interests.entries(state, status=None):
         if entry.get(interests.MERGED_INTO_FIELD):
             continue
@@ -1166,8 +1172,11 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                 #: too; it is filed by its goal's subject, not on that evidence.
                 continue
             if got is not None:
+                #: BRIEF 864: a question or a finding is evidence of the entry
+                #: its words matched (`interests.touch`): filed by meaning.
                 out.append(_filing(ref=got[0], kind=got[1], standing=got[2],
-                                   pid=str(entry.get(interests.ID_FIELD) or "")))
+                                   pid=str(entry.get(interests.ID_FIELD) or ""),
+                                   by_meaning=got[1] in (K_CURIOSITY, K_FINDING)))
     return out, withdrawn
 
 
@@ -1534,7 +1543,11 @@ def read_candidates(near: Sequence[str], linked: Sequence[str],
 def verdict_messages(read: Mapping[str, Any], candidates: Sequence[Mapping[str, Any]]
                      ) -> list[dict[str, str]]:
     """The one call's messages: the read's query, title and first characters;
-    each candidate's id, name and card's first lines. Pure."""
+    each candidate's id, name and card's first lines. BRIEF 864: a row of
+    route 1's (`keyed_item`: a question, a goal, a finding, a fact) is shown
+    as what it is, by the subject it was keyed under and its own words. Pure."""
+    if str(read.get("kind") or K_READ) != K_READ:
+        return _keyed_messages(read, candidates)
     system = (
         "You file a web page the robot read onto ONE of its topic pages, or onto "
         "none. A read belongs on a page only when the page's subject is what the "
@@ -1547,6 +1560,36 @@ def verdict_messages(read: Mapping[str, Any], candidates: Sequence[Mapping[str, 
     lines = [f"QUERY: {read.get('query') or ''}",
              f"TITLE: {read.get('title') or ''}",
              f"TEXT: {read.get('show') or ''}", "", "CANDIDATE PAGES:"]
+    for c in candidates:
+        lines.append(f"- id: {c['id']} | name: {c['name']}"
+                     + (f" | card: {c['card']}" if c.get("card") else ""))
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(lines)}]
+
+
+#: BRIEF 864: how route 1's kinds are named to the call.
+KEYED_WHAT = {K_CURIOSITY: "a question the robot asked itself", K_GOAL: "a goal the robot set",
+              K_FINDING: "something the robot found out working on a goal",
+              K_FACT: "a note the robot kept"}
+
+
+def _keyed_messages(item: Mapping[str, Any], candidates: Sequence[Mapping[str, Any]]
+                    ) -> list[dict[str, str]]:
+    what = KEYED_WHAT.get(str(item.get("kind") or ""), "a row the robot kept")
+    system = (
+        f"You file one row the robot holds ({what}) onto ONE of its topic pages, or "
+        "onto none. A row belongs on a page only when the page's subject is what the "
+        "row is about. Sharing a word, a place, a company, a person's first name or a "
+        "general area is NOT enough: a question about one story belongs on that "
+        "story's page, not on a broader page that happens to share its words, and a "
+        "row naming its own subject belongs on that subject's page or none. When no "
+        "candidate is "
+        f"plainly about the same thing, answer \"{NONE}\". Answer only "
+        "{\"page\": \"<candidate id>\"} or {\"page\": \"none\"}.")
+    lines = []
+    if item.get("query"):
+        lines.append(f"KEYED UNDER: {item.get('query')}")
+    lines += [f"ROW: {item.get('show') or item.get('title') or ''}", "", "CANDIDATE PAGES:"]
     for c in candidates:
         lines.append(f"- id: {c['id']} | name: {c['name']}"
                      + (f" | card: {c['card']}" if c.get("card") else ""))
@@ -1571,17 +1614,24 @@ def read_verdict(reply: object, candidates: Sequence[Mapping[str, Any]]) -> str:
     return said if said in {str(c["id"]) for c in candidates} else ""
 
 
-def judged_refs(store: StoreLike) -> set[str]:
-    """Reads already judged: filed on a page, or answered `NONE`. Raises on
-    a store fault."""
+def judged_refs(store: StoreLike, *, prefix: str = READ_PREFIX) -> set[str]:
+    """Reads already judged: filed on a page, or answered `NONE`. BRIEF 864:
+    `prefix=""` is every row judged by its meaning (a read, or route 1's
+    rows: filed `VIA_MEANING`, or answered `NONE`). Raises on a store
+    fault."""
     rows = store.query("ledger", where={"source": LEDGER_SOURCE,
                                         "event": [EV_FILED, EV_READ_NOWHERE]}, order="id")
     out: set[str] = set()
     for row in rows:
         payload = row.get("json")
-        if isinstance(payload, Mapping) and str(payload.get("ref") or "").startswith(
-                READ_PREFIX):
-            out.add(str(payload["ref"]))
+        if not isinstance(payload, Mapping):
+            continue
+        ref = str(payload.get("ref") or "")
+        if prefix and ref.startswith(prefix):
+            out.add(ref)
+        elif not prefix and ref and (payload.get("event") == EV_READ_NOWHERE
+                                     or payload.get("via") == VIA_MEANING):
+            out.add(ref)
     return out
 
 
@@ -1613,7 +1663,8 @@ def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
     first = min((s for s in stamps if s is not None), default=None)
     links = run_links(store, {str(r.get("run") or "") for r in reads},
                       start=None if first is None else first - 86400.0)
-    linked = {str(r["ref"]): sorted({*linked_targets(links.get(str(r.get("run") or ""), ()),
+    linked = {str(r["ref"]): sorted({*linked_targets([*links.get(str(r.get("run") or ""), ()),
+                                                      *(r.get("links") or ())],
                                                      pages_, ids),
                                      *phrase_nominees(r, targets)}) for r in reads}
     return targets, linked
@@ -1643,6 +1694,136 @@ def note_nowhere(store: StoreLike, read: Mapping[str, Any],
         "event": EV_READ_NOWHERE, "ref": str(read["ref"]),
         "candidates": [str(c["id"]) for c in candidates],
         "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is not None
+
+
+# --------------------------------------- BRIEF 864: route 1 by its meaning
+
+#: **BRIEF 864: ROUTE 1 FILES BY MEANING TOO.** `resolve_entry`'s one shared
+#: word (`interests.subject_entry`, and the evidence `interests.touch` kept
+#: by the same matcher) put 10 of a sample of 50 questions, goals, findings
+#: and notes on the wrong subject page. Such a row (`by_meaning`, marked in
+#: `collect_keyed`) that would reach an EXISTING subject page is no longer
+#: filed there by the nightly pass or by its writer (`file_written`): it is
+#: judged by 863b2's mechanism in the brain's leg (`brain.context.page_reads`:
+#: the nearest pages, the phrase nominees and its pass's own link; ONE Tier B
+#: call; the code holds it; NEVER MINTS; never a speaker-marked page). Its own
+#: subject's page may still be minted where none matched, and a person's page
+#: is still found by key. A question's answer follows its question (3.6).
+KEYED_KINDS: frozenset[str] = frozenset({K_CURIOSITY, K_GOAL, K_FINDING, K_FACT})
+#: The reason on the `page.unfiled` row a re-filed member leaves its page by.
+WHY_REFILED = "re-filed by its meaning (864)"
+
+
+def deferred(item: Mapping[str, Any], entry: Mapping[str, Any] | None) -> bool:
+    """Is this filing left to the meaning leg? A `by_meaning` row of route
+    1's kinds whose page would be an existing SUBJECT page. Pure."""
+    return (bool(item.get("by_meaning")) and str(item.get("kind") or "") in KEYED_KINDS
+            and entry is not None and interests.kind_of(entry) == interests.KIND_SUBJECT)
+
+
+def keyed_item(store: StoreLike, filing: Mapping[str, Any]) -> dict[str, Any] | None:
+    """One route-1 row as the mechanism's item: `{ref, kind, standing, of,
+    query (the subject it was keyed under), title, show, text, hosts, links
+    (its pass's own rows: a finding's goal)}`. None when its row cannot be
+    read. Reads only."""
+    ref, kind = str(filing.get("ref") or ""), str(filing.get("kind") or "")
+    _when, said = member_text(store, {"ref": ref, "kind": kind,
+                                      "text": filing.get("text") or ""})
+    said = " ".join(str(said or filing.get("text") or "").split())
+    if not ref or not said:
+        return None
+    links = []
+    if kind == K_FINDING and ref.startswith("mind.goals.finding:"):
+        links.append(ref[len("mind.goals.finding:"):].rsplit("#", 1)[0])
+    subject = " ".join(str(filing.get("subject") or "").split())
+    return {"ref": ref, "kind": kind, "standing": str(filing.get("standing") or THOUGHT),
+            "of": filing.get("of"), "query": subject, "run": "",
+            "title": truncate(said, READ_TITLE_CHARS), "show": truncate(said, READ_SHOW_CHARS),
+            "text": truncate(" ".join(str(filing.get("text") or "").split()), TEXT_CHARS),
+            "hosts": filing.get("hosts"), "links": links}
+
+
+def keyed_filings(store: StoreLike, *, day: str) -> list[dict[str, Any]]:
+    """Every `by_meaning` filing of route 1, once per ref (first kept).
+    Reads only; raises on a store fault."""
+    filings, _withdrawn = collect_keyed(store, interests.load(store), day=day)
+    out: dict[str, dict[str, Any]] = {}
+    for f in filings:
+        if f.get("by_meaning") and f["kind"] in KEYED_KINDS and f["ref"] not in out:
+            out[f["ref"]] = f
+    return list(out.values())
+
+
+def due_keyed(store: StoreLike, target_date: _date) -> list[dict[str, Any]]:
+    """The night's route-1 rows for the meaning leg: `by_meaning`, on NO
+    page, never judged (filed `VIA_MEANING` or answered `NONE`). A failed
+    call writes nothing, so the row is here again the next night. Reads
+    only; raises on a store fault."""
+    held = {str(m.get("ref") or "") for p in all_pages(store) for m in members(p)}
+    done = judged_refs(store, prefix="")
+    out = []
+    for f in keyed_filings(store, day=target_date.isoformat()):
+        if f["ref"] in held or f["ref"] in done:
+            continue
+        item = keyed_item(store, f)
+        if item is not None:
+            out.append(item)
+    return out
+
+
+@interests.one_writer
+def file_keyed(store: StoreLike, item: Mapping[str, Any], pid: str, *, now: float,
+               moved_from: str = "") -> bool:
+    """File one judged route-1 row on its page through the one filer, its
+    kind and standing its own, `VIA_MEANING` (kept). Refused (False) when the
+    page is gone or no target. Never mints."""
+    page = load_page(store, pid)
+    if page is None or not is_read_target(page):
+        return False
+    hosts = item.get("hosts")
+    if not file(store, page, str(item["ref"]), kind=str(item["kind"]), via=VIA_MEANING,
+                standing=str(item.get("standing") or THOUGHT), now=now, of=item.get("of"),
+                text=str(item.get("text") or ""), moved_from=moved_from,
+                hosts=None if hosts is None else list(hosts)):
+        return False
+    save_page(store, page, now=now)
+    return True
+
+
+@interests.one_writer
+def refile(store: StoreLike, item: Mapping[str, Any], old: str, new: str, *,
+           now: float) -> str:
+    """BRIEF 864's catch-up: MOVE one member off `old` by its verdict. To
+    `new`: filed there (`from` old) and then ONE `page.unfiled` row on `old`
+    naming `to`; to no page (`new` ""), or a page that will not take it: the
+    `page.unfiled` row and one `EV_READ_NOWHERE` row, so it is judged and
+    kept on no page. Its answer (3.6) moves with it. NOTHING IS DELETED.
+    Returns "moved", "nowhere" or "" (no longer on `old`)."""
+    ref = str(item["ref"])
+    page = load_page(store, old)
+    if page is None or member(page, ref) is None:
+        return ""
+    to = new if new and new != old and file_keyed(store, item, new, now=now,
+                                                   moved_from=old) else ""
+    answer = f"{ref}{ANSWER_SUFFIX}"
+    carried = member(page, answer)
+    unfile(store, page, ref, why=WHY_REFILED, now=now, to=to)
+    if carried is not None:
+        if to:
+            target = load_page(store, to)
+            if target is not None and file(store, target, answer, kind=K_CURIOSITY,
+                                           via=VIA_MEANING, now=now, moved_from=old,
+                                           standing=str(carried.get("standing") or THOUGHT),
+                                           of=carried.get("at"),
+                                           text=str(carried.get("text") or ""),
+                                           hosts=list(carried.get("hosts") or ())):
+                save_page(store, target, now=now)
+        unfile(store, page, answer, why=WHY_REFILED, now=now, to=to)
+    save_page(store, page, now=now)
+    if not to:
+        note_nowhere(store, item, (), now=now)
+        return "nowhere"
+    return "moved"
 
 
 # ---------------------------------------------------------- the nightly pass
@@ -1708,7 +1889,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: the same pass, whatever order the keys sort in. Stable otherwise.
     filings.sort(key=lambda f: not (f["may_mint"] and f["standing"] in MINTING))
     counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
-              "no_page": 0}
+              "no_page": 0, "by_meaning": 0}
     pages: dict[str, dict[str, Any]] = {}
     #: BRIEF 734 (2): `(page id, broad interest, ref)` a named goal's page
     #: is linked to.
@@ -1726,17 +1907,25 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             if item["pid"] in forgotten:
                 counts["refused"] += 1
                 continue
+            minted = False
             if entry is None and item["may_mint"]:
                 entry = mint(store, state, item["name"], kind=item["page_kind"],
                              ref=item["ref"], now=now, standing=item["standing"],
                              forgotten=forgotten)
-                counts["minted"] += 1 if entry is not None else 0
+                minted = entry is not None
+                counts["minted"] += 1 if minted else 0
                 lex = None
-            if entry is None and item.get("fallback"):
+            fell = entry is None and bool(item.get("fallback"))
+            if fell:
                 #: BRIEF 734 (2): no page for what the goal names, and none may
                 #: be started: the subject it was filed by before.
                 entry = resolve_entry(state, subject=item["fallback"], lexicon=lex)
-            elif entry is not None and item.get("link_to"):
+            if not minted and deferred(item, entry):
+                #: BRIEF 864: a subject page it would reach by a shared word is
+                #: judged by its meaning in the brain's leg (`page_reads`).
+                counts["by_meaning"] += 1
+                continue
+            if not fell and entry is not None and item.get("link_to"):
                 owed.append((str(entry.get(interests.ID_FIELD) or ""), item["link_to"],
                              item["ref"]))
             if entry is None:
@@ -2265,11 +2454,17 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
 def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: float,
                  pid: str = "", subject: str = "", name: str = "",
                  page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
-                 of: object = None, text: str = "") -> str:
+                 of: object = None, text: str = "", by_meaning: bool = False) -> str:
     """Route 2: file a row its writer just wrote, on the writer's own worker
     thread. Returns the page id, or "" when no page takes it (no page and no
     mint, a tombstone, already there). Never raises: filing never costs the
-    write, and the nightly catch-up files what this missed."""
+    write, and the nightly catch-up files what this missed.
+
+    BRIEF 864: a row `by_meaning` (a subject-keyed question or fact) that
+    would reach an EXISTING subject page by a shared word is NOT filed here:
+    no Tier B call runs on a tool thread during his turn, so the row waits
+    for the nightly leg (`brain.context.page_reads`), which judges it by its
+    meaning. Its own subject's page may still be minted here, as before."""
     try:
         if pid and pid in forgotten_ids(store):
             return ""
@@ -2280,6 +2475,8 @@ def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: f
 
             lex = _subject.lexicon(store, interests_state=state)
         entry = resolve_entry(state, pid=pid, subject=subject, lexicon=lex)
+        if deferred({"by_meaning": by_meaning, "kind": kind}, entry):
+            return ""
         changed = False
         if entry is None and may_mint:
             entry = mint(store, state, name or subject, kind=page_kind, ref=ref, now=now,
@@ -2331,7 +2528,8 @@ def file_fact(store: StoreLike, key: str, payload: Mapping[str, Any], *, now: fl
         #: 542: route 1's rule (541, brief 540): a `<who>` keyed under a
         #: question's subject topic is a subject, never a person.
         return file_written(store, key, kind=K_FACT, standing=standing, now=now,
-                            subject=str(payload.get("who") or who), may_mint=True, of=of)
+                            subject=str(payload.get("who") or who), may_mint=True, of=of,
+                            by_meaning=True)
     return file_written(store, key, kind=K_FACT, standing=standing,
                         now=now, pid=who, name=str(payload.get("who") or who),
                         page_kind=interests.KIND_PERSON, may_mint=True, of=of)
@@ -2391,7 +2589,7 @@ def file_question(store: StoreLike, key: str, payload: Mapping[str, Any], *,
         return file_written(store, key, kind=K_CURIOSITY, standing=THOUGHT, now=now,
                             pid=person_id(who), name=who, page_kind=interests.KIND_PERSON)
     return file_written(store, key, kind=K_CURIOSITY, standing=THOUGHT, now=now,
-                        subject=topic)
+                        subject=topic, by_meaning=True)
 
 
 @interests.one_writer

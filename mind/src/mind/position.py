@@ -100,6 +100,13 @@ ARGUMENTS_MAX = 8
 LINE_CHARS = 300
 FORM_MAX_TOKENS = 900
 TEST_MAX_TOKENS = 900
+#: BRIEF 864 (rider): a reason, the case against and what would change it are
+#: STORED WHOLE: the most the form call can write (`FORM_MAX_TOKENS`, at a
+#: generous six characters a token); past that, cut at a sentence's end.
+WHOLE_CHARS = FORM_MAX_TOKENS * 6
+#: BRIEF 864 (rider): the other side's search is built from the page's short
+#: subject, at most this many words (`short_subject`).
+SHORT_WORDS = 6
 CONSUMER_FORM = "pages.position.form"
 CONSUMER_TEST = "pages.position.test"
 #: BRIEF 863 (a): formation is refused where MORE THAN HALF of the page's
@@ -423,10 +430,35 @@ def arguments(store: StoreLike, page: Mapping[str, Any], *, day: str | None = No
     return rows
 
 
+_CLAUSE = re.compile(r"\s*(?:[,;:.?!(\u2013\u2014]|\s-\s|\s(?:which|that|who|where|when|because|"
+                     r"and\s+whether|whether|as\s+if)\s)", re.I)
+
+
+#: Words a cut subject does not end on.
+_TRAILING = frozenset({"a", "an", "the", "on", "of", "to", "for", "in", "and", "or", "with",
+                       "at", "by", "from", "about", "its", "his", "her", "my"})
+
+
+def short_subject(page: Mapping[str, Any]) -> str:
+    """BRIEF 864 (rider): the page's short subject: its interest's own
+    `subject` when it carries one, else its name cut at its first clause (a
+    comma, a colon, a dash, "which", "that"...), at most `SHORT_WORDS`
+    words. Pure."""
+    said = " ".join(str(page.get("subject") or "").split())
+    if not said:
+        name = " ".join(str(page.get("name") or page.get("id") or "").split())
+        said = _CLAUSE.split(name, maxsplit=1)[0].strip() or name
+    words = said.split()[:SHORT_WORDS]
+    while len(words) > 1 and words[-1].lower() in _TRAILING:
+        words.pop()
+    return " ".join(words)
+
+
 def opposing_query(page: Mapping[str, Any]) -> str:
-    """The one search for the other side, made before the form call."""
-    name = " ".join(str(page.get("name") or page.get("id") or "").split())
-    return f"{name} criticism and the case against"
+    """The one search for the other side, made before the form call: the
+    page's SHORT subject (`short_subject`), never its long name. The tail is
+    `pages.READ_OPPOSING`'s, so the search is never read as a read."""
+    return f"{short_subject(page)} criticism and the case against"
 
 
 # ------------------------------------------------------------ the two calls
@@ -463,8 +495,8 @@ FORM_SYSTEM = (
 CARE_HEAD = "What I care about and lean toward, as it bears on this (who I am; never cited):"
 #: BRIEF 865 (amendment): the one sentence over how it is right now, muted
 #: against a turn: before the rows, never at the prompt's tail.
-STATE_HEAD = ("This is how you are at the moment; it may tint how you weigh things, "
-              "and it is never a reason you cite.")
+STATE_HEAD = ("This is how I am at the moment; it may tint how I weigh things, "
+              "and it is never a reason I cite.")
 
 FORM_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -487,14 +519,14 @@ FORM_SCHEMA: dict[str, Any] = {
 }
 
 TEST_SYSTEM = (
-    "You hold the view below, with your reasons, each numbered. Weigh each "
+    "I hold the view below, with my reasons, each numbered. I weigh each "
     "argument shown, as an argument and nothing else. For each: verdict \""
     f"{NOT_AN_ARGUMENT}\" when it gives no reason; \"{OUTWEIGHED}\" when it is "
-    "one and a reason of yours stands against it (name it in stands); \""
-    f"{MOVED}\" only when it defeats one of your reasons (name it in defeats) "
-    "AND you cite in evidence a newer row [n] or a row you looked up [w] that "
-    "bears it out. If any verdict is moved, write in claim the view you now "
-    "hold; otherwise write your claim as it is."
+    "one and a reason of mine stands against it (named in stands); \""
+    f"{MOVED}\" only when it defeats one of my reasons (named in defeats) "
+    "AND I cite in evidence a newer row [n] or a row I looked up [w] that "
+    "bears it out. If any verdict is moved, I write in claim the view I now "
+    "hold; otherwise I write my claim as it is."
 )
 
 TEST_SCHEMA: dict[str, Any] = {
@@ -552,9 +584,9 @@ def form_messages(page: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
     conversation, no tool. Pure."""
     body = [f"Subject: {page.get('name') or page.get('id')}", ""]
     body += _state_block(state)
-    body += ["Rows you read:"] + [_row_line(r) for r in rows]
+    body += ["Rows I read:"] + [_row_line(r) for r in rows]
     if own:
-        body += ["", "Your own earlier thinking on it, written by you:"]
+        body += ["", "My own earlier thinking on it, written by me:"]
         body += [_row_line(r) for r in own]
     body += ["", f"The other side (one search: {query}):"]
     body += [_row_line(h) for h in hits] or ["(the search found nothing)"]
@@ -571,16 +603,16 @@ def test_messages(page: Mapping[str, Any], position: Mapping[str, Any],
     system message, and how it is right now comes before the view. Pure."""
     body = [f"Subject: {page.get('name') or page.get('id')}", ""]
     body += _state_block(state)
-    body += [f"Your view: {position.get('claim')}", "Your reasons:"]
+    body += [f"My view: {position.get('claim')}", "My reasons:"]
     body += [f"{n}. {r.get('text')}" for n, r in enumerate(position.get("reasons") or (), 1)]
     against = position.get("against") if isinstance(position.get("against"), Mapping) else {}
     if against.get("text"):
-        body.append(f"The case against you already weighed: {against.get('text')}")
+        body.append(f"The case against me I already weighed: {against.get('text')}")
     body += ["", "Arguments:"] + [f"[{a['token']}] {a['text']}" for a in args]
     if newer:
-        body += ["", "Rows newer than your view:"] + [_row_line(r) for r in newer]
+        body += ["", "Rows newer than my view:"] + [_row_line(r) for r in newer]
     if looked:
-        body += ["", "Rows you looked up for this:"] + [_row_line(r) for r in looked]
+        body += ["", "Rows I looked up for this:"] + [_row_line(r) for r in looked]
     return [{"role": "system", "content": _system(self_block, (), TEST_SYSTEM)},
             {"role": "user", "content": "\n".join(body)}]
 
@@ -599,6 +631,21 @@ def _tokens(raw: object, prefix: str) -> list[str]:
 
 def _line(text: object) -> str:
     return truncate(" ".join(str(text or "").split()), LINE_CHARS)
+
+
+_SENTENCE_END = re.compile(r"[.!?][\"')\]]*\s")
+
+
+def _whole(text: object) -> str:
+    """BRIEF 864 (rider): a reason, the case against or what would change it,
+    STORED WHOLE up to `WHOLE_CHARS`; longer, cut at the last sentence's
+    end inside it (never mid-sentence unless no sentence ends). Pure."""
+    said = " ".join(str(text or "").split())
+    if len(said) <= WHOLE_CHARS:
+        return said
+    head = said[:WHOLE_CHARS + 1]
+    ends = [m.end() for m in _SENTENCE_END.finditer(head)]
+    return head[:ends[-1]].strip() if ends else said[:WHOLE_CHARS]
 
 
 def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]],
@@ -626,7 +673,7 @@ def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
         cited = [by_token[t] for t in [*_tokens(item.get("refs"), "r"),
                                         *_tokens(item.get("refs"), "m")] if t in by_token]
         if cited:
-            reasons.append({"text": _line(item.get("text")),
+            reasons.append({"text": _whole(item.get("text")),
                             "refs": [str(r["ref"]) for r in cited],
                             "hosts": distinct_hosts(cited)})
     if len(reasons) < REASONS_MIN:
@@ -638,11 +685,11 @@ def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
     if not _line(against.get("text")):
         return None, WHY_NO_AGAINST
     by_hit = {str(h["token"]): h for h in hits}
-    would = _line(reply.get("would_change"))
+    would = _whole(reply.get("would_change"))
     if not would:
         return None, WHY_NO_CHANGE
     return {"claim": claim, "reasons": reasons, "hosts": hosts,
-            "against": {"text": _line(against.get("text")),
+            "against": {"text": _whole(against.get("text")),
                         "sources": [str(by_hit[t].get("url") or "")
                                     for t in _tokens(against.get("refs"), "s") if t in by_hit]},
             "would_change": would, "offered": [], "state": UNTESTED, "history": []}, ""

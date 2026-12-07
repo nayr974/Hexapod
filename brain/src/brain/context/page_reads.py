@@ -15,6 +15,16 @@ run after the pool beside the page vectors (`scheduler.nightly`, `_brain_leg`
   start while a reply of his is coming, and one in flight when his turn
   becomes certain is aborted and ASKED AGAIN after the reply.
 
+BRIEF 864: ROUTE 1'S ROWS TOO. The same leg, the same `plan` and the same
+one call judge the questions, goals, findings and notes route 1 no longer
+files by a shared word (`mind.pages.due_keyed`: on no page, never judged);
+each is filed with its own kind and standing (`mind.pages.file_keyed`) or
+answered `NONE`. DEFERRED, NOT INLINE: route 1's writer on a tool thread
+(`pages.file_written`) makes no call during his turn; the row waits for
+this leg, whose call does not start while a reply of his is coming and is
+asked again after it (`ask_deferrable`); a row whose call fails waits for
+the next night.
+
 THE CODE HOLDS THE VERDICT: a reply that is not a candidate's id files
 nowhere (a judged row); a parse failure, a timeout, any other failed call
 writes nothing, so the read is due again the next night. Never raises but for
@@ -148,9 +158,20 @@ async def file_reads(store: Any, gateway: Any, *, target_date: _date, now: float
     for read, ids in got["nowhere"]:
         await asyncio.to_thread(mind_pages.note_nowhere, store, read,
                                 [{"id": i} for i in ids], now=now)
-    ms = sorted(got["ms"])
+    keyed = await asyncio.to_thread(mind_pages.due_keyed, store, target_date)
+    rows = await plan(store, gateway, keyed)
+    rows_filed = 0
+    for item, pid in rows["filings"]:
+        rows_filed += 1 if await asyncio.to_thread(mind_pages.file_keyed, store, item, pid,
+                                                   now=now) else 0
+    for item, ids in rows["nowhere"]:
+        await asyncio.to_thread(mind_pages.note_nowhere, store, item,
+                                [{"id": i} for i in ids], now=now)
+    ms = sorted([*got["ms"], *rows["ms"]])
     out = {"reads": len(reads), "filed": filed, "nowhere": len(got["nowhere"]),
-           "failed": len(got["failed"]), "calls": got["calls"],
+           "failed": len(got["failed"]), "calls": got["calls"] + rows["calls"],
+           "keyed": len(keyed), "keyed_filed": rows_filed,
+           "keyed_nowhere": len(rows["nowhere"]), "keyed_failed": len(rows["failed"]),
            "median_ms": round(ms[len(ms) // 2], 1) if ms else None}
     if got["failed"]:
         log.info("page reads: %d of %d reads not judged (due again): %s", len(got["failed"]),

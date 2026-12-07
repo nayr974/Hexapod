@@ -108,7 +108,7 @@ def state_lines(store: Any, now: float) -> list[str]:
         log.warning("position_pass: what is on its mind could not be read", exc_info=True)
         held = []
     if held:
-        out.append(f"Still on your mind: {held[0]}")
+        out.append(f"Still on my mind: {held[0]}")
     return [x for x in out if x]
 
 
