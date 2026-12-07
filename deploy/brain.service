@@ -121,6 +121,17 @@
 # STT socket is opened per client, the TTS client on the first clause), so a
 # brain whose speech box is down still serves /robot, the store and the
 # console, and the voice path's own failure handling is what the robot does.
+# AND EACH IS REACHED WHEN IT COMES UP AFTER THE BRAIN, with nothing restarted
+# (pinned in tests/rules/test_862_the_start_never_waits_on_tier_a.py):
+#   * TTS: every reply asks `/health` first (VoiceSession._open_tts). Absent,
+#     that ONE reply is `tts_unavailable` plus a `speech_dropped` row and is
+#     not spoken; the flag is per reply (task 39 F.2), so the first reply
+#     after the engine answers is spoken on the same socket.
+#   * STT: a body socket that finds it down is answered `engine_unavailable`
+#     and closed 4502; the body's VoiceLink.run reconnects for ever (0.25 s
+#     doubling to 5 s), and the next socket's first audio dials again
+#     (NemoSpeechWsEngine.open, a hold of at most 5 s that a good dial
+#     clears), so transcripts flow within ~10 s of STT answering.
 # Under the remote arm those two barriers waited on gx10-2, which says
 # nothing about whether this box can serve. `deploy/wait-engine.sh` stays:
 # `deploy/speech-arm.sh` gates the engines it starts on it.
