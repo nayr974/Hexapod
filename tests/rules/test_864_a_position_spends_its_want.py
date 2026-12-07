@@ -1,4 +1,4 @@
-"""BRIEF 864 riders: a position pass spends its want; a question of fact is no view.
+"""BRIEF 864 rider: a position pass spends its want.
 
 `docs/architecture/personality.md` section 7 (the 7.2 position row). The
 position want (`position:<page id>`) is a held want of the mull
@@ -125,49 +125,3 @@ def test_the_page_just_worked_is_passed_over_by_the_next_want(store, monkeypatch
     assert P.want(store, at, fresh=True) == "aa-page"
     monkeypatch.setitem(P._LAST, "pid", "aa-page")
     assert P.want(store, at, fresh=True) == "bb-page"
-
-
-# ------------------------------------------------- a question of fact
-
-
-def test_the_verdict_line_holds_a_question_of_fact_open_or_settled() -> None:
-    line = P.FORM_SYSTEM
-    assert "WHETHER OR NOT" in line and "what something is or refers to" in line
-    assert "worth, quality, choice or meaning" in line
-    assert P.VERDICTS == (P.A_VIEW, P.A_FACT, P.TOO_THIN)
-
-
-def test_a_stubbed_fact_reply_forms_no_view() -> None:
-    got, why = P.read_form({"verdict": P.A_FACT, "claim": "", "reasons": [],
-                            "against": {"text": "", "refs": []}, "would_change": ""}, [], [])
-    assert got is None and why == P.A_FACT
-
-
-def test_rearm_fact_moves_the_claim_to_history_with_one_row(store) -> None:
-    at = H.wall(store)
-    page = pages.empty_page("gaming-boat", name="gaming boat")
-    page[P.FIELD] = {"claim": "I hold that the boat game is John's.", "call": "pos-x",
-                     "state": P.HELD, "formed_at": "then", "reasons": []}
-    pages.save_page(store, page, now=at)
-    n = len(H.events(store, pages.EV_POSITION))
-    assert P.rearm_fact(store, "gaming-boat", now=at + 1.0, by="test")
-    after = pages.load_page(store, "gaming-boat")
-    assert after.get(P.FIELD) is None
-    (moved,) = after[P.HISTORY_FIELD]
-    assert moved["claim"] == "I hold that the boat game is John's."
-    assert moved["why"] == P.WHY_FACT == "a question of fact"
-    rows_ = H.events(store, pages.EV_POSITION)
-    assert len(rows_) == n + 1 and rows_[-1]["what"] == "rearmed"
-    assert rows_[-1]["position"]["claim"] == moved["claim"]
-    assert not P.rearm_fact(store, "gaming-boat", now=at + 2.0, by="test")
-
-
-def test_the_rearm_tool_refuses_while_the_brain_runs(store, tmp_path, monkeypatch) -> None:
-    from tools import catch_up_864_rearm_facts as T
-
-    monkeypatch.setattr(T, "brain_active", lambda: "active")
-    with pytest.raises(SystemExit, match="refused"):
-        T.apply(str(tmp_path / "x.db"), expect=3, now=1.0)
-    monkeypatch.setattr(T, "brain_active", lambda: "inactive")
-    with pytest.raises(SystemExit, match="--expect"):
-        T.apply(str(tmp_path / "x.db"), expect=3, now=1.0)

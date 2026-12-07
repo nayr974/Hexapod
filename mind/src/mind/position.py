@@ -478,15 +478,10 @@ FORM_SYSTEM = (
     "shown rows I read, each with a token like [r3] and the site it came from; my own "
     "earlier thinking filed on the subject, each with a token like [m2]; and the "
     "results of one search for the other side, each with a token like [s1].\n"
-    "verdict: by the KIND of question the subject poses, not by how well the rows "
-    f"answer it. \"{A_VIEW}\" when it is a judgement of worth, quality, choice or "
-    "meaning, one someone could hold the other way knowing the same facts (how good, "
-    "how well made, which is better, what to choose, what it is worth), and the rows "
-    f"support one; \"{TOO_THIN}\" when it is such a judgement but the rows cannot "
-    f"carry a view. \"{A_FACT}\" when it is only a question of what is so, WHETHER "
-    "OR NOT the rows settle it: what something is or refers to, what happened, who or "
-    f"which. Only with \"{A_VIEW}\" do I write the rest; otherwise I leave them "
-    "empty.\n"
+    f"verdict: \"{A_VIEW}\" when the rows support a view someone could reasonably "
+    f"disagree with; \"{A_FACT}\" when the subject is a settled matter of fact; "
+    f"\"{TOO_THIN}\" when the rows cannot carry a view. Only with \"{A_VIEW}\" "
+    "do I write the rest; otherwise I leave them empty.\n"
     "claim: one sentence, the view I hold, in the first person.\n"
     f"reasons: {REASONS_MIN} to {REASONS_MAX}, each a short line citing in refs the "
     "[r] and [m] tokens it rests on. Together they must rest on rows I read from at "
@@ -794,43 +789,6 @@ def record(store: StoreLike, pid: str, *, now: float, what: str,
     if tried is not None:
         row["tried"] = dict(tried)
     append_ledger(store, pages.LEDGER_SOURCE, row, writer=WRITER)
-    return True
-
-
-#: BRIEF 864 (rider 2): the why a view formed on a question of fact is
-#: re-armed with (`rearm_fact`).
-WHY_FACT = "a question of fact"
-HISTORY_FIELD = "position_history"
-
-
-@interests.one_writer
-def rearm_fact(store: StoreLike, pid: str, *, now: float, by: str) -> bool:
-    """BRIEF 864 (rider 2): a view formed on a question of fact (before the
-    verdict line said a matter of fact is one WHETHER OR NOT the rows settle
-    it), re-armed: the held position MOVES to the page's `HISTORY_FIELD`
-    with why `WHY_FACT`, the position and any tried mark are cleared (set to
-    None, so a merge cannot bring them back), and ONE `page.position` row,
-    `what: "rearmed"`, holds the position it moved. The want forms the page
-    again under the new line. Nothing deleted. False when the page is gone,
-    forgotten or holds no position."""
-    page = pages.load_page(store, pid)
-    if page is None or page.get("forgotten"):
-        return False
-    held = page.get(FIELD)
-    if not isinstance(held, Mapping):
-        return False
-    moved = {"claim": held.get("claim"), "call": held.get("call"),
-             "formed_at": held.get("formed_at"), "state": held.get("state"),
-             "why": WHY_FACT, "ts": iso(now)}
-    page[HISTORY_FIELD] = [*(page.get(HISTORY_FIELD) or ()), moved]
-    page[FIELD] = None
-    page[TRIED_FIELD] = None
-    if not pages.save_page(store, page, now=now):
-        return False
-    append_ledger(store, pages.LEDGER_SOURCE, {
-        "event": EVENT, "page": pid, "what": "rearmed", "why": WHY_FACT, "by": by,
-        "history": [moved], "position": dict(held), "at": round(float(now), 3),
-        "ts": iso(now)}, writer=WRITER)
     return True
 
 
