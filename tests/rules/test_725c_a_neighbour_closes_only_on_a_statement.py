@@ -288,7 +288,10 @@ def _voiced_and_neighbour(store) -> tuple[str, str]:
     return voiced, neighbour
 
 
-@pytest.mark.parametrize("voiced_statement", ["Curry with spices.", None],
+#: BRIEF 879: the statement names that question ("the Thai food's ingredients"),
+#: as the live judgement gives it.
+@pytest.mark.parametrize("voiced_statement",
+                         ["the Thai food's ingredients: curry with spices.", None],
                          ids=["stated", "unstated"])
 def test_iii_what_the_voiced_row_spent_is_not_a_neighbours_answer(store, voiced_statement):
     """The line asked the ingredients; his words answer them, and the model
@@ -308,7 +311,7 @@ def test_iii_a_neighbour_his_words_answer_on_their_own_still_closes(store):
     """Green before and after: what is left after the voiced row's answer
     names the restaurant."""
     voiced, neighbour = _voiced_and_neighbour(store)
-    said = {LINE: "Curry with spices.",
+    said = {LINE: "the Thai food's ingredients: curry with spices.",
             "Which restaurant": "The Thai food comes from the place on Main."}
     row = _his(store, Gateway(picks(said)), WORDS)
     assert _row(store, voiced)["status"] == "resolved"

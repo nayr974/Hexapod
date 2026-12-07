@@ -28,6 +28,8 @@ from mind import agenda, cooling, curiosity
 SESSION = "reachy"
 QUESTION = "What is he recording into it, and does he want anyone to know?"
 ANSWER = "The microphone's there for work meetings."
+#: BRIEF 879 (b): a turn-sourced RESOLVE carries the statement quoting his answer.
+STATED = " | what he is recording: the microphone's there for work meetings"
 
 
 @pytest.fixture()
@@ -133,7 +135,7 @@ def test_A_RESOLVE_CITING_HIS_TURN_CLOSES_THE_ROW_NOT_FRIVOLOUS(store):
     at = epoch(turn["ts"])
     key = _question(store, at=at - 600.0)
 
-    counts = _apply(store, f"RESOLVE {key} | turn {turn['id']}", now=at + 120.0)
+    counts = _apply(store, f"RESOLVE {key} | turn {turn['id']}{STATED}", now=at + 120.0)
 
     assert counts["RESOLVE"] == 1 and counts["dropped"] == 0, counts
     row = _raw(store, key)
