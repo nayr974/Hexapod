@@ -343,3 +343,125 @@ def test_the_lifespan_owes_the_warm_and_starts_the_watch_when_down():
     warm = life.index("self.warm_prefix(seal_first=True)")
     watch = life.index("self.boot_engine.wait_and_run(self._run_owed_boot_work)")
     assert owed < warm < watch < life.index("await self.scheduler.start()")
+
+
+# ------------------------------------- the speech engines, absent at boot
+#
+# 862 dropped the unit's tts and stt waits as well. That stands only if the
+# brain reaches each engine when it comes up AFTER the brain, with nothing
+# restarted. Neither engine is contacted at boot (`Brain._mount_voice` builds
+# `Qwen3TtsEngine` and `NemoSpeechWsEngine`, both of which hold no connection
+# until used). These two arms drive the return; the behaviour predates 862
+# (task 39 F.2 for TTS, contract 3.1 and task 34 D.3 for STT), so neither can
+# go red against main: they pin what the dropped waits now rely on.
+
+PCM = b"\x01\x00" * 2400
+
+
+class TtsDouble:
+    """The TTS server as a MockTransport: refuses every connect until `up`."""
+
+    def __init__(self) -> None:
+        self.up = False
+        self.speech_requests = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if not self.up:
+            raise httpx.ConnectError("Connection refused", request=request)
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok"})
+        self.speech_requests += 1
+        return httpx.Response(200, content=PCM)
+
+
+@pytest.mark.asyncio
+async def test_tts_absent_at_boot_drops_that_reply_and_the_first_after_it_comes_up_speaks(
+        store, monkeypatch):
+    """The production adapter, refused then served, on one shell socket: the
+    reply while TTS is absent is one `tts_unavailable` (no audio, one
+    `speech_dropped` row); the first reply after it answers is spoken, on the
+    same engine object and the same socket."""
+    from brain.gateway_voice import Qwen3TtsEngine
+    from brain.gateway_voice.driven import RunObserver
+    from brain.turn import SpeechProgress
+
+    from tests.rules.test_tts_failure_is_one_reply import (
+        DRIVEN_TTS,
+        REPLY_A,
+        REPLY_B,
+        bind_recorder,
+        shell_socket,
+        speak_one_reply,
+        turn_for,
+    )
+
+    double = TtsDouble()
+    transport = httpx.MockTransport(double)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient",
+                        lambda *a, **kw: real(*a, **{**kw, "transport": transport}))
+    bind_recorder(monkeypatch, store)
+    turn_for(store, "rA")
+    turn_for(store, "rB")
+    tts = Qwen3TtsEngine(url="http://tts.test")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    async with shell_socket(observer, store, tts) as socket:
+        await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+        await observer.on_frame({"type": "assistant_delta", "run_id": "rA", "text": REPLY_A})
+        await socket.on_tts(dict(DRIVEN_TTS))
+        await observer.on_frame({"type": "run_state", "run_id": "rA", "state": "final"})
+        assert socket.sends.errors() == ["tts_unavailable"]
+        assert socket.sends.count("audio.start") == 0
+        double.up = True
+        await speak_one_reply(observer, socket, "rB", REPLY_B)
+        assert socket.sends.count("audio.start") == 1
+        assert socket.sends.count("audio.end") == 1
+        assert sum(len(b) for b in socket.sends.binary) > 0, "no audio reached the body"
+        assert double.speech_requests >= 1
+    await tts.aclose()
+
+
+def test_stt_absent_when_the_body_connects_then_up_its_next_socket_is_transcribed():
+    """The gateway's half of the STT return: a socket that finds STT down is
+    answered `engine_unavailable` + close 4502 (contract 3.1), which the body's
+    `VoiceLink.run` reconnects from (backoff 0.25 s to `BACKOFF_MAX_S` 5 s,
+    forever); the next socket's first audio opens a new STT session and its
+    transcripts reach the body. No restart of anything."""
+    from brain.gateway_voice import StubSttEngine
+    from brain.gateway_voice.stt import SttEvent
+    from fastapi.testclient import TestClient
+
+    from tests.contract.test_voice_protocol_v1 import PCM_FRAME, build, wait_for_stream
+
+    stt = StubSttEngine(fail=RuntimeError("Connection refused"))
+    app, _, stt, _ = build(stt=stt)
+    with TestClient(app) as client:
+        with client.websocket_connect("/v1/realtime") as ws:
+            ws.send_bytes(PCM_FRAME)
+            assert ws.receive_json()["error"] == "engine_unavailable"
+            assert ws.receive()["code"] == 4502
+        stt.fail = None  # the STT engine comes up
+        with client.websocket_connect("/v1/realtime") as ws:
+            ws.send_bytes(PCM_FRAME)
+            stream = wait_for_stream(stt)
+            stream.script = [SttEvent("partial", "are you there")]
+            ws.send_bytes(PCM_FRAME)
+            assert ws.receive_json() == {"type": "partial", "text": "are you there"}
+
+
+def test_the_stt_dial_hold_clears_on_the_first_good_dial():
+    """And the engine's own hold cannot keep a returned STT away: it is at
+    most `CONNECT_BACKOFF_CEILING_S` (5 s), checked before each dial, and the
+    first dial that connects clears it."""
+    from brain.gateway_voice.stt import CONNECT_BACKOFF_CEILING_S, ConnectBackoff
+
+    now = [0.0]
+    hold = ConnectBackoff(clock=lambda: now[0])
+    for _ in range(20):
+        hold.note_failure()
+    assert hold.held_for() <= CONNECT_BACKOFF_CEILING_S == 5.0
+    now[0] += CONNECT_BACKOFF_CEILING_S
+    assert hold.held_for() == 0.0
+    hold.note_success()
+    assert hold.failures == 0 and hold.held_for() == 0.0
