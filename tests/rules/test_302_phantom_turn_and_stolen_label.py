@@ -632,7 +632,10 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
         #: BRIEF 710: the script refusal's counter, and the refusal itself
         #: below -- a question about the answer's letters, not about speech.
         "result.refused_script",
-        "result.used_second_pass and result.differs",
+        #: BRIEF 859d (rider): `differs` now compares the two listens, so the
+        #: "replaced the final" log line also asks whether the settled text
+        #: changed -- a question about the words, not about speech.
+        "result.used_second_pass and result.differs and (result.text != text)",
         #: BRIEF 800: the first listen was lost -- its log line, then its
         #: settle onto the row; a fact about the socket, not about speech.
         "first_lost",
