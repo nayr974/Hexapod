@@ -91,6 +91,7 @@ from . import __version__
 from .boot_engine import OWED_ALIGN, OWED_WARM, BootEngine
 from .boot_probes import BootProbes
 from .context import blocks as _blocks
+from .context import bootstrap as _bootstrap_mod
 from .context import history as _history_mod
 from .context.align import DEFAULT_TIER_A_LOG, AlignmentError, alignment_health
 from .context.emotion_tags import BRACKET_COUNTS
@@ -5595,6 +5596,12 @@ class Brain:
                 #: (the warm loop starts after the mind is built).
                 warm_last=lambda: getattr(getattr(self, "periodic_warm", None),
                                           "last", None),
+                #: BRIEF 865: a position call opens with the soul the mull
+                #: carries: the assembler's loaded files, late-bound (a night
+                #: re-seal re-reads them).
+                soul=lambda: _bootstrap_mod.soul_section(
+                    getattr(self.assembler, "files", None) or (),
+                    getattr(self.assembler, "prompt_vars", None)),
                 #: BRIEF 538: "be quiet" from him, read off the moment that
                 #: owns the withdrawal; late-bound (the moment is built later).
                 withdrawn=lambda who: bool(

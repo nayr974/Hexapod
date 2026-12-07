@@ -189,9 +189,11 @@ def test_a_sourced_row_naming_him_is_shown_and_his_words_are_no_reason(store) ->
     shown = script.user("position_form")
     assert ROW_A in shown and ROW_B in shown and "January" in shown
     assert "is not a reason and may not be cited as one" in P.FORM_SYSTEM
-    #: Neither call is given a head, the Self block or a tool: two messages.
+    #: Neither call is given a head or a tool: two messages. BRIEF 865: the
+    #: system message ends with the call's own rules (the soul and what it
+    #: cares about come first).
     assert all(len(c["messages"]) == 2 for c in script.calls)
-    assert script.calls[0]["messages"][0]["content"] == P.FORM_SYSTEM
+    assert script.calls[0]["messages"][0]["content"].endswith(P.FORM_SYSTEM)
 
 
 def test_a_taste_is_never_a_source(store) -> None:
@@ -415,7 +417,7 @@ def test_the_launcher_asks_tier_a_with_two_messages_and_no_tool(store) -> None:
     (req,) = gateway.requests
     assert req.tier == "a" and len(req.messages) == 2 and req.prefix_id is None
     assert not getattr(req, "tools", None)
-    assert req.messages[0]["content"] == P.FORM_SYSTEM
+    assert req.messages[0]["content"].endswith(P.FORM_SYSTEM)
     assert "critic.example.net" in req.messages[1]["content"]
     assert searched == [("web_search", {"query": P.opposing_query(page),
                                         "max_results": P.HITS_MAX})]

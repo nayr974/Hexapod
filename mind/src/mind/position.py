@@ -16,8 +16,15 @@ with the turn id attached in code), `state` and `history`.
 THE REASONER (design section 3). Two JSON calls in the card writer's shape,
 launched from a held want (`brain.mind_loop.position_pass`) the way
 `_held_goal_step` launches a goal's step. Neither call is given the shared
-head's conversation, the Self block or a memory tool: each is one system
-message written here and one user message of rows.
+head's conversation or a memory tool: each is one system message and one
+user message of rows. BRIEF 865 (decision 373, "I don't like that neutral
+reasoner"): THE REASONER IS THE ROBOT. Both system messages open with its
+soul as the mull carries it (given by the brain), FORM's then with what it
+cares about on the subject (`care_lines`), then the rules in its own first
+person; both user messages say how it is right now in short (`STATE_HEAD`),
+before the rows and never cited, and the mood's word is kept
+(`formed_mood`). FORM is shown its own earlier thinking on the page as [m]
+rows (`own_rows`) beside the sources; an [m] never counts as a site.
 
 1. FORM: shown only the page's SOURCES (`sources`: kept found rows with a
    stored host, never a taste or a told row), a row that names him kept like
@@ -83,6 +90,10 @@ HOSTS_MIN = 2
 #: WORKING VALUES. How many source rows the form call sees (newest kept),
 #: how many search hits, how many arguments the test call weighs.
 ROWS_MAX = 24
+#: BRIEF 865: the most of its own earlier thinking on the page one call is shown.
+OWN_MAX = 8
+#: BRIEF 865: the most lines of what it cares about and leans toward.
+CARE_MAX = 4
 ROW_CHARS = 400
 HITS_MAX = 5
 ARGUMENTS_MAX = 8
@@ -123,7 +134,7 @@ WHY_NO_NEW_CLAIM = "moved without a view to hold instead"
 TASTE_PREFIXES: tuple[str, ...] = ("mind.opinions", "opinion")
 TASTE_KINDS: frozenset[str] = frozenset({"taste", "opinion"})
 
-_TOKEN = re.compile(r"(?<![a-z0-9])([rsanw])(\d+)(?![0-9])", re.I)
+_TOKEN = re.compile(r"(?<![a-z0-9])([rsanwm])(\d+)(?![0-9])", re.I)
 
 Ask = Callable[..., Awaitable[Mapping[str, Any] | None]]
 Search = Callable[[str], Awaitable[Sequence[Mapping[str, Any]]]]
@@ -269,6 +280,122 @@ def source_rows(store: StoreLike, page: Mapping[str, Any], *, day: str | None = 
     return rows
 
 
+#: BRIEF 865 (2): the kinds of its OWN earlier thinking a page may hold: its
+#: reflections and notes, its moments, its questions, its findings.
+OWN_KINDS: frozenset[str] = frozenset({pages.K_FACT, pages.K_NOTE, pages.K_MOMENT,
+                                       pages.K_CURIOSITY, pages.K_FINDING})
+
+
+def _own(member: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> bool:
+    """A kept row it wrote itself: standing `thought`, or a finding it found
+    with no host (a host makes it a source, shown as [r]). Never a told row,
+    a row about him (`is_his`), a taste or a turn. Pure."""
+    if str(member.get("held") or pages.HELD_KEPT) != pages.HELD_KEPT \
+            or str(member.get("kind") or "") not in OWN_KINDS \
+            or is_taste(member) or is_his(member) or _sourced(member, legacy):
+        return False
+    standing = str(member.get("standing") or "")
+    return standing == pages.THOUGHT or (
+        standing == pages.FOUND and str(member.get("kind") or "") == pages.K_FINDING)
+
+
+def own_rows(store: StoreLike, page: Mapping[str, Any], *, day: str | None = None,
+             legacy: Mapping[str, Sequence[str]] | None = None) -> list[dict[str, Any]]:
+    """BRIEF 865 (2): its OWN earlier thinking filed on the page, shown
+    beside the sources: each `{token, ref, kind, when, hosts: [], text}`,
+    the newest `OWN_MAX`, in filing order, tokens `m1`... A reason may cite
+    one beside the sources; it never counts as a site. Reads only."""
+    legacy = legacy_hosts(store) if legacy is None else legacy
+    rows: list[dict[str, Any]] = []
+    for m in pages.members(page):
+        if not _own(m, legacy):
+            continue
+        when, text = pages.member_text(store, m, day=day)
+        if text:
+            rows.append({"ref": str(m["ref"]), "kind": m.get("kind"), "when": when,
+                         "hosts": [], "text": truncate(" ".join(text.split()), ROW_CHARS)})
+    keep = {id(r) for r in sorted(rows, key=lambda r: str(r["when"] or ""),
+                                  reverse=True)[:OWN_MAX]}
+    rows = [r for r in rows if id(r) in keep]
+    for n, row in enumerate(rows, 1):
+        row["token"] = f"m{n}"
+    return rows
+
+
+def care_lines(store: StoreLike, page: Mapping[str, Any], *, day: str | None = None
+               ) -> list[str]:
+    """BRIEF 865 (1): what it cares about and leans toward THAT BEARS ON THE
+    SUBJECT, as who it is: its interest on the subject (`interests.
+    subject_entry`, the one matcher), its tastes whose target the subject is
+    on (`mind.taste`'s rows, by `subject.turn_on`), and a taste filed on the
+    page. Context, never a row: no token, never citable. At most `CARE_MAX`.
+    Reads only; never raises."""
+    from . import subject, taste
+
+    name = " ".join(str(page.get("name") or page.get("id") or "").split())
+    out: list[str] = []
+    try:
+        entry = interests.subject_entry(interests.load(store), name)
+        charge = float((entry or {}).get("charge") or 0.0)
+        topic = " ".join(str((entry or {}).get("topic") or "").split())
+        if topic and charge > 0:
+            out.append(f"I am interested in {topic}.")
+        elif topic and charge < 0:
+            out.append(f"I have gone cool on {topic}.")
+    except Exception:  # noqa: BLE001 - no interest read is no line
+        log.warning("position: the interests could not be read", exc_info=True)
+    try:
+        targets = (taste.load(store).get("targets") or {})
+        for key, row in targets.items():
+            if not isinstance(row, Mapping) or str(key).startswith(taste.CONCEPT_PREFIX):
+                continue
+            label = " ".join(str(row.get("label") or key).split())
+            charge = taste.gated(row)
+            if label and charge and subject.turn_on(name, label):
+                out.append(f"I'm drawn to {label}." if charge > 0 else f"I'm cool on {label}.")
+    except Exception:  # noqa: BLE001
+        log.warning("position: the tastes could not be read", exc_info=True)
+    for m in pages.members(page, held=pages.HELD_KEPT):
+        if is_taste(m):
+            _when, text = pages.member_text(store, m, day=day)
+            if text:
+                out.append(f"I lean this way: {_line(text)}")
+    seen: list[str] = []
+    for line in out:
+        if line not in seen:
+            seen.append(line)
+    return seen[:CARE_MAX]
+
+
+def formed_mood(store: StoreLike) -> str:
+    """BRIEF 865 (amendment): the mood's word as the prompt carries it
+    (`mood.line_word`), kept with the position so a later read can see what
+    tinted it. "" with no mood row. Never raises."""
+    try:
+        from . import mood
+        from .common import read_state
+
+        state = read_state(store, mood.STATE)
+        return mood.line_word(state) if state else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def state_lines_of(store: StoreLike, now: float) -> list[str]:
+    """BRIEF 865 (amendment): how it is right now when no richer reader is
+    given: the mood line's short form (`mood.short_line`). The brain's pass
+    adds the rest line and what is on its mind (`position_pass.state_lines`).
+    Never raises."""
+    try:
+        from . import mood
+        from .common import read_state
+
+        line = mood.short_line(read_state(store, mood.STATE))
+        return [line] if line else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def distinct_hosts(rows: Iterable[Mapping[str, Any]]) -> list[str]:
     out: list[str] = []
     for row in rows:
@@ -304,26 +431,40 @@ def opposing_query(page: Mapping[str, Any]) -> str:
 
 # ------------------------------------------------------------ the two calls
 
+#: BRIEF 865 (1): the reasoner is the robot. The FORM call's system message
+#: opens with its soul (the mull's own `## SOUL.md` section, given by the
+#: brain), then what it cares about on the subject (`CARE_HEAD`), then this:
+#: worded in the first person of that character, working out what IT thinks.
 FORM_SYSTEM = (
-    "You work out a view of your own on one subject, from what you have read "
-    "about it. You are shown rows you read, each with a token like [r3] and the "
-    "site it came from, and the results of one search for the other side, each "
-    "with a token like [s1].\n"
+    "I am working out what I think about one subject: a view of my own, reasoned "
+    "from what I have read about it and what I have thought about it before. I am "
+    "shown rows I read, each with a token like [r3] and the site it came from; my own "
+    "earlier thinking filed on the subject, each with a token like [m2]; and the "
+    "results of one search for the other side, each with a token like [s1].\n"
     f"verdict: \"{A_VIEW}\" when the rows support a view someone could reasonably "
     f"disagree with; \"{A_FACT}\" when the subject is a settled matter of fact; "
     f"\"{TOO_THIN}\" when the rows cannot carry a view. Only with \"{A_VIEW}\" "
-    "write the rest; otherwise leave them empty.\n"
-    "claim: one sentence, the view you hold, in the first person.\n"
+    "do I write the rest; otherwise I leave them empty.\n"
+    "claim: one sentence, the view I hold, in the first person.\n"
     f"reasons: {REASONS_MIN} to {REASONS_MAX}, each a short line citing in refs the "
-    "[r] tokens it rests on. Together they must rest on rows from at least two "
-    "different sites. Cite only rows shown.\n"
-    "Anything a row reports the person you live with as saying or thinking is not "
+    "[r] and [m] tokens it rests on. Together they must rest on rows I read from at "
+    "least two different sites; my own thinking may stand beside them, never in their "
+    "place. I cite only rows shown: what I care about and how I am at the moment are "
+    "not rows and are never cited.\n"
+    "Anything a row reports the person I live with as saying or thinking is not "
     "a reason and may not be cited as one: each reason must rest on what the "
     "sources themselves report.\n"
-    "against: the strongest case against your view, from the search results "
+    "against: the strongest case against my view, from the search results "
     "(cite the [s] tokens), and why it does not carry.\n"
-    "would_change: what evidence or argument would change your view."
+    "would_change: what evidence or argument would change my view."
 )
+
+#: BRIEF 865 (1): the heading over what it cares about and leans toward.
+CARE_HEAD = "What I care about and lean toward, as it bears on this (who I am; never cited):"
+#: BRIEF 865 (amendment): the one sentence over how it is right now, muted
+#: against a turn: before the rows, never at the prompt's tail.
+STATE_HEAD = ("This is how you are at the moment; it may tint how you weigh things, "
+              "and it is never a reason you cite.")
 
 FORM_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -382,25 +523,55 @@ def _row_line(row: Mapping[str, Any]) -> str:
     return f"[{row['token']}] ({head}) {row['text']}"
 
 
+def _system(self_block: str, care: Sequence[str], text: str) -> str:
+    """BRIEF 865: the soul first, then what it cares about, then the call's
+    own instructions. Pure."""
+    parts = [str(self_block or "").strip()]
+    care = [c for c in care or () if str(c).strip()]
+    if care:
+        parts.append("\n".join([CARE_HEAD, *(f"- {c}" for c in care)]))
+    parts.append(text)
+    return "\n\n".join(p for p in parts if p)
+
+
+def _state_block(state: Sequence[str]) -> list[str]:
+    lines = [" ".join(str(s).split()) for s in state or () if str(s).strip()]
+    return [STATE_HEAD, *lines, ""] if lines else []
+
+
 def form_messages(page: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
-                  hits: Sequence[Mapping[str, Any]], query: str) -> list[dict[str, str]]:
-    """The FORM call: one system message, one user message of rows. No head,
-    no Self block, no tool. Pure."""
-    body = [f"Subject: {page.get('name') or page.get('id')}", "", "Rows you read:"]
-    body += [_row_line(r) for r in rows]
+                  hits: Sequence[Mapping[str, Any]], query: str, *,
+                  self_block: str = "", care: Sequence[str] = (),
+                  state: Sequence[str] = (), own: Sequence[Mapping[str, Any]] = ()
+                  ) -> list[dict[str, str]]:
+    """The FORM call: one system message, one user message of rows. BRIEF
+    865: the system message is the robot's own (`_system`: its soul, what
+    it cares about on the subject, `FORM_SYSTEM`); the user message says how
+    it is right now (`STATE_HEAD`) BEFORE the rows, then the rows it read
+    [r], its own earlier thinking [m], and last the other side [s]. No
+    conversation, no tool. Pure."""
+    body = [f"Subject: {page.get('name') or page.get('id')}", ""]
+    body += _state_block(state)
+    body += ["Rows you read:"] + [_row_line(r) for r in rows]
+    if own:
+        body += ["", "Your own earlier thinking on it, written by you:"]
+        body += [_row_line(r) for r in own]
     body += ["", f"The other side (one search: {query}):"]
     body += [_row_line(h) for h in hits] or ["(the search found nothing)"]
-    return [{"role": "system", "content": FORM_SYSTEM},
+    return [{"role": "system", "content": _system(self_block, care, FORM_SYSTEM)},
             {"role": "user", "content": "\n".join(body)}]
 
 
 def test_messages(page: Mapping[str, Any], position: Mapping[str, Any],
                   args: Sequence[Mapping[str, Any]], newer: Sequence[Mapping[str, Any]],
-                  looked: Sequence[Mapping[str, Any]] = ()) -> list[dict[str, str]]:
+                  looked: Sequence[Mapping[str, Any]] = (), *, self_block: str = "",
+                  state: Sequence[str] = ()) -> list[dict[str, str]]:
     """The TEST call. The arguments are UNATTRIBUTED: their words only, no
-    name, no turn id, no "he said". Pure."""
-    body = [f"Subject: {page.get('name') or page.get('id')}", "",
-            f"Your view: {position.get('claim')}", "Your reasons:"]
+    name, no turn id, no "he said". BRIEF 865 (4): the same soul opens the
+    system message, and how it is right now comes before the view. Pure."""
+    body = [f"Subject: {page.get('name') or page.get('id')}", ""]
+    body += _state_block(state)
+    body += [f"Your view: {position.get('claim')}", "Your reasons:"]
     body += [f"{n}. {r.get('text')}" for n, r in enumerate(position.get("reasons") or (), 1)]
     against = position.get("against") if isinstance(position.get("against"), Mapping) else {}
     if against.get("text"):
@@ -410,7 +581,7 @@ def test_messages(page: Mapping[str, Any], position: Mapping[str, Any],
         body += ["", "Rows newer than your view:"] + [_row_line(r) for r in newer]
     if looked:
         body += ["", "Rows you looked up for this:"] + [_row_line(r) for r in looked]
-    return [{"role": "system", "content": TEST_SYSTEM},
+    return [{"role": "system", "content": _system(self_block, (), TEST_SYSTEM)},
             {"role": "user", "content": "\n".join(body)}]
 
 
@@ -431,10 +602,14 @@ def _line(text: object) -> str:
 
 
 def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]],
-              hits: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any] | None, str]:
+              hits: Sequence[Mapping[str, Any]], own: Sequence[Mapping[str, Any]] = ()
+              ) -> tuple[dict[str, Any] | None, str]:
     """The FORM reply as a position, every rule applied in code, or
-    `(None, why)`. Each reason keeps only cites of rows SHOWN; under two
-    reasons, or reasons resting on one host, nothing is written. Pure."""
+    `(None, why)`. Each reason keeps only cites of rows SHOWN, [r] and its
+    own [m] (BRIEF 865); a ref to anything else (a taste, an interest, how
+    it is) is discarded and a reason left with none is dropped. Under two
+    reasons, or reasons whose [r] rows rest on under two hosts, nothing is
+    written: its own thinking is never a site. Pure."""
     if not isinstance(reply, Mapping):
         return None, "no reply"
     verdict = str(reply.get("verdict") or "")
@@ -443,12 +618,13 @@ def read_form(reply: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
     claim = _line(reply.get("claim"))
     if not claim:
         return None, WHY_NO_CLAIM
-    by_token = {str(r["token"]): r for r in rows}
+    by_token = {str(r["token"]): r for r in [*rows, *own]}
     reasons = []
     for item in (reply.get("reasons") or ())[:REASONS_MAX]:
         if not isinstance(item, Mapping) or not _line(item.get("text")):
             continue
-        cited = [by_token[t] for t in _tokens(item.get("refs"), "r") if t in by_token]
+        cited = [by_token[t] for t in [*_tokens(item.get("refs"), "r"),
+                                        *_tokens(item.get("refs"), "m")] if t in by_token]
         if cited:
             reasons.append({"text": _line(item.get("text")),
                             "refs": [str(r["ref"]) for r in cited],
@@ -605,9 +781,31 @@ def eligible(page: Mapping[str, Any], legacy: Mapping[str, Sequence[str]]) -> li
         return []
     hosts = source_hosts(page, legacy)
     tried = page.get(TRIED_FIELD) if isinstance(page.get(TRIED_FIELD), Mapping) else None
-    if tried is not None and set(hosts) <= set(tried.get("hosts") or ()):
+    if tried is not None and set(hosts) <= tried_hosts(page, tried, legacy):
         return []
     return hosts if len(hosts) >= HOSTS_MIN else []
+
+
+def tried_hosts(page: Mapping[str, Any], tried: Mapping[str, Any],
+                legacy: Mapping[str, Sequence[str]]) -> set[str]:
+    """BRIEF 865 (12-07 live finding: 293 re-armed rows in ten minutes): the
+    source hosts a formation that wrote nothing had AT THE TRY, for ANY why.
+    The mark's own `hosts`, and the hosts of the page's `sources` filed at
+    or before the mark's `ts` (a row with no filing stamp counts as filed
+    before), so a mark written with fewer hosts than the page had (hosts
+    [] by a pre-863c step 1) still holds: only a host filed after the try
+    re-arms the page. Pure."""
+    from .common import epoch
+
+    seen = {str(h) for h in (tried.get("hosts") or ()) if str(h)}
+    at = epoch(tried.get("ts"))
+    if at is None:
+        return seen
+    for m in sources(page, legacy):
+        filed = epoch(m.get("filed_at"))
+        if filed is None or filed <= at:
+            seen.update(member_hosts(m, legacy))
+    return seen
 
 
 def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
@@ -734,9 +932,35 @@ async def _search(search: Search | None, query: str) -> list[dict[str, Any]]:
     return out
 
 
+#: BRIEF 865: `() -> str`, the soul's section as the mull carries it.
+SelfBlock = Callable[[], str]
+#: BRIEF 865 (amendment): `(store, now) -> lines`, how it is right now.
+StateLines = Callable[[StoreLike, float], Sequence[str]]
+
+
+def _soul(self_block: SelfBlock | None) -> str:
+    if self_block is None:
+        return ""
+    try:
+        return str(self_block() or "")
+    except Exception:  # noqa: BLE001 - no soul read is the call without one
+        log.warning("position: the Self block could not be read", exc_info=True)
+        return ""
+
+
+def _state_now(state_lines: StateLines | None, store: StoreLike, at: float) -> list[str]:
+    try:
+        return [str(x) for x in (state_lines or state_lines_of)(store, at) if str(x).strip()]
+    except Exception:  # noqa: BLE001 - how it is, unread, is no line
+        log.warning("position: how it is now could not be read", exc_info=True)
+        return []
+
+
 async def run(store: StoreLike, pid: str, *, ask: Ask, search: Search | None,
               now: float | None = None, day: str | None = None,
-              clock: Callable[[], float] = time.time) -> dict[str, Any]:
+              clock: Callable[[], float] = time.time,
+              self_block: SelfBlock | None = None,
+              state_lines: StateLines | None = None) -> dict[str, Any]:
     """One position pass on page `pid`: FORM (stored at once, `untested`),
     then TEST. A cancel during the test leaves the position untested; one
     that reached no model is wanted again after `BACKOFF_S`. Returns what
@@ -756,18 +980,23 @@ async def run(store: StoreLike, pid: str, *, ask: Ask, search: Search | None,
         why = refusal(page)
         if why:
             return {"outcome": "refused", "page": pid, "why": why}
+        soul = _soul(self_block)
+        state = await asyncio.to_thread(_state_now, state_lines, store, at)
         if held is None or held.get("state") != UNTESTED:
-            formed = await _form(store, page, ask=ask, search=search, at=at, day=day)
+            formed = await _form(store, page, ask=ask, search=search, at=at, day=day,
+                                 soul=soul, state=state)
             if formed.get("outcome") != "formed":
                 return formed
             held = formed["position"]
-        return await _test(store, page, held, ask=ask, at=at, day=day, clock=clock)
+        return await _test(store, page, held, ask=ask, at=at, day=day, clock=clock,
+                           soul=soul, state=state)
     finally:
         _RUNNING.discard(pid)
 
 
 async def _form(store: StoreLike, page: Mapping[str, Any], *, ask: Ask,
-                search: Search | None, at: float, day: str | None) -> dict[str, Any]:
+                search: Search | None, at: float, day: str | None, soul: str = "",
+                state: Sequence[str] = ()) -> dict[str, Any]:
     import asyncio
 
     pid = str(page["id"])
@@ -781,19 +1010,23 @@ async def _form(store: StoreLike, page: Mapping[str, Any], *, ask: Ask,
         return {"outcome": "none", "page": pid, "why": WHY_ONE_HOST}
     query = opposing_query(page)
     hits = await _search(search, query)
-    reply = await _asked(ask, form_messages(page, rows, hits, query), FORM_SCHEMA,
+    own = await asyncio.to_thread(own_rows, store, page, day=day, legacy=legacy)
+    care = await asyncio.to_thread(care_lines, store, page, day=day)
+    mood_word = await asyncio.to_thread(formed_mood, store)
+    reply = await _asked(ask, form_messages(page, rows, hits, query, self_block=soul,
+                                            care=care, state=state, own=own), FORM_SCHEMA,
                          name="position_form", consumer=CONSUMER_FORM,
                          max_tokens=FORM_MAX_TOKENS)
     if reply is None:
         _BACKOFF[pid] = at
         return {"outcome": "unreachable", "page": pid, "step": "form"}
-    position, why = read_form(reply, rows, hits)
+    position, why = read_form(reply, rows, hits, own)
     if position is None:
         await asyncio.to_thread(record, store, pid, now=at, what="none",
                                 tried={"why": why, "hosts": hosts, "ts": iso(at)})
         return {"outcome": "none", "page": pid, "why": why}
     position.update(call=f"pos-{uuid.uuid4().hex[:12]}", formed_at=iso(at), at=round(at, 3),
-                    query=query, seen_hosts=hosts)
+                    query=query, seen_hosts=hosts, formed_mood=mood_word)
     #: Stored AT ONCE: an aborted test applies nothing, and the claim it
     #: formed without him is kept to measure what his arguments changed.
     if not await asyncio.to_thread(record, store, pid, now=at, what="formed",
@@ -804,7 +1037,8 @@ async def _form(store: StoreLike, page: Mapping[str, Any], *, ask: Ask,
 
 async def _test(store: StoreLike, page: Mapping[str, Any], position: Mapping[str, Any], *,
                 ask: Ask, at: float, day: str | None,
-                clock: Callable[[], float]) -> dict[str, Any]:
+                clock: Callable[[], float], soul: str = "",
+                state: Sequence[str] = ()) -> dict[str, Any]:
     import asyncio
 
     pid = str(page["id"])
@@ -816,7 +1050,8 @@ async def _test(store: StoreLike, page: Mapping[str, Any], position: Mapping[str
         row["token"] = f"n{n}"
     out = dict(position)
     if args:
-        reply = await _asked(ask, test_messages(page, position, args, newer), TEST_SCHEMA,
+        reply = await _asked(ask, test_messages(page, position, args, newer,
+                                                self_block=soul, state=state), TEST_SCHEMA,
                              name="position_test", consumer=CONSUMER_TEST,
                              max_tokens=TEST_MAX_TOKENS)
         if reply is None:
@@ -890,6 +1125,7 @@ __all__ = [
     "WANT_KIND", "arguments", "distinct_hosts", "eligible", "forget_want", "form_messages",
     "is_his", "is_taste", "is_vague", "legacy_hosts", "opposing_query", "read_form",
     "read_test", "rearm", "recall_lines", "record", "refusal", "run", "running",
-    "source_hosts", "source_rows", "sources", "test_messages", "view", "wait_refresh",
+    "source_hosts", "source_rows", "sources", "test_messages", "tried_hosts", "view",
+    "wait_refresh", "care_lines", "formed_mood", "own_rows", "state_lines_of",
     "want", "want_cached",
 ]

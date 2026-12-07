@@ -8,9 +8,14 @@ the goal step and the day proposal had nothing to do.
 
 THE TWO CALLS ARE TIER A JSON CALLS OF THEIR OWN (`gateway_ask`): one system
 message and one user message from `mind.position`, no tools, no prefix id,
-so neither sees the shared head's conversation, the Self block or a memory
-tool. The one search for the other side goes through the brain's own tool
-registry (`MindLoop.music_tool`, the loop's one call into it), as a turn's
+so neither sees the shared head's conversation or a memory tool. BRIEF 865:
+the reasoner is the robot. Both open with its soul as the mull's head carries
+it (`MindLoop.soul`, the assembler's loaded `## SOUL.md` section through
+`bootstrap.soul_section`), and both carry how it is right now in short
+(`state_lines`: the mood line's short form, the Self block's rest line, the
+first item of its On my mind), muted, before the rows. The one search for
+the other side goes through the brain's own tool registry
+(`MindLoop.music_tool`, the loop's one call into it), as a turn's
 `web_search` would. Both run inside the mull's deferrable scope: a reply
 coming aborts them, and the step-1 position already stored stays untested.
 
@@ -72,6 +77,47 @@ def gateway_ask(gateway: Any) -> Any:
     return ask
 
 
+def state_lines(store: Any, now: float) -> list[str]:
+    """BRIEF 865 (amendment): how it is right now, in one or two lines, from
+    the blocks a turn's prompt already builds: the mood line's SHORT form
+    (`mood.short_line`, the one composer without its cause notes or its
+    "again and again"), the Self block's rest line (`self_block.one_line`),
+    and the first thing on its mind (`blocks.on_my_mind_items` over
+    `prelude.on_my_mind_rows`). Off the loop (`position.run` threads it).
+    Never raises."""
+    from mind import mood
+
+    from ..context import blocks, prelude, self_block
+
+    def json_of(key: str) -> Any:
+        try:
+            row = store.get("state", key)
+        except Exception:  # noqa: BLE001 - an unread row is no line
+            return None
+        return (row or {}).get("json") if isinstance(row, Mapping) else None
+
+    first = [mood.short_line(json_of(mood.STATE))]
+    first.append(self_block.one_line("rest", {self_block.REST_KEY: json_of(
+        self_block.REST_KEY)}, now=now))
+    out = [self_block.JOIN.join(x for x in first if x)]
+    try:
+        preocc, curious, _goal, _intent = blocks.on_my_mind_items(
+            prelude.on_my_mind_rows(store, now=now), now)
+        held = [*preocc, *curious][:1]
+    except Exception:  # noqa: BLE001
+        log.warning("position_pass: what is on its mind could not be read", exc_info=True)
+        held = []
+    if held:
+        out.append(f"Still on your mind: {held[0]}")
+    return [x for x in out if x]
+
+
+def soul_of(mind: Any) -> Any:
+    """`MindLoop.soul` (late-bound by `app.py`), or None."""
+    soul = getattr(mind, "soul", None)
+    return soul if callable(soul) else None
+
+
 def hits_of(result: Mapping[str, Any] | None) -> list[dict[str, str]]:
     """A `web_search` result's lines (`- title: body [href]`) as hits. Pure."""
     if not isinstance(result, Mapping) or not result.get("ok"):
@@ -110,7 +156,8 @@ async def held_position(inner: Any, now: float, wants: Sequence[str]
     try:
         out = await position_engine.run(
             inner.store, pid, ask=gateway_ask(gateway),
-            search=tool_search(getattr(mind, "music_tool", None)), now=now)
+            search=tool_search(getattr(mind, "music_tool", None)), now=now,
+            self_block=soul_of(mind), state_lines=state_lines)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - a missed pass is the old mull
@@ -129,4 +176,4 @@ async def held_position(inner: Any, now: float, wants: Sequence[str]
 
 
 __all__ = ["DEADLINE_S", "PRIORITY", "TIER", "WANT_KIND", "gateway_ask", "held_position",
-           "hits_of", "tool_search", "want_keys"]
+           "hits_of", "soul_of", "state_lines", "tool_search", "want_keys"]
