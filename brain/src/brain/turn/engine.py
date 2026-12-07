@@ -6618,6 +6618,10 @@ class RunEngine:
             #: BRIEF 720 (3): and the camera lines it carried.
             seen = getattr(built, "sightings", None)
             run.sightings = dict(seen) if isinstance(seen, Mapping) else None
+            #: BRIEF O2 (rider): and the views that rode, every build's.
+            for pid in getattr(built, "views_rode", ()) or ():
+                if str(pid) not in run.views_rode:
+                    run.views_rode.append(str(pid))
             #: BRIEF 641: what the invited section carried, for the raise.
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
@@ -7819,6 +7823,8 @@ class RunEngine:
             late.reply_done(run)
             row = late.row(run)
             if row is not None:
+                #: BRIEF O2 (rider): the page ids whose view rode, [] for none.
+                row["views_rode"] = list(getattr(run, "views_rode", None) or ())
                 self.store.append("ledger", {"source": _late.LEDGER_SOURCE, "json": row},
                                   writer=self.writer)
         except Exception:  # noqa: BLE001 - a record never costs the turn

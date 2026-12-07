@@ -2820,6 +2820,20 @@ def is_view_line(line: str) -> bool:
     return bare.startswith(_position.RIDE_PREFIX) or bare == _position.RIDE_INSTRUCTION
 
 
+def views_rode_in(texts: Iterable[str]) -> tuple[str, ...]:
+    """BRIEF O2 (rider): the page ids of the riding view lines in `texts`
+    (`position.view_page`), each once, in the order they ride. Pure but for
+    the map `position.ride_line` keeps."""
+    out: list[str] = []
+    for text in texts:
+        for line in str(text or "").splitlines():
+            if is_view_line(line):
+                pid = _position.view_page(line)
+                if pid and pid not in out:
+                    out.append(pid)
+    return tuple(out)
+
+
 def one_view_instruction(texts: Sequence[str]) -> list[str]:
     """BRIEF 866: the view instruction ONCE per prompt: every text after the
     first that carries it loses its line. Pure."""

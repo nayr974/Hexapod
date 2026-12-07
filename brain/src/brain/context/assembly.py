@@ -105,6 +105,7 @@ from .blocks import (
     room_sight_of,
     scene_line,
     view_cost,
+    views_rode_in,
 )
 from .history import (
     DEFAULT_FOLD_BACKSTOP_BLOCKS,
@@ -1046,6 +1047,11 @@ class AssembledContext:
     #: `{"happening_ids": [...], "closed": {"ids", "stems", "by"}}`, or None
     #: when no room block rode. The engine records it on the request's row.
     sightings: Mapping[str, Any] | None = None
+    #: BRIEF O2 (rider): the page ids whose "What I think:" line this prompt
+    #: CARRIED, as the fitted tail kept it, by both of 866's routes (the page
+    #: section and the late tail's warm items). The engine records them on
+    #: the run's `late_context` row (`views_rode`).
+    views_rode: tuple[str, ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -2365,7 +2371,9 @@ class ContextAssembler:
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
             noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
-            talk=talk, offered=offered, sightings=sightings)
+            talk=talk, offered=offered, sightings=sightings,
+            views_rode=views_rode_in(b.text for b in fitted
+                                     if b.name in (PAGE_ON_TURN_SLOT, LATE_SLOT)))
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on

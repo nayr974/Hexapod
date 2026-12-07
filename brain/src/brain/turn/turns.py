@@ -520,6 +520,10 @@ class Run:
     #: BRIEF 720 (3): the camera lines this run's prompt carried
     #: (`AssembledContext.sightings`), or None; recorded on each request's row.
     sightings: dict[str, Any] | None = None
+    #: BRIEF O2 (rider): the page ids whose view rode into this run's prompts
+    #: (`AssembledContext.views_rode`, every build, each once); written on the
+    #: run's `late_context` row as `views_rode`.
+    views_rode: list[str] = dataclasses.field(default_factory=list)
     #: BRIEF 724 (2): the message keys of this run's last recorded request
     #: (`rows.tail_record`), so the next row keeps only what is new.
     request_keys: list[str] = dataclasses.field(default_factory=list)

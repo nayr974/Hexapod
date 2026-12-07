@@ -121,6 +121,38 @@ RIDE_INSTRUCTION = ("(A \"What I think:\" line is my own view: I can say it, gra
                     "against it, or leave it unsaid; I do not claim to have changed my mind.)")
 CONSUMER_FORM = "pages.position.form"
 CONSUMER_TEST = "pages.position.test"
+#: BRIEF O2: the once-a-talk tagging (design section 4), its own call.
+CONSUMER_TAG = "pages.position.tag"
+#: BRIEF O2: what the tag call may say of each sentence it quotes. Only a new
+#: argument of his and a concession of the robot's write anything; an
+#: argument already weighed and a contrary view with no argument leave the
+#: position byte-identical.
+NEW_ARGUMENT = "a new argument"
+WEIGHED_ALREADY = "an argument already weighed"
+CONTRARY = "a contrary view with no argument"
+CONCESSION = "a concession"
+TAG_KINDS: tuple[str, ...] = (NEW_ARGUMENT, WEIGHED_ALREADY, CONTRARY, CONCESSION)
+#: An argument tagged and not yet weighed (`offered`), or a concession not yet
+#: re-weighed (`conceded`): either arms the re-weigh (`want`).
+UNWEIGHED = "unweighed"
+CONCEDED_FIELD = "conceded"
+#: The state row that makes the tagging once a talk: `{talk start turn id:
+#: last turn id tagged}`, the newest `TAGGED_KEEP`. Not on the page, so a talk
+#: that tags nothing leaves the position as it was.
+TAGGED_STATE = "mind.position.tagged"
+TAGGED_KEEP = 64
+#: WORKING VALUES: the most positions one talk is tagged against, the tag
+#: call's reply bound.
+TALK_POSITIONS_MAX = 3
+TAG_MAX_TOKENS = 600
+#: BRIEF O2: "fair point" is not a concession. A quoted sentence made only of
+#: these words is a courtesy, never a concession.
+COURTESY_WORDS = frozenset({
+    "fair", "point", "points", "good", "great", "nice", "that", "thats", "that's", "s",
+    "is", "a", "an", "enough", "true", "i", "see", "interesting", "yeah", "yes", "ok",
+    "okay", "sure", "hm", "hmm", "well", "very", "really", "question", "you", "have",
+    "got", "make", "makes", "made", "sense", "it", "oh", "ah", "noted", "maybe", "so",
+    "thanks", "thank", "one", "there", "too", "also", "and", "but"})
 #: BRIEF 863 (a): formation is refused where MORE THAN HALF of the page's
 #: kept rows are facts about him as a person or what he told it, counted
 #: together (his answer 2 in the design's section 8: "about facts of him as a
@@ -147,6 +179,7 @@ WHY_NO_CHANGE = "nothing said would change it"
 WHY_NO_DEFEAT = "moved without naming the reason it defeats"
 WHY_NO_EFFORT = "moved without a newer row or a row it looked up"
 WHY_NO_NEW_CLAIM = "moved without a view to hold instead"
+WHY_NO_CALL = "a revision names the call of the position it revises"
 
 #: A taste (`mind.opinions`, `taste.py`) is shaped by his reactions: NEVER a
 #: source, whatever it carries.
@@ -983,10 +1016,15 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
             if held is not None:
                 if held.get("state") == UNTESTED:
                     rank = (0, 0, pid)
+                elif unweighed(held):
+                    #: BRIEF O2: a new argument of his (or a concession of
+                    #: its own) tagged after a talk arms the re-weigh, as
+                    #: the same one position want.
+                    rank = (0, 1, pid)
             elif hosts := eligible(page, legacy):
                 rank = (1, -len(hosts), pid)
             if rank is None:
-                continue  # BRIEF 762: the re-weigh on a new host is O2's
+                continue
             if pid == _LAST["pid"]:
                 last = rank
             else:
@@ -1133,6 +1171,11 @@ async def run(store: StoreLike, pid: str, *, ask: Ask, search: Search | None,
             return {"outcome": "refused", "page": pid, "why": why}
         soul = _soul(self_block)
         state = await asyncio.to_thread(_state_now, state_lines, store, at)
+        if held is not None and held.get("state") in TESTED and unweighed(held):
+            #: BRIEF O2: step 2 as a revision, citing the position's call.
+            return await _revise(store, page, held, call=str(held.get("call") or ""),
+                                 ask=ask, search=search, at=at, day=day, clock=clock,
+                                 soul=soul, state=state)
         if held is None or held.get("state") != UNTESTED:
             formed = await _form(store, page, ask=ask, search=search, at=at, day=day,
                                  soul=soul, state=state)
@@ -1241,6 +1284,410 @@ def _filed_after(filed: object, formed: float) -> bool:
     return stamp is not None and stamp > formed
 
 
+# ------------------------------------------------------------ O2: revision
+
+
+def unweighed(position: Mapping[str, Any] | None) -> bool:
+    """BRIEF O2: does a position hold an argument of his tagged and not yet
+    weighed, or a concession of its own not yet re-weighed? Pure."""
+    if not isinstance(position, Mapping):
+        return False
+    return any(isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED
+               for g in [*(position.get("offered") or ()),
+                         *(position.get(CONCEDED_FIELD) or ())])
+
+
+def _weighed_at(position: Mapping[str, Any]) -> float:
+    from .common import epoch
+
+    stamps = [float(position.get("at") or 0.0), epoch(position.get("tested_at")) or 0.0]
+    return max(stamps)
+
+
+async def revise(store: StoreLike, pid: str, *, call: str | None, ask: Ask,
+                 search: Search | None, now: float | None = None, day: str | None = None,
+                 clock: Callable[[], float] = time.time, self_block: SelfBlock | None = None,
+                 state_lines: StateLines | None = None) -> dict[str, Any]:
+    """BRIEF O2: STEP 2 AS A REVISION of the position whose call is `call`.
+    Without a call id it RAISES (`ValueError`): a revision always names what
+    it revises, and nothing else has a write path to a position (a reply has
+    none). Weighs the arguments tagged `UNWEIGHED`; "moved" stands only with
+    a defeated reason and a row newer than the last weighing [n] or a row of
+    THIS run's one search [w] (`read_test`). Written only while the page
+    still holds that call (`record(expect_call=)`)."""
+    import asyncio
+
+    if not str(call or "").strip():
+        raise ValueError(WHY_NO_CALL)
+    if _RUNNING:
+        return {"outcome": "busy", "page": pid}
+    _RUNNING.add(pid)
+    _LAST["pid"] = pid
+    forget_want()
+    try:
+        at = clock() if now is None else float(now)
+        page = await asyncio.to_thread(pages.load_page, store, pid)
+        held = (page or {}).get(FIELD) if isinstance(page, Mapping) else None
+        if page is None or not isinstance(held, Mapping):
+            return {"outcome": "none", "page": pid, "why": "no position"}
+        soul = _soul(self_block)
+        state = await asyncio.to_thread(_state_now, state_lines, store, at)
+        return await _revise(store, page, held, call=str(call), ask=ask, search=search,
+                             at=at, day=day, clock=clock, soul=soul, state=state)
+    finally:
+        _RUNNING.discard(pid)
+
+
+async def _revise(store: StoreLike, page: Mapping[str, Any], position: Mapping[str, Any], *,
+                  call: str, ask: Ask, search: Search | None, at: float, day: str | None,
+                  clock: Callable[[], float], soul: str = "",
+                  state: Sequence[str] = ()) -> dict[str, Any]:
+    import asyncio
+
+    if not str(call or "").strip():
+        raise ValueError(WHY_NO_CALL)
+    pid = str(page["id"])
+    if str(position.get("call") or "") != call:
+        return {"outcome": "none", "page": pid, "why": "the position's call changed"}
+    open_ = [g for g in (position.get("offered") or ())
+             if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED]
+    args = [{"token": f"a{n}", "ref": str(g.get("turn") or ""),
+             "text": truncate(" ".join(str(g.get("quote") or "").split()), ROW_CHARS)}
+            for n, g in enumerate(open_[:ARGUMENTS_MAX], 1)]
+    rows = await asyncio.to_thread(source_rows, store, page, day=day)
+    since = _weighed_at(position)
+    newer = [dict(r) for r in rows if _filed_after(r.get("filed_at"), since)]
+    for n, row in enumerate(newer, 1):
+        row["token"] = f"n{n}"
+    looked: list[dict[str, Any]] = []
+    if args:
+        #: The one search of this run: the subject and his first argument,
+        #: so a fact it can check is looked at before the verdict.
+        looked = await _search(search, truncate(
+            f"{short_subject(page)} {args[0]['text']}", LINE_CHARS))
+        for n, row in enumerate(looked, 1):
+            row["token"] = f"w{n}"
+    reply: Mapping[str, Any] | None = None
+    if args:
+        reply = await _asked(ask, test_messages(page, position, args, newer, looked,
+                                                self_block=soul, state=state), TEST_SCHEMA,
+                             name="position_test", consumer=CONSUMER_TEST,
+                             max_tokens=TEST_MAX_TOKENS)
+        if reply is None:
+            _BACKOFF[pid] = at
+            return {"outcome": "unreachable", "page": pid, "step": "revise"}
+        offered, verdict, claim = read_test(reply, position, args, newer, looked)
+    else:
+        offered, verdict, claim = [], HELD, str(position.get("claim") or "")
+    when = clock()
+    weighed = {g["turn"]: g for g in offered}
+    out = dict(position)
+    out["offered"] = [
+        ({**{k: v for k, v in g.items() if k in ("turn", "quote", "talk")},
+          **weighed[str(g.get("turn") or "")], "by": call}
+         if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED
+         and str(g.get("turn") or "") in weighed else dict(g))
+        for g in (position.get("offered") or ())]
+    if not args or reply is not None:
+        #: A concession is re-weighed by this pass whatever it found.
+        out[CONCEDED_FIELD] = [
+            {**dict(g), "verdict": "weighed", "by": call}
+            if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED else dict(g)
+            for g in (position.get(CONCEDED_FIELD) or ())]
+    if args and not weighed:
+        #: The call answered and weighed none of them: kept as weighed with
+        #: no verdict, so the want is spent and not re-armed by the same words.
+        out["offered"] = [{**dict(g), "verdict": NOT_AN_ARGUMENT, "why": "", "by": call}
+                          if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED
+                          else dict(g) for g in out["offered"]]
+    if verdict == REVISED:
+        new_call = f"pos-{uuid.uuid4().hex[:12]}"
+        out["history"] = [*(position.get("history") or ()), {
+            "claim": position.get("claim"), "call": call, "by": new_call, "ts": iso(when),
+            "why": [g.get("why") for g in offered if g.get("defeats")]}]
+        out.update(claim=claim, call=new_call, state=REVISED)
+        brief = read_brief(reply.get(BRIEF_FIELD)) if isinstance(reply, Mapping) else ""
+        if brief:
+            out[BRIEF_FIELD] = brief
+        else:
+            out.pop(BRIEF_FIELD, None)
+    out["tested_at"] = iso(when)
+    if not await asyncio.to_thread(record, store, pid, now=when,
+                                   what="revised" if verdict == REVISED else "reweighed",
+                                   position=out, expect_call=call):
+        return {"outcome": "none", "page": pid, "why": "the position changed under it"}
+    return {"outcome": REVISED if verdict == REVISED else str(out.get("state") or HELD),
+            "page": pid, "position": out, "call": out.get("call"), "revises": call}
+
+
+# ------------------------------------------------------- O2: once a talk
+
+
+TAG_SYSTEM = (
+    "I read a talk I just had, against a view I hold on its subject. His lines "
+    "are marked [h], mine [r]. For each sentence that bears on my view I quote it "
+    "exactly, give the mark of the line it is in, and say what it is: \""
+    f"{NEW_ARGUMENT}\" when he gives a reason against my view I have not weighed "
+    f"yet; \"{WEIGHED_ALREADY}\" when it is one I have weighed (listed below); \""
+    f"{CONTRARY}\" when he only says he sees it otherwise, with no reason; \""
+    f"{CONCESSION}\" only when I myself granted that a reason of mine fails, in my "
+    "own sentence. A courtesy (\"fair point\", \"good question\") is not a "
+    "concession. A sentence on another subject is left out."
+)
+
+TAG_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "tags": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"kind": {"type": "string", "enum": list(TAG_KINDS)},
+                           "turn": {"type": "string"},
+                           "quote": {"type": "string"}},
+            "required": ["kind", "turn", "quote"]}},
+    },
+    "required": ["tags"],
+}
+
+
+def _norm_words(text: object) -> list[str]:
+    return re.findall(r"[a-z0-9']+", str(text or "").lower().replace("’", "'"))
+
+
+def _quoted_in(quote: str, text: str) -> bool:
+    words, said = _norm_words(quote), _norm_words(text)
+    if not words:
+        return False
+    n = len(words)
+    return any(said[i:i + n] == words for i in range(len(said) - n + 1))
+
+
+def is_courtesy(quote: object) -> bool:
+    """BRIEF O2: "fair point" is not a concession: a sentence made only of
+    courtesy words grants nothing. Pure."""
+    words = _norm_words(quote)
+    return not words or all(w in COURTESY_WORDS for w in words)
+
+
+def stretches(talk: Sequence[Mapping[str, Any]], held: Sequence[Mapping[str, Any]]
+              ) -> dict[str, list[dict[str, Any]]]:
+    """BRIEF O2: each page's stretch of a talk: a turn of his ON a page (the
+    one matcher, `subject.turn_on`, against the page's name; the most words,
+    the lower id on a tie) opens that page's stretch, and every line after it
+    belongs there until a turn of his on another page. Lines before any are on
+    none. So with two positions in one talk each is shown, and tagged on, only
+    its own stretch. `talk` is `{id, his, text}` oldest first. Pure."""
+    from . import subject
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    on = ""
+    for line in talk:
+        if line.get("his"):
+            best: tuple[int, str] | None = None
+            for page in held:
+                found = subject.turn_on(str(line.get("text") or ""),
+                                        str(page.get("name") or page.get("id")))
+                if found:
+                    key = (-len(found.words), str(page["id"]))
+                    best = key if best is None or key < best else best
+            on = best[1] if best is not None else on
+        if on:
+            out.setdefault(on, []).append(dict(line))
+    return out
+
+
+def _tokened(stretch: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    out, h, r = [], 0, 0
+    for line in stretch:
+        if line.get("his"):
+            h += 1
+            out.append({**dict(line), "token": f"h{h}"})
+        else:
+            r += 1
+            out.append({**dict(line), "token": f"r{r}"})
+    return out
+
+
+def tag_messages(page: Mapping[str, Any], position: Mapping[str, Any],
+                 stretch: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """The tag call: the claim, the reasons and what was already offered,
+    then the page's stretch of the talk, his lines [h] and its own [r]. No
+    turn id, no name. Pure."""
+    body = [f"Subject: {page.get('name') or page.get('id')}", "",
+            f"My view: {position.get('claim')}", "My reasons:"]
+    body += [f"{n}. {r.get('text')}" for n, r in enumerate(position.get("reasons") or (), 1)
+             if isinstance(r, Mapping)]
+    weighed = [g for g in (position.get("offered") or ())
+               if isinstance(g, Mapping) and (g.get("quote") or g.get("why"))]
+    if weighed:
+        body += ["", "Arguments already offered:"]
+        body += [f"- {g.get('quote') or g.get('why')}" for g in weighed]
+    body += ["", "The talk:"]
+    body += [f"[{x['token']}] {' '.join(str(x.get('text') or '').split())}"
+             for x in _tokened(stretch)]
+    return [{"role": "system", "content": TAG_SYSTEM},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+def read_tag(reply: Mapping[str, Any] | None, stretch: Sequence[Mapping[str, Any]]
+             ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The tag reply as `(new arguments, concessions)`, each `{turn, quote}`
+    with the TURN ID ATTACHED HERE from the mark the call was shown. A quote
+    stands only when it is in that line's words: a new argument in a line of
+    his, a concession in a line of its own that is not a courtesy. Every
+    other tag writes nothing. Pure."""
+    if not isinstance(reply, Mapping):
+        return [], []
+    by_token = {x["token"]: x for x in _tokened(stretch)}
+    new: list[dict[str, Any]] = []
+    conceded: list[dict[str, Any]] = []
+    for item in reply.get("tags") or ():
+        if not isinstance(item, Mapping):
+            continue
+        kind = str(item.get("kind") or "")
+        line = by_token.get(str(item.get("turn") or "").strip().strip("[]").lower())
+        quote = _line(item.get("quote"))
+        if line is None or not quote or not _quoted_in(quote, str(line.get("text") or "")):
+            continue
+        got = {"turn": f"t{line['id']}", "quote": quote}
+        if kind == NEW_ARGUMENT and line.get("his"):
+            if all(g["turn"] != got["turn"] or g["quote"] != quote for g in new):
+                new.append(got)
+        elif kind == CONCESSION and not line.get("his") and not is_courtesy(quote):
+            if all(g["turn"] != got["turn"] for g in conceded):
+                conceded.append(got)
+    return new, conceded
+
+
+@interests.one_writer
+def note_tagged(store: StoreLike, pid: str, *, now: float, talk: str, call: str,
+                new: Sequence[Mapping[str, Any]], conceded: Sequence[Mapping[str, Any]]
+                ) -> bool:
+    """BRIEF O2: a talk's new arguments recorded in `offered` as UNWEIGHED and
+    its concessions in `conceded`, then ONE `page.position` row (`what:
+    "tagged"`). Nothing to record writes nothing: the row stays
+    byte-identical. False when the page's position is not the one tagged."""
+    if not new and not conceded:
+        return False
+    page = pages.load_page(store, pid)
+    held = (page or {}).get(FIELD) if isinstance(page, Mapping) else None
+    if page is None or page.get("forgotten") or not isinstance(held, Mapping) \
+            or str(held.get("call") or "") != call:
+        return False
+    had = {(str(g.get("turn")), str(g.get("quote") or ""))
+           for g in (held.get("offered") or ()) if isinstance(g, Mapping)}
+    added = [{"turn": g["turn"], "verdict": UNWEIGHED, "quote": g["quote"], "talk": talk}
+             for g in new if (g["turn"], g["quote"]) not in had]
+    granted = {str(g.get("turn")) for g in (held.get(CONCEDED_FIELD) or ())
+               if isinstance(g, Mapping)}
+    owned = [{"turn": g["turn"], "quote": g["quote"], "talk": talk, "verdict": UNWEIGHED}
+             for g in conceded if g["turn"] not in granted]
+    if not added and not owned:
+        return False
+    out = dict(held)
+    if added:
+        out["offered"] = [*(held.get("offered") or ()), *added]
+    if owned:
+        out[CONCEDED_FIELD] = [*(held.get(CONCEDED_FIELD) or ()), *owned]
+    page[FIELD] = out
+    if not pages.save_page(store, page, now=now):
+        return False
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": EVENT, "page": pid, "what": "tagged", "talk": talk, "call": call,
+        "offered": added, CONCEDED_FIELD: owned, "state": held.get("state"),
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+    return True
+
+
+def _tagged_upto(store: StoreLike, talk: str) -> int:
+    from .common import read_state
+
+    held = read_state(store, TAGGED_STATE)
+    try:
+        return int((held or {}).get(talk) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _note_upto(store: StoreLike, talk: str, last: int) -> None:
+    from .common import read_state, write_state
+
+    held = dict(read_state(store, TAGGED_STATE) or {})
+    held[talk] = int(last)
+    keep = sorted(held.items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0)
+    write_state(store, TAGGED_STATE, dict(keep[-TAGGED_KEEP:]), writer=WRITER)
+
+
+def talk_positions(store: StoreLike) -> list[dict[str, Any]]:
+    """The pages a talk can be tagged against: live, holding a TESTED
+    position. Reads only."""
+    out = []
+    for page in pages.all_pages(store):
+        held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+        if page.get("merged_into") or page.get("forgotten") or held is None \
+                or held.get("state") not in TESTED or not held.get("call"):
+            continue
+        out.append(page)
+    return out
+
+
+async def tag_talk(store: StoreLike, talk: Sequence[Mapping[str, Any]], *, ask: Ask,
+                   now: float) -> dict[str, Any]:
+    """BRIEF O2: THE TAGGING, ONCE A TALK, in the pass after it ends. `talk`
+    is the ended conversation's lines `{id, his, text}` oldest first, bounded
+    by the caller (`deliver.conversation_rows`, the scene's end). Its key is
+    its first turn's id; a talk already tagged up to its last line makes no
+    call. Each TESTED position the talk touches (`stretches`) gets ONE tag
+    call over its own stretch; a new argument of his is recorded against it
+    and arms the re-weigh (`want`); a contrary view with no argument, an
+    argument already weighed and a courtesy write nothing. Never raises but
+    a cancel."""
+    import asyncio
+
+    lines = [dict(x) for x in talk if str(x.get("text") or "").strip()]
+    if not lines or not any(x.get("his") for x in lines):
+        return {"outcome": "none", "why": "no turn of his"}
+    key = str(lines[0]["id"])
+    last = max(int(x["id"]) for x in lines)
+    try:
+        upto = await asyncio.to_thread(_tagged_upto, store, key)
+        if upto >= last:
+            return {"outcome": "tagged before", "talk": key}
+        held_pages = await asyncio.to_thread(talk_positions, store)
+        parts = stretches(lines, held_pages)
+        #: Only a stretch with a line of his past what was tagged is read.
+        parts = {pid: s for pid, s in parts.items()
+                 if any(x.get("his") and int(x["id"]) > upto for x in s)}
+        by_id = {str(p["id"]): p for p in held_pages}
+        done: dict[str, dict[str, int]] = {}
+        for pid in sorted(parts, key=lambda p: min(int(x["id"]) for x in parts[p]))[
+                :TALK_POSITIONS_MAX]:
+            page = by_id[pid]
+            position = page[FIELD]
+            reply = await _asked(ask, tag_messages(page, position, parts[pid]), TAG_SCHEMA,
+                                 name="position_tag", consumer=CONSUMER_TAG,
+                                 max_tokens=TAG_MAX_TOKENS)
+            if reply is None:
+                #: No answer: the talk is not marked, so the next ended pass
+                #: on it may tag it.
+                return {"outcome": "unreachable", "talk": key, "pages": done}
+            new, conceded = read_tag(reply, parts[pid])
+            new = [g for g in new if int(g["turn"][1:]) > upto]
+            await asyncio.to_thread(note_tagged, store, pid, now=now, talk=key,
+                                    call=str(position.get("call") or ""), new=new,
+                                    conceded=conceded)
+            done[pid] = {"new": len(new), "conceded": len(conceded)}
+        await asyncio.to_thread(_note_upto, store, key, last)
+        if any(v["new"] or v["conceded"] for v in done.values()):
+            forget_want()
+        return {"outcome": "tagged", "talk": key, "pages": done}
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - a missed tagging is a talk untagged
+        log.warning("position: the talk %s could not be tagged", key, exc_info=True)
+        return {"outcome": "failed", "talk": key}
+
+
 # ------------------------------------------------------------- reading out
 
 
@@ -1271,7 +1718,32 @@ def ride_line(page: Mapping[str, Any] | None) -> str:
     if not isinstance(held, Mapping) or held.get("state") not in TESTED:
         return ""
     brief = read_brief(held.get(BRIEF_FIELD))
-    return f"{RIDE_PREFIX}{brief}" if brief else ""
+    if not brief:
+        return ""
+    line = f"{RIDE_PREFIX}{brief}"
+    pid = str((page or {}).get("id") or "")
+    if pid:
+        #: BRIEF O2 (rider): which page a riding line is, for `views_rode`.
+        _RODE.pop(line, None)
+        _RODE[line] = pid
+        while len(_RODE) > RODE_KEEP:
+            _RODE.pop(next(iter(_RODE)))
+    return line
+
+
+#: BRIEF O2 (rider): every view line `ride_line` handed out, to its page id,
+#: the newest `RODE_KEEP`: how a prompt's riding lines name their pages on the
+#: turn's row (`view_page`), by either route (the page section, the warm item).
+_RODE: dict[str, str] = {}
+RODE_KEEP = 4096
+
+
+def view_page(line: object) -> str:
+    """BRIEF O2 (rider): the page id of a riding view line ("What I think:
+    ...", bare or as a "- " item), or "". Pure but for the map."""
+    bare = str(line or "").strip()
+    bare = bare[2:] if bare.startswith("- ") else bare
+    return _RODE.get(bare, "")
 
 
 def view(page: Mapping[str, Any], lines: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -1300,5 +1772,8 @@ __all__ = [
     "read_test", "rearm", "recall_lines", "record", "refusal", "run", "running",
     "source_hosts", "source_rows", "sources", "test_messages", "tried_hosts", "view",
     "wait_refresh", "care_lines", "formed_mood", "own_rows", "state_lines_of",
-    "want", "want_cached",
+    "want", "want_cached", "CONCEDED_FIELD", "CONCESSION", "CONSUMER_TAG", "CONTRARY",
+    "NEW_ARGUMENT", "TAG_KINDS", "TAG_SCHEMA", "TAG_SYSTEM", "UNWEIGHED", "WEIGHED_ALREADY",
+    "is_courtesy", "note_tagged", "read_tag", "revise", "stretches", "tag_messages",
+    "tag_talk", "talk_positions", "unweighed", "view_page",
 ]

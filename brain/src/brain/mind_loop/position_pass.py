@@ -178,5 +178,52 @@ async def held_position(inner: Any, now: float, wants: Sequence[str]
             "discharged": False, "run_id": f"{WANT_KIND}:{pid}"}, ""
 
 
+def talk_of(span: Sequence[tuple[float, Mapping[str, Any]]]) -> list[dict[str, Any]]:
+    """BRIEF O2: the ended talk's lines `{id, his, text}`, OLDEST FIRST, from
+    `deliver.conversation_rows` (newest first): a turn of his by
+    `deliver.is_his_turn`, the robot's by its role; any other row (an
+    internal wake, a turn of nobody's) is no line. Pure."""
+    from . import deliver
+
+    out = []
+    for _at, row in reversed(list(span or ())):
+        text = " ".join(str(row.get("text") or "").split())
+        if not text or row.get("id") is None:
+            continue
+        his = deliver.is_his_turn(row)
+        if his or row.get("role") == "assistant":
+            out.append({"id": int(row["id"]), "his": his, "text": text})
+    return out
+
+
+async def tag_talk(inner: Any, now: float) -> dict[str, Any] | None:
+    """BRIEF O2: THE ONCE-A-TALK TAGGING, run by the ended pass
+    (`InnerLife`, trigger `conversation_ended`). The talk is the span that
+    pass is shown: `deliver.conversation_rows` anchored at the scene's end
+    (`InnerLife._ended_at`), its start found by the turns' own gaps
+    (`CONVERSATION_GAP_S`). Its tag calls are Tier A JSON calls of this
+    module's (`gateway_ask`). None when nothing could run. Never raises but
+    a cancel."""
+    from . import deliver
+
+    mind = getattr(inner, "mind", None)
+    gateway = getattr(mind, "gateway", None)
+    store = getattr(inner, "store", None)
+    if gateway is None or store is None:
+        return None
+    try:
+        ended = inner._ended_at(now)
+        span = await asyncio.to_thread(deliver.conversation_rows, store, now=now,
+                                       anchor=ended)
+        return await position_engine.tag_talk(store, talk_of(span),
+                                              ask=gateway_ask(gateway), now=now)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - a missed tagging never costs the pass
+        log.warning("position_pass: the talk could not be tagged", exc_info=True)
+        return None
+
+
 __all__ = ["DEADLINE_S", "PRIORITY", "TIER", "WANT_KIND", "gateway_ask", "held_position",
-           "hits_of", "soul_of", "state_lines", "tool_search", "want_keys"]
+           "hits_of", "soul_of", "state_lines", "tag_talk", "talk_of", "tool_search",
+           "want_keys"]

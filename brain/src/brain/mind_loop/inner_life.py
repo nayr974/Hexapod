@@ -5434,6 +5434,13 @@ class InnerLife:
         got = await self._pass(trigger, now=at,
                                research=research_budget(readings),
                                readings=readings, offer=offer)
+        if trigger.kind == TRIGGER_ENDED:
+            #: BRIEF O2: HIS ARGUMENTS ARE TAGGED ONCE A TALK, here, after the
+            #: talk ends: one call per position the talk touched, over the
+            #: same span this pass was shown (`position_pass.tag_talk`).
+            from .position_pass import tag_talk
+
+            await tag_talk(self, at)
         if got.get("not_run"):
             #: BRIEF 859c (c): an empty or errored reply is no pass on what it
             #: worked: nothing is counted or spent on it.
