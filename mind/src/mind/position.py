@@ -102,6 +102,11 @@ BACKOFF_S = 1800.0
 WHY_FORGOTTEN = "the page is forgotten"
 WHY_HIM = ("most of the page's kept rows are facts about him as a person or what "
            "he told it")
+#: BRIEF 863: a page whose name the code already reads as no subject but a
+#: speaker: a diarizer's tag (`page_cards._DIARIZER_NAME_RE`, `speaker_1`),
+#: the house's word for a speaker not known (`becoming.UNATTRIBUTED`,
+#: "someone"), or a stranger's roster handle (`people.is_stranger_key`).
+WHY_VAGUE = "the page names a speaker, not a subject"
 WHY_ONE_HOST = "its sources rest on fewer than two hosts"
 WHY_FEW_REASONS = "fewer than two reasons cite the rows shown"
 WHY_NO_AGAINST = "no opposing case"
@@ -175,6 +180,20 @@ def is_his(member: Mapping[str, Any]) -> bool:
         or str(member.get("standing") or "") == pages.TOLD
 
 
+def is_vague(page: Mapping[str, Any]) -> bool:
+    """BRIEF 863: is the page's name or id a speaker label, by the code's
+    own marks (`WHY_VAGUE`)? No new list. Pure."""
+    from . import becoming, page_cards, people
+
+    for raw in (page.get("name"), page.get("id")):
+        text = " ".join(str(raw or "").split())
+        if text and (page_cards._DIARIZER_NAME_RE.match(text.lower())
+                     or text.lower() == becoming.UNATTRIBUTED
+                     or people.is_stranger_key(text)):
+            return True
+    return False
+
+
 def refusal(page: Mapping[str, Any]) -> str:
     """Why no position may be formed on this page, or "". Design section 2,
     NOT ABOUT HIM: by the page's members, never its kind (his diet is a
@@ -186,6 +205,8 @@ def refusal(page: Mapping[str, Any]) -> str:
     taste is never a source. Pure."""
     if page.get("forgotten"):
         return WHY_FORGOTTEN
+    if is_vague(page):
+        return WHY_VAGUE
     kept = pages.members(page, held=pages.HELD_KEPT)
     his = sum(1 for m in kept if is_his(m))
     if kept and his > HIS_SHARE_MAX * len(kept):
@@ -287,9 +308,7 @@ def arguments(store: StoreLike, page: Mapping[str, Any], *, day: str | None = No
 def opposing_query(page: Mapping[str, Any]) -> str:
     """The one search for the other side, made before the form call."""
     name = " ".join(str(page.get("name") or page.get("id") or "").split())
-    #: BRIEF 863 (b): the tail `pages.read_filing` knows, so this search
-    #: files nothing (a pass's own rows arm nothing).
-    return f"{name} {pages.READ_OPPOSING}"
+    return f"{name} criticism and the case against"
 
 
 # ------------------------------------------------------------ the two calls
@@ -858,7 +877,8 @@ __all__ = [
     "TESTED", "TEST_SCHEMA", "TEST_SYSTEM", "TOO_THIN", "TRIED_FIELD", "UNTESTED",
     "WANT_KIND", "arguments", "distinct_hosts", "eligible", "forget_want", "form_messages",
     "his_names",
-    "is_his", "is_taste", "legacy_hosts", "names_him", "opposing_query", "read_form", "read_test",
+    "is_his", "is_taste", "is_vague", "legacy_hosts", "names_him", "opposing_query",
+    "read_form", "read_test",
     "recall_lines", "record", "refusal", "run", "running", "source_rows", "test_messages",
     "view", "wait_refresh", "want", "want_cached",
 ]
