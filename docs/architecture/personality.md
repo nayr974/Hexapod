@@ -1164,7 +1164,7 @@ offer still waits for the reply's audio, and his onset cancels what it cancelled
 opens the spell; the engine's next response closes it, no clock), his first turn is
 answered once, aloud, that its thinking is offline for a few minutes; his later turns get
 a glance and no speech, his words are kept for the first real reply, and a canned line
-never stands in the conversation's record as a line of its own (842). A speech request the voice server drops before any response
+never stands in the conversation's record as a line of its own (842). The brain's start never waits on that engine: it opens the store's socket and serves the console and the body at once, reads Tier A once, and if it does not answer is in the same spell from that read; the prefix's seal and warm run once, when the engine first answers (862). A speech request the voice server drops before any response
 (a pooled connection it had closed at its 5 s idle limit) is retried once on a fresh
 connection, and the client lets a connection go at 3 s, so a stale connection never
 costs a reply (834). The voice runs on int8 weights (748, his choice of 12-02; `TTS_PRECISION`,
@@ -2576,7 +2576,8 @@ A faculty joining this architecture:
 9. **Gets a console view.**
 10. **Degrades to yesterday's behaviour** on any failure: a dead camera, a down
     engine or a stale row produces the pre-feature behaviour, never an error
-    the person sees.
+    the person sees. Nothing it needs from an engine is waited for at start:
+    a step that needs the model runs when the engine answers (862).
 
 ### 13.1 The switches
 

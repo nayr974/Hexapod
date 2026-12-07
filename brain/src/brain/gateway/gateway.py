@@ -1086,6 +1086,35 @@ class ModelGateway:
             return False
         return resp.status_code == 200
 
+    async def answers(self, tier: str = "a") -> bool:
+        """BRIEF 862: one bounded read of the tier's health route that keeps
+        842's down spell, as a turn's own call would.
+
+        A refused or timed-out connect is the spell's state (nothing serving
+        on the port: a stopped engine, or one still loading) and opens it --
+        one `engine.down` -- exactly as `_note_unreachable` does for a turn. A
+        200 is the engine answering and closes it -- one `engine.up`. Anything
+        else (a non-200, a connection dropped after it opened) is False and
+        moves no spell: it is not the state the spell names. The brain's boot
+        asks this once, so a brain started with Tier A down is in the spell
+        before his first turn; its engine watch asks it until it answers.
+        Never raises."""
+        cfg = self.config.for_tier(tier)
+        try:
+            resp = await self.client(tier).get(
+                cfg.health_url, timeout=httpx.Timeout(cfg.connect_timeout_s)
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout, ConnectionError) as exc:
+            self._note_unreachable(
+                tier, TierUnavailable(f"tier {tier} {TIER_NOT_ANSWERING}: {exc!r}", tier=tier))
+            return False
+        except Exception:  # noqa: BLE001 - a probe never fails its caller
+            return False
+        if resp.status_code != 200:
+            return False
+        self._reached(tier, True)
+        return True
+
     # ---- the yield valve, task 14 Part D.10 -----------------------------
 
     def _check_ambient_hold(self, req: Any) -> None:

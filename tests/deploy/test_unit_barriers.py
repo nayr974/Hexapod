@@ -191,32 +191,14 @@ def fake_bin(tmp_path: Path) -> Path:
 # ------------------------------------------------------------------ the unit
 
 
-def test_the_brain_barriers_call_the_env_driven_waiter():
-    """All three readiness barriers are `wait-engine.sh <engine>`, in chain order.
-
-    Task 20 on gx10-2 loosened this to skip the prefix (its checkout is
-    lower-case `repos`); task 19 replaced that with the comparison below,
-    which holds on both boxes because it checks the committed string.
-    The absolute prefix is the one the committed units carry (gx10-1's
-    checkout), NOT this test run's `REPO_ROOT`: a checkout at another path
-    installs rewritten copies (see the units-install test below), and the file
-    in git keeps saying what it says.
-
-    WAS TWO, tts then stt, UNTIL 243 (2026-10-22), which put the Tier A
-    barrier in front of them: the brain's every turn is answered by Tier A and
-    nothing on this unit waited for it. This test is what went red first when
-    that barrier was added -- it asserted `len(barriers) == 2` -- and that is
-    the right behaviour for a pin on a list of barriers. The ORDER assertion
-    and the TimeoutStartSec arithmetic that has to move with the count are
-    pinned again, together, in `test_the_three_barriers_are_in_chain_order_…`
-    below; this test keeps the absolute-prefix half, which that one does not.
+def test_the_brain_unit_calls_no_engine_waiter():
+    """THREE BARRIERS UNTIL 862, NONE SINCE. 243 put Tier A in front of tts and
+    stt; 862 took all three out, because a brain that waits on an engine is a
+    brain that is not there (`deploy/brain.service`, START ORDER). The waiter
+    itself stays and is pinned below for `deploy/speech-arm.sh`, its caller.
     """
     barriers = [c for c in exec_start_pre(BRAIN_UNIT.read_text()) if "wait-engine.sh" in c]
-    assert len(barriers) == 3, "the brain unit should have exactly three engine barriers"
-    waiter = f"{UNIT_REPO_PATH}/deploy/wait-engine.sh"
-    assert barriers[0].split() == [waiter, "tier-a"]
-    assert barriers[1].split() == [waiter, "tts"]
-    assert barriers[2].split() == [waiter, "stt"]
+    assert barriers == [], barriers
 
 
 def test_the_units_carry_one_absolute_repo_path_and_the_makefile_knows_it():
@@ -326,8 +308,8 @@ def test_units_install_rewrites_the_repo_path_into_the_installed_units(
 
     brain = (unit_dir / "brain.service").read_text()
     assert f"WorkingDirectory={repo}\n" in brain
-    assert f"ExecStartPre={repo}/deploy/wait-engine.sh tts\n" in brain
-    assert f"ExecStartPre={repo}/deploy/wait-engine.sh stt\n" in brain
+    # 862: the brain's ExecStartPre lines are its two mkdirs, no engine waiter.
+    assert [c for c in exec_start_pre(brain) if "wait-engine.sh" in c] == []
 
     for unit in installed:
         for line in repo_path_lines(unit.read_text()):
@@ -815,48 +797,10 @@ def _waiter_default_tries() -> int:
     return int(found[0])
 
 
-def test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them():
-    """Tier A, then tts, then stt -- and `TimeoutStartSec` = 3 x 600 + 60.
-
-    ORDER IS CHAIN ORDER, which is what the unit's own START ORDER comment
-    already keeps the two speech barriers in. It is not about wall time: the
-    engines come ready roughly together, so whichever barrier runs first
-    absorbs the wait and the rest clear on their first probe. It is about which
-    engine a refusal NAMES -- Tier A is the root of the chain, so a down chain
-    is refused by the barrier naming the cause and not a symptom.
-
-    THE ARITHMETIC IS DERIVED FROM THE BARRIERS THIS TEST COUNTS, not written
-    out, so the failure mode the pin exists for is covered: a future edit that
-    drops a barrier, or adds a fourth, without moving the directive fails here.
-    """
-    text = BRAIN_UNIT.read_text()
-    barriers = [c for c in exec_start_pre(text) if "wait-engine.sh" in c]
-    engines = [c.split()[1] for c in barriers]
-    assert engines == ["tier-a", "tts", "stt"], engines
-
-    # Every barrier names an engine the script actually knows; a typo'd target
-    # falls off `wait-engine.sh`'s `case` and exits 2 at start, not at verify.
-    for engine in engines:
-        assert engine in ENGINES, f"{engine} is not one of {ENGINES}"
-
-    nominal = _waiter_default_tries()
-    # 872 since 265, where it was DERIVED; 600 before that, where it was
-    # inherited. Pinned as a literal so that moving the bound is a deliberate
-    # edit to this line and not a side effect somewhere else; what the bound
-    # has to COVER is pinned separately, and by arithmetic, below.
-    assert nominal == 872, nominal
-    timeouts = _directive(text, "TimeoutStartSec")
-    assert timeouts == [str(len(barriers) * nominal + TIMEOUT_SLACK_S)], (
-        f"{len(barriers)} barriers x {nominal} + {TIMEOUT_SLACK_S} slack, "
-        f"but the unit says TimeoutStartSec={timeouts}"
-    )
-
-    # AND THE DERIVATION IS WRITTEN DOWN BESIDE THE NUMBER. 243 moved 1260 ->
-    # 1860, 265 moved it 1860 -> 2676; the arithmetic in the comment is what
-    # the next reader lowers or raises it from, so a bare number is a
-    # regression even when it is right.
-    assert "872 + 872 + 872 + 60" in text
-    assert "NOMINAL CONVENTION, NOT A WORST CASE" in text
+# 862 REMOVED `test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them`:
+# the brain unit has no barrier for a clock to pay for, and its TimeoutStartSec is
+# pinned to the start alone in `tests/rules/test_862_the_start_never_waits_on_tier_a.py`.
+# The waiter's own bound (below) is still the one `deploy/speech-arm.sh` waits on.
 
 
 def test_the_barrier_bound_covers_the_rule_over_the_measured_cold_loads():
