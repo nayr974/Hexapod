@@ -3826,6 +3826,11 @@ def resolve_source(store: Any, source: Any) -> dict[str, Any] | None:
         if kind == SOURCE_TURN:
             if not deliver.is_his_turn(rows[0]):
                 return None
+            from mind import turn_marks
+
+            if turn_marks.resolves_nothing(store, rows[0]):
+                #: BRIEF 879 (b): a turn marked overheard or not his cites nothing.
+                return None
             return {"kind": kind, "id": ident, "source": f"turn:{ident}",
                     "text": str(rows[0].get("text") or "")}
         return {"kind": kind, "id": ident, "source": source}

@@ -30,6 +30,7 @@ from brain.mind_loop import inner_life as il
 from brain.row_keys import HIS_TURN_SOURCES
 from brain.store import Store
 from mind.common import MACHINE_HEARD, epoch
+from mind.residents import BEAT_VOICE_UNMATCHED as _UNMATCHED  # BRIEF 879 (b)
 
 from mind import agenda, attention, curiosity, loom, preoccupation, residents, reverie
 from tests.rules import test_458_attention_reaches_the_gate as t458
@@ -278,7 +279,7 @@ def test_a_loom_beat_of_his_turn_shows_the_reply_beside_it(store, spec):
     without `reply` and the robot's doubt is gone from the pass."""
     pass_, turn, _marked, _at = _loom_pass(store, spec)
     (line,) = [x for x in pass_.user.splitlines() if x.startswith(f"{turn} ")]
-    assert line.startswith(f'{turn} Ryan said {MACHINE_HEARD}: "{HIS_HEARD}"'), line
+    assert line.startswith(f'{turn} Ryan said {MACHINE_HEARD} [{_UNMATCHED}]: "{HIS_HEARD}"'), line
     assert ' -- I said: "' in line and "the mics chewing up names" in line
     assert "[EMOTION" not in line  # the reply as spoken, tags off
     assert residents.BEATS_ARE in spec.system and "I said" in residents.BEATS_ARE
@@ -293,7 +294,7 @@ def test_preoccupation_sees_the_reply_too(store):
                            source="conversation")
     pass_ = preoccupation.prepare(store, at + 1, session_id=SESSION,
                                   his_sources=HIS_TURN_SOURCES)
-    assert pass_ is not None and f't{tid} Ryan said {MACHINE_HEARD}: "' in pass_.user
+    assert pass_ is not None and f't{tid} Ryan said {MACHINE_HEARD} [{_UNMATCHED}]: "' in pass_.user
     assert ' -- I said: "' in pass_.user
 
 
@@ -305,7 +306,7 @@ def test_a_turn_with_no_reply_is_shown_as_before(store):
     pass_ = loom.prepare(store, at + 1, loom.LOOM, session_id=SESSION,
                          his_sources=HIS_TURN_SOURCES)
     assert pass_ is not None
-    assert f't{tid} Ryan said: "the silver one"' in pass_.user.splitlines()
+    assert f't{tid} Ryan said [{_UNMATCHED}]: "the silver one"' in pass_.user.splitlines()
     assert agenda.load(store, now=at)["items"] == []
 
 

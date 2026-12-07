@@ -1355,9 +1355,9 @@ def empty_note(*, query: str, about: str, kind: str, since: str | None,
             "did not say it.")
 
 
-def _answered(store: Any, question: str) -> tuple[str, str] | None:
-    """BRIEF 638 (4): the answered question that covers `question`, and his
-    answer, or None."""
+def _answered(store: Any, question: str) -> tuple[str, str, str] | None:
+    """BRIEF 638 (4): the answered question that covers `question`, his
+    answer and (BRIEF 879 (a)) the stored question itself, or None."""
     from mind import curiosity
 
     key = curiosity.answered(store, question)
@@ -1369,7 +1369,8 @@ def _answered(store: Any, question: str) -> tuple[str, str] | None:
         got = None
     row = got.get("json") if isinstance(got, Mapping) else None
     answer = str((row or {}).get("answer") or "") if isinstance(row, Mapping) else ""
-    return key, answer[:300]
+    asked = str((row or {}).get("question") or "") if isinstance(row, Mapping) else ""
+    return key, answer[:300], asked[:300]
 
 
 def _rearm_near(store: Any, question: str, key: str) -> str | None:
@@ -3168,10 +3169,17 @@ def build(config: ToolsConfig) -> list[Tool]:
         key = curiosity_key(question)
         #: BRIEF 638 (4): a question he has already answered is not noted
         #: again; the model is told his answer instead.
-        covered = await asyncio.to_thread(_answered, ctx.store, question)
+        #: BRIEF 879 (a): a note about its own hearing is never answered from
+        #: a stored answer (56003: a doubt about "three things" got the
+        #: Aeonglass row's overheard answer back), and the return says "he
+        #: already answered this" only of the stored QUESTION that covers it.
+        covered = None if about_hearing else await asyncio.to_thread(
+            _answered, ctx.store, question)
         if covered is not None:
             return {"ok": True, "key": covered[0], "status": "answered",
-                    "note": f"he already answered this: {covered[1]}"}
+                    "asked": covered[2],
+                    "note": f"he already answered this question (\"{covered[2]}\"): "
+                            f"{covered[1]}"}
         #: BRIEF 445 (7): 443's overlap check on the tool's path. A question
         #: whose words overlap ANOTHER open row's by more than half re-arms
         #: that row (`curiosity.rearm`) and mints no sibling.

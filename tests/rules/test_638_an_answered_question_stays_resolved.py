@@ -66,7 +66,7 @@ async def test_THE_SAME_QUESTION_IS_NOT_MINTED_AGAIN_AND_A_NEW_ONE_IS(store):
 
     MUTATION IT REDS ON: no guard on a writer; a guard that refuses every
     question on the topic (the new one dropped); a guard reading the
-    question alone and not his answer."""
+    question AND his answer (BRIEF 879 (a): the question alone)."""
     from brain.mind_loop import route_effects
 
     key, t0 = await answered(store)
@@ -75,10 +75,12 @@ async def test_THE_SAME_QUESTION_IS_NOT_MINTED_AGAIN_AND_A_NEW_ONE_IS(store):
     outcome, landed = route_effects.note_curiosity_outcome(store, AGAIN, now=t0 + 60,
                                                            why="inner_life")
     assert (outcome, landed) == (route_effects.WONDER_ANSWERED, None)
-    #: His answer's words cover a question that only restates it.
+    #: BRIEF 879 (a): the match reads stored QUESTIONS only, never his
+    #: answer's words: a question sharing words only with his answer (as an
+    #: overheard "answer" made the Aeonglass row cover 56003) asks anew.
     restated = "Is it the mouse charger making that green glow?"
-    assert curiosity.add(store, restated, now=t0 + 60)["action"] == "dropped"
-    assert AGAIN not in open_questions(store) and restated not in open_questions(store)
+    assert curiosity.answered(store, restated) == ""
+    assert AGAIN not in open_questions(store)
 
     assert curiosity.add(store, NEW, now=t0 + 120, origin="subconscious")["action"] == "added"
     other = "Where does he keep the spare batteries for the mouse?"
