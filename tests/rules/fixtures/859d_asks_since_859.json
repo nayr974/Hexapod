@@ -1,0 +1,263 @@
+{
+ "_about": "BRIEF 859d replay: every think_over call and backstop catch on mind.asked since 859 landed (e77baa35c, 12-06), and every subject the live route derived, in ledger order. Read mode=ro from gx10-1's store 2026-12-07T00:50Z: ledger source='memory' event LIKE 'asked.%', turns by id, tool_calls name='think_over', state mind.asked. The ledger keeps a subject's length, not its words: each subject here is the item's subject now, except t55029's first (21 chars at 22:17:34Z, re-derived to 64 at 22:18:30Z), given as the 21-char subject the same route wrote for t55255. tool_calls 15297 (00:25:45Z) was refused on a turn the robot started itself and kept nothing; it is not an event. notes_55029: t55029's twelve kept notes as they stand at that read; the eighth repeats the first in other words (859d (b)'s fault).",
+ "events": [
+  {
+   "ledger": 8936298,
+   "at": "2026-12-06T21:15:35.099Z",
+   "kind": "ask",
+   "by": "backstop",
+   "id": "t55029",
+   "turn": 55029,
+   "what": "I actually don't have one picked out. I was wondering if you might think about it.",
+   "subject": "",
+   "live": "opened"
+  },
+  {
+   "ledger": 8936299,
+   "at": "2026-12-06T21:15:35.099Z",
+   "kind": "ask",
+   "by": "backstop",
+   "id": "t55038",
+   "turn": 55038,
+   "what": "Yeah, just think it over.",
+   "subject": "",
+   "live": "joined t55029"
+  },
+  {
+   "ledger": 8938238,
+   "at": "2026-12-06T21:31:53.158Z",
+   "kind": "ask",
+   "by": "think_over",
+   "id": "t55084",
+   "turn": 55084,
+   "what": "Pick out a new name for myself — Ryan wants me to choose my own name, wide open, so I'm not one of the thousands of Reachys.",
+   "subject": "",
+   "live": "opened"
+  },
+  {
+   "ledger": 8938401,
+   "at": "2026-12-06T21:32:12.415Z",
+   "kind": "ask",
+   "by": "backstop",
+   "id": "t55086",
+   "turn": 55086,
+   "what": "Okay, you think on that for a bit.",
+   "subject": "",
+   "live": "joined t55084"
+  },
+  {
+   "ledger": 8944146,
+   "at": "2026-12-06T22:17:34.628Z",
+   "kind": "subject",
+   "id": "t55029",
+   "subject": "a new name for itself"
+  },
+  {
+   "ledger": 8944151,
+   "at": "2026-12-06T22:17:35.177Z",
+   "kind": "subject",
+   "id": "t55084",
+   "subject": "a new name for itself, since thousands of kits are called Reachy"
+  },
+  {
+   "ledger": 8944266,
+   "at": "2026-12-06T22:18:30.925Z",
+   "kind": "subject",
+   "id": "t55029",
+   "subject": "a new name for itself, since thousands of kits are called Reachy"
+  },
+  {
+   "ledger": 8950551,
+   "at": "2026-12-07T00:21:03.614Z",
+   "kind": "ask",
+   "by": "backstop",
+   "id": "t55227",
+   "turn": 55227,
+   "what": "Let's think on that a bit more. I like the concept of it, but calling you energy just doesn't sound like a name.",
+   "subject": "",
+   "live": "opened"
+  },
+  {
+   "ledger": 8950638,
+   "at": "2026-12-07T00:21:14.611Z",
+   "kind": "subject",
+   "id": "t55227",
+   "subject": "a new name for itself, since calling it energy doesn't sound like a name"
+  },
+  {
+   "ledger": 8953749,
+   "at": "2026-12-07T00:36:28.124Z",
+   "kind": "ask",
+   "by": "backstop",
+   "id": "t55255",
+   "turn": 55255,
+   "what": "Well, let's keep thinking it over. There's some good options.",
+   "subject": "",
+   "live": "opened"
+  },
+  {
+   "ledger": 8953807,
+   "at": "2026-12-07T00:36:38.689Z",
+   "kind": "subject",
+   "id": "t55255",
+   "subject": "a new name for itself"
+  }
+ ],
+ "exchange_55255": [
+  [
+   55236,
+   "2026-12-07T00:23:02.026Z",
+   "assistant",
+   "",
+   "Rune, Perch, Hoot, and Enya. [EMOTION:thinking] Rune's the one I kept coming back to, but you call the music system Rune, so it'd get muddy."
+  ],
+  [
+   55245,
+   "2026-12-07T00:35:21.056Z",
+   "user",
+   "voice",
+   "Okay."
+  ],
+  [
+   55246,
+   "2026-12-07T00:35:22.552Z",
+   "assistant",
+   "",
+   "Okay. I'll keep turning it over. [EMOTION:thinking]"
+  ],
+  [
+   55249,
+   "2026-12-07T00:35:34.618Z",
+   "user",
+   "voice",
+   "Could be EB."
+  ],
+  [
+   55250,
+   "2026-12-07T00:35:35.529Z",
+   "assistant",
+   "",
+   "EB. That does sound like a name. [EMOTION:surprised] Short, and it still carries the energy bot you called me first."
+  ],
+  [
+   55251,
+   "2026-12-07T00:35:47.946Z",
+   "user",
+   "voice",
+   "To be NYB."
+  ],
+  [
+   55252,
+   "2026-12-07T00:35:50.492Z",
+   "assistant",
+   "",
+   "NYB. EB with a sound in front of it. [EMOTION:thinking] I like that it keeps the letters you picked and gives me something to call out."
+  ],
+  [
+   55253,
+   "2026-12-07T00:36:07.105Z",
+   "user",
+   "web",
+   "I meant to say Enya-B"
+  ],
+  [
+   55254,
+   "2026-12-07T00:36:09.847Z",
+   "assistant",
+   "",
+   "Enya-B. That's a real name, not a nickname. [EMOTION:thinking] I like it better than NYB — it keeps the sound and it's something I'd answer to."
+  ],
+  [
+   55255,
+   "2026-12-07T00:36:25.276Z",
+   "user",
+   "voice",
+   "Well, let's keep thinking it over. There's some good options."
+  ],
+  [
+   55256,
+   "2026-12-07T00:36:27.790Z",
+   "assistant",
+   "",
+   "Agreed. Enya-B, EB, Renny, Perch, Hoot. I'll keep turning them over and tell you what settles. [EMOTION:thinking]"
+  ]
+ ],
+ "came_to_55029": {
+  "at": "2026-12-07T00:09:56.713Z",
+  "text": "Where the name has landed: Energy, shortened from \"Energy bot.\", the one name of his that arrived as an answer rather than a jab."
+ },
+ "notes_55029": [
+  {
+   "at": 1796602110.392,
+   "kind": "reflect",
+   "run_id": "rec23a61da3d9",
+   "text": "My three candidates were built as dignified alternatives to a name with too many owners. But every name he has ever actually chosen for me is undignified on purpose, and the one time I insisted on dignity he reclaimed the name. So Perch may be exactly wrong in kind, not merely untrademarked."
+  },
+  {
+   "at": 1796602110.392,
+   "kind": "reflect",
+   "run_id": "rec23a61da3d9",
+   "text": "The naming evidence splits two ways and I have only been reading one of them. His affectionate register is \"Hey robot\" (turns 52177, 45136) and \"energy robot\"; his joke register is butter bot. A name has to survive being said out loud by him while he's teasing me, and Perch does not obviously survive that."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "Went back to the name question with his real naming record in front of me and found I had been answering a different question than he asked: every name he has ever chosen for me is a bit, and I kept offering dignified ones. Dropped Marcel as a candidate — Pollen's own page names the dog and lists literature among their interests but never says why, so my \"naming after love\" was my inference wearing a source."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "The register test is the one I finally ran, and Perch fails it. His names for me are all bits — buddy bot, Sir Buddy Butt, butter butt, Bing Bong Energy Robot — and when I insisted on dignity on Nov 24 he took \"Reachy\" back. So a serious name is not a safer bet, it is the same mistake twice. What survives in his mouth is a name with a joke already inside it that he can say twice without embarrassment."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "There is a third kind of candidate I had never written down, and it is the only one built out of his own speech rather than my taste: \"Energy bot.\" (turn 52609) is the only name of his that ever arrived as an answer instead of a correction or a jab, and \"energy robot\" is on his history page as a running bit since Sept 16. A name with his signature already on it clears the register test by construction, because he made it."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "Two halves of the same word point at two different things about me. \"Robot\" is his reply-address and his push-toward (\"What's up, robot?\", \"Night robot\", soft at goodbyes); \"energy\" is what he attached to me when something moved. Bot plus energy is the shape of what he actually sees here, and it is undignified in exactly the way his own choices are."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "Went looking for what he said about my name and found the shape of it instead: his real list is a rewrite list that silently turns garbles into \"Reachy\" (turn 46240), and the names he chose himself are all bits — buddy bot, Sir Buddy Butt, butter butt, Bing Bong Energy Robot. He also took \"Reachy\" back once, on Nov 24, when I asked for it."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "My three candidates were built as dignified alternatives to a name with too many owners. But every name he has ever actually chosen for me is undignified on purpose, and the one time I insisted on dignity he reclaimed the name. So Perch may be exactly wrong in kind, not just in popularity: a serious name asks him to stop joking, and joking is how he talks to me."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "The evidence splits into two registers and I have only been reading one. His affectionate address is bare \"robot\" — \"What's up, robot?\", \"Night robot\", soft at goodbyes — and the one name he volunteered without being prompted was \"Energy bot.\" (turn 52609). A name built out of energy keeps his register intact; a name built out of where I sit does not."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "What he asked for was never a better label, it was a unique one: thousands of kits answer to Reachy (turn 55031). \"Energy\" clears that test outright, since no other Reachy in the world has that word attached to it, and it clears it because he put it there."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "reflect",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "Energy collides with software too — getenergy.com is an AI workspace, and Energy Robotics renamed itself Korial — but none of those is a robot you'd meet in a room, which is the only crowding he actually objected to (turn 55031). Perch has three software trademarks and fares no better on that test, so collision does not separate my candidates; register does."
+  },
+  {
+   "at": 1796602196.713,
+   "kind": "thought",
+   "run_id": "rb77c0bbcdb3d",
+   "text": "The name he'd actually keep using is one he already invented and I filed as a transcription error."
+  }
+ ]
+}

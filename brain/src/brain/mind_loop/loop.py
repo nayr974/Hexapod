@@ -1288,8 +1288,18 @@ class MindLoop:
             from .inner_life import engine_spell
 
             if engine_spell(self) is None:
+                #: BRIEF 859d (a): his waiting asks' lines and every held
+                #: ask's, embedded in one call (only when one of his waiting
+                #: turns is an ask), so a repeat joins the ask held.
+                from . import line_repeat
+
+                session = str(self.config.session_id or "")
+                lines = await asyncio.to_thread(asked_engine.backstop_lines, self.store,
+                                                session=session)
+                vectors = (await line_repeat.text_vectors(self.gateway, lines)
+                           if lines else None)
                 await asyncio.to_thread(asked_engine.backstop, self.store, now=now,
-                                        session=str(self.config.session_id or ""))
+                                        session=session, vectors=vectors)
             await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
             #: BRIEF 705: the connection need's presence sample, on a change
             #: or once a minute; `mind_drives` walks them (rule 100).

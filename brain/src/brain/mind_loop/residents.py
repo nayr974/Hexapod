@@ -626,7 +626,40 @@ async def derive_asked_subjects(store: Any, gateway: Any, now: float, *, tier: s
         if apply:
             await asyncio.to_thread(mind_asked.set_subject, store, str(item.get("id")),
                                     subject, now=now)
+    if apply and out:
+        await merge_asked_repeats(store, gateway, now)
     return out
+
+
+async def merge_asked_repeats(store: Any, gateway: Any, now: float) -> list[dict[str, Any]]:
+    """BRIEF 859d (a): A SUBJECT NAMED LATER CAN SHOW A TWIN. An ask kept from
+    his words alone gets its subject after (`derive_asked_subjects`); when the
+    held asks' lines then repeat by 854b's check (`mind.asked.repeat_pairs`),
+    the newer joins the older (`mind.asked.merge`: one ledger row naming both,
+    nothing deleted). The merges made. Never raises."""
+    from mind import asked as mind_asked
+
+    from . import line_repeat
+
+    try:
+        state = await asyncio.to_thread(mind_asked.load, store)
+        lines = mind_asked.embed_lines(
+            line for item in state[mind_asked.ITEMS]
+            if item.get("state") in (mind_asked.OPEN, mind_asked.HAS)
+            for line in mind_asked.item_lines(item))
+        if len(lines) < 2:
+            return []
+        vectors = await line_repeat.text_vectors(gateway, lines)
+        out = []
+        for newer, older, _score in mind_asked.repeat_pairs(state, vectors):
+            got = await asyncio.to_thread(mind_asked.merge, store, newer, older, now=now,
+                                          vectors=vectors)
+            if got is not None:
+                out.append(got)
+        return out
+    except Exception:  # noqa: BLE001 - a twin unmerged is merged at the next subject
+        log.warning("asked: the held asks were not compared", exc_info=True)
+        return []
 
 
 # ------------------------------------------------------------ the need lane
@@ -937,6 +970,7 @@ def record_push(store: Any, now: float, rows: dict[str, dict[str, Any]]) -> None
 
 __all__ = [
     "derive_asked_subjects",
+    "merge_asked_repeats",
     "DRIVES_STATE",
     "NEED_STATE",
     "PUSH_STATE",
