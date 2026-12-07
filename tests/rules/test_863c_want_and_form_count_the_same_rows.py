@@ -211,12 +211,12 @@ def test_want_and_form_count_the_same_hosts_on_every_page(store) -> None:
     mixed["one-host"] = pid
 
     legacy = P.legacy_hosts(store)
-    for name, pid in mixed.items():
-        page = pages.load_page(store, pid)
+    for name, page_id in mixed.items():
+        page = pages.load_page(store, page_id)
         wanted = P.eligible(page, legacy)
         script = Script(form={**_form(), "verdict": P.TOO_THIN})
-        out = asyncio.run(P.run(store, pid, ask=script, search=one_search))
-        formed = pages.load_page(store, pid)[P.TRIED_FIELD]["hosts"]
+        out = asyncio.run(P.run(store, page_id, ask=script, search=one_search))
+        formed = pages.load_page(store, page_id)[P.TRIED_FIELD]["hosts"]
         if wanted:
             #: Armed: step 1 gates on the same hosts and reaches the call.
             assert sorted(wanted) == sorted(formed), (name, wanted, formed)
