@@ -1657,9 +1657,17 @@ sentences in its own voice, and wherever the subject's card rides into a reply's
 that line rides after it as what it thinks, paid for by widening the budget and never by a
 card line; the reply may say it, grant a point against it or leave it unsaid, and has no
 way to change it. The whole view, with its reasons, the case against and what would change
-it, is what a lookup of the subject returns (866). An untested position is never spoken;
-the tagging of his arguments, "I have not worked that out yet" and the unprompted telling
-(O2, the rest of O3) are not built.
+it, is what a lookup of the subject returns (866). A view changes only
+by reasoning, never in a reply (O2): when a talk has ended, the next pass reads it once, one
+call for each tested view the talk touched, and sorts what he said: a new argument of his is
+kept on the view as not yet weighed and raises the one want that works positions; his
+disagreeing without an argument, an argument it has already weighed and a courtesy of its own
+("fair point") change nothing. The re-weigh is a reasoning call of its own: it may hold, or
+move only on a row newer than the view or one its own search brought back, and a revision
+keeps the old view in its history with the call that changed it. Each reply's context row
+names the views that rode into it. An untested position is never spoken; the unprompted
+telling, what it says where it holds no view yet, the told outcome of a point it granted
+aloud and a re-weigh raised by a new source (867, the rest of O3) are not built.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room

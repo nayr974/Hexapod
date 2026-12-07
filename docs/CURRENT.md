@@ -4587,7 +4587,21 @@ between stop and start. Bench reply (soul and the porpoise section only): it add
 the brief nearly word for word: to watch in his real turns. Of his ten recent turns that warmed such a page, two
 ("Would you rather be a dragon") drew dragon-shield-sleeves: the page matcher's own miss. UNPROVEN until a view
 is heard in a real reply. Recorded 2026-12-07 08:29Z.
-Next: O2 (the once-a-talk tagging and step 2 as revision) -> the rest of O3 (not worked out yet; the unprompted telling) ->
+LANDED 12-07, O2 ef5ddbf40 (GREEN 11:28:33Z, 19,382 tests), LIVE 11:28:51Z (1 WARNING, 0 ERROR): HIS ARGUMENTS
+ARE TAGGED ONCE A TALK AND A VIEW CHANGES ONLY BY A REVISION THAT CITES A CALL. The ended pass tags the talk it was
+shown (`deliver.conversation_rows` at the scene's end, keyed by its first turn, so a talk is tagged once): one
+Tier A call per tested position over its own stretch of the talk (`position.tag_talk`, row
+`mind.position.tagged`). A new argument of his goes into `offered` as unweighed and arms the one position want
+(864's; no new timer or count); a contrary view with no argument, an argument already weighed and a courtesy
+("fair point") write nothing, the row byte-identical. The re-weigh runs `revise`, which raises without a call
+id; "moved" needs a newer row or a row of that run's one search; each revision has its own call and its history
+cites the old. RIDER: `views_rode` on the run's `late_context` row lists the page ids whose view line was in
+the prompt, by both 866 routes: the proof record for 866 from here on. NOT BUILT (867): a re-weigh armed by a
+new host on the page; the concession's told outcome; the telling. A turn that does not name the subject counts
+only inside a stretch. FINDING: the old brain's shutdown logged "nightly: stamp write failed for page_cards"
+(the leg's stamp writes after the store closes); nothing lost, the night resumed that leg 90 s after boot.
+UNPROVEN until a talk of his on a held view is tagged. Recorded 2026-12-07 11:33Z.
+Next: 867 (the rest of O3: the telling, no view yet, the concession's outcome, a new host arms a re-weigh) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
