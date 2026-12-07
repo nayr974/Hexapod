@@ -513,6 +513,8 @@ def _not_taken_up(store: Any, row: dict[str, Any], first: Mapping[str, Any], *,
     if outcome == OUTCOME_DENIED and not names_curiosity(store, row):
         counted = worth.learn_denied_line(store, kind, now=at or 0.0,
                                           turn=first.get("id"))
+    if outcome == OUTCOME_DENIED and first.get("id") is not None:
+        withdraw_denied(store, row, int(first["id"]), now=at)
     store.append("ledger", {"source": rows.SOURCE, "json": {
         "event": EVENT_DENIED if outcome == OUTCOME_DENIED else EVENT_UNANSWERED,
         "at": round(at, 3) if at is not None else None, "turn": first.get("id"),
@@ -531,6 +533,28 @@ def _not_taken_up(store: Any, row: dict[str, Any], first: Mapping[str, Any], *,
                           source=EVENT_UNANSWERED, cause=f"{who or 'someone'}:left it unanswered")
         except Exception:  # noqa: BLE001 - a feeling never costs the outcome
             log.warning("own_line: the unanswered line was not felt", exc_info=True)
+
+
+def withdraw_denied(store: Any, row: Mapping[str, Any], turn_id: int, *,
+                    now: float | None = None) -> dict[str, Any] | None:
+    """BRIEF 879 (b): HE DENIED THE LINE TOLD FROM AN AGENDA ITEM. The
+    `denied` outcome already ties his turn to the line, and the line to its
+    item (`source_key`: its own `curiosity`, else its agenda item's
+    `store_key`), so no phrase list is added here: the item is withdrawn with
+    a row naming his turn, its ground turns are marked not his, and every
+    open item resting only on them is withdrawn (`mind.turn_marks.on_denial`).
+    None when the line came from no item. Never raises."""
+    try:
+        key = source_key(store, row)
+        if not key:
+            return None
+        from mind import turn_marks
+
+        return turn_marks.on_denial(store, key, turn_id=int(turn_id),
+                                    now=time.time() if now is None else float(now))
+    except Exception:  # noqa: BLE001 - a withdrawal never costs the outcome
+        log.warning("own_line: the denied line's item was not withdrawn", exc_info=True)
+        return None
 
 
 def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:
@@ -554,6 +578,7 @@ def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:
             row.update(taken_up_at=None, outcome=OUTCOME_DENIED, outcome_turn=int(turn_id),
                        withdrawn_take_up={"at": was, "run": row.get("taken_up_run")})
             store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+            withdraw_denied(store, row, int(turn_id), now=float(now))
             unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was,
                                               now=float(now))
                          if row.get("agenda_ref") else False)
@@ -643,4 +668,5 @@ __all__ = ["ASKS_AGAIN", "CLARIFY", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGE
            "OUTCOME_TOLD", "OUTCOME_UNANSWERED", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS",
            "WHEN_LINE", "WRITER", "asks_again", "block", "carried", "clarifies",
            "denied_by_judgement", "ended_after", "finding_of", "names_curiosity", "only_wakes",
-           "outcome_of", "read", "record", "render", "subject_words", "take_up_run", "with_pending"]
+           "outcome_of", "read", "record", "render", "subject_words", "take_up_run", "with_pending",
+           "withdraw_denied"]

@@ -40,6 +40,7 @@ from brain.social import moment as moment_mod
 from brain.store import Store
 from brain.store import store as store_mod
 from mind.common import CHECK_PHRASE_LINE, MACHINE_HEARD, epoch, iso
+from mind.residents import BEAT_VOICE_UNMATCHED as _UNMATCHED  # BRIEF 879 (b)
 
 from mind import agenda, goals, loom, preoccupation, residents, reverie
 from tests.rules import pages_harness as H
@@ -103,9 +104,9 @@ def test_the_beats_are_shown_by_his_name_and_its_own_as_i(store, faculty):
     render `({b.source})` again and the source names are back."""
     pass_, _system, ids, _at = _prepared(store, faculty)
     lines = {line.split(" ", 1)[0]: line for line in pass_.user.splitlines() if line}
-    assert lines[ids["turn"]] == f'{ids["turn"]} Ryan said {MACHINE_HEARD}: "{HIS}"'
+    assert lines[ids["turn"]] == f'{ids["turn"]} Ryan said {MACHINE_HEARD} [{_UNMATCHED}]: "{HIS}"'
     #: a typed turn of his is his words, not machine-heard
-    assert lines[ids["typed"]] == f'{ids["typed"]} Ryan said: "the silver one"'
+    assert lines[ids["typed"]] == f'{ids["typed"]} Ryan said [{_UNMATCHED}]: "the silver one"'
     assert lines[ids["thought"]].startswith(f'{ids["thought"]} I thought to myself: ')
     assert lines[ids["marked"]] == f'{ids["marked"]} I noted: He showed me the silver thermos.'
     if ids["rest"] in lines:

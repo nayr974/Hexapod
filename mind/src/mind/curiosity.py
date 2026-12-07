@@ -1602,15 +1602,21 @@ def on_subject(row: Mapping[str, Any], text: str) -> bool:
 
 
 def covers(row: Mapping[str, Any], question: str) -> bool:
-    """BRIEF 638 (4)'s test, as one predicate: do this closed row's words (its
-    question, his answer and, for one he did not take, what it held on the
-    subject -- its details) already hold `question`? Pure."""
+    """BRIEF 638 (4)'s test, as one predicate: does this closed row's QUESTION
+    (and, for one he did not take, what it held on the subject -- its
+    details) already hold `question`? Pure.
+
+    BRIEF 879 (a): NEVER HIS ANSWER'S WORDS. 12-07 18:13Z a note about the
+    robot's own hearing ("three things ... written down") was "already
+    answered" by the Aeonglass question because the words were in that row's
+    stored ANSWER (an overheard line); a new question that shares words only
+    with an old answer asks something new."""
     from . import topics
 
     new = topics.words(question)
     if len(new) < topics.MIN_SHARED:
         return False
-    held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
+    held = topics.words(row.get("question") or "")
     if declined_by_him(row) or told_to_him(row):
         for d in row.get("details") or ():
             if isinstance(d, Mapping):
@@ -1625,8 +1631,8 @@ def answered(store: StoreLike, question: str, *,
     `question`, or "" when none does.
 
     COVERS is 369's re-derivation test (`topics.adds_something`) directed at
-    the new question: the share of its content words that the answered row
-    already holds -- its question AND his answer -- at or above
+    the new question: the share of its content words that the answered row's
+    QUESTION already holds (BRIEF 879 (a): never his answer's words) -- at or above
     `topics.similarity_bar()`, with at least `topics.MIN_SHARED` of them. The
     same question in other words is covered; a new question on the topic
     (whether the glow is steady or blinking, once he said it is the mouse

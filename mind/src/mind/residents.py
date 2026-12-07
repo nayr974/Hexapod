@@ -134,6 +134,13 @@ class Beat:
     #: BRIEF 697c (4): on a turn of his, the robot's own reply to it as
     #: spoken (`reply_to`); "" when it gave none.
     reply: str = ""
+    #: BRIEF 879 (b): what is known of a turn, shown as evidence: its voice
+    #: matched to someone (True), not matched (False), unread (None); anyone
+    #: in view when it was admitted (`turn_admitted`'s `n_present`), or None
+    #: unread; and overheard (`source='overheard'` or a `turn_marks` row).
+    speaker_matched: bool | None = None
+    in_view: bool | None = None
+    overheard: bool = False
 
     @property
     def reflective(self) -> bool:
@@ -169,6 +176,10 @@ WHY_HEARING = {"hearing_doubt": "a doubt about what was heard"}
 TURN_KIND = "turn"
 TURN_BEATS = 6
 TURN_SCAN = 60
+
+
+#: BRIEF 879 (b): an item's cited beats that carry the overheard mark.
+OVERHEARD_BEATS_FIELD = "overheard_beats"
 
 
 def outside_ground(beats: Sequence[Beat]) -> list[Beat]:
@@ -256,10 +267,75 @@ def substrate(
     return out
 
 
-def _turn_beat(row: Mapping[str, Any], reply: str = "") -> Beat:
-    return Beat(id=f"t{row.get('id')}", ts=epoch(row.get("ts")) or 0.0,
+def _turn_beat(row: Mapping[str, Any], reply: str = "", *, store: Any = None,
+               present: Mapping[int, int] | None = None) -> Beat:
+    """A turn as a beat. BRIEF 879 (b): with the store, what is known of it
+    -- its speaker matched or not, anyone in view (`present`, by turn id),
+    overheard by its source or by a mark."""
+    ident = row.get("id")
+    overheard = str(row.get("source") or "") == "overheard"
+    if store is not None and not overheard and ident is not None:
+        from . import turn_marks
+
+        overheard = turn_marks.marked(store, ident) == turn_marks.MARK_OVERHEARD
+    matched = None if "speaker" not in row else bool(str(row.get("speaker") or ""))
+    seen = None
+    if present is not None and ident is not None and int(ident) in present:
+        seen = int(present[int(ident)]) > 0
+    return Beat(id=f"t{ident}", ts=epoch(row.get("ts")) or 0.0,
                 source=TURN_KIND, text=truncate(row.get("text"), 400), kind=TURN_KIND,
-                heard=bool(heard_mark(row.get("source"))), reply=reply)
+                heard=bool(heard_mark(row.get("source"))), reply=reply,
+                speaker_matched=matched if store is not None else None, in_view=seen,
+                overheard=overheard)
+
+
+#: BRIEF 879 (b): how far back the admission rows are read for `in_view`.
+ADMITTED_SCAN = 400
+
+
+def admitted_present(store: StoreLike, *, limit: int = ADMITTED_SCAN) -> dict[int, int]:
+    """BRIEF 879 (b): the newest `turn_admitted` rows' `n_present`, by turn
+    id (`source='gateway'`, one indexed read). Never raises: unread is {}."""
+    try:
+        rows = store.query("ledger", where={"source": "gateway", "event": "turn_admitted"},
+                           order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001 - unread presence is unknown, not absent
+        return {}
+    out: dict[int, int] = {}
+    for r in rows:
+        body = r.get("json")
+        if isinstance(body, Mapping) and body.get("turn_id") is not None:
+            try:
+                out.setdefault(int(body["turn_id"]), int(body.get("n_present") or 0))
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+#: BRIEF 879 (b): the beat's evidence, in words.
+BEAT_OVERHEARD = "overheard: not said to me"
+BEAT_VOICE_UNMATCHED = "voice not matched to anyone"
+BEAT_VOICE_MATCHED = "voice matched"
+BEAT_NOBODY_IN_VIEW = "no one in view"
+BEAT_SOMEONE_IN_VIEW = "someone in view"
+
+
+def beat_evidence(beat: Beat) -> str:
+    """879 (b): what is known of a turn beat, as words; "" for none. Pure."""
+    if beat.kind != TURN_KIND:
+        return ""
+    parts = []
+    if beat.overheard:
+        parts.append(BEAT_OVERHEARD)
+    if beat.speaker_matched is True:
+        parts.append(BEAT_VOICE_MATCHED)
+    elif beat.speaker_matched is False:
+        parts.append(BEAT_VOICE_UNMATCHED)
+    if beat.in_view is True:
+        parts.append(BEAT_SOMEONE_IN_VIEW)
+    elif beat.in_view is False:
+        parts.append(BEAT_NOBODY_IN_VIEW)
+    return f"[{'; '.join(parts)}]" if parts else ""
 
 
 #: **BRIEF 697c (4): THE LOOM SEES THE REPLY.** 697 B showed his turns and
@@ -529,7 +605,10 @@ def render_beats(beats: Sequence[Beat]) -> str:
         #: BRIEF 697c (4): his turn with the reply the robot gave to it.
         if b.kind == TURN_KIND and b.reply:
             text += f" -- {I_SAID} \"{b.reply}\""
-        out.append(f"{b.id} {beat_who(b)}: {text}")
+        #: BRIEF 879 (b): and what is known of it, as evidence.
+        known = beat_evidence(b)
+        who = f"{beat_who(b)} {known}" if known else beat_who(b)
+        out.append(f"{b.id} {who}: {text}")
     return "\n".join(out)
 
 
@@ -548,13 +627,16 @@ def heard(store: StoreLike, now: float, *, window_s: float, session_id: str = ""
         log.warning("residents: turns could not be read", exc_info=True)
         return []
     out: list[Beat] = []
+    present: dict[int, int] | None = None
     for row in rows:
         if str(row.get("source") or "") not in sources or not str(row.get("text") or "").strip():
             continue
         at = epoch(row.get("ts"))
         if at is None or now - at > window_s or at > now:
             continue
-        out.append(_turn_beat(row, reply_to(store, row)))
+        if present is None:
+            present = admitted_present(store)
+        out.append(_turn_beat(row, reply_to(store, row), store=store, present=present))
         if len(out) >= limit:
             break
     return out
@@ -571,7 +653,8 @@ def resolve(store: StoreLike, beat_id: str) -> Beat | None:
             turns = store.query("turns", where={"id": int(text[1:])}, limit=1)
         except Exception:  # noqa: BLE001
             return None
-        return _turn_beat(turns[0]) if turns else None
+        return _turn_beat(turns[0], store=store,
+                          present=admitted_present(store)) if turns else None
     try:
         rows = store.query("ledger", where={"id": int(text[1:])}, limit=1)
     except Exception:  # noqa: BLE001
@@ -1263,6 +1346,22 @@ def arm_curiosity(
     because two spellings of one fact is how this family goes wrong.
     """
     key = f"{CURIOSITY_PREFIX}{arm_id}"
+    #: **BRIEF 879 (b): A BEAT THAT CARRIES THE OVERHEARD MARK FORMS NO ITEM
+    #: WITHOUT CARRYING IT** (decision 339), and a turn he denied a line told
+    #: from (`turn_marks.MARK_NOT_HIS`) forms nothing again: an item whose
+    #: every ground is such a turn is not armed. Unmarked beats, a null
+    #: speaker included, form items as before.
+    from . import turn_marks
+
+    beat_marked = turn_marks.beat_marks(store, beat_ids) if beat_ids else {}
+    if beat_marked:
+        grounds, other = turn_marks.grounds_of({"beat_ids": list(beat_ids)})
+        not_his = {k for k, m in beat_marked.items() if m == turn_marks.MARK_NOT_HIS}
+        if not other and grounds and {f"t{t}" for t in grounds} <= not_his:
+            log.info("residents: %s not armed: its every ground is a turn not his", key)
+            return key
+    overheard_beats = sorted(k for k, m in beat_marked.items()
+                             if m == turn_marks.MARK_OVERHEARD)
 
     def change(row: dict[str, Any] | None) -> dict[str, Any]:
         #: BRIEF 547 (planning's rider): built from the row AS IT IS NOW, so a
@@ -1293,6 +1392,8 @@ def arm_curiosity(
                 "refractory_s": float(refractory_s),
             },
             "beat_ids": [str(b) for b in beat_ids],
+            #: BRIEF 879 (b): the cited beats that were overheard, carried.
+            **({OVERHEARD_BEATS_FIELD: overheard_beats} if overheard_beats else {}),
             "last_seen": iso(now),
             "last_touched_ts": now,
             "last_decay_ts": as_float(existing.get("last_decay_ts"), now),
