@@ -4524,7 +4524,22 @@ cut by his onset, 3 DROPPED (two are one withdrawal of its own guess about a Fix
 replies at wire pace, first audible sample p50 362.0 ms on main against 368.0 ms, p90 578.7 against 428.9, underruns
 0 against 5 in 3 replies; the first chunk comes 120-140 ms sooner and the cushion holds it. 754's arm stays blocked
 on the key read refused in the worker's session. Recorded 2026-12-07 04:00Z.
-Next: the F3 read (756's wordless act while he talks: how often it fires, why not) -> O2 (the once-a-talk tagging and step 2 as revision; first the count of positions O1 has formed) ->
+THE F3 READ (12-07 04:01Z): 756's wordless act since its ruling (12-04 08:05Z): 25 acts (21 `react:look`, 4
+`react:tilt`, no antenna) against about 183 of his turns of nine words or more; why it stays still is not recorded
+(`none`, a refused price, no stable partial and a cancel write nothing). Put to Ryan: enough, or more. O1 FORMED
+NOTHING SINCE 12-03: 3 `page.position` rows, all `none`; of 183 pages 112 were refused for holding ANY one fact
+about him, 13 as mostly told, 53 of the other 55 had zero sourced hosts (`pages.file` re-read hosts from text that
+no longer held the URL and dropped them; web reads were never collected to pages). LANDED 12-07, 863 f925b0d25
+(GREEN 04:53:34Z after one imported red: 763(9)'s test took its day from the seeded turn), LIVE 04:53:46Z (0/0):
+the refusal is by share (more than half of kept members `fact.<him>.*` or told); `pages.file` keeps the hosts it is
+given; a page carrying a speaker mark is refused (`position.is_vague`). DECISION 372: no guard on pages about him
+or on its own workings. ELIGIBLE 0 -> 8 (coastal-animals, gaming-boat, pistachios, mofi-records, the internal-
+reflection page, thoughts-about-ryan, voice-model-precision, the hard-manager page); the want armed on the last.
+863b (reads filed to pages) FAILED its bar twice by words: one-shared-word 1,398 reads to 110 pages with gross
+mis-files; phrase/alias/link 15 wrong of 100 (seed 863). ROUTE 1'S EXISTING FILINGS: 10 wrong of 50 (seed 8633,
+964 members). ONE REWORK in hand: three nearest pages by embedding, one Tier B call picks one or none, code holds
+the answer to the candidates; bar 3 wrong of 100. If it passes, 864 puts route 1 on it. Recorded 2026-12-07 04:54Z.
+Next: 863b's rework (reads filed by meaning) -> 864 (route 1 on the same mechanism, if it passes) -> O2 once a position exists ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

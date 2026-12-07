@@ -1635,7 +1635,11 @@ and no memory tool: the first is shown only found rows with a source, none namin
 no taste, searches once for the other side, and writes a claim, reasons resting on two
 hosts, the case against and what would change it, stored untested; the second weighs
 what he has argued, unattributed, and "moved" needs a defeated reason and a newer row.
-Nothing is formed on a page of facts about him. An untested position is never spoken;
+Nothing is formed on a page where more than half of what it holds is facts about him or
+told by him, since such a page has nothing independent to weigh, nor on a page named by a
+speaker label; a subject that is about him, or about its own workings, is a subject like
+any other (863, decision 372). Until 863 the rule refused any page holding one fact about
+him and no position had formed. An untested position is never spoken;
 the tagging of his arguments and the speaking (O2, O3) are not built.
 
 <a id="s5-4"></a>

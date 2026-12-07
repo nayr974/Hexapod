@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 372. It may form opinions on subjects about him and on its own workings (his own session; recorded 2026-12-07 04:54Z)
+**His words**, on being told that 863 would land with two new guards (no position on a page named for him or referring to him in its title: `thoughts-about-ryan` and the page on a manager line he struggled with; none on a page of the robot's own workings): "opinions about those two are fine"
+
+**Effect.** Both guards were taken out before they landed; all eight pages with two hosts are eligible. Read as both guards (him, and its own internals); he was told that reading and may correct it. It agrees with his 12-02 answer that the robot itself is a subject with "no concerns", which the planning session did not read before ruling the guards in. What stays is about how a view is formed, not what it is about: two independent hosts, no row naming him shown to the first call, a taste is never a source, the share rule (a page that is mostly facts about him or told by him has nothing independent to weigh), the three speaker-label marks, and an untested position is never spoken.
+
 ### 371. The vision reads are generic: no tuning to a few scenes or named gestures (his own session; recorded 2026-12-07 03:03Z)
 **His words**, after three failed tries at brief 861 (the gist's free/occupied answer rewritten around what his 31 `occupied` labels share) and a proposal to score outside gesture models on his 16 named gestures: "I feel like we're too focused on these few scenes and movements, but the reads should be generic. I feel like we've lost the forest for the trees. What's our objetive here?" Asked whether the one-word free/partly/occupied reading should stay or the robot should judge the moment from the description: "I'll take your recommendation there". Earlier the same evening, on the blind pairs: "I've done the blind pairs"; on the second gesture recording: "why did you want another gesture session?" and "are there any resources we can re-use, existing models or libraries for gesture recognition that we can draw on? Surely we are not the pioneers in skeleton based gesture recognition?"
 
