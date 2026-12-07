@@ -4547,7 +4547,23 @@ re-armed it every ten minutes). Step 1 is told that what a row reports him as sa
 The page was re-armed by a `rearmed` row (no delete). Eligible 8. No position yet; a watch runs to about 06:12Z.
 DECISION 373: the neutral reasoner goes; brief 865 (the robot reasons as itself: Self block, interests and tastes,
 its own earlier thinking citable, the moment's state muted and never a reason). Recorded 2026-12-07 05:13Z.
-Next: 865 (a position reasoned as itself) -> 863b's rework (reads filed by meaning) -> 864 (route 1 on the same mechanism, if it passes) -> O2 once a position exists ->
+LANDED 12-07, 865 183a2e252 (GREEN 06:01:49Z), LIVE 06:02:13Z (0/0): A POSITION IS REASONED BY THE ROBOT AS ITSELF.
+FORM and TEST open with the soul through the mull's own assembler (`bootstrap.soul_section`); its interests and
+tastes on the subject (`position.care_lines`, never citable); the moment muted before the rows
+(`position_pass.state_lines`: `mood.short_line`, rest, the first on-my-mind item, never citable); its own earlier
+thinking on the page as [m] rows (`position.own_rows`, citable, never a site); FORM_SYSTEM in the first person;
+`formed_mood` stored. A pass ending `none` does not arm again until its source set gains a host (`tried_hosts`;
+the 04:54:57Z-05:04:31Z loop wrote 293 `none` rows, no engine call). 2,050 prompt tokens against 585. FIRST
+POSITION 06:06:15Z, call pos-84e4c13a5afd, `literally-wonderful-pistachios-quality`, mood curious, tested 06:07:02Z
+`held` (his three turns each `not an argument`); both reasons cite one finding carrying three hosts. Not spoken:
+no prompt reads a position until O3. LANDED 863b2 f65257106 (GREEN 06:14:41Z after a 721 census red), LIVE
+06:15:53Z (0/0): the nightly leg `page_reads` files each web read to ONE page or none: candidates are the three
+nearest pages by embedding, up to three pages named in the read, and the pass's link; one Tier B call picks, the
+code holds it to the candidates; never mints, never a speaker-marked page; hosts stored. Proof on 2,053 reads: 4
+wrong of 100 twice (seeds 863, 8635; the planning session moved its own bar from 3 to 5 and says so); 12 of 50
+unfiled reads belong somewhere. Catch-up filed 828 reads to 82 pages between stop and start. ELIGIBLE 8 -> 75;
+the want is on `fix-you`. About 89 calls a night at 250 ms. Recorded 2026-12-07 06:16Z.
+Next: 864 (route 1's filing on 863b2's mechanism; the 964 existing members re-filed, moved never deleted; rider: the FORM user message in the first person, the other-side search on the short subject) -> O2 (the once-a-talk tagging and step 2 as revision) -> O3's offline proof for his reading ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

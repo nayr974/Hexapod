@@ -1629,19 +1629,27 @@ aged by the nightly pass; how Ryan likes things done rides the
 always-loaded context so a request is executed his way without asking.
 
 A position is a view it reasons out and can be argued out of (762, the first landing of
-`docs/research/reasoned-opinions-design-2026-12-02.md`). It is a field of a subject's
-page with its own row, never in the card. Two calls, with no conversation, no Self block
-and no memory tool: the first is shown only found rows with a stored source and
-no taste (a sourced row that names him is still a source, 863c; what a row reports him
-as saying is not a reason), searches once for the other side, and writes a claim, reasons resting on two
-hosts, the case against and what would change it, stored untested; the second weighs
-what he has argued, unattributed, and "moved" needs a defeated reason and a newer row.
-Nothing is formed on a page where more than half of what it holds is facts about him or
-told by him, since such a page has nothing independent to weigh, nor on a page named by a
-speaker label; a subject that is about him, or about its own workings, is a subject like
-any other (863, decision 372). Until 863 the rule refused any page holding one fact about
-him and no position had formed. An untested position is never spoken;
-the tagging of his arguments and the speaking (O2, O3) are not built.
+`docs/research/reasoned-opinions-design-2026-12-02.md`; 863, 863c, 865). It is a field of a
+subject's page with its own row, never in the card. The robot reasons it as itself (decision
+373: "I don't like that neutral reasoner"): two calls that open with its soul, then what it
+cares about and leans toward on the subject, then, muted and placed before the material, how
+it is at the moment (the mood's word, its rest, what is on its mind), which may tint the
+weighing and is never a reason. Neither call has the conversation or a memory tool. The first
+is shown what it read on the subject, each row with its site (a sourced row is a source
+whatever it mentions; what a row reports him as saying is not a reason), and its own earlier
+thinking filed there; it searches once for the other side and writes a claim, two to four
+reasons that cite rows shown and together rest on two outside sites (its own thinking may
+stand beside them, never in their place), the case against and what would change it. That is
+stored untested with the mood it was formed in. The second weighs what he has argued,
+unattributed, and "moved" needs a defeated reason and a newer row. Nothing is formed on a
+page where more than half of what it holds is facts about him or told by him, since such a
+page has nothing independent to weigh, nor on a page named by a speaker label; a subject
+that is about him, or about its own workings, is a subject like any other (decision 372). A
+pass that forms nothing does not run again until the subject gains a source. What it reads
+reaches a subject by meaning, not by shared words: each night every web read is put to the
+pages nearest it and the pages it names, and one call files it to one of them or to none
+(863b2; by words one read in five went to the wrong subject). An untested position is never
+spoken; the tagging of his arguments and the speaking (O2, O3) are not built.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room
