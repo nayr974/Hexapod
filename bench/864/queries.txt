@@ -1,0 +1,10 @@
+eligible_after (the dry plan census) ['conversation-context', 'transcription-errors']
+subject pages with >=2 source hosts, not refused: 79 ; holding a position: 20
+subject words: old median 2 max 15 ; new median 2 max 5 ; changed 6
+     Coastal animals (octopus, otter, porpoise) => Coastal animals
+     Headphones (wired vs wireless) => Headphones
+     Is Ryan's "VG" abbreviation used for the same person on 2026-10-31 and 2026-11-1 => Is Ryan's "VG" abbreviation used
+     the French (phrase) => the French
+     The robot's internal reflection on the unread offer to read something, which it => The robot's internal reflection
+ELIG transcription_errors => transcription_errors
+     Whether the "hard manager" line he struggled with is a lyric he keeps getting wr => Whether the "hard manager" line

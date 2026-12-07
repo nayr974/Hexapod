@@ -430,20 +430,22 @@ def arguments(store: StoreLike, page: Mapping[str, Any], *, day: str | None = No
     return rows
 
 
-_CLAUSE = re.compile(r"\s*(?:[,;:.?!(\u2013\u2014]|\s-\s|\s(?:which|that|who|where|when|because|"
+_CLAUSE = re.compile(r"\s*(?:[,;.?!(\u2013\u2014]|\s-\s|\s(?:which|that|who|where|when|because|"
                      r"and\s+whether|whether|as\s+if)\s)", re.I)
 
 
 #: Words a cut subject does not end on.
 _TRAILING = frozenset({"a", "an", "the", "on", "of", "to", "for", "in", "and", "or", "with",
-                       "at", "by", "from", "about", "its", "his", "her", "my"})
+                       "at", "by", "from", "about", "its", "his", "her", "my", "he", "she",
+                       "it", "they", "i", "is", "was", "be"})
 
 
 def short_subject(page: Mapping[str, Any]) -> str:
     """BRIEF 864 (rider): the page's short subject: its interest's own
     `subject` when it carries one, else its name cut at its first clause (a
-    comma, a colon, a dash, "which", "that"...), at most `SHORT_WORDS`
-    words. Pure."""
+    comma, a bracket, a dash, "which", "that"...; a colon is kept: "Magic:
+    The Gathering"), at most `SHORT_WORDS` words, never ending on a small
+    word. Pure."""
     said = " ".join(str(page.get("subject") or "").split())
     if not said:
         name = " ".join(str(page.get("name") or page.get("id") or "").split())
