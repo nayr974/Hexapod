@@ -1851,7 +1851,13 @@ its source; every open duplicate closes with it; his words are kept as something
 told the robot, where recall finds them (7.2); and a question he has answered is not
 minted again by any writer. A spoken question also binds his reply inside a minute.
 The judgement is deferrable work, dropped when he speaks and made again after, and an
-overheard line resolves nothing. What the robot has worked out for itself closes the
+overheard line resolves nothing. An answer has to answer (879; decision 375): a question it
+asked aloud closes on the turn of his that follows it directly, and those words are spent
+there; any other close needs the judgement to quote the words that answer that question,
+so a line he turned to say to someone else cannot settle a question it never asked. Its
+note-taking tool matches a new question against stored questions and never against the
+words of a stored answer, and when he denies or refuses a line it told, the item is
+withdrawn and not argued. What the robot has worked out for itself closes the
 same way: the judgement is shown the realisations and reveries (4.3) near the exchange
 as the robot's own conclusions, and one that his words settle or contradict closes as
 "settled by what he told me", his turn the source, and only when his turn shares a

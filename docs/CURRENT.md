@@ -4748,7 +4748,33 @@ of frame (his word). 879: the coverage match is question against question; a res
 answer and how; his denial withdraws the item; no detection at the microphone; by rows, t54368-70 marked
 overheard on his word, preoccupation 1a24a609230 and reverie 1a2496ba9ff withdrawn, the Aeonglass answer
 superseded. 856's watcher expired with no artist ask: still unproven. Recorded 2026-12-07 18:27Z.
-Next: 879 (the notes tool matches question to question; an answer must answer; his denial settles it) -> the mood balance read (about 19:00Z) ->
+LANDED 12-07, 879 819e801eb (GREEN 19:54:35Z after a red on 725c), LIVE 19:54:50Z (0/0): AN ANSWER MUST ANSWER;
+THE NOTES TOOL MATCHES QUESTION TO QUESTION; HIS DENIAL WITHDRAWS THE ITEM. (a) `curiosity.covers` compares
+stored QUESTIONS only; `note_curiosity` skips the match on `about_my_hearing` and names the stored question.
+(b) RULED (B)-narrow against 725c: a question asked ALOUD closes on his turn that follows it directly, with or
+without a statement, unless that turn is marked overheard, and its words are spent there (116 of 353 exchange-pass
+closes in 14 days are that path); every other close needs `answers_aloud`'s statement quoting the words that
+answer THAT question; a did/is question needs his yes/no or `YES_NO_SHARED` 2 of its words. Overheard or not-his
+turns (`mind/turn_marks.py`) resolve nothing in the judgement, the sweep or the inner life's resolve; beats show
+voice matched, anyone in view, overheard; an item formed from overheard beats carries `overheard_beats`. On
+own_line's `denied` the item is withdrawn and no grounds turn is marked (a refusal fires it too). FOUND: the
+Aeonglass question was never asked aloud (`resolve_via asked` means resolved by his turn); the exchange pass
+closed it on the statement "They were still gonna go down.". DATA (`catch_up_879_overheard_turns.py`, rows,
+nothing deleted): `mind.turn_mark.t54368/9/70`; preoccupation 1a24a609230 and reverie 1a2496ba9ff withdrawn; the
+Aeonglass curiosity's answer superseded, archived as unanswered (not reopened). ACCEPTED (decision 375): he
+turns to someone else straight after a question asked aloud and it closes on those words. READ 879 (c), 14
+days: `overheard` is set only by the addressing gate's enforced drop (`gates.py:2321`); voice turns with speaker
+null, nobody in view and no mark: 16 (7 formed or resolved an item, 10 drew a reply); of 458 resolving turns of
+his 24 had speaker null. 878 PROVEN at this restart: "shutdown finished in 0.051 s (budget 3.0 s, last step
+'stop.store')", 0 WARNING from the old brain.
+MOOD BALANCE READ (848; 12-06 12:24Z to 12-07 18:55Z, 98 ticks): happy 28.6%, focused 17.3, sad 13.3, sleepy
+12.2, subdued 9.2, curious 9.2; slow v mean 0.344 (forecast 0.376); daily range 0.409 and 0.547 (forecast
+0.259: 1.6-2.1x wider); by cause inner_life +10.54/-14.28, subconscious +4.61/-2.37, curiosity +4.48, replay
++0.59/-3.04, tool_calls -1.89, reply.lost -1.23. The sad he saw 12-06: 14 of 15 inner_life moves before his
+"Why are you sad?" tagged sad (sum -2.71). Since 859d inner_life is 81 episodes, +5.985 (baseline 17 for
+-3.481), about one per pass; the sticky word recurred once. Told to him; recommended no change.
+Recorded 2026-12-07 19:56Z.
+Next: 880 (voice identity: can a speaker embedding tell his voice at his turn lengths; first what audio is kept) -> 881 (Cohere Transcribe 2.0 against the live second pass on his clips) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
