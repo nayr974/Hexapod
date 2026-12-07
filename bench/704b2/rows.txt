@@ -1,0 +1,30 @@
+# Brief 704b step 2: the two rows (python3 -I bench/704b2/tally.py bench/704b2/raw/main.jsonl bench/704b2/raw/branch.jsonl)
+main: replies 50/50; first audible p50 362.0 ms, p90 578.7 ms; underruns 0 in 50 (replies with any: 0; per reply max 0); level feed: 386/386 pieces fed
+branch: replies 50/50; first audible p50 368.0 ms, p90 428.9 ms; underruns 5 in 50 (replies with any: 3; per reply max 3); level feed: 481/481 pieces fed
+
+VERDICT: FAILS the land bar (zero underruns in 50 AND first audible >= 40 ms sooner
+at p50): the branch has 5 underruns in 3 replies and its p50 is 6 ms LATER. Not landed.
+
+Arms, 2026-12-07 03:44-03:50Z, gx10-2, each on its own bench server (live image
+sha256:85d459f3...44d16, int8, TTS_REF_CONTEXT_FRAMES=50, --network none, voice store
+copied), one after the other:
+  main:   deploy/tts-qwen3-vc/run_server.py and brain cushion.py at 0cde2c7be,
+          TTS_CHUNK_SCHEDULE unset; container bench704b2-main 03:43:31-03:46:59Z
+  branch: review/704b2's run_server.py with TTS_CHUNK_SCHEDULE=3,5,8 and its cushion.py;
+          container bench704b2-branch 03:46:59-03:50:26Z
+  sh bench/704b2/serve.sh <name> <run_server.py> <scratch> [3,5,8]
+  python3 -I bench/704b2/arm.py <arm> <name> <cushion.py> <out>   (benchguard; his last
+          voice turn 03:08:31Z, 2150-2507 s old through both arms; no onset)
+Texts: bench/704b2/texts.json, from gx10-1 mode=ro:
+  select id, ts, text from turns where role='assistant' and speech_outcome='spoken'
+  and session_id='reachy' order by ts desc limit 50;
+
+Where the branch goes (raw/*.jsonl): the 3-frame chunk arrives at ~160-180 ms against
+main's 8-frame ~296 ms, but the cushion often holds that 240 ms piece for chunk 1
+(first release p50 320.6 ms branch vs 295.6 ms main), and on 55401 (3 underruns),
+55359 and 55414 the 240 ms piece went and the next chunk came later than it lasted.
+
+raw/*_urllib.jsonl: a first pass of both arms (03:36-03:42Z) read with urllib's read1,
+which split every chunk at 8,186 bytes and handed the cushion two "chunks" per chunk;
+discarded for the brain's own client (Qwen3TtsEngine.stream). Its rows, for the record:
+main p50 344.2 / p90 574.4 ms, 1 underrun; branch p50 227.8 / p90 372.9 ms, 10 underruns.

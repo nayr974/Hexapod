@@ -741,14 +741,90 @@ def fast_mask_source(fn) -> str:
     return src.replace(UPSTREAM_MASK_LOOP, TWO_WRITE_MASK)
 
 
+# ---------------------------------------------------------------- 704b step 2
+#
+# THE SHORT FIRST PIECE. Upstream's loop yields a chunk every `chunk_size` steps
+# (voices.json: 8 frames, 640 ms of audio), so a clause's first byte waits for 8
+# talker steps and the codec's phase-1 decode of them. Starting the clause on
+# chunks of 3 and 5 frames, then 8, brings the first byte to ~202 ms at 50
+# reference frames (results 704, option 3 and the follow-up; bench704.py's
+# `gen_loop` schedule, whose [8] gave PCM identical to the library's). Every
+# step and every frame is the same: only where the chunks are cut moves. The
+# codec's phase-1 decode emits each chunk's new samples from a decode of all
+# the clause's frames so far, so the samples at a cut may differ from today's
+# (not measured byte-for-byte; his ear on bench/704/clips/m1024r25ramp358.wav
+# was at 25 reference frames, before 312's 50).
+#
+# ONE SETTING: `TTS_CHUNK_SCHEDULE`, read once at import: comma-separated frame
+# counts for a clause's first chunks, the last repeating ("3,5,8" = 3, 5, then 8
+# for ever). Unset, blank, or anything but positive integers is THE WAY BACK:
+# upstream's line is left as it is and every chunk is voices.json's
+# `chunk_size`; "8" is the same chunking through the rebound line. It changes
+# only the line in the 747 copy that decides a chunk is full; model.py's
+# `min_calibration_frames` still reads voices.json's chunk_size (8), as the
+# bench did. If the image's line is not the one below, import REFUSES.
+# THE BRAIN IS BROUGHT TO IT FIRST: its cushion reads each chunk's own audio
+# (brain/gateway_voice/cushion.py, BRIEF 704b STEP 2); the unit states no value
+# until a dry replay passes (brief 704b).
+
+CHUNK_SCHEDULE_ENV = 'TTS_CHUNK_SCHEDULE'
+UPSTREAM_CHUNK_FULL = "        if len(chunk_buffer) >= chunk_size:\n"
+SCHEDULED_CHUNK_FULL = (
+    "        if len(chunk_buffer) >= _hexapod_chunk_target(chunk_count, chunk_size):\n")
+
+
+def chunk_schedule(env=None) -> tuple:
+    """`TTS_CHUNK_SCHEDULE` as a tuple of ints >= 1; `()` (the way back) else."""
+    raw = str((os.environ if env is None else env).get(CHUNK_SCHEDULE_ENV, '') or '').strip()
+    if not raw:
+        return ()
+    try:
+        values = tuple(int(part.strip()) for part in raw.split(','))
+    except ValueError:
+        logger.warning('%s=%r is not a list of integers; using voices.json chunk_size',
+                       CHUNK_SCHEDULE_ENV, raw)
+        return ()
+    if any(v < 1 for v in values):
+        logger.warning('%s=%r has a count under 1; using voices.json chunk_size',
+                       CHUNK_SCHEDULE_ENV, raw)
+        return ()
+    return values
+
+
+CHUNK_SCHEDULE = chunk_schedule()
+
+
+def chunk_target(chunk_count: int, chunk_size: int, schedule: tuple = None) -> int:
+    """Steps in chunk `chunk_count`: the schedule's, its last repeating; the
+    caller's `chunk_size` with no schedule."""
+    schedule = CHUNK_SCHEDULE if schedule is None else schedule
+    if not schedule:
+        return chunk_size
+    return schedule[min(chunk_count, len(schedule) - 1)]
+
+
+def schedule_source(src: str, schedule: tuple) -> str:
+    """`src` with upstream's chunk-full line scheduled; unchanged with none.
+    Refuses any other line."""
+    if not schedule:
+        return src
+    if src.count(UPSTREAM_CHUNK_FULL) != 1:
+        raise RuntimeError(
+            "704b: faster_qwen3_tts.streaming.fast_generate_streaming does not carry the "
+            "chunk-full line this server schedules; read the image's streaming.py again")
+    return src.replace(UPSTREAM_CHUNK_FULL, SCHEDULED_CHUNK_FULL)
+
+
 def _fast_mask_generate_streaming(module):
     namespace = dict(vars(module))
     namespace["_hexapod_two_write_mask"] = two_write_mask
-    code = compile(fast_mask_source(module.fast_generate_streaming),
-                   getattr(module, "__file__", "<faster_qwen3_tts.streaming>"), "exec")
-    exec(code, namespace)  # noqa: S102 -- upstream's own source, one loop replaced
+    namespace["_hexapod_chunk_target"] = chunk_target
+    src = schedule_source(fast_mask_source(module.fast_generate_streaming), CHUNK_SCHEDULE)
+    code = compile(src, getattr(module, "__file__", "<faster_qwen3_tts.streaming>"), "exec")
+    exec(code, namespace)  # noqa: S102 -- upstream's own source, two lines replaced
     fn = namespace["fast_generate_streaming"]
     fn.__hexapod_747__ = True
+    fn.__hexapod_704b__ = CHUNK_SCHEDULE
     return fn
 
 
@@ -756,6 +832,8 @@ UPSTREAM_FAST_GENERATE = _fq_streaming.fast_generate_streaming
 FAST_GENERATE_STREAMING = _fast_mask_generate_streaming(_fq_streaming)
 _fq_streaming.fast_generate_streaming = FAST_GENERATE_STREAMING
 logger.info("747: fast_generate_streaming rebound (suppress mask in two writes)")
+logger.info("704b: chunk schedule %s", ",".join(map(str, CHUNK_SCHEDULE)) if CHUNK_SCHEDULE
+            else "unset (voices.json chunk_size, upstream's line)")
 
 
 # ---------------------------------------------------------------- 748

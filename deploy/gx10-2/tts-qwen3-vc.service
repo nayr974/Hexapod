@@ -491,6 +491,13 @@ Environment=TTS_REF_CONTEXT_FRAMES=50
 #                                 other value refuses to start.
 #                                 Way back: bf16 (upstream's model untouched).
 Environment=TTS_PRECISION=int8
+#   -e TTS_CHUNK_SCHEDULE         704b step 2: a clause's first chunks in
+#                                 codec frames, the last repeating
+#                                 (run_server.py, `chunk_schedule`); "3,5,8"
+#                                 is 704's option 3. NO VALUE IS SET HERE:
+#                                 unset is upstream's chunking (voices.json's
+#                                 8), the way back. The value is stated only
+#                                 after the brief's dry replay passes.
 # Sampling defaults are UNSET on purpose, exactly as measured: no temperature,
 # top_k or top_p key anywhere, so the patched server's own defaults apply --
 # temperature 0.8, top_k 50, top_p 0.9. `repetition_penalty` is NOT a key this
@@ -532,6 +539,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -e TTS_VOICE_ROOT=/config \
     -e TTS_REF_CONTEXT_FRAMES=${TTS_REF_CONTEXT_FRAMES} \
     -e TTS_PRECISION=${TTS_PRECISION} \
+    -e TTS_CHUNK_SCHEDULE=${TTS_CHUNK_SCHEDULE} \
     -v /home/ryan/.cache/huggingface:/hf:ro \
     -v /home/ryan/.local/state/hexapod/tts-voices:/voices:ro \
     -v /home/ryan/.local/state/hexapod/tts-voices:/config:rw \

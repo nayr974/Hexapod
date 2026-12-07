@@ -1,0 +1,58 @@
+his last voice turn 2026-12-07T03:08:31.308Z (2357 s ago, gx10-1's clock)
+[2358 s since his last turn] STEP branch warm 1/3
+[2360 s since his last turn] STEP branch warm 2/3
+[2361 s since his last turn] STEP branch warm 3/3
+[2367 s since his last turn] STEP branch reply 1/50 id=55256 first=219.6 under=0 unfed=0
+[2375 s since his last turn] STEP branch reply 2/50 id=55262 first=358.0 under=0 unfed=0
+[2375 s since his last turn] STEP branch reply 3/50 id=55264 first=397.4 under=0 unfed=0
+[2378 s since his last turn] STEP branch reply 4/50 id=55266 first=247.5 under=0 unfed=0
+[2382 s since his last turn] STEP branch reply 5/50 id=55268 first=381.7 under=0 unfed=0
+[2384 s since his last turn] STEP branch reply 6/50 id=55333 first=350.9 under=0 unfed=0
+[2389 s since his last turn] STEP branch reply 7/50 id=55335 first=376.1 under=0 unfed=0
+[2394 s since his last turn] STEP branch reply 8/50 id=55337 first=393.7 under=0 unfed=0
+[2398 s since his last turn] STEP branch reply 9/50 id=55339 first=379.3 under=0 unfed=0
+[2403 s since his last turn] STEP branch reply 10/50 id=55341 first=396.9 under=0 unfed=0
+[2403 s since his last turn] STEP branch reply 11/50 id=55357 first=374.2 under=0 unfed=0
+[2407 s since his last turn] speaker underrun wall=unsynced mono_s=813608.871278 n=1 since_last=0 need=512 wrote=352 buffered=0 (partial fill; a zero fill is a silent callback and is not counted)
+[2407 s since his last turn] STEP branch reply 12/50 id=55359 first=198.7 under=1 unfed=0
+[2409 s since his last turn] STEP branch reply 13/50 id=55361 first=669.6 under=0 unfed=0
+[2412 s since his last turn] STEP branch reply 14/50 id=55363 first=600.1 under=0 unfed=0
+[2413 s since his last turn] STEP branch reply 15/50 id=55367 first=370.3 under=0 unfed=0
+[2414 s since his last turn] STEP branch reply 16/50 id=55385 first=209.2 under=0 unfed=0
+[2419 s since his last turn] STEP branch reply 17/50 id=55387 first=199.4 under=0 unfed=0
+[2428 s since his last turn] STEP branch reply 18/50 id=55389 first=386.2 under=0 unfed=0
+[2429 s since his last turn] STEP branch reply 19/50 id=55391 first=416.6 under=0 unfed=0
+[2434 s since his last turn] STEP branch reply 20/50 id=55393 first=268.2 under=0 unfed=0
+[2441 s since his last turn] STEP branch reply 21/50 id=55395 first=372.9 under=0 unfed=0
+[2447 s since his last turn] STEP branch reply 22/50 id=55397 first=411.3 under=0 unfed=0
+[2449 s since his last turn] STEP branch reply 23/50 id=55399 first=433.7 under=0 unfed=0
+[2453 s since his last turn] speaker underrun wall=unsynced mono_s=813655.371600 n=1 since_last=0 need=512 wrote=256 buffered=0 (partial fill; a zero fill is a silent callback and is not counted)
+[2453 s since his last turn] STEP branch reply 24/50 id=55401 first=428.4 under=3 unfed=0
+[2459 s since his last turn] STEP branch reply 25/50 id=55403 first=1101.1 under=0 unfed=0
+[2461 s since his last turn] STEP branch reply 26/50 id=55407 first=383.3 under=0 unfed=0
+[2462 s since his last turn] speaker underrun wall=unsynced mono_s=813663.957601 n=1 since_last=0 need=512 wrote=352 buffered=0 (partial fill; a zero fill is a silent callback and is not counted)
+[2462 s since his last turn] STEP branch reply 27/50 id=55414 first=215.6 under=1 unfed=0
+[2463 s since his last turn] STEP branch reply 28/50 id=55416 first=221.5 under=0 unfed=0
+[2464 s since his last turn] STEP branch reply 29/50 id=55418 first=206.9 under=0 unfed=0
+[2464 s since his last turn] STEP branch reply 30/50 id=55420 first=214.9 under=0 unfed=0
+[2469 s since his last turn] STEP branch reply 31/50 id=55424 first=380.6 under=0 unfed=0
+[2470 s since his last turn] STEP branch reply 32/50 id=55426 first=439.3 under=0 unfed=0
+[2471 s since his last turn] STEP branch reply 33/50 id=55428 first=221.5 under=0 unfed=0
+[2472 s since his last turn] STEP branch reply 34/50 id=55430 first=243.8 under=0 unfed=0
+[2474 s since his last turn] STEP branch reply 35/50 id=55432 first=217.5 under=0 unfed=0
+[2477 s since his last turn] STEP branch reply 36/50 id=55434 first=263.6 under=0 unfed=0
+[2479 s since his last turn] STEP branch reply 37/50 id=55436 first=396.7 under=0 unfed=0
+[2482 s since his last turn] STEP branch reply 38/50 id=55438 first=365.6 under=0 unfed=0
+[2485 s since his last turn] STEP branch reply 39/50 id=55440 first=414.5 under=0 unfed=0
+[2487 s since his last turn] STEP branch reply 40/50 id=55442 first=365.5 under=0 unfed=0
+[2490 s since his last turn] STEP branch reply 41/50 id=55444 first=365.6 under=0 unfed=0
+[2493 s since his last turn] STEP branch reply 42/50 id=55448 first=371.3 under=0 unfed=0
+[2497 s since his last turn] STEP branch reply 43/50 id=55489 first=355.8 under=0 unfed=0
+[2497 s since his last turn] STEP branch reply 44/50 id=55521 first=379.5 under=0 unfed=0
+[2501 s since his last turn] STEP branch reply 45/50 id=55523 first=194.3 under=0 unfed=0
+[2502 s since his last turn] STEP branch reply 46/50 id=55525 first=394.0 under=0 unfed=0
+[2502 s since his last turn] STEP branch reply 47/50 id=55537 first=255.5 under=0 unfed=0
+[2506 s since his last turn] STEP branch reply 48/50 id=55539 first=190.6 under=0 unfed=0
+[2507 s since his last turn] STEP branch reply 49/50 id=55543 first=253.2 under=0 unfed=0
+[2507 s since his last turn] STEP branch reply 50/50 id=55545 first=218.2 under=0 unfed=0
+[2507 s since his last turn] DONE branch

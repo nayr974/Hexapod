@@ -1,0 +1,50 @@
+{"id": 55256, "clauses": 3, "first_audible_ms": 336.7, "first_release_ms": 296.7, "onset_ms": 40.0, "underruns": 0, "pieces": 14, "unfed": 0, "chunks0": [[296.4, 30720], [361.1, 3840]]}
+{"id": 55262, "clauses": 2, "first_audible_ms": 333.1, "first_release_ms": 303.1, "onset_ms": 30.0, "underruns": 0, "pieces": 17, "unfed": 0, "chunks0": [[302.9, 30720], [537.6, 30720], [778.8, 30720], [1018.6, 30720]]}
+{"id": 55264, "clauses": 1, "first_audible_ms": 362.1, "first_release_ms": 282.1, "onset_ms": 80.0, "underruns": 0, "pieces": 1, "unfed": 0, "chunks0": [[281.9, 30720]]}
+{"id": 55266, "clauses": 2, "first_audible_ms": 386.1, "first_release_ms": 296.1, "onset_ms": 90.0, "underruns": 0, "pieces": 10, "unfed": 0, "chunks0": [[295.8, 30720], [461.0, 19200]]}
+{"id": 55268, "clauses": 2, "first_audible_ms": 434.5, "first_release_ms": 384.5, "onset_ms": 50.0, "underruns": 0, "pieces": 11, "unfed": 0, "chunks0": [[295.1, 30720], [384.4, 7680]]}
+{"id": 55333, "clauses": 2, "first_audible_ms": 308.7, "first_release_ms": 278.7, "onset_ms": 30.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[278.4, 30720], [512.7, 30720], [749.3, 30720], [998.2, 30720]]}
+{"id": 55335, "clauses": 2, "first_audible_ms": 320.0, "first_release_ms": 280.0, "onset_ms": 40.0, "underruns": 0, "pieces": 10, "unfed": 0, "chunks0": [[279.7, 30720], [515.6, 30720], [731.5, 26880]]}
+{"id": 55337, "clauses": 3, "first_audible_ms": 372.3, "first_release_ms": 272.3, "onset_ms": 100.0, "underruns": 0, "pieces": 10, "unfed": 0, "chunks0": [[272.0, 26880]]}
+{"id": 55339, "clauses": 2, "first_audible_ms": 588.6, "first_release_ms": 548.6, "onset_ms": 40.0, "underruns": 0, "pieces": 12, "unfed": 0, "chunks0": [[309.3, 30720], [548.6, 30720], [791.4, 30720], [1035.0, 30720]]}
+{"id": 55341, "clauses": 3, "first_audible_ms": 357.5, "first_release_ms": 297.5, "onset_ms": 60.0, "underruns": 0, "pieces": 10, "unfed": 0, "chunks0": [[297.2, 30720], [534.6, 30720], [730.7, 23040]]}
+{"id": 55357, "clauses": 1, "first_audible_ms": 339.7, "first_release_ms": 299.7, "onset_ms": 40.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[299.3, 30720], [534.4, 30720], [724.7, 23040]]}
+{"id": 55359, "clauses": 2, "first_audible_ms": 553.1, "first_release_ms": 513.1, "onset_ms": 40.0, "underruns": 0, "pieces": 9, "unfed": 0, "chunks0": [[277.5, 30720], [513.1, 30720], [756.4, 30720], [998.8, 30720]]}
+{"id": 55361, "clauses": 2, "first_audible_ms": 337.2, "first_release_ms": 287.2, "onset_ms": 50.0, "underruns": 0, "pieces": 4, "unfed": 0, "chunks0": [[286.9, 26880]]}
+{"id": 55363, "clauses": 2, "first_audible_ms": 376.4, "first_release_ms": 296.4, "onset_ms": 80.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[296.2, 30720]]}
+{"id": 55367, "clauses": 1, "first_audible_ms": 596.2, "first_release_ms": 546.2, "onset_ms": 50.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[310.8, 30720], [546.2, 30720], [714.5, 19200]]}
+{"id": 55385, "clauses": 2, "first_audible_ms": 328.8, "first_release_ms": 278.8, "onset_ms": 50.0, "underruns": 0, "pieces": 5, "unfed": 0, "chunks0": [[278.5, 30720], [516.1, 30720], [755.5, 30720]]}
+{"id": 55387, "clauses": 3, "first_audible_ms": 316.7, "first_release_ms": 276.7, "onset_ms": 40.0, "underruns": 0, "pieces": 13, "unfed": 0, "chunks0": [[276.4, 30720], [513.8, 30720]]}
+{"id": 55389, "clauses": 3, "first_audible_ms": 585.7, "first_release_ms": 535.7, "onset_ms": 50.0, "underruns": 0, "pieces": 20, "unfed": 0, "chunks0": [[298.2, 30720], [535.7, 30720], [750.8, 26880]]}
+{"id": 55391, "clauses": 1, "first_audible_ms": 360.2, "first_release_ms": 280.2, "onset_ms": 80.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[280.1, 30720], [514.3, 30720], [589.0, 3840]]}
+{"id": 55393, "clauses": 3, "first_audible_ms": 362.4, "first_release_ms": 252.4, "onset_ms": 110.0, "underruns": 0, "pieces": 13, "unfed": 0, "chunks0": [[252.2, 26880]]}
+{"id": 55395, "clauses": 3, "first_audible_ms": 351.3, "first_release_ms": 301.3, "onset_ms": 50.0, "underruns": 0, "pieces": 15, "unfed": 0, "chunks0": [[301.2, 30720], [538.9, 30720], [777.9, 30720], [1021.7, 30720]]}
+{"id": 55397, "clauses": 3, "first_audible_ms": 357.0, "first_release_ms": 297.0, "onset_ms": 60.0, "underruns": 0, "pieces": 14, "unfed": 0, "chunks0": [[296.8, 30720], [529.2, 30720], [724.0, 23040]]}
+{"id": 55399, "clauses": 2, "first_audible_ms": 391.4, "first_release_ms": 291.4, "onset_ms": 100.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[291.2, 30720], [526.0, 30720], [715.7, 23040]]}
+{"id": 55401, "clauses": 3, "first_audible_ms": 337.6, "first_release_ms": 297.6, "onset_ms": 40.0, "underruns": 0, "pieces": 8, "unfed": 0, "chunks0": [[297.4, 30720]]}
+{"id": 55403, "clauses": 2, "first_audible_ms": 610.1, "first_release_ms": 530.1, "onset_ms": 80.0, "underruns": 0, "pieces": 12, "unfed": 0, "chunks0": [[292.9, 30720], [530.1, 30720], [770.7, 30720], [1014.8, 30720]]}
+{"id": 55407, "clauses": 2, "first_audible_ms": 328.2, "first_release_ms": 288.2, "onset_ms": 40.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[288.0, 30720], [524.2, 30720], [761.7, 30720], [835.9, 3840]]}
+{"id": 55414, "clauses": 1, "first_audible_ms": 559.2, "first_release_ms": 519.2, "onset_ms": 40.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[284.3, 30720], [519.2, 30720], [636.9, 11520]]}
+{"id": 55416, "clauses": 2, "first_audible_ms": 304.1, "first_release_ms": 254.1, "onset_ms": 50.0, "underruns": 0, "pieces": 5, "unfed": 0, "chunks0": [[254.0, 26880]]}
+{"id": 55418, "clauses": 2, "first_audible_ms": 344.2, "first_release_ms": 294.2, "onset_ms": 50.0, "underruns": 0, "pieces": 4, "unfed": 0, "chunks0": [[294.0, 30720], [407.7, 11520]]}
+{"id": 55420, "clauses": 1, "first_audible_ms": 493.7, "first_release_ms": 453.7, "onset_ms": 40.0, "underruns": 0, "pieces": 1, "unfed": 0, "chunks0": [[453.5, 30720]]}
+{"id": 55424, "clauses": 3, "first_audible_ms": 1055.7, "first_release_ms": 1015.7, "onset_ms": 40.0, "underruns": 0, "pieces": 9, "unfed": 0, "chunks0": [[556.6, 30720], [1015.7, 30720], [1476.1, 30720], [1749.5, 19200]]}
+{"id": 55426, "clauses": 2, "first_audible_ms": 383.0, "first_release_ms": 293.0, "onset_ms": 90.0, "underruns": 0, "pieces": 6, "unfed": 0, "chunks0": [[292.8, 30720], [526.5, 30720], [619.4, 7680]]}
+{"id": 55428, "clauses": 1, "first_audible_ms": 318.0, "first_release_ms": 278.0, "onset_ms": 40.0, "underruns": 0, "pieces": 2, "unfed": 0, "chunks0": [[277.8, 30720], [416.9, 15360]]}
+{"id": 55430, "clauses": 3, "first_audible_ms": 357.4, "first_release_ms": 277.4, "onset_ms": 80.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[277.2, 30720], [342.8, 3840]]}
+{"id": 55432, "clauses": 2, "first_audible_ms": 332.3, "first_release_ms": 292.3, "onset_ms": 40.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[292.1, 30720], [435.8, 15360]]}
+{"id": 55434, "clauses": 2, "first_audible_ms": 370.3, "first_release_ms": 270.3, "onset_ms": 100.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[270.1, 26880]]}
+{"id": 55436, "clauses": 2, "first_audible_ms": 356.4, "first_release_ms": 276.4, "onset_ms": 80.0, "underruns": 0, "pieces": 7, "unfed": 0, "chunks0": [[276.3, 30720], [393.5, 11520]]}
+{"id": 55438, "clauses": 3, "first_audible_ms": 368.3, "first_release_ms": 318.3, "onset_ms": 50.0, "underruns": 0, "pieces": 10, "unfed": 0, "chunks0": [[318.1, 30720], [533.7, 26880]]}
+{"id": 55440, "clauses": 2, "first_audible_ms": 412.7, "first_release_ms": 362.7, "onset_ms": 50.0, "underruns": 0, "pieces": 8, "unfed": 0, "chunks0": [[295.9, 30720], [362.7, 3840]]}
+{"id": 55442, "clauses": 2, "first_audible_ms": 396.9, "first_release_ms": 346.9, "onset_ms": 50.0, "underruns": 0, "pieces": 5, "unfed": 0, "chunks0": [[279.6, 30720], [346.8, 3840]]}
+{"id": 55444, "clauses": 2, "first_audible_ms": 394.7, "first_release_ms": 344.7, "onset_ms": 50.0, "underruns": 0, "pieces": 9, "unfed": 0, "chunks0": [[278.9, 30720], [344.7, 3840]]}
+{"id": 55448, "clauses": 2, "first_audible_ms": 575.7, "first_release_ms": 525.7, "onset_ms": 50.0, "underruns": 0, "pieces": 8, "unfed": 0, "chunks0": [[283.1, 30720], [525.7, 30720], [765.1, 30720], [915.5, 15360]]}
+{"id": 55489, "clauses": 2, "first_audible_ms": 313.7, "first_release_ms": 283.7, "onset_ms": 30.0, "underruns": 0, "pieces": 11, "unfed": 0, "chunks0": [[283.5, 30720], [372.3, 7680]]}
+{"id": 55521, "clauses": 1, "first_audible_ms": 577.9, "first_release_ms": 517.9, "onset_ms": 60.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[281.0, 30720], [517.9, 30720], [638.0, 11520]]}
+{"id": 55523, "clauses": 2, "first_audible_ms": 315.0, "first_release_ms": 295.0, "onset_ms": 20.0, "underruns": 0, "pieces": 9, "unfed": 0, "chunks0": [[294.8, 30720], [455.2, 19200]]}
+{"id": 55525, "clauses": 1, "first_audible_ms": 509.2, "first_release_ms": 459.2, "onset_ms": 50.0, "underruns": 0, "pieces": 2, "unfed": 0, "chunks0": [[297.4, 30720], [459.2, 19200]]}
+{"id": 55537, "clauses": 1, "first_audible_ms": 361.9, "first_release_ms": 281.9, "onset_ms": 80.0, "underruns": 0, "pieces": 2, "unfed": 0, "chunks0": [[281.7, 30720], [348.4, 3840]]}
+{"id": 55539, "clauses": 2, "first_audible_ms": 298.8, "first_release_ms": 278.8, "onset_ms": 20.0, "underruns": 0, "pieces": 9, "unfed": 0, "chunks0": [[278.6, 30720], [510.7, 30720], [753.8, 30720], [997.2, 30720]]}
+{"id": 55543, "clauses": 1, "first_audible_ms": 372.0, "first_release_ms": 292.0, "onset_ms": 80.0, "underruns": 0, "pieces": 4, "unfed": 0, "chunks0": [[291.8, 30720], [525.1, 30720], [762.3, 30720], [913.5, 15360]]}
+{"id": 55545, "clauses": 1, "first_audible_ms": 334.1, "first_release_ms": 294.1, "onset_ms": 40.0, "underruns": 0, "pieces": 3, "unfed": 0, "chunks0": [[293.9, 30720], [526.5, 30720], [644.6, 11520]]}
