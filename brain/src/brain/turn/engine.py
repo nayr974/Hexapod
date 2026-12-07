@@ -7036,7 +7036,22 @@ class RunEngine:
             pass_seen=getattr(getattr(run, "turn", None), "pass_seen", None),
             #: BRIEF 621: its goal's empty or lost searches, not made again.
             searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
+            #: BRIEF 882: his words, only on a reply to his voice or web turn.
+            his_text=self._his_text(run),
+            speaker=getattr(getattr(run, "turn", None), "speaker", None),
         )
+
+    def _his_text(self, run: Run) -> tuple[str, ...]:
+        """BRIEF 882: his turn's words as transcribed, or () when this run is
+        not a reply to a voice or web turn of his (a robot-started run, an
+        inner-life pass, any read-only turn)."""
+        turn = getattr(run, "turn", None)
+        if _turn_source(turn) not in ("voice", "web") or self._read_only(run):
+            return ()
+        if getattr(turn, "pass_kind", None):
+            return ()
+        return tuple(t for t in (getattr(turn, "text", None), getattr(turn, "text_raw", None))
+                     if isinstance(t, str) and t.strip())
 
     async def _wait_to_start(self, session: _Session, run: Run) -> None:
         """BRIEF 596: an inner-life pass's Tier B look waits out the hold.

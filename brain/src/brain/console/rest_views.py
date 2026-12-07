@@ -501,7 +501,9 @@ def mute_entry(row: Mapping[str, Any]) -> dict[str, Any] | None:
         sentence = "Muted by voice: he said to mute itself" + (
             f" ({ACK_WORDS.get(ack, ack)})" if ack else "") + unheard
         extra = {"ack": ack, "ack_end": _label(cause.get("ack_end")),
-                 "run_id": _label(cause.get("run_id"), 64)}
+                 "run_id": _label(cause.get("run_id"), 64),
+                 #: BRIEF 882: which route asked -- `phrase` or `tool`.
+                 "route": _label(cause.get("route"))}
     elif event == RELEASED_EVENT:
         by, action = BY_LEAVE, "unmute"
         gone = _num(cause.get("gone_s"))
