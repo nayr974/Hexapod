@@ -660,6 +660,43 @@ PASS_TIMEOUT_RESEARCH_S = 60.0 * math.ceil(PASS_TIMEOUT_MARGIN * (
 #: and so discharges nothing either, which is the same judgement.
 DISCHARGING_STATES = ("FINAL", "SILENT")
 
+#: BRIEF 859c (a): what a launch the dead engine held returns (`engine_spell`).
+ENGINE_DOWN = "engine_down"
+#: BRIEF 859c (c): a pass whose reply came back empty or errored did not run.
+NOT_RUN_EMPTY = "empty"
+NOT_RUN_ERROR = "error"
+
+
+def engine_spell(mind: Any, tier: str = "a") -> int | None:
+    """BRIEF 859c (a): THE ONE GATE where the inner life's passes are launched.
+    The number of the gateway's open down spell for Tier A (842's
+    `ModelGateway.engine_down`: a connect refused or timed out, closed by the
+    next response from the tier, any caller's -- his turn or the periodic
+    prefix warm), else None. Not a timer: while it holds, no pass, mull or
+    backstop starts; the first launch after `engine.up` runs. Read off the
+    engine's own gateway, then the mind's. Never raises: an unreadable state
+    is not "down"."""
+    for owner in (getattr(getattr(mind, "engine", None), "gateway", None),
+                  getattr(mind, "gateway", None)):
+        reader = getattr(owner, "engine_down", None)
+        if not callable(reader):
+            continue
+        try:
+            spell = reader(tier)
+        except Exception:  # noqa: BLE001 - an unreadable state is not "down"
+            continue
+        if isinstance(spell, int) and not isinstance(spell, bool):
+            return spell
+    return None
+
+
+def slip_opening(text: str) -> str:
+    """BRIEF 859c (b): a slip's own opening ("I'll check..."), as the next
+    pass on the same ask is shown it (`mind.asked.opening`). PURE."""
+    from mind import asked as mind_asked
+
+    return mind_asked.opening(text)
+
 
 #: **THE FRAME IS A CONSTANT HERE AND NOT A FILE IN `prompts/`**, which brief
 #: 181 step 2 asked for. `prompts/` is the BOOTSTRAP: `load_bootstrap` reads it
@@ -2258,6 +2295,10 @@ def mull_left(got: Mapping[str, Any], recent: Any = ()) -> tuple[bool, str, str]
         return False, MULL_LEFT_NOTHING, (f"held by {holder}" if holder else
                                           str(got.get("admission") or got.get("declined")
                                               or got.get("skipped") or ""))
+    if got.get("not_run"):
+        #: BRIEF 859c (c): an empty or errored reply: nothing ran, nothing is
+        #: spent.
+        return False, MULL_LEFT_NOTHING, str(got.get("not_run"))
     effects = got.get("effects") if isinstance(got.get("effects"), Mapping) else {}
     ran = True
     left, detail = MULL_LEFT_NOTHING, ""
@@ -4494,6 +4535,11 @@ class InnerLife:
                  if _scene_candidate(self.mind, readings, cursor, now=now) is not None
                  else None)
         trigger = self._scene_due(readings, cursor, now=now, since=since)
+        if trigger is not None and engine_spell(self.mind) is not None:
+            #: BRIEF 859c (a): the arming stays armed; nothing starts against a
+            #: dead engine.
+            out["held"] = ENGINE_DOWN
+            trigger = None
         if trigger is not None:
             cursor = _disarm(store, cursor, trigger)
             #: THE PLAIN BUDGET: the job's wall cap is `PASS_TIMEOUT_S + 30`,
@@ -4674,6 +4720,12 @@ class InnerLife:
         #: ends inside a line. The token count is no longer the test: a pass
         #: has its own bound and a closed one ends inside it.
         text = str(outcome.text or "")
+        #: BRIEF 859c (c): A PASS WHOSE REPLY CAME BACK EMPTY OR ERRORED DID NOT
+        #: RUN. The engine wrote no turn pair for it (`RunEngine._finalize`);
+        #: here it discharges nothing and is no pass on what it worked. 12-06
+        #: 22:54:52Z-22:56:27Z: 32 such passes, each counted a pass on t55029.
+        not_run = (NOT_RUN_ERROR if str(outcome.state) == "ERROR"
+                   else NOT_RUN_EMPTY if not text.strip() else "")
         cut = ""
         if getattr(outcome, "reason", "") == TOKEN_BOUND_CUT:
             cut = deliver.cut_line(text)
@@ -4762,7 +4814,7 @@ class InnerLife:
         #: own state row and the mood tick runs on the same loop; a write from a
         #: worker thread would race the one writer that owns those fifteen
         #: fields.
-        discharged = (str(outcome.state) in DISCHARGING_STATES
+        discharged = (str(outcome.state) in DISCHARGING_STATES and not not_run
                       and self._discharge(now))
         #: **THE BUDGET IS ON THE ROW** (258 step 4 reads it). Without it the
         #: week's read cannot tell a pass that had ten calls from one that had
@@ -4792,6 +4844,11 @@ class InnerLife:
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 #: BRIEF 859b: the return only; the row carries it already.
                 "spoke_instead": slipped,
+                #: BRIEF 859c: the return only. `not_run` (`empty`, `error`)
+                #: is a pass that did not run; `opening` is a slip's own first
+                #: line, shown to the next pass on the same ask.
+                "not_run": not_run,
+                "opening": slip_opening(text) if slipped else "",
                 "effects": counts, "ms": ms, "discharged": discharged,
                 "research": research, "max_tool_calls": max_calls,
                 "gist": gist, "eyes": eyes,
@@ -5001,6 +5058,13 @@ class InnerLife:
             got, _goal = await self._mull_attempt(why, now=now, topic=topic, wants=wants,
                                                   outer=False)
             return got
+        spell = engine_spell(self.mind)
+        if spell is not None:
+            #: BRIEF 859c (a): NOTHING OF THE INNER LIFE RUNS AGAINST A DEAD
+            #: ENGINE. No pass, no row, no want spent: the want that raised it
+            #: is where it was, and the first mull after `engine.up` runs.
+            return {"admission": ENGINE_DOWN, "spell": spell, "discharged": False,
+                    "run_id": None}
         from ..gateway import deferrable
 
         while True:
@@ -5331,7 +5395,11 @@ class InnerLife:
         got = await self._pass(trigger, now=at,
                                research=research_budget(readings),
                                readings=readings, offer=offer)
-        if offer and offer.get("asked") and got.get("run_id") is not None:
+        if got.get("not_run"):
+            #: BRIEF 859c (c): an empty or errored reply is no pass on what it
+            #: worked: nothing is counted or spent on it.
+            pass
+        elif offer and offer.get("asked") and got.get("run_id") is not None:
             #: BRIEF 859 (2): the pass on his ask is counted on it, and when the
             #: pass was wholly his ask, what it kept is the item's.
             from mind import asked as mind_asked
@@ -5343,9 +5411,11 @@ class InnerLife:
                 noted=list(got.get("noted") or ()) if whole else (),
                 gist=str(got.get("gist") or "") if whole else "", now=at,
                 #: BRIEF 859b: a pass that spoke instead (12-06 21:16Z: "I'll
-                #: pull what my record already holds ...", then nothing) is
-                #: no pass on it: counted as a slip, its want not reset.
-                slipped=bool(got.get("spoke_instead")))
+                #: pull what my record already holds ...", then nothing) is a
+                #: slip. BRIEF 859c (b): it spends the ask's pressure all the
+                #: same, and its opening is shown to the next pass.
+                slipped=bool(got.get("spoke_instead")),
+                opening=str(got.get("opening") or ""))
         elif offer and offer.get("key") and got.get("run_id") is not None:
             #: BRIEF 712 (1): A PASS THAT WORKED A TOPIC AND WROTE NOTHING ON IT
             #: is a pass that found nothing new (its DETAILs are noted by
@@ -5354,7 +5424,7 @@ class InnerLife:
 
             await asyncio.to_thread(recent_yield.note_empty, store, str(offer["key"]),
                                     pass_id=str(round(float(at), 3)), now=at)
-        if got.get("run_id") is None and armed_value is not None:
+        if (got.get("run_id") is None or got.get("not_run")) and armed_value is not None:
             #: **BRIEF 481 (1): DRIVE SPENT IS DRIVE USED.** The event was
             #: disarmed for this pass and the engine refused it, so nothing
             #: thought about it: it is armed again, and the want it added to
@@ -5435,12 +5505,25 @@ class InnerLife:
         work, past the offer pressure (its want was the pressure)."""
         from mind import asked as mind_asked
 
-        for key in getattr(self, "_mull_wants", ()) or ():
-            if str(key).startswith(mind_asked.WANT_PREFIX):
-                ident = str(key)[len(mind_asked.WANT_PREFIX):]
-                got = mind_asked.work_for(self.store, mind_asked.KEY_PREFIX + ident)
-                if got is not None:
-                    return got
+        #: BRIEF 859c (b): THE ASK WHOSE WANT IS HIGHEST, not the first named.
+        #: 12-06 22:50Z-22:56Z: t55084's want (about 13, past the floor of 11
+        #: on its own) raised every mull, the first-named t55029 was worked
+        #: and spent each time, and the want that raised the next mull was
+        #: never spent -- three passes in three minutes, then 32 in 95 s.
+        named = [str(k)[len(mind_asked.WANT_PREFIX):]
+                 for k in getattr(self, "_mull_wants", ()) or ()
+                 if str(k).startswith(mind_asked.WANT_PREFIX)]
+        if not named:
+            return None
+        try:
+            values = dict(mind_asked.held_wants(self.store, self.now()))
+        except Exception:  # noqa: BLE001 - unread wants are named order
+            values = {}
+        named.sort(key=lambda i: -float(values.get(mind_asked.WANT_PREFIX + i, 0.0)))
+        for ident in named:
+            got = mind_asked.work_for(self.store, mind_asked.KEY_PREFIX + ident)
+            if got is not None:
+                return got
         return None
 
     def _asked_to_work(self, now: float) -> dict[str, Any] | None:

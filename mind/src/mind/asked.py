@@ -110,6 +110,9 @@ ASK_WANT_MAX = 16.0
 ASK_GROW_HL_S = 1800.0
 #: The held-want key's head (`inner_life.held_wants`).
 WANT_PREFIX = "asked:"
+#: BRIEF 859c (b): a slip's own opening on its item, until a pass that thought.
+SLIP_OPENING = "slip_opening"
+OPENING_CHARS = 200
 
 #: WORKING VALUES. An open item's standing (a fresh curiosity's top) and the
 #: weight it is picked at against its own wonderings: equal standing, his ask
@@ -546,8 +549,9 @@ def work_for(store: StoreLike, key: str) -> dict[str, Any] | None:
 def held_wants(store: StoreLike, now: float) -> list[tuple[str, float]]:
     """BRIEF 859b (1): each open ask's want on the mull, `asked:<id>`: it grows
     the longer the ask has waited since it was asked or last passed on, toward
-    `ASK_WANT_MAX`, and a pass resets it. A pass that spoke instead of thinking
-    is no pass and resets nothing. Never raises."""
+    `ASK_WANT_MAX`, and a pass resets it. BRIEF 859c (b): a slip resets it too
+    (`note_pass`); an empty or errored reply is no pass and resets nothing.
+    Never raises."""
     try:
         rows = [i for i in load(store)[ITEMS] if i.get("state") == OPEN]
     except Exception:  # noqa: BLE001
@@ -584,8 +588,15 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
     have = ("What you have on it so far: " + "; ".join(notes) + "."
             if notes else "You have nothing on it yet.")
     named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
+    slip = str(item.get(SLIP_OPENING) or "")
+    #: BRIEF 859c (b): 859b's slip rule with teeth, in the prompt: the last
+    #: pass on this ask said what it would do and did not; it is shown its own
+    #: words, and the doing is this pass.
+    owed = (f" Your last pass on this opened \"{slip}\" and then did not do it. That "
+            "checking is this pass: do it now with your tools, or keep a REFLECT line "
+            "on what blocks it." if slip else "")
     return (f"He asked you to think this over: \"{item.get('what')}\"{named}{why}, "
-            f"{_age_words(item.get('asked_at'), now)}.{where} {have} "
+            f"{_age_words(item.get('asked_at'), now)}.{where} {have}{owed} "
             "Think it through now, on your own; nobody is waiting on an answer. "
             "Never say you will look something up: call the tool, or write your lines -- "
             "a sentence about what you are going to do is lost. Write a "
@@ -596,6 +607,17 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
             "came to, in a sentence or two. If you have honestly run out of anything to "
             f"bring him, write RESOLVE {key} | {RAN_OUT}: why. Otherwise leave it open; "
             "you will come back to it.")
+
+
+def opening(text: object) -> str:
+    """BRIEF 859c (b): a pass's opening as it is shown back: its first line
+    with words, its speaking tags taken off, one sentence at most. PURE."""
+    for line in str(text or "").splitlines():
+        words = " ".join(re.sub(r"\[[A-Z]+:[^\]]*\]", "", line).split())
+        if words:
+            first = re.split(r"(?<=[.!?])\s", words, maxsplit=1)[0]
+            return truncate(first, OPENING_CHARS)
+    return ""
 
 
 def work_line(key: str, what: str) -> str:
@@ -622,9 +644,10 @@ def _note(item: dict[str, Any], *, kind: str, text: str, now: float, run_id: str
 
 
 def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[str] = (),
-              gist: str = "", now: float, slipped: bool = False) -> bool:
-    """A pass on the item ran: counted, and what it kept (its REFLECT and other
-    kept lines, its closing THOUGHT) is on the item. Never raises."""
+              gist: str = "", now: float, slipped: bool = False, opening: str = "") -> bool:
+    """A pass on the item ran: its pressure spent, counted, and what it kept
+    (its REFLECT and other kept lines, its closing THOUGHT) is on the item.
+    Never raises."""
     ident = _ident(key)
     kept = [str(t) for t in noted if str(t or "").strip()]
 
@@ -632,13 +655,19 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
         item = find(state, ident)
         if item is None or item.get("state") not in (OPEN, HAS):
             return
+        #: BRIEF 859c (b): A PASS SPENDS THE ASK'S PRESSURE, kept note or slip
+        #: alike: its want is back at nothing and the next pass comes when it
+        #: has regrown (`held_wants`). No cap and no count decides it.
+        item["last_pass_at"] = round(float(now), 3)
         if slipped:
             #: BRIEF 859b: A PASS THAT SPOKE INSTEAD IS NO PASS (465): counted
-            #: as a slip; its want is not reset and its work is still owed.
+            #: as a slip and its work is still owed. BRIEF 859c (b): its own
+            #: opening is kept, so the next pass is shown it (`pass_observation`).
             item["slips"] = as_int(item.get("slips")) + 1
+            item[SLIP_OPENING] = truncate(clean_subject(opening), OPENING_CHARS)
             return
+        item.pop(SLIP_OPENING, None)
         item["passes"] = as_int(item.get("passes")) + 1
-        item["last_pass_at"] = round(float(now), 3)
         for text in kept:
             _note(item, kind="reflect", text=text, now=now, run_id=run_id)
         if gist:
@@ -1067,7 +1096,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["ASK_WHICH", "ask_which_block", "ASK_WANT_MAX", "WANT_PREFIX", "clean_subject",
+__all__ = ["ASK_WHICH", "ask_which_block", "OPENING_CHARS", "SLIP_OPENING", "opening",
+           "ASK_WANT_MAX", "WANT_PREFIX", "clean_subject",
            "display", "drop_id",
            "exchange_around", "held_wants", "is_withdrawal", "needs_subject", "set_subject",
            "withdrawal_target", "work_for", "ASKED_WEIGHT", "BY_BACKSTOP", "BY_TOOL",

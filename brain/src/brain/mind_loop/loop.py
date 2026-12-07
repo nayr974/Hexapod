@@ -1281,8 +1281,15 @@ class MindLoop:
             #: BRIEF 859 (1): THE BACKSTOP, where the intent extraction reads his
             #: turn after the reply: a long-tail ask of his ("think it over")
             #: whose run kept no item gets one now. Deterministic, no model call.
-            await asyncio.to_thread(asked_engine.backstop, self.store, now=now,
-                                    session=str(self.config.session_id or ""))
+            #: BRIEF 859c (a): not while Tier A's down spell holds (the inner
+            #: life's one gate, `inner_life.engine_spell`): his turns then are
+            #: the offline notice's, and the cursor judges them after
+            #: `engine.up`.
+            from .inner_life import engine_spell
+
+            if engine_spell(self) is None:
+                await asyncio.to_thread(asked_engine.backstop, self.store, now=now,
+                                        session=str(self.config.session_id or ""))
             await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
             #: BRIEF 705: the connection need's presence sample, on a change
             #: or once a minute; `mind_drives` walks them (rule 100).

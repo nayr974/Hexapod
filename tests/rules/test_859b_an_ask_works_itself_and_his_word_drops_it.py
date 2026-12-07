@@ -157,7 +157,10 @@ def test_a_pass_that_spoke_instead_is_no_pass_on_the_ask(store):
     assert "Write a REFLECT line on where your thinking stands" in sent
     got = asked.by_key(store, asked.key_of(item))
     assert got["passes"] == 0 and got["slips"] == 1
-    assert dict(il.held_wants(store, now))[want] > MULL_FLOOR, "its want is not reset"
+    #: BRIEF 859c (b): a slip spends the ask's want all the same (it was
+    #: "not reset" here until 859c); its opening goes to the next pass.
+    assert dict(il.held_wants(store, now)).get(want, 0.0) < 1.0, "a slip spends it"
+    assert got["slip_opening"] == SLIP
 
 
 # ======================================================================
