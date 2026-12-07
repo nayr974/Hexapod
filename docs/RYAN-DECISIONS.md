@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 373. A position is reasoned by the robot as itself, its mood and the moment included, muted (his own session; recorded 2026-12-07 05:13Z)
+**His words.** Asked how opinion forming works ("how does the opinion forming work? what instruction or context is there?") and shown the two bare calls of 762 (no Self block, no tastes, no memory, no mood) with the offer to let its character shape its views: "I don't like that neutral reasoner". Told the rework would carry its character, interests and own earlier thinking, with mood left out and tastes not citable: "I think mood and other in-the-moment factors should also influence it but maybe a bit muted than the main turns"
+
+**Effect.** Brief 865: the FORM and TEST calls carry the Self block as the mull's prompt does, its interests and tastes bearing on the subject, its own earlier thinking filed on the page (citable beside the sourced rows), and a short form of the state a main turn carries (mood word and the layer underneath, energy, what is on its mind) placed before the rows under a sentence that it may tint the weighing and is never a reason; the mood word is stored with the position. Kept from decision 331 ("it shouldn't mirror my opinions it should reason out its own"): reasons cite rows shown and rest on two outside sites, the case against is never empty, his statements are not material for forming, his arguments are weighed unattributed, and "moved" needs a defeated reason and newer evidence. Tastes shape the weighing and are not citable; he was told and did not object.
+
 ### 372. It may form opinions on subjects about him and on its own workings (his own session; recorded 2026-12-07 04:54Z)
 **His words**, on being told that 863 would land with two new guards (no position on a page named for him or referring to him in its title: `thoughts-about-ryan` and the page on a manager line he struggled with; none on a page of the robot's own workings): "opinions about those two are fine"
 

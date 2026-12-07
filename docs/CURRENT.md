@@ -4539,7 +4539,15 @@ reflection page, thoughts-about-ryan, voice-model-precision, the hard-manager pa
 mis-files; phrase/alias/link 15 wrong of 100 (seed 863). ROUTE 1'S EXISTING FILINGS: 10 wrong of 50 (seed 8633,
 964 members). ONE REWORK in hand: three nearest pages by embedding, one Tier B call picks one or none, code holds
 the answer to the candidates; bar 3 wrong of 100. If it passes, 864 puts route 1 on it. Recorded 2026-12-07 04:54Z.
-Next: 863b's rework (reads filed by meaning) -> 864 (route 1 on the same mechanism, if it passes) -> O2 once a position exists ->
+LANDED 12-07, 863c 4032c70a3 (GREEN 05:12:10Z after a lint red on the new test), LIVE 05:12:22Z (0/0): ONE function
+`position.sources(page, legacy)` feeds the want and step 1; it keeps every kept, found member with a stored host
+whatever its text says and drops told, hostless and taste rows; `names_him` is gone (the first pass after 863 armed
+on the hard-manager page with 4 hosts and formed nothing, because step 1 dropped every row naming him; that mark
+re-armed it every ten minutes). Step 1 is told that what a row reports him as saying or thinking is not a reason.
+The page was re-armed by a `rearmed` row (no delete). Eligible 8. No position yet; a watch runs to about 06:12Z.
+DECISION 373: the neutral reasoner goes; brief 865 (the robot reasons as itself: Self block, interests and tastes,
+its own earlier thinking citable, the moment's state muted and never a reason). Recorded 2026-12-07 05:13Z.
+Next: 865 (a position reasoned as itself) -> 863b's rework (reads filed by meaning) -> 864 (route 1 on the same mechanism, if it passes) -> O2 once a position exists ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

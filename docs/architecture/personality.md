@@ -1631,8 +1631,9 @@ always-loaded context so a request is executed his way without asking.
 A position is a view it reasons out and can be argued out of (762, the first landing of
 `docs/research/reasoned-opinions-design-2026-12-02.md`). It is a field of a subject's
 page with its own row, never in the card. Two calls, with no conversation, no Self block
-and no memory tool: the first is shown only found rows with a source, none naming him and
-no taste, searches once for the other side, and writes a claim, reasons resting on two
+and no memory tool: the first is shown only found rows with a stored source and
+no taste (a sourced row that names him is still a source, 863c; what a row reports him
+as saying is not a reason), searches once for the other side, and writes a claim, reasons resting on two
 hosts, the case against and what would change it, stored untested; the second weighs
 what he has argued, unattributed, and "moved" needs a defeated reason and a newer row.
 Nothing is formed on a page where more than half of what it holds is facts about him or
