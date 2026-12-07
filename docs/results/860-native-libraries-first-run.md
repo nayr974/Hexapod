@@ -89,3 +89,56 @@ Module scope: the standard library only (held by `tests/body/test_shell_packagin
 functions, from apps_venv's own install: `gi` (PyGObject, GStreamer 1.26.2: the camera), `reachy_mini` (the
 SDK: `ReachyMini`, `utils.create_head_pose`, `media.audio_doa.AudioDoA`), `serial` (pyserial: the eyes),
 `sounddevice` (PortAudio: audio), `audioop`.
+
+## 875: nvidia-nvimgcodec 0.9.0.20 (the row 860 left out)
+
+Brief 875, gx10-2 (gx10-1 read over ssh, read only), 2026-12-07 17:06:27-17:21:29Z. Method: the venv arm's.
+Scripts `bench/860/run_nvimgcodec.sh` + `nvimgcodec_bench.py` + `tally_writes.py`; raw `bench/860/raw/nvimgcodec/`
+(`strace.log`, `tally.txt`, `run.stdout`, `watch.log`, `hashes.txt`). Measurement only: nothing built, nothing
+restarted, perception on gx10-1 not stopped, nothing copied onto gx10-1.
+
+**What perception calls** (`grep -rn nvimgcodec perception/src`): `ingest_head._NvImgCodecDecoder` builds
+`nvidia.nvimgcodec.Decoder()` with no arguments (default backends, default CUDA stream; no stream is passed
+anywhere), `decode(<jpeg bytes>)`, once on `WARMUP_JPEG` at start; `faces_stage.as_bgr` then does
+`numpy.asarray(image.cpu())`. No `Encoder`, no `CodeStream`, no `__cuda_array_interface__` use in perception.
+
+**What was copied** (gx10-2 `/home/ryan/bench875/sp`, `rsync` reading `ryan@192.168.88.1:` from
+`~/.cache/uv/archive-v0/x3QYJVr98DZPAVuY/lib/python3.12/site-packages`, the path the live tick maps):
+`nvidia/` (`nvimgcodec`), `nvidia_nvimgcodec_cu13-0.9.0.20.dist-info`, `numpy`, `numpy-2.5.2.dist-info`,
+`numpy.libs`. Not tensorrt, not cuda-python: the calls import neither. The package imports only its own
+`nvimgcodec_impl` (`grep -hE "^(import|from)" nvidia/nvimgcodec/*.py`).
+
+**Hashes** (`sha256sum`, both boxes, commands in `hashes.txt`): 38 copied `.so*` files (nvimgcodec 17 incl.
+`libnvimgcodec.so.0` `2e776c0a`, `nvimgcodec_impl.cpython-312` `7b70ba0f`, `libnvjpeg_ext` `f97e7fca`,
+`libnvjpeg2k_ext` `c824de53`; numpy and numpy.libs 21) and the system set: `libcuda.so.580.173.02` `a13f3101`,
+`libnvjpeg.so.13.0.1.86` `ae5a5fd1`, `libnvrtc.so.13.0.88` `64db9c3f`, `libnvrtc-builtins.so.13.0.88` `84f1c503`,
+uv cpython 3.12.14 `python3.12` `8f7e5df4` / `libpython3.12.so.1.0` `360962e2`. `diff` of the two lists: none.
+So gx10-2 stands for gx10-1 here; no system library was copied.
+
+**The run**: `BENCH_OUT=/home/ryan/bench875/runs SP=/home/ryan/bench875/sp bench/860/run_nvimgcodec.sh run900 900`.
+Image `nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04` (`f8ef28f579ea`, already on the box, as 860), `--network none`,
+`--gpus all`, uid 1000, `/sp`, uv python and `/usr/local/cuda-13.0` read-only, `/work` the only writable mount;
+host strace 6.8 inside, `-f -e trace=%network,%file,execve,write`. The bench made its own still: a 1920x1088
+gradient + noise patch, `nvimgcodec.Encoder().encode(frame, "jpeg")` once (169,357 bytes; stage `make`,
+perception never encodes), then perception's two calls at ~10 Hz: `runs 8545 seconds 900.1 shape (1088, 1920, 3)
+buffer_kind ImageBufferKind.STRIDED_DEVICE` (`run.stdout`). Loaded: `libnvjpeg.so.13` -> the cuda-13.0 file
+above, `libcuda.so.1` -> `.580.173.02`; `libnvrtc` not opened by these calls (on gx10-1 it is TensorRT's, 860).
+nvJPEG2000/nvTIFF absent, as live: the extensions print their load failure and register nothing.
+MemAvailable (`/proc/meminfo`, every 15 s, `watch.log`): lowest 41.8 GiB (17:06:41Z), floor 16 GiB.
+
+**Connect**: one, `connect` AF_UNIX `/tmp/nvidia-mps/control` = ENOENT at 17:06:27Z (CUDA driver init; the MPS
+socket 860 lists for every CUDA process). One `bind` of the abstract AF_UNIX `@cuda-uvmfd-4026533906-58`
+(the driver's UVM fd passing, local). No AF_INET/AF_INET6 socket, no `sendto/sendmsg`, no `execve` beyond
+python itself. `python3 -I bench/860/tally_writes.py raw/nvimgcodec/strace.log` -> `tally.txt`.
+
+**Writes outside /work** (open with WRONLY/RDWR/CREAT/TRUNC, unlink, symlink, mkdir, rename...): none to a
+file. Succeeded: `/dev/nvidiactl`, `/dev/nvidia0`, `/dev/nvidia-uvm` opened O_RDWR (the GPU device nodes) and
+`/proc/self/task/<tid>/comm` x2 (thread naming). Failed: driver's `unlinkat`+`symlinkat` of `/dev/char/195:0`,
+`195:255`, `498:0` (ENOENT, read-only /dev/char), `/dev/shm/cuda_injection_path_shm` (ENOENT), one
+`unlinkat("")`. Inside /work: the bench's marks and the driver's empty `$HOME/.nv/ComputeCache` directory.
+All of it at import/first decode (17:06:27-28Z); from the loop's first mark to its last, **zero** traced calls
+in 900 s. No telemetry: 0 of `Microsoft|mat-debug|/tmp/.ses|blkid|machine-id` in the log.
+
+| library, version | loaded live in | files read outside its tree | commands executed | connection attempts | documented switch |
+|---|---|---|---|---|---|
+| nvidia-nvimgcodec-cu13 0.9.0.20 (+ nvJPEG 13.0.1.86) | perception-tick | CUDA set; GPU device nodes rw | nothing | nothing (MPS socket only) | none needed |

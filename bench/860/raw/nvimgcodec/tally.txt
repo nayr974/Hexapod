@@ -1,0 +1,30 @@
+## connect (mark, destination, result): count first
+  ('import', '/tmp/nvidia-mps/control', 'ENOENT') 1 17:06:27.230892
+## socket (mark, family, result): {('import', 'AF_UNIX', 'ok'): 2}
+## write-intent calls outside ('/work/',) (mark, call, path, result): count first
+  ('decoder', 'openat', '/dev/nvidia0', 'ok') 8 17:06:28.066470
+  ('decoder', 'openat', '/dev/nvidiactl', 'ok') 5 17:06:28.055821
+  ('decoder', 'symlinkat', '/dev/char/195:0', 'ENOENT') 4 17:06:28.066352
+  ('decoder', 'symlinkat', '/dev/char/195:255', 'ENOENT') 2 17:06:28.065927
+  ('decoder', 'unlinkat', '/dev/char/195:0', 'ENOENT') 4 17:06:28.066336
+  ('decoder', 'unlinkat', '/dev/char/195:255', 'ENOENT') 2 17:06:28.065895
+  ('import', 'openat', '/dev/nvidia-uvm', 'ok') 2 17:06:27.232652
+  ('import', 'openat', '/dev/nvidia0', 'ok') 20 17:06:27.233062
+  ('import', 'openat', '/dev/nvidiactl', 'ok') 26 17:06:27.231457
+  ('import', 'openat', '/dev/shm/cuda_injection_path_shm', 'ENOENT') 1 17:06:27.229946
+  ('import', 'openat', '/proc/self/task/78/comm', 'ok') 1 17:06:27.229835
+  ('import', 'openat', '/proc/self/task/79/comm', 'ok') 1 17:06:27.494868
+  ('import', 'symlinkat', '/dev/char/195:0', 'ENOENT') 7 17:06:27.232946
+  ('import', 'symlinkat', '/dev/char/195:255', 'ENOENT') 4 17:06:27.231332
+  ('import', 'symlinkat', '/dev/char/498:0', 'ENOENT') 1 17:06:27.232602
+  ('import', 'unlinkat', '', 'ENOENT') 1 17:06:27.251886
+  ('import', 'unlinkat', '/dev/char/195:0', 'ENOENT') 7 17:06:27.232930
+  ('import', 'unlinkat', '/dev/char/195:255', 'ENOENT') 4 17:06:27.231314
+  ('import', 'unlinkat', '/dev/char/498:0', 'ENOENT') 1 17:06:27.232585
+  ('make', 'openat', '/dev/nvidia0', 'ok') 4 17:06:28.463970
+  ('make', 'openat', '/dev/nvidiactl', 'ok') 2 17:06:28.463282
+  ('make', 'symlinkat', '/dev/char/195:0', 'ENOENT') 2 17:06:28.463848
+  ('make', 'symlinkat', '/dev/char/195:255', 'ENOENT') 1 17:06:28.462094
+  ('make', 'unlinkat', '/dev/char/195:0', 'ENOENT') 2 17:06:28.463831
+  ('make', 'unlinkat', '/dev/char/195:255', 'ENOENT') 1 17:06:28.461825
+## succeeded write-intent outside, distinct paths: ['/dev/nvidia-uvm', '/dev/nvidia0', '/dev/nvidiactl', '/proc/self/task/78/comm', '/proc/self/task/79/comm']

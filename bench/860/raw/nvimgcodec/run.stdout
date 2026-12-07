@@ -1,0 +1,15 @@
+1796663187.035 MARK numpy
+1796663187.208 MARK import
+Failed to load nvjpeg2k library! Please install nvJPEG2000 (see https://docs.nvidia.com/cuda/nvjpeg2000/userguide.html#installing-nvjpeg2000).
+Note: If using nvImageCodec's Python distribution, it is enough to install the nvJPEG2000 wheel: e.g. `python3 -m pip install nvidia-nvjpeg2k-cu13`
+[0;31m[ERROR] [0m[nvjpeg2k_ext] Failed to load nvJPEG2000 library or retrieve version. Decoders and encoders will not be registered.
+Failed to load nvtiff library! Please install nvTIFF (see https://docs.nvidia.com/cuda/nvtiff/userguide.html#installing-nvtiff).
+Note: If using nvImageCodec's Python distribution, it is enough to install the nvTIFF wheel: e.g. `python3 -m pip install nvidia-nvtiff-cu13`
+[0;31m[ERROR] [0m[nvtiff_ext] Failed to load nvTIFF library or retrieve version. Decoders and encoders will not be registered.
+1796663188.052 MARK decoder
+1796663188.389 MARK make
+versions numpy 2.5.2 nvimgcodec 0.9.0 jpeg bytes 169357
+1796663188.775 MARK loop
+1796664088.831 MARK end
+runs 8545 seconds 900.1 shape (1088, 1920, 3) buffer_kind ImageBufferKind.STRIDED_DEVICE
+exit 0 2026-12-07T17:21:29Z
