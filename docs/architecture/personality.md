@@ -1665,9 +1665,18 @@ disagreeing without an argument, an argument it has already weighed and a courte
 ("fair point") change nothing. The re-weigh is a reasoning call of its own: it may hold, or
 move only on a row newer than the view or one its own search brought back, and a revision
 keeps the old view in its history with the call that changed it. Each reply's context row
-names the views that rode into it. An untested position is never spoken; the unprompted
-telling, what it says where it holds no view yet, the told outcome of a point it granted
-aloud and a re-weigh raised by a new source (867, the rest of O3) are not built.
+names the views that rode into it. It tells a view
+without being asked, once (decision 331): a view that becomes held, and each later change
+of mind, is one candidate among the things it may bring up, worded from the view and its
+strongest reason, likelier when the subject came up with him lately, and marked told only
+when the line was actually spoken. Where a subject could hold a view and holds none, the
+reply is told so: asked what it thinks, it may give a first reaction and call it that, never
+a considered view; and the want that works positions takes first a subject that came up in a
+talk with him, so forming follows what he talks about and the telling brings him the
+outcome. A point it granted aloud is re-weighed ahead of the rest, and where it had stated
+its view the outcome is told, whichever way it went. A source from a site the view was not
+formed or last weighed on raises a re-weigh; the rows of its own passes raise nothing (867).
+An untested position is never spoken.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room

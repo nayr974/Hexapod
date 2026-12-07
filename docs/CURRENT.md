@@ -4601,7 +4601,24 @@ new host on the page; the concession's told outcome; the telling. A turn that do
 only inside a stretch. FINDING: the old brain's shutdown logged "nightly: stamp write failed for page_cards"
 (the leg's stamp writes after the store closes); nothing lost, the night resumed that leg 90 s after boot.
 UNPROVEN until a talk of his on a held view is tagged. Recorded 2026-12-07 11:33Z.
-Next: 867 (the rest of O3: the telling, no view yet, the concession's outcome, a new host arms a re-weigh) ->
+LANDED 12-07, 867 4d0bba410 (GREEN 12:12:24Z, 19,398 tests, after a red at 11:57Z on 324's writer census and
+test_pages_04), LIVE 12:12:38Z (0/0): THE REST OF O3. (a) THE TELLING: `position.agenda_items` is the 14th
+agenda writer (origin `position`): a held position, and each revision, is one candidate in the telling frame,
+kept until told, weighing more when its page rode in a recent talk (`reach.value`); told is written on delivery
+only (perform's spoke -> `reach.told` -> `position.told`, row `mind.position.tell`), per state. The 21 held
+views enter as ordinary candidates. (b) NO VIEW YET: `NO_VIEW_INSTRUCTION` joins the one instruction per prompt
+on a page that could hold a view (`position.refusal` empty) and holds none: no worked-out view; a first reaction
+may be given named as one. After the cards, paid for by widening as `view_cost` is, yielding before any card or
+fact line. The position want's pick puts first a page that rode in a talk with him (`rode_in_talk`, reading
+`pages_rode`/`views_rode` on `late_context`). (c) THE CONCESSION: `tag_talk`'s one call also returns a point it
+granted aloud (quoted) and `stated`; a grant arms the re-weigh ahead of the pick; the outcome is told only if
+the view was stated or rode. (d) A NEW HOST on a held position's page arms a re-weigh (`new_hosts`); the pass's
+own search hosts are in `seen_hosts` and arm nothing. RIDER: `NightlyPool.close()` at a new `stop.nightly`
+step before `stop.store` (proof is the next restart's shutdown). KNOWN: the 21 pre-867 views hold no search
+hosts, so their own searched rows may arm ONE re-weigh each through the one held want (paced; hosts stored as
+it goes): re-weighs will appear on views nobody argued with. OWED: the no-view line on the warm-memory route,
+first rider of the next brief on that file. UNPROVEN until a view is told unprompted. Recorded 2026-12-07 12:14Z.
+Next: 868 (which page a turn draws is judged by meaning; the no-view line on the warm route) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
