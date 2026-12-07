@@ -156,9 +156,10 @@ def test_two_DIFFERENT_asks_on_a_near_subject_are_two_items(store):
                                                    "what to call the new album shelf"]
 
 
-def test_the_replay_since_859_joins_exactly_ONE_pair():
+def test_the_replay_since_859_the_repeat_check_alone_joins_ONE_pair():
     """Every think_over call and backstop catch since 859 landed, and every
-    subject the live route derived, in ledger order, through the check. A
+    subject the live route derived, in ledger order, through the check ALONE
+    (854b's cosine; his word to keep thinking is the next test's). A
     catch is compared with the asks held then; a subject derived is compared
     by `repeat_pairs` (a twin the subject shows). Exactly one pair: t55084
     into t55029, at t55029's re-derived subject (22:18:30Z)."""
@@ -178,11 +179,59 @@ def test_the_replay_since_859_joins_exactly_ONE_pair():
                 #: the asks it met.
                 state[asked.ITEMS].append(item(e["id"], e["what"], at=now))
             continue
+        if e["kind"] == "came_to":
+            continue
         asked.find(state, e["id"])["subject"] = e["subject"]
         for newer, older, _score in asked.repeat_pairs(state, vectors):
             joined.append((newer, older))
             assert asked.merge_plan(state, newer, older, now=now, vectors=vectors)
     assert joined == [("t55084", "t55029")]
+
+
+def test_the_replay_since_859_by_the_built_path_folds_all_three_into_t55029():
+    """The same events through the whole built path (`place` with the
+    vectors and his turn's words, `repeat_pairs` and `merge_plan` at each
+    subject, t55029's RESOLVE where it came). Beyond the two bare joins the
+    live store made too, three joins, all into t55029: t55084 at its twin
+    subject (22:18:30Z), t55227 ("Let's think on that a bit more") and
+    t55255 ("Well, let's keep thinking it over") as his word to keep at it.
+    The live store holds four asks; this path holds one."""
+    events = FIXTURE["events"]
+    texts = [t for e in events for t in asked.ask_lines(e.get("what"), e.get("subject"))]
+    vectors = vectors_of(asked.embed_lines(texts))
+    state: dict[str, Any] = {asked.ITEMS: []}
+    joined: list[tuple[str, str]] = []
+    for e in events:
+        now = epoch(e["at"])
+        if e["kind"] == "ask":
+            outcome, got = asked.place(state, what=e["what"], said=e.get("said", e["what"]),
+                                       turn=e["turn"], session=SESSION, now=now, by=e["by"],
+                                       vectors=vectors)
+            if outcome != "opened":
+                joined.append((e["id"], str(got["id"])))
+            continue
+        target = asked.find(state, e["id"])
+        if target is None or target.get("state") not in (asked.OPEN, asked.HAS):
+            continue
+        if e["kind"] == "came_to":
+            target["came_to"] = {"at": epoch(e["came_at"]), "text": e["text"], "ran_out": False}
+            target["state"] = asked.HAS
+            continue
+        target["subject"] = e["subject"]
+        for newer, older, _score in asked.repeat_pairs(state, vectors):
+            joined.append((newer, older))
+            assert asked.merge_plan(state, newer, older, now=now, vectors=vectors)
+    assert joined == [("t55038", "t55029"), ("t55086", "t55084"), ("t55084", "t55029"),
+                      ("t55227", "t55029"), ("t55255", "t55029")]
+    held_now = [i["id"] for i in state[asked.ITEMS] if i["state"] in (asked.OPEN, asked.HAS)]
+    assert held_now == ["t55029"]
+
+
+def test_let_s_think_on_that_a_bit_more_is_his_word_to_keep_at_it():
+    [t55227] = [e for e in FIXTURE["events"] if e.get("id") == "t55227" and e["kind"] == "ask"]
+    assert asked.continues(t55227["what"])
+    assert asked.continues("Well, let's keep thinking it over. There's some good options.")
+    assert not asked.continues("Think about a new name for the shelf some more.")
 
 
 # ======================================================================
@@ -231,16 +280,18 @@ def test_his_keep_thinking_returns_the_held_ask_to_open_with_his_candidates_and_
     got = asked.find({asked.ITEMS: items}, "t55029")
     assert got["state"] == asked.OPEN and got.get("came_to") is None
     assert ids[55255] in got["turns"]
-    his = [(n.get("kind"), n.get("text")) for n in got["notes"]]
-    assert his[-3:] == [("his", "Could be EB."), ("his", "To be NYB."),
-                        ("his", "I meant to say Enya-B")]
+    #: His words, held apart from the twelve and never pushed out.
+    his = [h.get("text") for h in got.get("his") or ()]
+    assert his == ["Could be EB.", "To be NYB.", "I meant to say Enya-B",
+                   "Well, let's keep thinking it over. There's some good options."]
+    assert not [n for n in got["notes"] if n.get("text") in his]
     #: What it came to before is kept, as its own note, not lost.
     assert any(n.get("kind") == "came_to" for n in got["notes"])
     #: Open again, it is worked: its want is back on the mull.
     assert any(k == "asked:t55029" for k, _v in asked.held_wants(store, now + 60))
     #: And the next pass on it reads his words as his.
-    assert 'he said "I meant to say Enya-B"' in asked.pass_observation(
-        store, "asked.t55029", now=now + 60)
+    shown = asked.pass_observation(store, "asked.t55029", now=now + 60)
+    assert "his words, not yours" in shown and '"I meant to say Enya-B"' in shown
 
 
 # ======================================================================
@@ -290,3 +341,129 @@ def test_a_pass_of_ONLY_repeats_is_a_slip_shown_its_opening(store):
     assert got.get(asked.SLIP_OPENING, "").startswith("My three candidates")
     shown = asked.pass_observation(store, "asked.t55029", now=before[-1]["at"] + 120)
     assert "repeated one you already had" in shown
+
+
+def test_his_words_stay_whatever_the_twelve_take_and_the_newest_distinct_twelve_stay():
+    """Planning's ruling: his words are held apart and never leave; repeats
+    leave the twelve first; then the newest twelve distinct stay, whatever
+    pass they came from (a merge of an ask with twelve newer notes)."""
+    notes = [n for i, n in enumerate(FIXTURE["notes_55029"]) if i != 7]
+    held_ask = item("t55029", FIXTURE["events"][0]["what"], at=notes[0]["at"] - 600,
+                    notes=notes)
+    asked.add_his(held_ask, [{"turn": 55249, "at": notes[-1]["at"] + 9000,
+                              "text": "Could be EB."}])
+    newer = [{"at": notes[-1]["at"] + 100 + k, "kind": "reflect", "run_id": "r-twin",
+              "text": t} for k, t in enumerate([
+                  FIXTURE["notes_55029"][7]["text"],
+                  "Rune is the music system's name, so it cannot be mine.",
+                  "Hoot is a sound, and he never says it.",
+                  "Perch is where I sit, not who I am to him.",
+                  "Enya means fire, and it came out of his word for me."])]
+    twin = item("t55084", "Pick out a new name for myself.", at=notes[0]["at"], notes=newer)
+    state = {asked.ITEMS: [held_ask, twin]}
+    vectors = vectors_of(asked.embed_lines(
+        [n["text"] for n in notes] + [n["text"] for n in newer]))
+    got = asked.merge_plan(state, "t55084", "t55029", now=newer[-1]["at"] + 60,
+                           vectors=vectors)
+    assert got is not None
+    kept = held_ask["notes"]
+    assert len(kept) == asked.NOTES_KEPT
+    left = [(x["why"], x["text"]) for x in got["left"]]
+    #: The twin's repeat of a kept note left as a repeat, named in full.
+    assert ("repeat", FIXTURE["notes_55029"][7]["text"]) in left
+    #: Every distinct note that left is older than every one kept.
+    older = [x["at"] for x in got["left"] if x["why"] == "older"]
+    assert older and max(older) <= min(n["at"] for n in kept)
+    assert {n["text"] for n in newer[1:]} <= {n["text"] for n in kept}
+    #: No two kept notes repeat each other.
+    texts = [n["text"] for n in kept]
+    assert not [(a, b) for i, a in enumerate(texts) for b in texts[i + 1:]
+                if asked.repeat_score(a, b, vectors) is not None]
+    #: His words are untouched.
+    assert [h["text"] for h in held_ask["his"]] == ["Could be EB."]
+
+
+# ======================================================================
+# (c) the catch-up: the four asks folded into one, refused under a live brain
+# ======================================================================
+
+
+def _tool():
+    import importlib.util
+
+    path = pathlib.Path(__file__).resolve().parents[2] / "tools" / "catch_up_859d_merge.py"
+    spec = importlib.util.spec_from_file_location("catch_up_859d_merge", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _four(db: pathlib.Path, monkeypatch) -> None:
+    """The four live asks on his one subject, and the exchanges his word to
+    keep thinking came in, each turn stamped with its live stamp."""
+    with Store.open(db) as handle:
+        ids: dict[int, int] = {}
+        for key in ("exchange_55227", "exchange_55255"):
+            for live, ts, role, source, text in FIXTURE[key]:
+                if live in ids:
+                    continue
+                monkeypatch.setattr(store_mod, "utcnow", lambda ts=ts: ts)
+                row = {"session_id": SESSION, "role": role, "text": text, "run_id": f"r{live}"}
+                if role == "user":
+                    row["source"] = source or "voice"
+                ids[live] = int(handle.append("turns", row, writer=WRITER))
+        monkeypatch.undo()
+        came = FIXTURE["came_to_55029"]
+        subject = "a new name for itself, since thousands of kits are called Reachy"
+        events = {e["id"]: e for e in FIXTURE["events"] if e["kind"] == "ask"}
+        held_asks = [
+            item("t55029", events["t55029"]["what"], state=asked.HAS, subject=subject,
+                 at=epoch("2026-12-06T19:29:09.958Z"),
+                 came_to={"at": epoch(came["at"]), "text": came["text"], "ran_out": False}),
+            item("t55084", events["t55084"]["what"], subject=subject,
+                 at=epoch("2026-12-06T21:31:46.541Z")),
+            item("t55227", events["t55227"]["what"], subject="a new name for itself",
+                 at=epoch("2026-12-07T00:20:54.498Z")),
+            item("t55255", events["t55255"]["what"], subject="a new name for itself",
+                 at=epoch("2026-12-07T00:36:25.276Z"))]
+        held_asks[2]["turns"] = [ids[55227]]
+        held_asks[3]["turns"] = [ids[55255]]
+        held_asks[1]["turns"] = []
+        seed(handle, held_asks)
+
+
+def test_the_catch_up_folds_all_three_into_t55029_with_his_candidates(tmp_path, monkeypatch):
+    tool = _tool()
+    db = tmp_path / "hexapod-859d-c.db"
+    _four(db, monkeypatch)
+    monkeypatch.setattr(tool, "brain_active", lambda: "inactive")
+    monkeypatch.setattr(tool, "embedder", _bge)
+    out = tool.apply(str(db), tool._pairs(tool.DEFAULT_MERGES), [], expect=3, now=epoch(
+        "2026-12-07T01:00:00Z"))
+    assert [(m["id"], m["into"]) for m in out["merges"]] == [
+        ("t55084", "t55029"), ("t55227", "t55029"), ("t55255", "t55029")]
+    with Store.open(db) as handle:
+        items = asked.items(handle)
+        assert len(items) == 4, "no ask is deleted"
+        assert [i["id"] for i in items if i["state"] in (asked.OPEN, asked.HAS)] == ["t55029"]
+        got = asked.find({asked.ITEMS: items}, "t55029")
+        assert got["state"] == asked.OPEN
+        his = [h["text"] for h in got.get(asked.HIS) or ()]
+        for word in ("Could be EB.", "To be NYB.", "I meant to say Enya-B",
+                     "I think that's cute, but energy doesn't really sound like a name."):
+            assert word in his
+        rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+                for r in handle.query("ledger", where={"source": "memory"})]
+        merged = [(r["id"], r["into"]) for r in rows if r.get("event") == asked.EV_MERGED]
+        assert merged == [("t55084", "t55029"), ("t55227", "t55029"), ("t55255", "t55029")]
+
+
+def test_the_catch_up_refuses_to_apply_while_the_brain_runs(tmp_path, monkeypatch):
+    tool = _tool()
+    db = tmp_path / "hexapod-859d-c.db"
+    _four(db, monkeypatch)
+    monkeypatch.setattr(tool, "brain_active", lambda: "active")
+    with pytest.raises(SystemExit, match="refused: brain.service is 'active'"):
+        tool.apply(str(db), tool._pairs(tool.DEFAULT_MERGES), [], expect=3, now=0.0)
+    with Store.open(db) as handle:
+        assert sum(1 for i in asked.items(handle) if i["state"] == asked.OPEN) == 3
