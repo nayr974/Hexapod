@@ -1,0 +1,422 @@
+[
+ {
+  "id": "i001",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "gondola is the evening's topic; 'kind of look' is garble"
+ },
+ {
+  "id": "i002",
+  "verdict": "X",
+  "severity": 1,
+  "reason": "girl is Rosa; Rosar is a corrupted name"
+ },
+ {
+  "id": "i003",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i004",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i005",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "'Two' and 'Dude' both fit context"
+ },
+ {
+  "id": "i006",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "interjection only, no content difference"
+ },
+ {
+  "id": "i007",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "either acknowledgement fits"
+ },
+ {
+  "id": "i008",
+  "verdict": "X",
+  "severity": 1,
+  "reason": "varied bomb/boom pattern more plausible; reply echoes bomb"
+ },
+ {
+  "id": "i009",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "Rosa assigned a station fits reply 'in here'"
+ },
+ {
+  "id": "i010",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "next turn asks about the chimes"
+ },
+ {
+  "id": "i011",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "Y is nonsense; chimes continue the topic"
+ },
+ {
+  "id": "i012",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "both short fragments, context fits either"
+ },
+ {
+  "id": "i013",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "no context decides"
+ },
+ {
+  "id": "i014",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "next turn 'Four notes that go up'"
+ },
+ {
+  "id": "i015",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i016",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "minor ending difference, both plausible"
+ },
+ {
+  "id": "i017",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "stretchy arm points to Stretch Armstrong toy"
+ },
+ {
+  "id": "i018",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "next turn repeats 'that one's done'"
+ },
+ {
+  "id": "i019",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "'Lake Alsen' is nonsense; Allison in the game"
+ },
+ {
+  "id": "i020",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "either interjection fits"
+ },
+ {
+  "id": "i021",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i022",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "'off hole' is garble; robot heard 'noisy room'"
+ },
+ {
+  "id": "i023",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "0.5 s clip, either fits"
+ },
+ {
+  "id": "i024",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "no context decides"
+ },
+ {
+  "id": "i025",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "both fragmentary, neither confirmed"
+ },
+ {
+  "id": "i026",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "robot answers 'that's me'; greeting fits"
+ },
+ {
+  "id": "i027",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "robot had offered 'something of theirs to put on'"
+ },
+ {
+  "id": "i028",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i029",
+  "verdict": "both_wrong",
+  "severity": 1,
+  "reason": "repeat shows 'Reachy'; X Michi, Y 'and reach you'"
+ },
+ {
+  "id": "i030",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "'Hero but' is garble of greeting"
+ },
+ {
+  "id": "i031",
+  "verdict": "both_wrong",
+  "severity": 2,
+  "reason": "next turn 'it's for a course'; likely 'a course'"
+ },
+ {
+  "id": "i032",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i033",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "empty text; reply about not sharing a name fits 'unique'"
+ },
+ {
+  "id": "i034",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "greeting; 'New robot' is a mishear"
+ },
+ {
+  "id": "i035",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i036",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i037",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "either fits robot's reply"
+ },
+ {
+  "id": "i038",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "he says he meant Enya-B"
+ },
+ {
+  "id": "i039",
+  "verdict": "Y",
+  "severity": 3,
+  "reason": "robot explains its sadness; X is nonsense"
+ },
+ {
+  "id": "i040",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "4 s overheard clip, no context"
+ },
+ {
+  "id": "i041",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "done vs dead, no context"
+ },
+ {
+  "id": "i042",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "no context decides"
+ },
+ {
+  "id": "i043",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words, disfluency only"
+ },
+ {
+  "id": "i044",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "he repeats 'what's up, robot' and asks what it wanted"
+ },
+ {
+  "id": "i045",
+  "verdict": "Y",
+  "severity": 3,
+  "reason": "next turn: 'I was asking you what you wanted'"
+ },
+ {
+  "id": "i046",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "Allison's mug is the topic; Elsin is garble"
+ },
+ {
+  "id": "i047",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i048",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "the name is NB / Enby"
+ },
+ {
+  "id": "i049",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "empty text; next turn 'just saying hi'"
+ },
+ {
+  "id": "i050",
+  "verdict": "Y",
+  "severity": 1,
+  "reason": "X ungrammatical garble of same sentence"
+ },
+ {
+  "id": "i051",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "X extra 'That's perfect' unverifiable"
+ },
+ {
+  "id": "i052",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "cards sent, avoid duplicating next year"
+ },
+ {
+  "id": "i053",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "cards, don't duplicate next year"
+ },
+ {
+  "id": "i054",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "oats is sense; 'old time' garble"
+ },
+ {
+  "id": "i055",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "'Agy' may be a garbled name or noise"
+ },
+ {
+  "id": "i056",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "greeting after 'Hey Ryan'; Hero naming is a mishear"
+ },
+ {
+  "id": "i057",
+  "verdict": "cannot_tell",
+  "severity": 1,
+  "reason": "looks vs that's, both fit"
+ },
+ {
+  "id": "i058",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "fighting vs sighing, no context decides"
+ },
+ {
+  "id": "i059",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words, disfluency only"
+ },
+ {
+  "id": "i060",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "speaker is Ryan, Y unlikely but X unclear"
+ },
+ {
+  "id": "i061",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "empty vs text on 10 s overheard clip"
+ },
+ {
+  "id": "i062",
+  "verdict": "X",
+  "severity": 3,
+  "reason": "next turn 'my last week'; Y garbled"
+ },
+ {
+  "id": "i063",
+  "verdict": "Y",
+  "severity": 1,
+  "reason": "'didn't do any of the things' fits following lines"
+ },
+ {
+  "id": "i064",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "no independent context"
+ },
+ {
+  "id": "i065",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ },
+ {
+  "id": "i066",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "thanks after note given; 'craft things' garble"
+ },
+ {
+  "id": "i067",
+  "verdict": "X",
+  "severity": 2,
+  "reason": "he later says he goes for the lowest note"
+ },
+ {
+  "id": "i068",
+  "verdict": "cannot_tell",
+  "severity": 2,
+  "reason": "no context decides"
+ },
+ {
+  "id": "i069",
+  "verdict": "Y",
+  "severity": 2,
+  "reason": "next turn 'what are you doing napping, robot'"
+ },
+ {
+  "id": "i070",
+  "verdict": "cannot_tell",
+  "severity": 0,
+  "reason": "same words"
+ }
+]

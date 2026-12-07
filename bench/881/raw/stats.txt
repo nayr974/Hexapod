@@ -1,0 +1,42 @@
+his clips 313 by length {'<2s': 124, '2-4s': 138, '>4s': 51}
+time a <2s   n=124 p50=19.6 p95=24.8 max=29.6 over400=0
+time a 2-4s  n=138 p50=21.5 p95=27.7 max=30.9 over400=0
+time a >4s   n=51 p50=26.6 p95=36.7 max=41.6 over400=0
+time a all   n=313 p50=21.2 p95=30.0 max=41.6 over400=0
+time a all1000 p50=21.9 p95=31.8 max=44.8 over400=0
+empty a his=4 errors=0
+time b <2s   n=124 p50=68.0 p95=90.2 max=241.7 over400=0
+time b 2-4s  n=138 p50=101.0 p95=139.9 max=230.9 over400=0
+time b >4s   n=51 p50=145.2 p95=227.1 max=266.9 over400=0
+time b all   n=313 p50=89.3 p95=174.4 max=266.9 over400=0
+time b all1000 p50=92.6 p95=159.5 max=298.7 over400=0
+empty b his=3 errors=0
+A == live text (his, exact) 309 of 313
+group no_speech_live n=2 A_output=0 B_output=0
+    20261206T191734.107Z 2.592 A: '' B: ''
+    20261207T024856.679Z 2.432 A: '' B: ''
+group live_error_no_text n=3 A_output=0 B_output=1
+    20261206T032101.355Z 2.848 A: '' B: 'Thank you.'
+    20261207T004115.140Z 2.592 A: '' B: ''
+    20261207T112903.270Z 1.418 A: '' B: ''
+group robot_echo n=2 A_output=2 B_output=2
+    20261206T033502.538Z 1.482 A: "There's a button there." B: 'Push button.'
+    20261207T075329.715Z 1.674 A: 'On the piano?' B: 'on the piano.'
+group media_song n=6 A_output=6 B_output=6
+    20261206T171452.445Z 7.754 A: 'Simples near you, the healing waters to be eaten.' B: 'Samples me under healing waters to be.'
+    20261206T171500.258Z 3.456 A: 'Believed in Renew.' B: 'Bathed in renewal.'
+    20261206T171509.525Z 8.04 A: "I've never been to heal me, heal me my dear." B: "I've never been to heal me, heal me, my dear."
+    20261206T171517.466Z 1.92 A: 'The brand new' B: 'The brand new.'
+    20261206T171543.382Z 10.0 A: 'Heal me, heal me, my dear.' B: 'Heal me, heal me, my dear.'
+    20261206T171559.560Z 10.0 A: 'Show me opening to be me closer to you, my dear.' B: 'Show me opening to bring me closer to you, my dear.'
+group music_stretch_overheard n=470 A_output=452 B_output=468
+his clips where one arm is empty and the other is not:
+    20261206T032509.461Z 1.418 A: '' B: 'Yes.'
+    20261206T192937.535Z 2.848 A: '' B: 'unique.'
+    20261207T025810.763Z 10.0 A: '' B: 'Hey, robot.'
+    20261207T063521.002Z 6.56 A: 'I' B: ''
+    20261207T070206.965Z 10.0 A: 'I guess I could try them.' B: ''
+10.0s clips 156 A empty 11 B empty 20
+B empty where A has text 27 of which 10.0s 14
+spellings a {'rosar': 1, 'alison': 1, 'allison': 5, 'rosa': 5, 'reachy': 1, 'richie': 14, 'robot': 23, 'ricci': 10, 'ricie': 1}
+spellings b {'rosa': 7, 'allison': 9, 'robot': 28, 'richie': 17, 'michi': 1, 'ricci': 9}

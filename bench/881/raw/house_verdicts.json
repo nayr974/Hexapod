@@ -1,0 +1,362 @@
+[
+ {
+  "id": "h001",
+  "X": "right",
+  "Y": "right",
+  "reason": "Rosar is a misspelt Rosa"
+ },
+ {
+  "id": "h002",
+  "X": "right",
+  "Y": "right",
+  "reason": "Alison/Allison both count"
+ },
+ {
+  "id": "h003",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h004",
+  "X": "wrong",
+  "Y": "right",
+  "reason": "X drops Rosa"
+ },
+ {
+  "id": "h005",
+  "X": "right",
+  "Y": "right",
+  "reason": "same name"
+ },
+ {
+  "id": "h006",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h007",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h008",
+  "X": "right",
+  "Y": "right",
+  "reason": "Rosa in both"
+ },
+ {
+  "id": "h009",
+  "X": "wrong",
+  "Y": "right",
+  "reason": "'Lake Alsen' is not Allison"
+ },
+ {
+  "id": "h010",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h011",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h012",
+  "X": "right",
+  "Y": "wrong",
+  "reason": "Y 'Here about' drops robot"
+ },
+ {
+  "id": "h013",
+  "X": "right",
+  "Y": "right",
+  "reason": "reachy/Richie both count"
+ },
+ {
+  "id": "h014",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h015",
+  "X": "wrong",
+  "Y": "right",
+  "reason": "X 'Hero but' drops robot"
+ },
+ {
+  "id": "h016",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h017",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h018",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h019",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h020",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h021",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricci counts"
+ },
+ {
+  "id": "h022",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h023",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricci counts"
+ },
+ {
+  "id": "h024",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h025",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h026",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h027",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h028",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h029",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h030",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h031",
+  "X": "right",
+  "Y": "right",
+  "reason": "Richie in both"
+ },
+ {
+  "id": "h032",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h033",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h034",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h035",
+  "X": "right",
+  "Y": "wrong",
+  "reason": "Y drops robot; context shows 'what's up, robot'"
+ },
+ {
+  "id": "h036",
+  "X": "wrong",
+  "Y": "right",
+  "reason": "Elsin is not Allison"
+ },
+ {
+  "id": "h037",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h038",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h039",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricci/Richie both count"
+ },
+ {
+  "id": "h040",
+  "X": "cannot_tell",
+  "Y": "cannot_tell",
+  "reason": "garbled; cannot confirm name said"
+ },
+ {
+  "id": "h041",
+  "X": "cannot_tell",
+  "Y": "cannot_tell",
+  "reason": "empty vs greeting, no context"
+ },
+ {
+  "id": "h042",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h043",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h044",
+  "X": "right",
+  "Y": "wrong",
+  "reason": "'Hero button' drops robot"
+ },
+ {
+  "id": "h045",
+  "X": "right",
+  "Y": "right",
+  "reason": "Richie/Ricci both count"
+ },
+ {
+  "id": "h046",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricie is a name spelling"
+ },
+ {
+  "id": "h047",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h048",
+  "X": "right",
+  "Y": "wrong",
+  "reason": "speaker is Ryan; addressing 'Ryan' unlikely"
+ },
+ {
+  "id": "h049",
+  "X": "cannot_tell",
+  "Y": "cannot_tell",
+  "reason": "Ryan vs Brian, no context"
+ },
+ {
+  "id": "h050",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h051",
+  "X": "right",
+  "Y": "right",
+  "reason": "Richie/Ricci both count"
+ },
+ {
+  "id": "h052",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h053",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h054",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h055",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h056",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h057",
+  "X": "right",
+  "Y": "right",
+  "reason": "robot in both"
+ },
+ {
+  "id": "h058",
+  "X": "right",
+  "Y": "right",
+  "reason": "same"
+ },
+ {
+  "id": "h059",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricci in both"
+ },
+ {
+  "id": "h060",
+  "X": "right",
+  "Y": "right",
+  "reason": "Ricci in both"
+ }
+]
