@@ -4822,7 +4822,13 @@ the land (`--network none`, live engines up): p50/p95/max 107/150/236 ms under 2
 (the old brain's stop: the loop held 212 ms in uvicorn's shutdown), 0 ERROR; gx10-2 0/0. First live answer
 94.9 ms on a no-speech capture. Row 2.5 lands separately (review/883-row). UNPROVEN until his first three
 second-pass results. Recorded 2026-12-07 22:23Z.
-Next: row 2.5 for the swap -> 884 (a kept clip joins to its turn by id) -> waiting on him: clips with other voices for 880 ->
+883 SEEN LIVE 12-07 22:33-22:34Z (row 2.5 c6808ae97): his first three second-pass results, all speaker_1 and
+marked overheard (he was greeting Alex): "Hey Alex, you." -> "Hey, Alex, how you doing?" 158.5 ms (a 10.0 s
+capped clip; the second stood); "Alright." -> empty, 96.8 ms (4.4 s clip, VAD peak 0.20); "Oh." -> empty,
+142.6 ms (5.4 s clip, VAD peak 0.33); the first pass stood on both empties. WATCH: empties on one short word
+inside seconds of room sound (881: 20 of 156 capped clips); to be read on his ADDRESSED short turns once there
+are some. Recorded 2026-12-07 22:42Z.
+Next: 884 (a kept clip joins to its turn by id) -> the second pass's empties on his addressed short turns (a read, when he has spoken) -> waiting on him: clips with other voices for 880 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
