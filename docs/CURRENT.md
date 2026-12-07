@@ -4699,7 +4699,21 @@ its work dir. Still unread from 860: Tier A's request path. SEEN LIVE 17:03Z on:
 page and 0 a view on record: 876 rebuilds that turn and fixes whichever it was. 17:05Z: four unprompted
 submits in 23 s, one spoken; the overnight note twice withheld as `unfounded_premise` (741 (3)), the reverie as
 overlong (the same paragraph twice): the checks as built, no action. Recorded 2026-12-07 17:27Z.
-Next: 876 (a held view's page rode with no view on record: rebuild 55899, fix whichever it was) -> the mood balance read (about 19:00Z) ->
+LANDED 12-07, 876 5ee0090ec (GREEN 17:38:13Z), LIVE 17:38:28Z (0/0): THE PAGE SECTION IS NO LONGER CUT BY THE
+LATE TAIL, AND NO VIEW HAD REACHED THE MODEL BY THE PAGE ROUTE FROM 866 (08:28Z) TO NOW. Rebuilt 55899 offline
+(read-only store): the entry carried the view and the renderer named it; the `turn_request` row's tail shows
+what was sent: the section cut to its header, the instruction and half the summary, ending in an ellipsis. Cause:
+the late tail (two memory lookups) was added AFTER the page section was sized and was not paid for, so
+`fit_tail` word-trimmed the section; "the page section displaces nothing and is never cut" was broken live.
+`views_rode` [] was true; `pages_rode` named a card that had been cut. Both transcription-errors turns
+(17:05:55Z, 17:06:28Z) were cut so, and it was the only viewed page that rode. Fix: the section is sized after
+subtracting the late tail's plain part; `views_rode` is named by page id at render and only when the whole
+section rode; a position write that changes a view owes the off-turn re-seal (`position.on_view_changed` in
+`_arm_mind_reseal`), so a view formed after the prelude rides on the next turn. OPEN (877): the warm route
+names its view by text; a late tail that overflows on its own cuts its own view lines. NOT KNOWN: how long and
+how often the late tail has cut the CARD (asked). 866 IS UNPROVEN STILL: no view has yet reached a real reply.
+Recorded 2026-12-07 17:40Z.
+Next: 877 (a warm item's view rides whole or not at all, named by page id) -> the mood balance read (about 19:00Z) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

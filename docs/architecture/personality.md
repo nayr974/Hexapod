@@ -1658,7 +1658,10 @@ sentences in its own voice, and wherever the subject's card rides into a reply's
 that line rides after it as what it thinks, paid for by widening the budget and never by a
 card line; the reply may say it, grant a point against it or leave it unsaid, and has no
 way to change it. The whole view, with its reasons, the case against and what would change
-it, is what a lookup of the subject returns (866). A view changes only
+it, is what a lookup of the subject returns (866). The page section is sized after what the
+late lookups will take, so nothing added to the tail afterwards trims it: until 876 a turn
+that also carried late memory had its page cut to a heading and half a summary, and no view
+reached a reply by this route. A view changes only
 by reasoning, never in a reply (O2): when a talk has ended, the next pass reads it once, one
 call for each tested view the talk touched, and sorts what he said: a new argument of his is
 kept on the view as not yet weighed and raises the one want that works positions; his
