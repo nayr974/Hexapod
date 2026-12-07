@@ -192,3 +192,7 @@ is >= 600 s old; stops the container by exact name at his onset or MemAvailable 
 - No server form of B: the vLLM repo was not tried. B's time is in-process, and A's is over HTTP.
 - No rate for non-speech: 5 clips. No confirmed robot-voice clip exists in the kept audio.
 - The blind judge is one model. The 35 cannot-tell items are not resolved.
+
+## Audit row
+
+No audit row in `docs/architecture/personality.md` changed: a measurement, and no swap follows from it.
