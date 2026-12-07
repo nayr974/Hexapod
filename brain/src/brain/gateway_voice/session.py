@@ -3965,6 +3965,7 @@ class VoiceSession:
                     api_key=self.config.second_pass_key or None,
                     deadline_ms=self.config.second_pass_deadline_ms,
                     model=self.config.second_pass_model,
+                    post=second_pass.post_for(self.config.second_pass_language),
                     peak_prob=buf.peak_prob,
                     vad_threshold=self.config.vad_threshold,
                     first_partial_s=buf.first_partial_s(len(clip)),
@@ -4077,6 +4078,8 @@ class VoiceSession:
             api_key=self.config.second_pass_key or None,
             deadline_ms=self.config.second_pass_deadline_ms,
             model=self.config.second_pass_model,
+            #: BRIEF 883: the switch; `_post` itself while it is unset.
+            post=second_pass.post_for(self.config.second_pass_language),
             #: TASK 303: the clip's own speech measure, and the threshold the
             #: VAD scored it against -- from the CONFIG, which is where the
             #: live value is, and not from the module default.

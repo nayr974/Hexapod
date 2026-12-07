@@ -98,6 +98,19 @@ LOST_DEADLINE_MS = 2000.0
 #: rather than a second literal.
 MODEL = "parakeet-tdt"
 
+#: BRIEF 883, DECISION 376 (Ryan, 2026-12-07: "ok let's do the swap"): THE
+#: SECOND LISTEN IS COHERE TRANSCRIBE 2.0. 881 measured it right 31 to 2
+#: against Parakeet v2 on his turns; 883 measured it served through HTTP on
+#: gx10-2 at p95 211 ms, none over 400 (results 883). These are the gateway's
+#: DEFAULTS: `deploy/gx10-2/stt-second-pass-cohere.service` binds the speech
+#: box's one address on :18807 and answers `/v1/models` with this id, and the
+#: request asks for English (its card: pass the language on short clips).
+#: `MODEL` above, :18804 and an empty language are the way back, in
+#: gx10-1's `brain.env`; the Parakeet unit is not stopped by the swap.
+CANDIDATE_MODEL = "cohere-transcribe-2.0"
+CANDIDATE_URL = "http://192.168.88.3:18807/v1/audio/transcriptions"
+CANDIDATE_LANGUAGE = "en"
+
 #: BRIEF 710b: THE ID IS THE SERVER'S, READ FROM ITS `/v1/models`. Ryan,
 #: 2026-11-30: "Swap the second listen for the english-only version". The
 #: swap is the second-listen unit's model path (v3 -> v2), not a brain
@@ -985,9 +998,22 @@ def _post(url: str, pcm: bytes, key: str | None, timeout_s: float,
     signature itself is pinned by
     `test_a_post_double_carries_production_s_signature`.
     """
+    return _send(url, pcm, key, timeout_s, model, None)
+
+
+def _send(url: str, pcm: bytes, key: str | None, timeout_s: float,
+          model: str, language: str | None) -> str:
+    """BRIEF 883: `_post`'s body, with an optional `language` field.
+
+    `_post` passes `None`, so the default request is byte for byte what it
+    was; `post_for` is the only caller that passes a language.
+    """
     b = "----hexapod-second-pass"
     body = (f"--{b}\r\nContent-Disposition: form-data; "
             f"name=\"model\"\r\n\r\n{model}\r\n").encode()
+    if language:
+        body += (f"--{b}\r\nContent-Disposition: form-data; "
+                 f"name=\"language\"\r\n\r\n{language}\r\n").encode()
     body += (f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; "
              f"filename=\"utterance.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode()
     body += _wav(pcm) + b"\r\n" + f"--{b}--\r\n".encode()
@@ -997,6 +1023,27 @@ def _post(url: str, pcm: bytes, key: str | None, timeout_s: float,
         req.add_header("Authorization", f"Bearer {key}")
     with urllib.request.urlopen(req, timeout=timeout_s) as r:
         return str(json.loads(r.read().decode()).get("text") or "")
+
+
+def post_for(language: str | None):
+    """BRIEF 883: THE CLIENT'S SWITCH. The `post` the gateway sends through.
+
+    `BRAIN_VOICE_SECOND_PASS_LANGUAGE` empty (the default) returns `_post`
+    ITSELF, so the switch off is not a lookalike but the same function and
+    the same bytes. Set, it returns a function with `_post`'s five required
+    parameters (task 285's pin holds for it too) that adds the `language`
+    form field. 710's refusal is untouched either way: `transcribe` still
+    refuses a non-Latin answer, whatever was asked for.
+    """
+    lang = (language or "").strip()
+    if not lang:
+        return _post
+
+    def post(url: str, pcm: bytes, key: str | None, timeout_s: float,
+             model: str) -> str:
+        return _send(url, pcm, key, timeout_s, model, lang)
+
+    return post
 
 
 async def transcribe(

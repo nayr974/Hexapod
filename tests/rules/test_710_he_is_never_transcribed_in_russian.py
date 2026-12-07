@@ -212,7 +212,8 @@ def test_a_refused_second_listen_is_counted_and_the_turn_proceeds():
     assert row[MARKS_SECOND_PASS_REASON] == sp.REASON_NOT_LATIN
     assert row[MARKS_STREAMING_CHARS] == 22
     assert row[MARKS_SECOND_PASS_CHARS] == 14
-    assert row[MARKS_SECOND_PASS_MODEL] == sp.MODEL
+    #: BRIEF 883 (decision 376): the config's default engine is the candidate
+    assert row[MARKS_SECOND_PASS_MODEL] == sp.CANDIDATE_MODEL
     #: Both texts on the row since 2026-12-03 (decision 107): the refused
     #: answer is the second listen's own words, the first listen's stood.
     assert row["first_text"] == "Vichy good to see you."

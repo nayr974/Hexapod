@@ -624,7 +624,9 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
     """
     maybe = _fn(SESSION_PY, "_maybe_second_pass", cls="VoiceSession")
     transcribe = _fn(SECOND_PASS_PY, "transcribe")
-    post = _fn(SECOND_PASS_PY, "_post")
+    #: BRIEF 883: `_post` now hands its body to `_send` (the request with an
+    #: optional `language` field), so the sender's conditions are read there.
+    post = _fn(SECOND_PASS_PY, "_send")
     conditions = _tests_in(maybe) + _tests_in(transcribe) + _tests_in(post)
     assert conditions == [
         "not self.config.second_pass",
@@ -654,6 +656,9 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
         "first_lost",
         "status",
         "status",
+        #: BRIEF 883: the switch's form field -- a question about the
+        #: request, not about speech.
+        "language",
         "key",
     ], conditions
     #: ONE condition weighs speech energy, and it is the refusal.

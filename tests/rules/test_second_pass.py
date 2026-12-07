@@ -374,8 +374,11 @@ def test_the_model_knob_defaults_to_the_literal_the_gateway_already_sent():
     from brain.gateway_voice.config import VoiceConfig
 
     assert MODEL == "parakeet-tdt"
-    assert VoiceConfig().second_pass_model == MODEL
-    assert VoiceConfig.from_env({}).second_pass_model == MODEL
+    #: DECISION 376 / BRIEF 883: the default is now the candidate's id, by
+    #: identity with its module constant; `MODEL` stays as the way back.
+    from brain.gateway_voice.second_pass import CANDIDATE_MODEL
+    assert VoiceConfig().second_pass_model is CANDIDATE_MODEL
+    assert VoiceConfig.from_env({}).second_pass_model is CANDIDATE_MODEL
 
 
 def test_the_model_knob_is_read_and_an_empty_one_is_not_an_empty_field():
@@ -387,8 +390,9 @@ def test_the_model_knob_is_read_and_an_empty_one_is_not_an_empty_field():
     #: An operator who clears the knob gets the default, not a request with
     #: no model in it: the engine would 400 or silently pick its only model,
     #: and "cleared" must not be a way to send a malformed field.
+    from brain.gateway_voice.second_pass import CANDIDATE_MODEL
     assert VoiceConfig.from_env(
-        {"BRAIN_VOICE_SECOND_PASS_MODEL": "   "}).second_pass_model == MODEL
+        {"BRAIN_VOICE_SECOND_PASS_MODEL": "   "}).second_pass_model == CANDIDATE_MODEL
 
 
 def test_the_deadline_knob_is_read_and_1000_is_reachable():

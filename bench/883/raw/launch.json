@@ -1,0 +1,14 @@
+{
+ "cold_start_s": 29.41,
+ "spawn_to_ready_s": 29.12,
+ "docker_to_spawn_s": 0.29,
+ "first_timed_ms": 156.0,
+ "shape": {
+  "health": 200,
+  "models_unkeyed": 401,
+  "models_keyed": 200,
+  "served_id": "cohere-transcribe-2.0",
+  "post_unkeyed": 401,
+  "post_bad_language": 400
+ }
+}
