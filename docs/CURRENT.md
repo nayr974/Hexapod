@@ -4713,7 +4713,7 @@ section rode; a position write that changes a view owes the off-turn re-seal (`p
 names its view by text; a late tail that overflows on its own cuts its own view lines. NOT KNOWN: how long and
 how often the late tail has cut the CARD (asked). 866 IS UNPROVEN STILL: no view has yet reached a real reply.
 Recorded 2026-12-07 17:40Z.
-THE CUT, COUNTED (12-07 17:4xZ; his voice turns on the live session, first request, whose `turn_request` tail
+THE CUT, COUNTED (12-07; his voice turns on the live session, first request, whose `turn_request` tail
 holds a page section; cut = its last line ends in `fit_tail`'s ellipsis): rode/cut per day 12-01 17/0, 12-02
 15/1, 12-03 24/2, 12-04 32/4, 12-05 14/3, 12-06 34/11, 12-07 19/6 to 17:38Z: 27 of 155 sections (17%) reached
 the model cut, the first 12-02 14:49:39Z mid-card. The late tail came with 645 (740ba6dd7, 11-26), after the
