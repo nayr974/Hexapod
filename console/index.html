@@ -5536,7 +5536,9 @@ function speakingBody(d) {
     el("h3", null, "a day"),
     dayTable(v.counts, [["social.act", "acts"], ["social.outcome", "how they landed"],
       ["social.submit", "lines put forward"], ["social.initiate", "occasions"]]),
-    el("p", { class: "note dim2" }, NO_KNOB + " The decider runs where BRAIN_SOCIAL_MOMENT is on, and speaks "
+    //: Brief 898: one setting tunes it now, drawn on this card.
+    el("p", { class: "note dim2" }, "One setting tunes it, drawn on this card: how fast talk it "
+      + "overheard stops weighing on its speaking first. The decider runs where BRAIN_SOCIAL_MOMENT is on, and speaks "
       + "a line of its own only where BRAIN_SOCIAL_SPEECH is."),
     absentList(v));
 }
@@ -7093,8 +7095,11 @@ const DOMAINS = [
       }],
       //: SLICE 4: the one decider of its own acts, what it did and what it
       //: held or declined. Its newest act is a figure this card feeds.
+      //: Brief 898: the half-life of talk it overheard as a weight on its
+      //: speaking first (default 60 s); read at the gate's next tick (`live`).
       ["Speaking up", { group: "What it wants to say",
         route: "/api/social/speaking_up", load: speakingLoad, glance: speakingGlance,
+        knobs: ["social.overheard_half_life_s"],
         body: speakingBody, fig: ["spoke up", d => atOf(lastActOf(d))]
       }],
       //: SLICE 6 (the plan's 7.9): which of its reasons for bringing a thing

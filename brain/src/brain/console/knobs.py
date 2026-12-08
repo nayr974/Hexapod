@@ -56,6 +56,7 @@ from mind import prices as _mind_prices
 
 from ..gateway_voice import second_pass as _second_pass
 from ..social import doubt as _doubt
+from ..social import overheard_talk as _overheard_talk
 from ..social import unmute_evidence as _unmute_evidence
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
@@ -386,6 +387,18 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_mood.SLOW_RETURN_MAX,
         description=_mood.SLOW_RETURN_DESCRIPTION,
     ),
+    #: --- BRIEF 898 (a): the half-life of talk it overheard as a weight on
+    #: its speaking first and as recent for the busy frame. Read by the social
+    #: gate from the store at each tick and by each line it starts: live with
+    #: no applier. 60 s from the 7-day rows (`overheard_talk`).
+    _spec(
+        _overheard_talk.OVERHEARD_HALF_LIFE_KNOB,
+        type="float",
+        value=_overheard_talk.OVERHEARD_HALF_LIFE_S,
+        min=_overheard_talk.OVERHEARD_HALF_LIFE_MIN_S,
+        max=_overheard_talk.OVERHEARD_HALF_LIFE_MAX_S,
+        description=_overheard_talk.OVERHEARD_HALF_LIFE_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
@@ -406,11 +419,13 @@ READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
 #: is stored.
 REFUSED_AS_400: frozenset[str] = frozenset(
     {_second_pass.FIRST_STANDS_KNOB, _unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
-     _doubt.DOUBT_LINES_KNOB})
+     _doubt.DOUBT_LINES_KNOB, _overheard_talk.OVERHEARD_HALF_LIFE_KNOB})
 #: BRIEF 801: the knobs the addressing gate reads from the store itself, at
 #: each line it weighs: live with no applier.
 READ_BY_THE_GATE: frozenset[str] = frozenset({_unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
-                                              _doubt.DOUBT_LINES_KNOB})
+                                              _doubt.DOUBT_LINES_KNOB,
+                                              #: BRIEF 898: the social gate's.
+                                              _overheard_talk.OVERHEARD_HALF_LIFE_KNOB})
 
 
 # ------------------------------------------------------------------ appliers

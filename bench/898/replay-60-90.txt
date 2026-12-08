@@ -1,0 +1,34 @@
+overheard utterances 4201, seconds 8990; gap median 5 s, p90 25 s, p95 63 s
+spoken unprompted lines 96
+
+== half-life 60 s (W 12.0, scale 60 s)
+near (<= 120 s of overheard speech): 10: held 1, offered the check 7, unchanged 2
+far: 86: touched (damper > 0) 20, held 0, offered the check 10
+  8088531 last 98 s weighted 0.00 damper 0.00 act_p 9.57 floor 5.21 -> spoken
+  8142518 last 19 s weighted 1.15 damper 0.23 act_p 9.72 floor 7.55 -> spoken +check
+  8248455 last 11 s weighted 1.00 damper 0.20 act_p 19.68 floor 16.18 -> spoken +check
+  8358364 last 9 s weighted 0.00 damper 0.00 act_p 12.67 floor 9.67 -> spoken
+  8709417 last 91 s weighted 0.27 damper 0.05 act_p 6.50 floor 6.31 -> spoken +check
+  8729308 last 104 s weighted 0.45 damper 0.09 act_p 8.93 floor 4.16 -> spoken +check
+  8806234 last 37 s weighted 1.59 damper 0.31 act_p 8.91 floor 4.91 -> spoken +check
+  8820583 last 41 s weighted 1.06 damper 0.21 act_p 10.18 floor 5.65 -> spoken +check
+  9005128 last 78 s weighted 0.90 damper 0.18 act_p 11.50 floor 7.91 -> spoken +check
+  9197930 last 2 s weighted 58.56 damper 7.48 act_p 9.86 floor 5.00 -> HELD cost
+greeting 8903951 (12-06 16:35:49Z, arrival opening): still spoken, damper 0.00, ground ''
+
+== half-life 90 s (W 12.0, scale 60 s)
+near (<= 120 s of overheard speech): 10: held 1, offered the check 7, unchanged 2
+far: 86: touched (damper > 0) 29, held 2, offered the check 15
+  8088531 last 98 s weighted 0.00 damper 0.00 act_p 9.57 floor 5.21 -> spoken
+  8142518 last 19 s weighted 1.28 damper 0.25 act_p 9.72 floor 7.55 -> spoken +check
+  8248455 last 11 s weighted 1.11 damper 0.22 act_p 19.68 floor 16.18 -> spoken +check
+  8358364 last 9 s weighted 0.00 damper 0.00 act_p 12.67 floor 9.67 -> spoken
+  8570545 last 292 s weighted 4.70 damper 0.90 act_p 12.74 floor 12.31 -> HELD cost
+  8709417 last 91 s weighted 0.38 damper 0.08 act_p 6.50 floor 6.31 -> spoken +check
+  8729308 last 104 s weighted 0.68 damper 0.13 act_p 8.93 floor 4.16 -> spoken +check
+  8806234 last 37 s weighted 1.88 damper 0.37 act_p 8.91 floor 4.91 -> spoken +check
+  8820583 last 41 s weighted 1.25 damper 0.25 act_p 10.18 floor 5.65 -> spoken +check
+  9005128 last 78 s weighted 1.44 damper 0.29 act_p 11.50 floor 7.91 -> spoken +check
+  9057430 last 409 s weighted 1.66 damper 0.33 act_p 9.53 floor 9.19 -> HELD cost
+  9197930 last 2 s weighted 86.33 damper 9.15 act_p 9.86 floor 5.00 -> HELD cost
+greeting 8903951 (12-06 16:35:49Z, arrival opening): still spoken, damper 0.00, ground ''

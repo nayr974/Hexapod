@@ -71,7 +71,7 @@ from ..body.gaze_policy import (
     Follow,
     Policy,
 )
-from . import rows
+from . import overheard_talk, rows
 
 log = logging.getLogger("brain.social.moment")
 
@@ -4715,6 +4715,11 @@ class MomentTask:
         self._fold_engagement()
         self._hold_wants_ahead()
         self._load_agenda_ahead()
+        #: BRIEF 898: the overheard-talk damper's reads (`Gate._dampers`),
+        #: held from the first tick. Never raises.
+        from mind.interests import live_session
+
+        overheard_talk.hold_ahead(self._store, live_session())
 
     def _load_agenda_ahead(self) -> None:
         """BRIEF 809: on the prefetch's worker thread, before the tick (and
@@ -7076,6 +7081,8 @@ class Gate:
         #: BRIEF 695b: the read itself, `(instant, seconds since his turn)`,
         #: so the post-unmute damper's end is the same one read a tick.
         self._his_since_cache: tuple[float, float | None] | None = None
+        #: BRIEF 898: the overheard-talk damper, memoised per tick likewise.
+        self._overheard_cache: tuple[float, float] | None = None
         #: BRIEF 477: the said pressure, memoised per tick the same way.
         self._said_cache: tuple[float, float] | None = None
         #: BRIEF 698: the affect terms (`_affect`), memoised per tick the same way.
@@ -7188,7 +7195,7 @@ class Gate:
             now=now, muted=muted and not own, unmuted_at=None if own else unmuted_at,
             speaking=speaking,
             his_turn=not continues_exchange(candidate) and not is_react(candidate),
-            his_scale=his_factor)
+            his_scale=his_factor, overheard=starts)
         #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
         #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
         #: production call passed zero, so the whole mechanism reached no decision on
@@ -7585,7 +7592,7 @@ class Gate:
 
     def _dampers(self, *, now: float, muted: bool, unmuted_at: float | None,
                  speaking: bool, his_turn: bool = True,
-                 his_scale: float = 1.0) -> tuple[float, str]:
+                 his_scale: float = 1.0, overheard: bool = False) -> tuple[float, str]:
         """The dampers this gate applies, and the one that gets the blame.
 
         `mind/gate.py`'s `dampers` is the mind loop's, keyed to its own state
@@ -7637,6 +7644,19 @@ class Gate:
         if his > 0.0:
             total += his
             why = why or "his_turn"
+        #: **BRIEF 898 (decision 380): TALK IT OVERHEARD, BESIDE HIS TURN.** How
+        #: much speech not said to it there was lately, each utterance's
+        #: seconds decayed by its age (`social.overheard_half_life_s`), as a
+        #: weight saturating at `overheard_talk.W_OVERHEARD`
+        #: (`overheard_talk.damper`). On a spoken line it STARTS only
+        #: (`overheard`). A weight and never a refusal: pressure outweighs it.
+        #: Talk before his newest arrival is not counted.
+        heard = self._overheard_damper(now) if overheard else 0.0
+        if heard > 0.0:
+            total += heard
+            #: Blamed while the row shows it (4 places), as the unmute's.
+            if round(heard, 4) > 0.0:
+                why = why or overheard_talk.DAMPER_WHY
         told = self._told_silent_damper(now)
         if told > 0.0:
             total += told
@@ -7903,6 +7923,11 @@ class Gate:
         its answer is the one it would have computed, since the matching and
         the words are pure and keyed by what they are made of. Never raises.
         """
+        #: BRIEF 898: the overheard-talk damper's reads, held from the first
+        #: tick (also from `MomentTask._before_tick`; one slot each).
+        from mind.interests import live_session
+
+        overheard_talk.hold_ahead(self._store, live_session())
         try:
             from mind import subject
 
@@ -8058,6 +8083,25 @@ class Gate:
         if since is not None and since < HIS_TURN_FADE_S:
             return W_HIS_TURN * (1.0 - since / HIS_TURN_FADE_S)
         return 0.0
+
+    def _overheard_damper(self, now: float) -> float:
+        """BRIEF 898: `overheard_talk.damper_now` on the wall clock, in the
+        live session, memoised on the monotonic instant: ONE READ PER TICK.
+        0.0 when it cannot be read. Never raises."""
+        cached = self._overheard_cache
+        if cached is not None and cached[0] == now:
+            return cached[1]
+        value = 0.0
+        try:
+            from mind.interests import live_session
+
+            value = overheard_talk.damper_now(self._store, now=self._wall(),
+                                              session=live_session())
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("moment: the overheard talk could not be read", exc_info=True)
+            value = 0.0
+        self._overheard_cache = (now, value)
+        return value
 
     def _his_turn_since(self, now: float) -> float | None:
         """Seconds since his last turn IN THE LIVE SESSION (`inner_life.

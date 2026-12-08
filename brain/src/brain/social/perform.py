@@ -528,6 +528,13 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
 
         gists = await asyncio.to_thread(moment_mod.recent_gists, store)
         busy = busy_ground(gists, now=float(at))
+        #: BRIEF 898 (b): and talk it overheard, when recent, as counts only
+        #: (`overheard_talk.ground`), a second line of the same frame. Talk
+        #: before his newest arrival is not counted (his greeting).
+        from . import overheard_talk
+
+        heard = await asyncio.to_thread(overheard_talk.ground_now, store, now=float(at))
+        busy = "\n".join(g for g in (busy, heard) if g)
     #: **TASK 315: AN INTENTION'S REFRACTORY IS STAMPED HERE, BEFORE THE ACT.**
     #:
     #: Design 6.3, verbatim: "the refractory stamped before the act so nothing

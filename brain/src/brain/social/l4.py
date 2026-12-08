@@ -916,8 +916,9 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
     #: BRIEF 774 (step 3): he looks busy, by the camera's account: the fact,
     #: and that it may check first. No wording is given.
-    hedge = BUSY_FRAME.format(ground=" ".join(str(busy).split())) \
-        if str(busy or "").strip() else ""
+    #: BRIEF 898 (b): one ground a line (the camera's, the talk overheard).
+    lines = [" ".join(line.split()) for line in str(busy or "").splitlines() if line.strip()]
+    hedge = BUSY_FRAME.format(ground="\n- ".join(lines)) if lines else ""
     return WORDS_FRAME + opening.format(
         subject=quoted, origin=where,
         why=f", and now is the moment for it ({tag})" if tag else "") + told + hedge \
@@ -2734,7 +2735,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: own check) and a ritual's greeting.
                           held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
                                 else held_lines([*grounds, *knows])),
-                          seen=seen_lines([*grounds, *knows, busy]),
+                          seen=seen_lines([*grounds, *knows, *str(busy or "").splitlines()]),
                           #: BRIEF 758: what it overheard, and if that is all.
                           heard=(heard_lines([*grounds, *knows]),
                                  overheard_alone(grounds)),

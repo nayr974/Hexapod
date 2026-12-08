@@ -3795,7 +3795,12 @@ def test_each_slice_4_card_names_its_page_its_figure_and_its_route(script: str) 
         assert f'route: "{route}"' in src and f"load: {reader}" in src, title
         assert reads[reader][0] == route, (title, reads[reader])
         assert "glance:" in src and "body:" in src, title
-        assert "over:" not in src and "knobs:" not in src, title
+        assert "over:" not in src, title
+        #: BRIEF 898: the decider's one setting is drawn beside it.
+        if title == "Speaking up":
+            assert 'knobs: ["social.overheard_half_life_s"]' in src, title
+        else:
+            assert "knobs:" not in src, title
         if polled:
             assert f'fig: "{polled}"' in src and polled in nodes["think"][0], title
         else:
@@ -3906,11 +3911,14 @@ def test_what_slice_4_says_has_no_source_and_no_setting(script: str) -> None:
     assert "answers as events" not in script
     assert "x.sentence" in _fn(script, "function questionsBody(")
     names = set(knobmod.CATALOGUE_BY_NAME)
-    assert not [n for n in names if n.split(".")[0] in ("agenda", "social", "mind", "moment")], (
-        "a knob for the agenda or the decider exists now: draw it beside its faculty")
+    #: BRIEF 898: the decider's one setting (`social.overheard_half_life_s`)
+    #: is drawn beside it, on Speaking up; the agenda still has none.
+    assert [n for n in names if n.split(".")[0] in ("agenda", "social", "mind", "moment")] == [
+        "social.overheard_half_life_s"], "a knob for the agenda or the decider: draw it beside it"
     assert "No setting in Settings › Knobs tunes this." in script
-    for fn in ("function agendaBody(", "function speakingBody("):
-        assert "NO_KNOB + " in _fn(script, fn), fn
+    assert "NO_KNOB + " in _fn(script, "function agendaBody("), "agendaBody"
+    assert "NO_KNOB + " not in _fn(script, "function speakingBody("), "speakingBody"
+    assert "One setting tunes it" in _fn(script, "function speakingBody(")
     heard = dict(_domain_sections(script)["perceive"])["Was that for me?"]
     #: 843c: the doubt level (`hearing.doubt_lines`) is this faculty's too.
     assert set(_knob_names(heard)) == (
