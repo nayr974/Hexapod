@@ -1,0 +1,143 @@
+# 899 request -> first token, decomposed. Window 2026-12-01T19:12:49 .. 2026-12-08T19:12:49 (UTC), gx10-1 store mode=ro.
+# Q = queried from rows; D = derived (arithmetic on queried figures).
+population: turn_marks session reachy, speech_end_to_first_heard_ms>0: 918 runs (Q).
+  excluded: 202 runs whose first Tier A row is TierUnavailable, all 2026-12-06 (Tier A unavailable that day; no Tier A token on those runs) (Q).
+  Tier A turns 716; with gateway ttft 700; with ttft+usage (prompt,cached) 676 = decomposition set (Q).
+
+## totals (676 set)
+req->first_delta = anchor_ts+marks_ms.first_delta - turn_request.ts: p50 859 p90 1676 ms (Q; pooled 700: p50 859 p90 1656)
+gateway ttft_ms (first request row of run, tags.run_id): p50 754 p90 1423 (Q, n 700)
+gateway start - turn_request ts: p50 1 p90 9 ms (Q); NEGATIVE on adopted speculation (p50 -315) (Q)
+hub = first_delta - gateway first token: p50 87 p90 354 ms (Q) -- not decomposed by any row
+
+## slope and floor
+idle turns (no other Tier A row overlapping submit..first token, no error), n 441 with unc<=4000:
+  Theil-Sen ttft = 345.4 + 0.5014*uncached ms (D from Q rows); OLS n 442: 371.2 + 0.5436 (D)
+  doc (2026-09-23 engine): 237.9 + 0.4715
+bins (Q): unc 0-400 n44 p50 495 | 400-600 n113 613 | 600-800 n135 699 | 800-1000 n49 762 | 1000-1400 n57 928 | 1400-2000 n25 1199 | 2000-4000 n18 1566
+floor: warm rows (consumer warm) uncached<=40 with no other Tier A in flight: n 7404, ttft p10 234 p50 276 p90 566 min 148 (Q)
+  turn intercept above warm floor: 345.4-276 = 69 ms (D)
+
+## uncached tokens by part (676 set; attribution walks back from prompt end, cache boundary = cached_tokens)
+part                         present_mean  unc_mean   unc_p50   unc_p90   share
+ask_working                        5.9       5.9         0         0    0.7%
+directive                         14.1      14.1         0         0    1.6%
+hdr:On my…                         0.0       0.0         0         0    0.0%
+hdr:Room…                          0.0       0.0         0         0    0.0%
+hdr:What I just said to            5.5       5.5         0         0    0.6%
+head_block_remainder               0.0      79.3         9       218    9.2%
+head_miss(>=1 block)               0.0      40.6         0         0    4.7%
+his_words                         15.2      15.2        11        28    1.8%
+history_rows                     274.5     161.2        35       416   18.6%
+invited                            2.0       2.0         0         0    0.2%
+late                             148.6     148.6       158       368   17.2%
+log_check                          0.2       0.2         0         0    0.0%
+now(time slot)                    22.5      22.5        22        23    2.6%
+on_my_mind                         0.8       0.8         0         0    0.1%
+own_line                          34.3      34.3         0       173    4.0%
+page                              12.5      12.5         0        65    1.4%
+recall                           100.4     100.4       126       211   11.6%
+room                              74.5      74.5        80       170    8.6%
+self                              97.5      97.5       119       146   11.3%
+template/separators               17.1      17.1        17        19    2.0%
+thought                            4.9       4.9         0         0    0.6%
+thread                            27.8      27.8        21        63    3.2%
+uncached total mean 864.9 p50 716 p90 1397 (Q: prompt_tokens-cached_tokens); parts tokenized with the model tokenizer.json offline (Q)
+history rows uncached: warm completed since previous his-turn row n 323 mean 34 p50 5 p90 24; not n 353 mean 278 p50 207 p90 628 (gap p50 7.2 s) (Q)
+
+## cached head
+head cached to within one block (miss<1600): 665/676 = 98.4%% (Q). head miss >=1 block: 11 (1.6%%).
+  every miss 0.1-9.2 s after a reachy history_reseed; warm before it AmbientAborted 8, CancelledError 1, completed 2 (Q):
+    {"ts": "2026-12-02T14:49:39.375Z", "miss": 1657, "since_reseed_s": 6.8, "since_boot_s": 637, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 2.1, "ttft": 1883.78}
+    {"ts": "2026-12-02T14:56:25.762Z", "miss": 1605, "since_reseed_s": 0.6, "since_boot_s": 1043, "warm_sys_same": false, "warm_err": null, "warm_age_s": 0.4, "ttft": 4896.725}
+    {"ts": "2026-12-02T23:57:26.221Z", "miss": 1617, "since_reseed_s": 1.3, "since_boot_s": 321, "warm_sys_same": true, "warm_err": "CancelledError", "warm_age_s": 1.2, "ttft": 1042.365}
+    {"ts": "2026-12-04T03:12:14.550Z", "miss": 1621, "since_reseed_s": 4.6, "since_boot_s": 12524, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 1.3, "ttft": 1691.045}
+    {"ts": "2026-12-04T04:50:22.756Z", "miss": 1621, "since_reseed_s": 3.3, "since_boot_s": 385, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 1.0, "ttft": 1406.25}
+    {"ts": "2026-12-04T07:11:04.320Z", "miss": 11225, "since_reseed_s": 9.2, "since_boot_s": 8827, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 2.9, "ttft": 7149.648}
+    {"ts": "2026-12-04T20:19:44.627Z", "miss": 1621, "since_reseed_s": 4.5, "since_boot_s": 1788, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 1.5, "ttft": 1664.721}
+    {"ts": "2026-12-04T20:47:32.354Z", "miss": 1621, "since_reseed_s": 3.9, "since_boot_s": 3456, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 1.2, "ttft": 1550.468}
+    {"ts": "2026-12-05T21:09:38.844Z", "miss": 1617, "since_reseed_s": 3.3, "since_boot_s": 1470, "warm_sys_same": true, "warm_err": "AmbientAborted", "warm_age_s": 2.3, "ttft": 1711.583}
+    {"ts": "2026-12-06T19:17:04.198Z", "miss": 1609, "since_reseed_s": 4.5, "since_boot_s": 297, "warm_sys_same": false, "warm_err": "AmbientAborted", "warm_age_s": 1.8, "ttft": 1581.134}
+    {"ts": "2026-12-08T07:43:05.989Z", "miss": 1605, "since_reseed_s": 0.1, "since_boot_s": 8699, "warm_sys_same": false, "warm_err": null, "warm_age_s": 29.6, "ttft": 1995.959}
+reachy history_reseed rows in window: {'grew': 1348, 'first': 267, 'summary': 149, 'ceiling': 10} (Q)
+brain_started rows in window: 162 (Q)
+04:00 America/Vancouver = 12:00Z: answered Tier A turns 11:55-12:30Z: 0; head misses among them 0 (Q)
+tools_sha change between consecutive answered turns: 19; head misses on those turns: 0 (Q)
+head partial last block (cache boundary <1600 tokens before head end): mean 79 tokens/turn (Q)
+
+## Tier A contention (other Tier A gateway row overlapping submit..first token), 676 set (Q)
+consumer               turns  %turns  residual p50  p90   (residual = ttft-345.4-0.5014*unc, D)
+speculative (own run's aborted spec, CancelledError) 180  26.6%   158   616
+inner_turn (reachy-iv, priority 2; 41/43 AmbientAborted) 43  6.4%   96   619
+warm                                                 14  2.1%   93  1542
+idle (none)                                         442 65.4%    0   213 (mean 61)
+pages.card, pages.digest, pages.same, pages.position.*, subconscious_look, mind.taste_verdict, briefing*, nightly: 0 overlaps (Q)
+
+## speculation by arm (Tier A turns, Q): outcome n | ttft p50/p90 | req->first_delta p50/p90
+none 348 | 726/1294 | 862/1761 ; adopted 158 | 704/1227 | 563/1130 (lead p50 288.5) ; aborted 210 | 940/1626 | 1012/1812
+aborted causes: prompt_differs 209, not_ready 1; differs/block: late_tail/room 115, base_not_taken/room 73, late_tail/late_context 7, other 14
+by day (adopted/aborted/none): 2026-12-01 12/8/14; 2026-12-02 25/7/30; 2026-12-03 22/4/37; 2026-12-04 53/26/69; 2026-12-05 12/42/39; 2026-12-06 22/55/76; 2026-12-07 8/45/49; 2026-12-08 4/23/34
+
+## decomposition as a sum (means of turns in each band of req->first_delta; components sum to the band mean exactly) (D)
+-- p50 band (p45-p55) n 68 mean 856
+   engine floor (idle warm, cached head)                            276.0
+   prefill: other tail slots (self, recall, thread, now, own_line, directive, ...)   143.4
+   hub: gateway first token -> first_delta                          113.5
+   prefill: late memory                                             107.1
+   prefill: history rows past cached head                            73.3
+   turn fixed above floor                                            69.4
+   lead before commit (adopted spec, negative)                      -33.5
+   prefill: room block                                               32.8
+   prefill: head: partial last block                                 26.4
+   wait: speculative (own aborted spec)                              24.8
+   engine jitter (idle residual)                                      8.5
+   prefill: page section                                              7.2
+   prefill: his words                                                 6.9
+   wait: inner turn (reachy-iv)                                       0.8
+   prefill: 888's block (ask_working)                                 0.0
+   prefill: head: miss >=1 block                                      0.0
+   wait: warm                                                         0.0
+-- p90 band (p85-p95) n 68 mean 1736
+   engine floor (idle warm, cached head)                            276.0
+   hub: gateway first token -> first_delta                          237.9
+   wait: speculative (own aborted spec)                             224.8
+   prefill: history rows past cached head                           223.2
+   prefill: other tail slots (self, recall, thread, now, own_line, directive, ...)   184.1
+   engine jitter (idle residual)                                    154.8
+   prefill: head: partial last block                                102.1
+   prefill: late memory                                              94.4
+   prefill: head: miss >=1 block                                     71.9
+   turn fixed above floor                                            69.4
+   prefill: room block                                               28.5
+   wait: inner turn (reachy-iv)                                      27.1
+   prefill: 888's block (ask_working)                                19.8
+   prefill: his words                                                10.8
+   wait: warm                                                         6.1
+   prefill: page section                                              4.4
+   lead before commit (adopted spec, negative)                        0.0
+-- all n 676 mean 1023
+   engine floor (idle warm, cached head)                            276.0
+   hub: gateway first token -> first_delta                          197.0
+   prefill: other tail slots (self, recall, thread, now, own_line, directive, ...)   164.0
+   lead before commit (adopted spec, negative)                      -84.4
+   prefill: history rows past cached head                            80.8
+   prefill: late memory                                              74.5
+   turn fixed above floor                                            69.4
+   wait: speculative (own aborted spec)                              64.7
+   engine jitter (idle residual)                                     40.1
+   prefill: head: partial last block                                 39.8
+   prefill: room block                                               37.4
+   prefill: head: miss >=1 block                                     20.3
+   wait: inner turn (reachy-iv)                                      17.1
+   wait: warm                                                         9.9
+   prefill: his words                                                 7.6
+   prefill: page section                                              6.2
+   prefill: 888's block (ask_working)                                 3.0
+
+## counterfactuals on the same rows (D): pooled req->first_delta p50 859 p90 1676
+C1 adopt spec across room/late-tail difference (187 eligible): p50 719 (-140) p90 1470 (-207)
+C2 history rows cached before next turn (warm after the reply lands): p50 791 (-68) p90 1512 (-164)
+C1+C2: p50 652 (-208) p90 1280 (-396)
+C5 late memory out of the tail: p50 766 (-93) p90 1598 (-78)
+C4 self block out of the tail: p50 807 (-52) p90 1642 (-34)
+C3 no wait behind inner turn/warm: p50 852 (-7) p90 1641 (-35)
