@@ -1572,11 +1572,6 @@ class Config:
     #: `_on`, the ALLOWLIST form, both off by default on every box.
     camera_heal: bool = False
     camera_heal_arm: bool = False
-    #: BRIEF 894 (c): `BRAIN_BODY_APP_START` builds the loop that starts the
-    #: robot's `body` app while `body.antennas_present` is false (the daemon's
-    #: startup app waits on an antenna touch that cannot fire). `_on`, off by
-    #: default, so no test brain ever addresses the Pi.
-    body_app_start: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1896,7 +1891,6 @@ class Config:
             social_speech=_on(get("BRAIN_SOCIAL_SPEECH")),
             camera_heal=_on(get("BRAIN_CAMERA_HEAL")),
             camera_heal_arm=_on(get("BRAIN_CAMERA_HEAL_ARM")),
-            body_app_start=_on(get("BRAIN_BODY_APP_START")),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
@@ -2279,7 +2273,7 @@ class Brain:
         self.rest_watch: Any = None
         #: TASK 140: `None` unless `BRAIN_CAMERA_HEAL` is on.
         self.camera_heal: Any = None
-        #: BRIEF 894 (c): `None` unless `BRAIN_BODY_APP_START` is on.
+        #: BRIEF 894 (c): built in every brain; `body.antennas_present` governs.
         self.body_app_start: Any = None
         #: TASK 131 B1: the social scene and the feed that drives it. Both
         #: `None` unless `BRAIN_SOCIAL_SCENE=1`. The task is the drainer; the
@@ -3781,24 +3775,26 @@ class Brain:
                 arm=cfg.camera_heal_arm, ledger=camera_heal_ledger,
                 session_id=cfg.session_id)
             log.info("camera heal: built (armed=%s)", cfg.camera_heal_arm)
-        if cfg.body_app_start:
-            # BRIEF 894 (c): beside the camera heal and for its reason -- the
-            # constructor touches no loop. Reads the setting from the row the
-            # converge push reads, and the attached count off the hub.
-            from .body.app_start import WRITER as BODY_APP_START_WRITER
-            from .body.app_start import BodyAppStarter
+        # BRIEF 894 (c): no env flag (planning's ruling, decision 220) --
+        # the setting governs: a pass with `body.antennas_present` true or
+        # a robot attached makes no call. Beside the camera heal and for
+        # its reason -- the constructor touches no loop. Reads the setting
+        # from the row the converge push reads, the attached count off the
+        # hub.
+        from .body.app_start import WRITER as BODY_APP_START_WRITER
+        from .body.app_start import BodyAppStarter
 
-            def body_app_start_ledger(row: dict[str, Any]) -> Any:
-                return self.store.append(
-                    "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
-                    writer=BODY_APP_START_WRITER,
-                )
+        def body_app_start_ledger(row: dict[str, Any]) -> Any:
+            return self.store.append(
+                "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                writer=BODY_APP_START_WRITER,
+            )
 
-            self.body_app_start = BodyAppStarter(
-                setting=self._antennas_present_setting,
-                attached=self._robot_clients_attached,
-                ledger=body_app_start_ledger, session_id=cfg.session_id)
-            log.info("body app start: built")
+        self.body_app_start = BodyAppStarter(
+            setting=self._antennas_present_setting,
+            attached=self._robot_clients_attached,
+            ledger=body_app_start_ledger, session_id=cfg.session_id)
+        log.info("body app start: built")
         if cfg.social_scene:
             # TASK 131 B1. Built here and attached in `_lifespan`, the pattern
             # A1 to A3 use: the constructor reads the store (it reloads the
