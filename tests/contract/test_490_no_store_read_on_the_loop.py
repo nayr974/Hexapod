@@ -231,6 +231,8 @@ NAMED = {
     ("GET", "/api/perception/frame"): "a file",
     ("GET", "/api/perception/faces.json"): "a file",
     ("GET", "/api/events"): "the in-memory event bus; a GET never returns",
+    ("GET", "/api/debug/heap"): "reads no row: the heap census, on a worker thread "
+        "(885 (3a); its off-loop arm is tests/rules/test_885b_*)",
 }
 
 

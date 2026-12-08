@@ -111,6 +111,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/mind/music"),
     ("GET", "/api/tools/usage"),
     ("GET", "/api/health"),
+    # BRIEF 885 (3a): the heap census, keyed, run only when called.
+    ("GET", "/api/debug/heap"),
     ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
     # Task 98: the Prompt view. One in-memory ring, three read routes, no
     # persistence of any kind -- `tests/rules/test_console_prompt_tab.py` owns

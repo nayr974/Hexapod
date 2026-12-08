@@ -56,6 +56,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from ..heap_census import CensusBusy, HeapCensus
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from ..turn import word_bias as wbcore
 from . import (
@@ -535,6 +536,9 @@ class ConsoleAPI:
         # the same object the `ledger` rows are sampled from.
         self.pulls = PullCounters(store)
         self.monitor = monitor or HealthMonitor(brain=brain, store=store, bus=self.bus)
+        #: BRIEF 885 (3a): the heap census `GET /api/debug/heap` answers, and
+        #: the previous call's counts it diffs against. Runs only when asked.
+        self.heap = HeapCensus()
 
     @property
     def monitor(self) -> Any:
@@ -1914,6 +1918,19 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         obj = await api.monitor.health(force=force)
         #: BRIEF 798b (2): serialised off the loop, from the copy taken on it.
         return await asyncio.to_thread(lambda: JSONResponse(jsonable_encoder(obj)))
+
+    @router.get("/debug/heap", summary="the heap by type, and what grew since the last call")
+    async def debug_heap(request: Request) -> dict[str, Any]:
+        """BRIEF 885 (3a): `brain.heap_census`. Read-only, and run only when
+        called, on a worker thread: the walk holds the GIL for `gil_ms`, never
+        the loop's own turn. A second call while one runs is a 503."""
+        api.authorize(request)
+        try:
+            return await asyncio.to_thread(api.heap.take)
+        except CensusBusy:
+            raise ConsoleError(
+                503, "a heap census is already running",
+                {"why": "one census at a time", "retry_after_s": 1}) from None
 
     # ----------------------------------------------------------- write paths
 
