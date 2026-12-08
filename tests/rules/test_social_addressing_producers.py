@@ -92,7 +92,10 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     assert steps == {"step_voice", "step_arrival", "step_wake",
                      "step_robot_spoke", "step_speech_ended",
                      "step_speech_started", "step_speaker_drained",
-                     "step_tick"}, sorted(steps)
+                     "step_tick",
+                     #: 886: the reply's `go_quiet`, wired through
+                     #: `turn/gates.py`'s `note_quiet_tool`.
+                     "step_dismissed"}, sorted(steps)
 
     called: set[str] = set()
     for path in sorted(src.rglob("*.py")):
