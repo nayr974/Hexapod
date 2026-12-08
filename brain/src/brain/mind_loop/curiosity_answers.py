@@ -279,6 +279,35 @@ SYSTEM = (
 #: BRIEF 750: the follower's note rides this call; its part of the prompt.
 THREAD_HEAD = "ALSO, `thread`: the robot's note of the talk."
 
+#: **BRIEF 888 (a): HIS TURN ON AN ASK'S SUBJECT IS PLACED ON THE ASK.** When
+#: the exchange is on something he asked the robot to think over
+#: (`mind.asked.talk_on`, THE ONE MATCHER's turn mode), this call also reads,
+#: per ask, the candidates the exchange or the ask's working puts forward and
+#: his word on each (`ask` in its schema); `mind.asked.place_talk` keeps them
+#: on the ask with his words. One call: with no curiosity close to the
+#: exchange the call carries the ask's part alone (`ASK_ALONE`).
+ASK_HEAD = "ALSO, `ask`: what he asked the robot to think over."
+ASK_RULES = (
+    "Each ask below is something the person asked the robot to think over, with "
+    "where its thinking stands and the candidates it holds so far. List in `ask`, "
+    "by the ask's number, each candidate (a name, an option, a choice) this exchange "
+    "says something about: `offered` when the robot puts it to him and he has not "
+    "answered it, `running` when he puts it forward himself or keeps it, `scrapped` "
+    "when he rejects it or the robot drops it at his word; `by` says whose word it "
+    "is (`him`, or `robot` for one the robot put to him). Also list, by `working`, "
+    "each candidate the ask's own thinking names that is not on its list yet, "
+    "`running` or `scrapped` as its thinking has it. Leave out a candidate the "
+    "exchange says nothing new about, and anything that is not a candidate for "
+    "that ask."
+)
+ASK_ALONE = ("You read one exchange between a person and a small robot, and what the "
+             "person has asked the robot to think over.\n" + ASK_RULES)
+#: The bound only keeps the reply whole; it decides nothing.
+ASK_TOKENS_BASE = 24
+ASK_TOKENS_PER = 160
+ASK_NOTES_SHOWN = 4
+ASK_NOTE_CHARS = 240
+
 
 def schema(n: int, questions: int | None = None) -> dict[str, Any]:
     """`questions` of the `n` are questions (numbered first); the rest are
@@ -665,6 +694,74 @@ class Exchange:
     asked: str | None = None
 
 
+@dataclass(frozen=True)
+class AskFold:
+    """BRIEF 888 (a): the asks his turn is on, for the exchange's one call."""
+
+    turn_id: int
+    heard: str
+    asked: str
+    at: float
+    asks: tuple[tuple[str, dict[str, Any]], ...]
+
+    def schema(self) -> dict[str, Any]:
+        from mind import asked as _asked
+
+        return {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["ask", "name", "word", "by"],
+            "properties": {
+                "ask": {"type": "integer", "minimum": 1, "maximum": max(1, len(self.asks))},
+                "name": {"type": "string", "maxLength": _asked.NAME_CHARS},
+                "word": {"type": "string", "enum": list(_asked.WORDS)},
+                "by": {"type": "string", "enum": list(_asked.BYS)}}}}
+
+    @property
+    def tokens(self) -> int:
+        return ASK_TOKENS_BASE + ASK_TOKENS_PER * len(self.asks)
+
+    def user(self) -> str:
+        from mind import asked as _asked
+
+        lines: list[str] = []
+        for n, (_key, item) in enumerate(self.asks, start=1):
+            lines.append(f"Ask {n}: {_clip(_asked.display(item), QUESTION_CHARS)}")
+            standing = str(item.get(_asked.STANDING_TEXT) or "")
+            if standing:
+                lines.append(f"Where its thinking stands: {_clip(standing)}")
+            since = float(item.get(_asked.STANDING_AT) or 0.0)
+            notes = [str(n_.get("text") or "") for n_ in item.get("notes") or ()
+                     if isinstance(n_, Mapping) and float(n_.get("at") or 0.0) > since]
+            for note in notes[-ASK_NOTES_SHOWN:]:
+                lines.append(f"- its note: {_clip(note, ASK_NOTE_CHARS)}")
+            cands = [c for c in item.get(_asked.CANDIDATES) or ()
+                     if isinstance(c, Mapping) and c.get("name")]
+            lines.append("Its candidates so far: " + ("; ".join(
+                f"{c['name']} ({c.get('word') or _asked.WORD_RUNNING})" for c in cands)
+                if cands else "none listed yet"))
+        lines.append("Which candidates does this exchange, or an ask's own thinking, "
+                     "put forward or give his word on?")
+        return "\n".join(lines)
+
+    def entries(self, reply: Any) -> dict[int, list[dict[str, Any]]]:
+        """The reply's candidates per ask (0-based); a malformed one is none."""
+        from mind import asked as _asked
+
+        out: dict[int, list[dict[str, Any]]] = {}
+        got = reply.get("ask") if isinstance(reply, Mapping) else None
+        for e in got if isinstance(got, list) else ():
+            if not isinstance(e, Mapping) or isinstance(e.get("ask"), bool) \
+                    or not isinstance(e.get("ask"), int):
+                continue
+            i = int(e["ask"]) - 1
+            if not 0 <= i < len(self.asks) or e.get("word") not in _asked.WORDS \
+                    or e.get("by") not in _asked.BYS or not str(e.get("name") or "").strip():
+                continue
+            out.setdefault(i, []).append({"name": str(e["name"]), "word": e["word"],
+                                          "by": e["by"]})
+        return out
+
+
 def _speech(text: Any) -> str:
     speech, _tags, _cues = parse_reply(str(text or ""), head=True)
     return " ".join(speech.split())
@@ -845,15 +942,21 @@ def asks_the_robot(heard: Any) -> bool:
     return any(plain == p or plain.startswith(p + " ") for p in ASKS_THE_ROBOT)
 
 
-def user_message(asked: str, heard: str, said: str,
-                 pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                 voiced: int = 0) -> str:
+def exchange_lines(asked: str, heard: str, said: str) -> str:
+    """The exchange as the call reads it: the line before, his words, the reply."""
     lines = []
     if asked:
         lines.append(f"The robot had said: \"{_clip(asked)}\"")
     lines.append(f"The person said: \"{_clip(heard)}\"")
     if said:
         lines.append(f"The robot replied: \"{_clip(said)}\"")
+    return "\n".join(lines)
+
+
+def user_message(asked: str, heard: str, said: str,
+                 pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                 voiced: int = 0) -> str:
+    lines = exchange_lines(asked, heard, said).split("\n")
     q = split(pool)
     if q:
         lines.append("")
@@ -1048,12 +1151,19 @@ class AnswerJudge:
             #: a worker thread: 618's reason, the loop is the reply's.
             prepared = await self.gather(ex, pass_name=pass_name)
             follower = self.follower if pass_name == PASS_EXCHANGE else None
+            #: BRIEF 888 (a): the asks his turn is on, read with the rest.
+            ask = (await asyncio.to_thread(self.ask_fold, ex)
+                   if pass_name == PASS_EXCHANGE else None)
             if prepared is None:
                 if follower is not None:
                     #: BRIEF 750: no judgement runs; the follower's own call
                     #: writes the note at the same point.
                     await follower.write(ex.session_id)
-                return None
+                if ask is None:
+                    return None
+                #: BRIEF 888 (a): the call carries the ask's part alone.
+                prepared = (ask.turn_id, ask.heard, ask.asked, [], 0)
+                follower = None
             turn_id, heard, asked, pool, nvoiced = prepared
             #: BRIEF 750: the note rides this call (one call, not two).
             fold = (await asyncio.to_thread(follower.prepare, ex.session_id)
@@ -1063,7 +1173,7 @@ class AnswerJudge:
                 self.scopes.append(scope)
                 try:
                     reply, error = await self._call(asked, heard, ex.said, pool,
-                                                    nvoiced, fold=fold), None
+                                                    nvoiced, fold=fold, ask=ask), None
                 except AmbientAborted:
                     reply, error = None, None if scope.lost else "aborted"
                 except AmbientHeld as exc:
@@ -1094,6 +1204,10 @@ class AnswerJudge:
 
                 await asyncio.to_thread(follower.apply, fold, reply.get("thread"),
                                         by=BY_JUDGEMENT)
+            if ask is not None:
+                await asyncio.to_thread(self.apply_ask, ex, ask, reply, error=error)
+                if not pool:
+                    return None
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
                                            error=error, ms=ms, pass_name=pass_name,
                                            nvoiced=nvoiced)
@@ -1309,12 +1423,27 @@ class AnswerJudge:
 
     async def _call(self, asked: str, heard: str, said: str,
                     pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                    nvoiced: int = 0, *, fold: Any = None) -> Any:
+                    nvoiced: int = 0, *, fold: Any = None, ask: AskFold | None = None) -> Any:
         if self.gateway is None:
             raise RuntimeError("no gateway")
-        system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
-        shape = schema(len(pool), split(pool))
-        tokens = MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool)
+        if pool or ask is None:
+            system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
+            shape = schema(len(pool), split(pool))
+            tokens = MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool)
+            if ask is not None:
+                #: BRIEF 888 (a): the ask's part, after the judgement's.
+                system = f"{system}\n\n{ASK_HEAD}\n{ASK_RULES}"
+                user = f"{user}\n\n{ASK_HEAD}\n{ask.user()}"
+                shape = {**shape, "required": [*shape["required"], "ask"],
+                         "properties": {**shape["properties"], "ask": ask.schema()}}
+                tokens += ask.tokens
+        else:
+            #: BRIEF 888 (a): no curiosity is close; the ask's part alone.
+            system = ASK_ALONE
+            user = f"{exchange_lines(asked, heard, said)}\n\n{ask.user()}"
+            shape = {"type": "object", "additionalProperties": False, "required": ["ask"],
+                     "properties": {"ask": ask.schema()}}
+            tokens = ask.tokens
         if fold is not None:
             #: BRIEF 750: the follower's note, in the same call: its words
             #: after the judgement's, its fields under `thread`.
@@ -1334,6 +1463,56 @@ class AnswerJudge:
             return await self.yielding.call(lambda: asyncio.wait_for(
                 self.gateway.complete_json(req), DEADLINE_S + 1.0))
         return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
+
+    # -- BRIEF 888 (a): his turn on an ask --------------------------------
+
+    def ask_fold(self, ex: Exchange) -> AskFold | None:
+        """On a worker thread: the asks his turn is on (`mind.asked.talk_on`
+        over his turn, the talk just before it and the reply), or None.
+        Never raises."""
+        from mind import asked as _asked
+        from mind import subject as _subject
+
+        try:
+            if ex.session_id != self.session_id:
+                return None
+            turn_id, heard = ex.turn_id, ex.heard
+            if not turn_id:
+                found = his_turn(self.store, ex.run_id)
+                if found is None:
+                    return None
+                turn_id, heard = found
+            texts, row = _asked.talk_texts(self.store, session=ex.session_id, turn=turn_id)
+            on = _asked.talk_on(_asked.load(self.store), texts, reply=ex.said,
+                                lexicon=_subject.lexicon(self.store))
+            if not on:
+                return None
+            at = epoch((row or {}).get("ts")) or self.now()
+            before = ex.asked if ex.asked is not None else robot_before(
+                self.store, ex.session_id, int(turn_id))
+            return AskFold(turn_id=int(turn_id), heard=str(heard), asked=before,
+                           at=float(at),
+                           asks=tuple((_asked.key_of(i), dict(i)) for i in on))
+        except Exception:  # noqa: BLE001 - an unread ask costs the judgement nothing
+            log.warning("answers: the asks of %s were not read", ex.run_id, exc_info=True)
+            return None
+
+    def apply_ask(self, ex: Exchange, ask: AskFold, reply: Any, *,
+                  error: str | None = None) -> int:
+        """BRIEF 888 (a): his turn placed on each ask it is on, with the
+        candidates the call read (none when it failed: his words still are).
+        The number placed."""
+        from mind import asked as _asked
+
+        entries = {} if error else ask.entries(reply)
+        placed = 0
+        for i, (key, _item) in enumerate(ask.asks):
+            got, _ = _asked.place_talk(self.store, key, turn=ask.turn_id, said=ask.heard,
+                                       at=ask.at, candidates=entries.get(i, ()),
+                                       now=self.now(), run_id=ex.run_id)
+            placed += got == "placed"
+        self.counters["ask_placed"] = self.counters.get("ask_placed", 0) + placed
+        return placed
 
     # -- the effect ---------------------------------------------------------
 
