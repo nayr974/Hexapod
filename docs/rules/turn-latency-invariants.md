@@ -1122,6 +1122,20 @@ for on all 108.
     check:** the same two groupings; `history.HistorySource`'s reads inside a
     build are still on the loop.
 
+    **2026-12-08 (895): THE LAST TWO NAMED HOLDERS THAT WERE PLAIN BLOCKING
+    CALLS LEAVE THE LOOP.** 885c's three-hour read (the 892 boot, 05:18:04Z to
+    08:18:04Z) still named `home_assistant.request` and `align._scrape_metrics`
+    twice each, about 200-500 ms a hold. `HomeAssistantClient.request` now
+    sends through a sync `httpx.Client` on `asyncio.to_thread` (the client is
+    opened on that thread too); the warm's AFTER `/metrics` reading, which
+    `row_provider` took inside the gateway's row write on the loop
+    (`ROW_TIME_TIMEOUT_S` 0.5 s, the hold's ceiling), is taken by the
+    provider's `prefetch`, which `stream_turn` awaits on `asyncio.to_thread` at
+    the same moment (last token in hand, row not yet built). Same answers,
+    errors, timeouts and ledger fields. **The check:** the watch's frames for
+    either name; `tests/rules/test_895_the_last_two_holders_leave_the_loop.py`
+    (798's `on_the_loop`, and a ticker beside a 0.5 s fake).
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in

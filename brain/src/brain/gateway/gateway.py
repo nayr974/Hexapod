@@ -578,6 +578,29 @@ def _with_extra(req: Any, row: LedgerRow) -> LedgerRow:
     return replace(row, extra=dict(extra))
 
 
+async def _prefetch_extra(req: Any) -> None:
+    """BRIEF 895: `req.ledger_extra.prefetch`, awaited on `asyncio.to_thread`.
+
+    A provider whose reading BLOCKS (the warm's `row_provider`, whose AFTER
+    reading is a `GET {tier_a}/metrics`) carries a no-argument `prefetch` that
+    takes that reading and keeps it for the provider. It is called HERE, at
+    the same moment as before -- the call's last token in hand, its row not
+    yet built -- but on a worker thread, so the scrape no longer holds the
+    loop (885c named `align._scrape_metrics` there twice at 200-500 ms). Only
+    on the success path: a failed or aborted call's provider does no I/O.
+
+    Never raises but for a cancel: a prefetch that fails leaves the provider
+    to read as it always has.
+    """
+    fetch = getattr(getattr(req, "ledger_extra", None), "prefetch", None)
+    if not callable(fetch):
+        return
+    try:
+        await asyncio.to_thread(fetch)
+    except Exception:  # noqa: BLE001 - an extra never breaks a model call
+        log.exception("model gateway: a ledger_extra prefetch raised")
+
+
 def _tier_b_shares() -> bool:
     """BRIEF 749: the console's `voice.tier_b` is `share`. Never raises."""
     try:
@@ -1557,6 +1580,9 @@ class ModelGateway:
                         yield delta
                 for tool_call in tools.flush():
                     yield tool_call
+            if not written:
+                #: BRIEF 895: a provider's blocking read, off the loop, here.
+                await _prefetch_extra(req)
             record(None)
             self._reached(req.tier, True)
             # Exactly once, last, whether or not the engine sent a usage block.

@@ -40,9 +40,11 @@ log line, an error string or the status row.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
+import threading
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -152,12 +154,21 @@ class HomeAssistantError(RuntimeError):
 
 
 class HomeAssistantClient:
-    """One `httpx.AsyncClient` for the probe and the four tools.
+    """One `httpx.Client` for the probe and the four tools, used off the loop.
 
     `transport` is the test seam: `tests/rules/test_integrations.py` passes an
     `httpx.MockTransport` carrying a stub Home Assistant, so the schemas, the
     allowlist and the error paths are exercised against a server that answers
     the way the real one documents, without a house.
+
+    BRIEF 895: EVERY REQUEST IS SENT ON A WORKER THREAD (`asyncio.to_thread`,
+    the route the loop's other blocking calls take). 885c's three-hour read
+    named `home_assistant.request` holding the loop about 200-500 ms twice;
+    the client is now a sync `httpx.Client`, opened on that thread, and
+    `request` awaits the round trip. Its answers, its errors (the same
+    `HomeAssistantError` mapping, the same `httpx` exceptions) and its timeout
+    are unchanged; a cancelled caller is cancelled at once, and the thread's
+    request ends by its own timeout.
     """
 
     def __init__(
@@ -172,7 +183,8 @@ class HomeAssistantClient:
         self._token = token
         self.timeout_s = timeout_s
         self._transport = transport
-        self._client: httpx.AsyncClient | None = None
+        self._client: httpx.Client | None = None
+        self._lock = threading.Lock()
 
     #: The base URL with any query and any userinfo removed. This is the only
     #: form that reaches a status row, a log line or the model.
@@ -180,29 +192,37 @@ class HomeAssistantClient:
     def safe_url(self) -> str:
         return sanitize_error(self.base_url)
 
-    def _open(self) -> httpx.AsyncClient:
-        if self._client is None:
-            self._client = httpx.AsyncClient(
-                base_url=self.base_url,
-                timeout=self.timeout_s,
-                headers={
-                    "Authorization": f"Bearer {self._token}",
-                    "Content-Type": "application/json",
-                },
-                transport=self._transport,
-            )
-        return self._client
+    def _open(self) -> httpx.Client:
+        """The client, opened on the calling (worker) thread on first use:
+        building it loads the TLS trust store, which is not loop work."""
+        with self._lock:
+            if self._client is None:
+                self._client = httpx.Client(
+                    base_url=self.base_url,
+                    timeout=self.timeout_s,
+                    headers={
+                        "Authorization": f"Bearer {self._token}",
+                        "Content-Type": "application/json",
+                    },
+                    transport=self._transport,
+                )
+            return self._client
 
     async def aclose(self) -> None:
-        if self._client is not None:
+        with self._lock:
             client, self._client = self._client, None
-            await client.aclose()
+        if client is not None:
+            await asyncio.to_thread(client.close)
+
+    def _send(self, method: str, path: str, json_body: Any, timeout: float) -> httpx.Response:
+        """The blocking round trip. Runs on a worker thread, never the loop."""
+        return self._open().request(method, path, json=json_body, timeout=timeout)
 
     async def request(
         self, method: str, path: str, *, json_body: Any = None, timeout: float | None = None
     ) -> httpx.Response:
-        response = await self._open().request(
-            method, path, json=json_body, timeout=timeout or self.timeout_s
+        response = await asyncio.to_thread(
+            self._send, method, path, json_body, timeout or self.timeout_s
         )
         if response.status_code == 401:
             raise HomeAssistantError("the token was refused (HTTP 401)")

@@ -5178,6 +5178,14 @@ class Brain:
                                                   getattr(row, "prompt_tokens", None)))
             return out
 
+        def _shape_prefetch() -> None:
+            #: BRIEF 895: the inner provider's blocking read, which the
+            #: gateway awaits on a thread before it builds the row.
+            fetch = getattr(inner_extra, "prefetch", None)
+            if callable(fetch):
+                fetch()
+
+        _with_shape.prefetch = _shape_prefetch  # type: ignore[attr-defined]
         ledger_extra = _with_shape
         result[WARM_SEALED_TAIL] = bool(self._warm_sealed_tail)
 

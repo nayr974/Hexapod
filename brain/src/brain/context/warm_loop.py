@@ -227,19 +227,34 @@ def row_provider(counters: Callable[[], tuple[float, float] | None],
     `/health` carries the same reading the ledger row does rather than a
     second one taken from a different window.
     """
+    #: BRIEF 895: the AFTER reading, taken by `prefetch` on a worker thread
+    #: (the gateway's `_prefetch_extra`) at row time, and used once here.
+    fetched: dict[str, Any] = {}
+
+    def prefetch() -> None:
+        try:
+            fetched["after"] = counters()
+        except Exception:  # noqa: BLE001 - a probe never costs a warm
+            fetched["after"] = None
+
     def provide(row: Any) -> dict[str, Any]:
         extra: dict[str, Any] = {WARM_PERIODIC: bool(periodic)}
         if getattr(row, "error", None) is None:
-            try:
-                after = counters()
-            except Exception:  # noqa: BLE001 - a probe never costs a warm
-                after = None
+            if "after" in fetched:
+                after = fetched["after"]
+            else:
+                try:
+                    after = counters()
+                except Exception:  # noqa: BLE001 - a probe never costs a warm
+                    after = None
             extra.update(cache_deltas(before, after,
                                       getattr(row, "prompt_tokens", None)))
+        fetched.clear()
         seen.clear()
         seen.update(extra)
         return extra
 
+    provide.prefetch = prefetch  # type: ignore[attr-defined]
     return provide
 
 #: The reasons a tick did not warm, as `/health.prefix_warm_periodic.held`
