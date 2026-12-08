@@ -84,6 +84,11 @@ class _Peer:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(8)
         self.accepted = 0
+        #: Set once the peer has ACCEPTED, read the whole request and sent its
+        #: first reply byte -- i.e. the worker is now inside the read. The
+        #: dribble arms start their budget on this event, never on the wall
+        #: clock (see `_dribble_client`).
+        self.reading = threading.Event()
         #: Requests this peer could not parse. Asserted 0 by every arm that
         #: depends on the answer, so a partial read can never again pass as a
         #: decision (the 2026-10-14 orders failure).
@@ -183,6 +188,7 @@ class _Peer:
                         conn.sendall(bytes([byte]))
                     except OSError:
                         return
+                    self.reading.set()
                     self._stop.wait(0.02)
                 while not self._stop.is_set():
                     try:
@@ -220,6 +226,42 @@ def _client(peer: _Peer, **kw) -> DecisionClient:
     return DecisionClient(peer.url, "test-key", **kw)
 
 
+#: How long a dribble arm will wait for its peer to be reading, and the
+#: worker's per-socket-operation timeout meanwhile. Generous on purpose: it is
+#: a hang guard, never the thing that decides an order.
+HOLD_S = 10.0
+
+
+def _dribble_client(peer: _Peer) -> tuple[DecisionClient, dict]:
+    """A client whose BUDGET STARTS ONLY AFTER THE PEER IS READING (task 891).
+
+    The old arms gave the whole call 50 ms from submit, so under load (12
+    shards beside a live brain) the budget could expire before the peer had
+    accepted, or the worker's own 50 ms socket timeout could end the read
+    first; either way `abandoned` read 0 and a wall deadline had decided the
+    order. Here the worker opens its socket with `HOLD_S` (so the dribble, not
+    a timeout, keeps it in the read), the submit waits on the peer's own
+    `reading` event, and only then is `budget_s` set to `BUDGET_S` -- which
+    `decide_async` reads for its `wait_for` after `_submit` returns. The order
+    accepted -> budget expires -> loop returns with the worker still reading is
+    decided by events. `released["t"]` is when the budget started.
+    """
+    client = _client(peer, budget_s=HOLD_S)
+    submit = client._submit
+    released: dict = {}
+
+    def gated(state, question):
+        future = submit(state, question)
+        assert peer.reading.wait(HOLD_S), (
+            "the dribbling peer never accepted and answered a byte")
+        client.budget_s = BUDGET_S
+        released["t"] = time.monotonic()
+        return future
+
+    client._submit = gated
+    return client, released
+
+
 # ------------------------------------------- the acceptance line: the bound
 
 
@@ -233,15 +275,16 @@ def test_THE_LOOP_SIDE_WAIT_IS_BOUNDED_AGAINST_A_PEER_THAT_IS_NOT():
     LOOP's wait with one deadline on the monotonic clock and leaves the worker
     where it is.
     """
-    async def run(client):
-        t0 = time.monotonic()
+    async def run(client, released):
         answer = await client.decide_async("state", WORTH)
-        return answer, time.monotonic() - t0
+        #: Measured from the moment the budget started (the peer reading),
+        #: so the bound is on the loop's wait, not on the peer's accept.
+        return answer, time.monotonic() - released["t"]
 
     with _Peer("dribble") as peer:
-        client = _client(peer)
+        client, released = _dribble_client(peer)
         try:
-            answer, elapsed = asyncio.run(run(client))
+            answer, elapsed = asyncio.run(run(client, released))
         finally:
             client.close()
 
@@ -267,7 +310,7 @@ def test_THE_WORKER_IS_NOT_JOINED_SO_THE_LOOP_RETURNS_WHILE_IT_RUNS():
         return client
 
     with _Peer("dribble") as peer:
-        client = _client(peer)
+        client, _ = _dribble_client(peer)
         try:
             asyncio.run(run(client))
             #: The peer accepted and is still being read by the worker: the
@@ -284,12 +327,19 @@ def test_THE_WORKER_IS_NOT_JOINED_SO_THE_LOOP_RETURNS_WHILE_IT_RUNS():
 
 
 def test_A_SLOW_BUT_CORRECT_PEER_INSIDE_THE_BUDGET_STILL_DECIDES():
-    """The control. A bound that refused everything would pass the arm above."""
+    """The control. A bound that refused everything would pass the arm above.
+
+    Task 891: the budget here is `HOLD_S`, not `BUDGET_S`. At 50 ms a loaded
+    box let the wall clock decide whether a correct peer answered in time
+    (3 of 10 failed under a CPU load); the control's point is that the bound
+    still lets a correct answer through, which a generous bound shows without
+    racing the scheduler.
+    """
     async def run(client):
         return await client.decide_async("state", WORTH)
 
     with _Peer("slow", delay_s=0.0) as peer:
-        client = _client(peer)
+        client = _client(peer, budget_s=HOLD_S)
         try:
             answer = asyncio.run(run(client))
         finally:
