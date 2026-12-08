@@ -1799,8 +1799,11 @@ def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, 
 #:   robot has already put it to him (`offered_turn`). Held on the item
 #:   beside his words, outside the twelve notes, never trimmed. No list is
 #:   kept by hand: they come from the exchange pass's one judgement
-#:   (`brain.mind_loop.curiosity_answers`), which reads the ask's working (its
-#:   standing text and newest notes) and the exchange.
+#:   (`brain.mind_loop.curiosity_answers`) on the exchange, under planning's
+#:   ruling (12-07, `add_candidates`): only an answer to the ask's own
+#:   question that he or the robot put forward, the robot's mention never
+#:   more than offered, and kept or scrapped only on his explicit word. The
+#:   ask's notes hold no structured candidates, so none is seeded from them.
 #: * THE REPLY'S WORKING (`working_block`): when his turn is on an ask, its
 #:   standing text and that list ride the reply's tail as its own working,
 #:   with `WORKING_RULE`.
@@ -1816,6 +1819,8 @@ BY_ROBOT = "robot"
 BY_WORKING = "working"
 BYS = (BY_HIM, BY_ROBOT, BY_WORKING)
 NAME_CHARS = 60
+#: The words a candidate rests on, as said.
+WORDS_CHARS = 200
 TALK_STATES = (OPEN, HAS, TOLD)
 #: When his turn was last placed on it.
 TALK_AT = "talk_at"
@@ -1839,27 +1844,49 @@ def _clean_name(name: object) -> str:
 def add_candidates(item: dict[str, Any], entries: Iterable[Mapping[str, Any]], *,
                    turn: int | None, at: float) -> int:
     """BRIEF 888: the candidates of one exchange onto the ask, each kept once
-    by `name_key`. His word (`running`, `scrapped`; by him, or by the robot
-    taking his word) replaces an older word; `offered` marks the robot has put
-    it to him (and is its word while he has given none); one its working names
-    (`BY_WORKING`) only enters a candidate not yet held. The number changed.
-    PURE but for `item`."""
+    by `name_key`, with the words it rests on (`words`). Planning's ruling
+    (12-07), the same for any ask:
+
+    * The robot's own mention is `offered` (by the robot), never more,
+      whatever word came with it.
+    * His putting one forward himself is `offered` by him.
+    * `scrapped` and `running` are HIS word on a candidate already put
+      forward (held, or offered earlier in this same exchange): his
+      `scrapped` of one never put forward is no candidate at all; his
+      `running` of one is his putting it forward (`offered` by him).
+    * One the ask's own working names (`BY_WORKING`) only enters a candidate
+      not yet held, and only as `offered` in its working: never kept or
+      scrapped by inference.
+
+    His word replaces an older word; an `offered` marks the turn it was put
+    forward (`offered_turn`) and is its word while he has given none. The
+    number changed. PURE but for `item`."""
     have = [dict(c) for c in item.get(CANDIDATES) or () if isinstance(c, Mapping)]
     changed = 0
-    for e in entries:
+    #: An offer in this exchange comes before his word on it.
+    order = sorted((dict(e) for e in entries if isinstance(e, Mapping)),
+                   key=lambda e: str(e.get("word") or "") != WORD_OFFERED)
+    for e in order:
         name = _clean_name(e.get("name"))
         key = name_key(name)
         word = str(e.get("word") or "")
         by = str(e.get("by") or "")
+        words = truncate(" ".join(str(e.get("words") or "").split()), WORDS_CHARS)
         if not key or word not in WORDS or by not in BYS:
             continue
         got = next((c for c in have if name_key(c.get("name")) == key), None)
         if by == BY_WORKING:
             if got is None:
-                have.append({"name": name, "word": WORD_SCRAPPED if word == WORD_SCRAPPED
-                             else WORD_RUNNING, "by": BY_WORKING, "turn": None, "at": None})
+                have.append({"name": name, "word": WORD_OFFERED, "by": BY_WORKING,
+                             "turn": None, "at": None})
                 changed += 1
             continue
+        if by == BY_ROBOT:
+            word = WORD_OFFERED
+        if word != WORD_OFFERED and (got is None or got.get("by") == BY_WORKING):
+            if word == WORD_SCRAPPED:
+                continue
+            word = WORD_OFFERED
         if got is None:
             got = {"name": name, "word": "", "by": by, "turn": None, "at": None}
             have.append(got)
@@ -1868,13 +1895,14 @@ def add_candidates(item: dict[str, Any], entries: Iterable[Mapping[str, Any]], *
             got["offered_at"] = round(float(at), 3)
             if got.get("word") in ("", None) or got.get("by") == BY_WORKING:
                 got.update(word=WORD_OFFERED, by=by, turn=as_int(turn) or None,
-                           at=round(float(at), 3))
+                           at=round(float(at), 3), words=words)
             changed += 1
             continue
         if got.get("at") is not None and got.get("by") != BY_WORKING \
                 and as_float(got.get("at")) > float(at):
             continue
-        got.update(word=word, by=by, turn=as_int(turn) or None, at=round(float(at), 3))
+        got.update(word=word, by=by, turn=as_int(turn) or None, at=round(float(at), 3),
+                   words=words)
         changed += 1
     item[CANDIDATES] = have
     return changed
@@ -2012,7 +2040,11 @@ def working_text(item: Mapping[str, Any], *, now: float | None = None) -> str:
         word = str(c.get("word") or WORD_RUNNING)
         offered = as_int(c.get("offered_turn")) or (
             as_int(c.get("turn")) if word == WORD_OFFERED else 0)
-        if word == WORD_OFFERED:
+        if word == WORD_OFFERED and c.get("by") == BY_WORKING:
+            says = "in my own working, not yet put to him"
+        elif word == WORD_OFFERED and c.get("by") == BY_HIM:
+            says = f"put forward by him (turn {offered}), not yet kept or scrapped by him"
+        elif word == WORD_OFFERED:
             says = f"already offered to him (turn {offered}), no word from him yet"
         else:
             says = _WORD_SAYS.get(word, word)

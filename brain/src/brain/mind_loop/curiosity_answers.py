@@ -282,23 +282,30 @@ THREAD_HEAD = "ALSO, `thread`: the robot's note of the talk."
 #: **BRIEF 888 (a): HIS TURN ON AN ASK'S SUBJECT IS PLACED ON THE ASK.** When
 #: the exchange is on something he asked the robot to think over
 #: (`mind.asked.talk_on`, THE ONE MATCHER's turn mode), this call also reads,
-#: per ask, the candidates the exchange or the ask's working puts forward and
-#: his word on each (`ask` in its schema); `mind.asked.place_talk` keeps them
-#: on the ask with his words. One call: with no curiosity close to the
+#: per ask, the candidates the exchange puts forward and his explicit word on
+#: each, with the words each rests on (`ask` in its schema; planning's ruling
+#: 12-07 in `ASK_RULES`, held by `AskFold._grounded` and
+#: `mind.asked.add_candidates`); `mind.asked.place_talk` keeps them on the
+#: ask with his words. One call: with no curiosity close to the
 #: exchange the call carries the ask's part alone (`ASK_ALONE`).
 ASK_HEAD = "ALSO, `ask`: what he asked the robot to think over."
 ASK_RULES = (
-    "Each ask below is something the person asked the robot to think over, with "
-    "where its thinking stands and the candidates it holds so far. List in `ask`, "
-    "by the ask's number, each candidate (a name, an option, a choice) this exchange "
-    "says something about: `offered` when the robot puts it to him and he has not "
-    "answered it, `running` when he puts it forward himself or keeps it, `scrapped` "
-    "when he rejects it or the robot drops it at his word; `by` says whose word it "
-    "is (`him`, or `robot` for one the robot put to him). Also list, by `working`, "
-    "each candidate the ask's own thinking names that is not on its list yet, "
-    "`running` or `scrapped` as its thinking has it. Leave out a candidate the "
-    "exchange says nothing new about, and anything that is not a candidate for "
-    "that ask."
+    "Each ask below is a question the person asked the robot to think over. A "
+    "candidate is an answer to THAT ask's own question which he or the robot puts "
+    "forward in this exchange as an answer to it. A person or thing he mentions, a "
+    "word in a joke, an item in a list of something else, or anything said about "
+    "another topic is not a candidate, even if it could be one. List in `ask`, by the "
+    "ask's number, each candidate this exchange puts forward or gives his word on, "
+    "with `words`: the exact words from this exchange it rests on, copied as said, "
+    "that name the candidate. `by` is whose words they are: `robot` for the robot's "
+    "line, whose word is always `offered`, whatever the robot says of it; `him` for "
+    "his own words. His word is `offered` when he puts one forward himself; "
+    "`scrapped` only when his words reject that candidate outright, by name; `running` "
+    "only when his words explicitly keep that candidate, by name. Anything short of an "
+    "explicit rejection or keep (liking it, joking, hedging, waiting to agree, denying "
+    "something else he heard) is `offered`. The ask's standing text and notes are the "
+    "robot's own thinking, shown for context: a name there is not put forward by this "
+    "exchange. Leave out a candidate the exchange says nothing new about."
 )
 ASK_ALONE = ("You read one exchange between a person and a small robot, and what the "
              "person has asked the robot to think over.\n" + ASK_RULES)
@@ -703,9 +710,8 @@ class AskFold:
     asked: str
     at: float
     asks: tuple[tuple[str, dict[str, Any]], ...]
-    #: How many of an ask's newest notes since its standing text are shown;
-    #: the catch-up (`tools/catch_up_888_ask_candidates.py`) shows them all
-    #: once, so its first call reads every note.
+    #: How many of an ask's newest notes since its standing text are shown,
+    #: as context only (no candidate is taken from them).
     notes_shown: int = ASK_NOTES_SHOWN
     #: The robot's reply, for the grounding of a name (`entries`).
     said: str = ""
@@ -715,12 +721,13 @@ class AskFold:
 
         return {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["ask", "name", "word", "by"],
+            "required": ["ask", "name", "word", "by", "words"],
             "properties": {
                 "ask": {"type": "integer", "minimum": 1, "maximum": max(1, len(self.asks))},
                 "name": {"type": "string", "maxLength": _asked.NAME_CHARS},
                 "word": {"type": "string", "enum": list(_asked.WORDS)},
-                "by": {"type": "string", "enum": list(_asked.BYS)}}}}
+                "by": {"type": "string", "enum": [_asked.BY_HIM, _asked.BY_ROBOT]},
+                "words": {"type": "string", "maxLength": _asked.WORDS_CHARS}}}}
 
     @property
     def tokens(self) -> int:
@@ -739,25 +746,30 @@ class AskFold:
             notes = [str(n_.get("text") or "") for n_ in item.get("notes") or ()
                      if isinstance(n_, Mapping) and float(n_.get("at") or 0.0) > since]
             for note in notes[-self.notes_shown:] if self.notes_shown > 0 else ():
-                lines.append(f"- its note: {_clip(note, ASK_NOTE_CHARS)}")
+                lines.append(f"- its own note (context): {_clip(note, ASK_NOTE_CHARS)}")
             cands = [c for c in item.get(_asked.CANDIDATES) or ()
                      if isinstance(c, Mapping) and c.get("name")]
             lines.append("Its candidates so far: " + ("; ".join(
-                f"{c['name']} = {c.get('word') or _asked.WORD_RUNNING}" for c in cands)
+                f"{c['name']} = {c.get('word') or _asked.WORD_OFFERED}"
+                f" ({c.get('by') or _asked.BY_ROBOT})" for c in cands)
                 if cands else "none listed yet"))
-        lines.append("Which candidates does this exchange, or an ask's own thinking, "
-                     "put forward or give his word on? Name a listed candidate again only "
-                     "when this exchange changes his word on it.")
+        lines.append("Which answers to an ask's own question does this exchange put "
+                     "forward, or give his explicit word on? Name a listed candidate again "
+                     "only when this exchange changes his word on it.")
         return "\n".join(lines)
 
-    def _grounded(self, i: int, name: str, by: str, word: str) -> tuple[str, str] | None:
-        """BRIEF 888: a name the call gave is kept only where the texts it was
-        shown say it, and his word only where it is his: `(by, word)`, or
-        None. A name of the exchange's (the line before, his words, the reply)
-        for him or the robot; of the ask's working (its standing text and
-        notes) for `working`. Running by him needs his own words to name it;
-        else it is the robot's offer. Never a field word, never the ask's
-        subject. PURE."""
+    def _grounded(self, i: int, name: str, by: str, word: str,
+                  words: str) -> tuple[str, str] | None:
+        """BRIEF 888, planning's ruling (12-07), where code can check it:
+        `(by, word)` to keep, or None. WHO SAID IT AND THE TURN: `words` must
+        be in THIS exchange, in the speaker's own text (his turn for `him`;
+        the line before it or the reply for `robot`), and name the
+        candidate. The robot's mention is `offered`, never more. Never a
+        field word, never the ask's subject; nothing by `working` (the
+        ask's notes are context, not this exchange). Whether he kept or
+        scrapped one he has put forward is the call's reading of his
+        explicit words (`ASK_RULES`); `mind.asked.add_candidates` holds the
+        rest (a word only on a candidate already put forward). PURE."""
         from mind import asked as _asked
 
         key = _asked.name_key(name)
@@ -765,18 +777,15 @@ class AskFold:
         if (not key or key in {_asked.name_key(w) for w in (*_asked.WORDS, *_asked.BYS)}
                 or key == _asked.name_key(_asked.display(item))):
             return None
-
-        def has(*texts: object) -> bool:
-            return any(key in _asked.name_key(t) for t in texts)
-
-        if by == _asked.BY_WORKING:
-            notes = [n.get("text") for n in item.get("notes") or () if isinstance(n, Mapping)]
-            return (by, word) if has(item.get(_asked.STANDING_TEXT), *notes) else None
-        if not has(self.asked, self.heard, self.said):
+        quote = _asked.name_key(words)
+        if not quote or key not in quote:
             return None
-        if by == _asked.BY_HIM and word == _asked.WORD_RUNNING and not has(self.heard):
-            return _asked.BY_ROBOT, _asked.WORD_OFFERED
-        return by, word
+        if by == _asked.BY_HIM:
+            return (by, word) if quote in _asked.name_key(self.heard) else None
+        if by == _asked.BY_ROBOT and any(quote in _asked.name_key(t)
+                                         for t in (self.asked, self.said)):
+            return by, _asked.WORD_OFFERED
+        return None
 
     def entries(self, reply: Any) -> dict[int, list[dict[str, Any]]]:
         """The reply's candidates per ask (0-based); a malformed one is none,
@@ -793,10 +802,11 @@ class AskFold:
             if not 0 <= i < len(self.asks) or e.get("word") not in _asked.WORDS \
                     or e.get("by") not in _asked.BYS or not str(e.get("name") or "").strip():
                 continue
-            got = self._grounded(i, str(e["name"]), str(e["by"]), str(e["word"]))
+            got = self._grounded(i, str(e["name"]), str(e["by"]), str(e["word"]),
+                                 str(e.get("words") or ""))
             if got is not None:
                 out.setdefault(i, []).append({"name": str(e["name"]), "word": got[1],
-                                              "by": got[0]})
+                                              "by": got[0], "words": str(e["words"])})
         return out
 
 
