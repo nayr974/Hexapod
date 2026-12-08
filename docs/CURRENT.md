@@ -4939,7 +4939,23 @@ and they then count as seen. UNPROVEN until a talk on the name is followed by a 
 `asyncio.to_thread` from the inner life's job; 878's `_hold_threads` covered ten jobs and the knob jobs, so 14
 mind jobs (among them `mind_subconscious` with 885c's `offer_reads`, and `mind_inner_life`) and warm memory's
 boot thread were held by nobody. Recorded 2026-12-08 04:58Z.
-Next: 892 (every mind job's threads held to its stop step) -> 891 (the Tier B pool cannot be wedged by cancelled calls) -> 885c's three-hour read ->
+LANDED 12-08, 892 ef2d2773f (GREEN 05:17:53Z), LIVE 05:18:04Z (0/0): EVERY MIND JOB'S THREADS ARE HELD TO ITS
+STOP STEP. `MindLoop.attach` holds every job it registers (`stop.mind` awaits them); `Scheduler.threads` with
+`holder_of` makes a job no holder names the scheduler's own, awaited by the `scheduler` step, which refuses new
+ones; `warm_memory_boot` runs under the warm_memory holder; `read_state` logs `stack_info`. Census: every
+mind-attached job is the mind's and no scheduler job is held by nobody. COUNTED, no brief unless a restart
+shows one: threads outside the default executor (social tasks, turn tools, the read-ahead door pool). PROOF is
+the next restart's stop (891's).
+891 BUILT (118bfed8e), landing next: THE 12-06 POOL WEDGE REPRODUCED. httpcore 1.0.9 closes a cancelled
+request inside an except shielded only against anyio's own scopes; a second native `Task.cancel` one tick
+later, during that close, leaves the connection ACTIVE with no request on it. His turn cancels a call twice
+(the abort, then the consumer's own cancel through its awaiter); eight of those and the pool is gone while
+every gateway slot reads free. 12-06: 405 PoolTimeout lines 02:42:20-03:29:53Z, the double-cancel signature
+129 times, Tier A refusing connections just before. Fix in `gateway/pool.py` for BOTH tiers: one cancel per
+request task, awaited; a stream's close on a task no cancel reaches; `Pool.reap` closes connections no request
+holds before the next call takes a slot (a WARNING, no timer); `/health.gateway.pool` and `pool_b` carry
+in_use, max, conn_in_use, conn_idle, waiting, reaped. Recorded 2026-12-08 05:23Z.
+Next: 891 (the pools cannot be wedged by a double cancel; its boot is 885c's three-hour read) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
