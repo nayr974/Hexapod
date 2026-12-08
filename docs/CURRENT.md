@@ -5090,7 +5090,17 @@ ran). Unprompted lines the same; inner turns left out (their rows are not in his
 history and request-to-first-token on his first twenty turns against 278 tokens and 859/1,676 ms. 901 BUILDING:
 the speculation rides the warm tail read at his pause; kept when the admission's tail is the same, discarded
 when memory arrived that it lacked; other-reading turns stay fresh. Recorded 2026-12-08 19:55Z.
-Next: 901 (the speculation is given a tail) -> his first twenty turns after 900 and thirty after 901 -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
+LANDED 12-08, 901 2e1f02611 (GREEN), LIVE 20:14:21Z (1 WARNING, a 311 ms hold in a socket read; 0 ERROR): THE
+SPECULATION IS GIVEN A TAIL. At his pause `_pause_riding` and `_pause_tail` (engine.py) set the shadow's
+`late_tail` from `LateContext.pause_tail`: the lookups the commit's adopt would take, the warm results in hand
+at that instant and the riding results, through the same `_compose` as `tail_for`; nothing moved, dropped or
+waited for. The compare is unchanged (`late_tail` in KEY_FIELDS as bytes): the same tail is kept, memory that
+landed after the pause discards; 779's other-reading turns stay fresh. `commit_to_submit.speculation` carries
+`split` (kept, tail_memory, tail_riding, other_listen, rest) and `pause_tail`; an adopted run takes the
+shadow's `views_rode`/`pages_rode`. OWED: kept/discarded on his first thirty turns by split, and
+request-to-first-token against 859/1,676 ms; 900's twenty (only 4 fell on 900 alone). UNPROVEN until then.
+Smaps restarted on this boot (about 21:14Z, 23:14Z, 02:14Z). Recorded 2026-12-08 20:16Z.
+Next: his first thirty turns after 901 (and 900's twenty) -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
