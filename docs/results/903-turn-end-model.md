@@ -129,3 +129,5 @@ docker run --rm --name smart-turn-903-run --network none --cpus 2 --memory 3g -v
 python3 -I scripts/an903.py run903.json q903_pop2.json > an903_out.txt                 # every table
 ```
 Population is the live session `reachy`, `source='voice'` (the clip ring writes nothing else); no bench session.
+
+**Audit:** no `personality.md` row changed. This is a measurement only; it decides whether a turn-end model is built into the commit rule, and nothing was built.
