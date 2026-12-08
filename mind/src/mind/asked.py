@@ -145,6 +145,11 @@ SUBJECT_CHARS = 160
 #: minutes after his ask or its last pass. No schedule and no count.
 ASK_WANT_MAX = 16.0
 ASK_GROW_HL_S = 1800.0
+#: BRIEF 890: HIS WORDS ON IT ARE PRESSURE ON ITS WANT. Each word of his
+#: placed on the ask (`HIS`, 888's `place_talk` or a join) since its last pass
+#: counts as `ASK_GROW_HL_S` of waiting more: it halves what is left to
+#: `ASK_WANT_MAX`, so more words are more want and a pass follows the talk. No
+#: timer and no count triggers it; a pass spends them with the wait.
 #: The held-want key's head (`inner_life.held_wants`).
 WANT_PREFIX = "asked:"
 #: BRIEF 859c (b): a slip's own opening on its item, until a pass that thought.
@@ -935,12 +940,26 @@ def work_for(store: StoreLike, key: str) -> dict[str, Any] | None:
             "asked": True}
 
 
+def his_since(item: Mapping[str, Any], since: float) -> list[dict[str, Any]]:
+    """BRIEF 890: his words on the ask (`HIS`) placed after `since`. PURE."""
+    return [dict(h) for h in item.get(HIS) or ()
+            if isinstance(h, Mapping) and as_float(h.get("at")) > float(since)]
+
+
+def his_unseen(item: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 890: his words on the ask placed since its standing text was last
+    written (`STANDING_AT`; all of them when it has none): the pass shown them
+    restates it, and then they count as seen. PURE."""
+    return his_since(item, as_float(item.get(STANDING_AT)))
+
+
 def held_wants(store: StoreLike, now: float) -> list[tuple[str, float]]:
     """BRIEF 859b (1): each open ask's want on the mull, `asked:<id>`: it grows
     the longer the ask has waited since it was asked or last passed on, toward
     `ASK_WANT_MAX`, and a pass resets it. BRIEF 859c (b): a slip resets it too
     (`note_pass`); an empty or errored reply is no pass and resets nothing.
-    Never raises."""
+    BRIEF 890: each word of his placed on it since then raises it as
+    `ASK_GROW_HL_S` more of waiting would. Never raises."""
     try:
         rows = [i for i in load(store)[ITEMS] if i.get("state") == OPEN]
     except Exception:  # noqa: BLE001
@@ -949,7 +968,9 @@ def held_wants(store: StoreLike, now: float) -> list[tuple[str, float]]:
     for item in rows:
         since = as_float(item.get("last_pass_at") or item.get("asked_at"), now)
         waited = max(0.0, float(now) - since)
-        value = ASK_WANT_MAX * (1.0 - 0.5 ** (waited / ASK_GROW_HL_S))
+        #: BRIEF 890: his words placed on it since then, each one more half.
+        words = len(his_since(item, since))
+        value = ASK_WANT_MAX * (1.0 - 0.5 ** (waited / ASK_GROW_HL_S + words))
         out.append((f"{WANT_PREFIX}{item.get('id')}", round(value, 4)))
     return out
 
@@ -988,7 +1009,12 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
                  f"{item[STANDING_TEXT]}\".")
     restate = ""
     if standing_owed(item):
-        restate = (" Some of what you kept on this has dropped out of what you are shown. "
+        lost = (" Some of what you kept on this has dropped out of what you are shown."
+                if item.get(LOST_SINCE) else "")
+        #: BRIEF 890: his words since it was last written down are owed it too.
+        said = (" He has said more on it since you last wrote down where it stands "
+                "(his words above)." if his_unseen(item) else "")
+        restate = (f"{lost}{said} "
                    f"In this same reply, write one line REFLECT {STANDING_HEAD} and then "
                    "two or three sentences on where it stands now: the candidates still "
                    "live, with the reason for each; what you have ruled out; what you "
@@ -1076,8 +1102,9 @@ def _note(item: dict[str, Any], *, kind: str, text: str, now: float, run_id: str
 def standing_owed(item: Mapping[str, Any]) -> bool:
     """BRIEF 859e: is this pass asked to restate where the ask stands? When a
     kept note has left the twelve since the standing text was last written
-    (`LOST_SINCE`, a fact on the item). PURE."""
-    return bool(item.get(LOST_SINCE))
+    (`LOST_SINCE`, a fact on the item). BRIEF 890: or when words of his were
+    placed on it since then (`his_unseen`), with nothing lost. PURE."""
+    return bool(item.get(LOST_SINCE)) or bool(his_unseen(item))
 
 
 _REFLECT_HEAD = re.compile(r"^\s*REFLECT\s+", re.I)
@@ -1957,7 +1984,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",
+__all__ = ["his_since", "his_unseen",
+           "EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",
            "talk_on", "talk_texts", "working_block", "working_text",
            "EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD", "STANDING_RUN",
            "STANDING_TEXT", "is_standing_line", "standing_from", "standing_owed",
