@@ -15,6 +15,11 @@ generic to any ask:
     explicit keep; anything short is `offered`; his putting one forward is
     `offered` by him.
 
+The fresh dry run (12-08 03:15Z) still had the call read "running" and
+"scrapped" where he gave neither (GTA6 running, "Shy of a woodchuck" scrapped,
+Owlbot running at 56314), so planning's fallback holds: no "running" at all,
+only offered (by whom, which turn) and his explicit rejection by name.
+
 Each fixture is the live call (`AnswerJudge._call` with the ask's part,
 `AskFold`) on the real turns, read from the live store (mode=ro), with a
 stubbed Tier B reply: the misreading the first dry run made, carrying the
@@ -46,7 +51,6 @@ RULE_ANSWER = "A candidate is an answer to THAT ask's own question"
 RULE_NOT = "A person or thing he mentions, a word in a joke"
 RULE_ROBOT = "whose word is always `offered`"
 RULE_SCRAP = "`scrapped` only when his words reject that candidate outright, by name"
-RULE_KEEP = "`running` only when his words explicitly keep that candidate, by name"
 
 
 def item(subject: str = NAME, what: str = WHAT,
@@ -94,11 +98,13 @@ def the(cands: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
 
 def prompt_says_the_ruling(req: Any) -> None:
     system = req.messages[0]["content"]
-    for rule in (RULE_ANSWER, RULE_NOT, RULE_ROBOT, RULE_SCRAP, RULE_KEEP):
+    for rule in (RULE_ANSWER, RULE_NOT, RULE_ROBOT, RULE_SCRAP):
         assert rule in system, rule
+    assert "`running`" not in system, "no keep is read (planning's fallback)"
     shape = req.schema["properties"]["ask"]["items"]
     assert "words" in shape["required"], "each candidate carries the words it rests on"
     assert shape["properties"]["by"]["enum"] == [asked.BY_HIM, asked.BY_ROBOT]
+    assert shape["properties"]["word"]["enum"] == [asked.WORD_OFFERED, asked.WORD_SCRAPPED]
 
 
 def test_owlbot_56314_to_56430_is_offered_by_him_and_never_scrapped(store):
@@ -129,6 +135,13 @@ def test_owlbot_56314_to_56430_is_offered_by_him_and_never_scrapped(store):
                  "words": "Owlbot stays in the running"},
                 {"ask": 1, "name": "Owlbot", "word": "running", "by": "him",
                  "words": "we're not gonna change your name until we both agree"}])
+    #: 56422: "No, I said Owlbot." names it, on the list: still no keep.
+    call(store, held, 56422,
+         before="You said nine earlier, and two hours after that.",
+         heard="No, I said Owlbot.",
+         said="Owlbot. Ryan, one thing I've been turning over.",
+         reply=[{"ask": 1, "name": "Owlbot", "word": "running", "by": "him",
+                 "words": "I said Owlbot"}])
     #: 56430: he denies a line he heard, not the candidate.
     req, cands = call(store, held, 56430,
                       before="Owlbot, then. I've stopped reaching for the other one.",

@@ -22,8 +22,9 @@ that never answers places his words and no candidate, and is counted.
 PLANNING'S RULING (12-07), held by the live guard (`AskFold._grounded`,
 `mind.asked.add_candidates`) and again here (`settle_words`): a candidate is
 an answer to the ask's own question he or the robot put forward; the robot's
-mention is `offered`, never more; `scrapped` and `running` only on his
-explicit word. NOTHING FROM THE NOTES: the ask's notes are free text with no
+mention is `offered`, never more; `scrapped` only on his explicit rejection
+by name, and no `running` at all (planning's fallback after the 12-08 run).
+NOTHING FROM THE NOTES: the ask's notes are free text with no
 structured candidates, and none is pulled out of them without a word list or
 a model call, so the dry run seeds none from them (Rowan, named only in the
 notes, is not on the list until the talk puts it forward).

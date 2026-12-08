@@ -299,11 +299,10 @@ ASK_RULES = (
     "with `words`: the exact words from this exchange it rests on, copied as said, "
     "that name the candidate. `by` is whose words they are: `robot` for the robot's "
     "line, whose word is always `offered`, whatever the robot says of it; `him` for "
-    "his own words. His word is `offered` when he puts one forward himself; "
-    "`scrapped` only when his words reject that candidate outright, by name; `running` "
-    "only when his words explicitly keep that candidate, by name. Anything short of an "
-    "explicit rejection or keep (liking it, joking, hedging, waiting to agree, denying "
-    "something else he heard) is `offered`. The ask's standing text and notes are the "
+    "his own words. His word is `scrapped` only when his words reject that candidate "
+    "outright, by name; anything else of his on it (putting it forward, liking it, "
+    "joking, hedging, waiting to agree, denying something else he heard) is "
+    "`offered`. The ask's standing text and notes are the "
     "robot's own thinking, shown for context: a name there is not put forward by this "
     "exchange. Leave out a candidate the exchange says nothing new about."
 )
@@ -311,7 +310,9 @@ ASK_ALONE = ("You read one exchange between a person and a small robot, and what
              "person has asked the robot to think over.\n" + ASK_RULES)
 #: The bound only keeps the reply whole; it decides nothing.
 ASK_TOKENS_BASE = 24
-ASK_TOKENS_PER = 160
+#: Each entry quotes the words it rests on: 160 cut 18 of 230 replies
+#: mid-string on the 888 dry run (12-08).
+ASK_TOKENS_PER = 480
 ASK_NOTES_SHOWN = 4
 ASK_NOTE_CHARS = 240
 
@@ -725,7 +726,7 @@ class AskFold:
             "properties": {
                 "ask": {"type": "integer", "minimum": 1, "maximum": max(1, len(self.asks))},
                 "name": {"type": "string", "maxLength": _asked.NAME_CHARS},
-                "word": {"type": "string", "enum": list(_asked.WORDS)},
+                "word": {"type": "string", "enum": list(_asked.CALL_WORDS)},
                 "by": {"type": "string", "enum": [_asked.BY_HIM, _asked.BY_ROBOT]},
                 "words": {"type": "string", "maxLength": _asked.WORDS_CHARS}}}}
 
@@ -781,7 +782,10 @@ class AskFold:
         if not quote or key not in quote:
             return None
         if by == _asked.BY_HIM:
-            return (by, word) if quote in _asked.name_key(self.heard) else None
+            #: Planning's fallback (12-08 dry run): no "running"; his word is
+            #: offered or his explicit rejection.
+            return ((by, word if word == _asked.WORD_SCRAPPED else _asked.WORD_OFFERED)
+                    if quote in _asked.name_key(self.heard) else None)
         if by == _asked.BY_ROBOT and any(quote in _asked.name_key(t)
                                          for t in (self.asked, self.said)):
             return by, _asked.WORD_OFFERED
