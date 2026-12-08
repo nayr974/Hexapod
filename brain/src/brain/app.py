@@ -9280,7 +9280,10 @@ class Brain:
             "gateway": {**VOICE_OFFLINE.health(),
                         "clip_ring": VOICE_CLIP_RING.health(self.config.voice),
                         "pool": (self.gateway.pool_health("a")
-                                 if hasattr(self.gateway, "pool_health") else None)},
+                                 if hasattr(self.gateway, "pool_health") else None),
+                        #: BRIEF 891: Tier B's pool, the 12-06 wedge's.
+                        "pool_b": (self.gateway.pool_health("b")
+                                   if hasattr(self.gateway, "pool_health") else None)},
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
             #: 252. `None` when the loop was never built, which is a

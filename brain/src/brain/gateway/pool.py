@@ -26,6 +26,25 @@ The slot count is the pool's own size (`POOL_MAX_CONNECTIONS`, also given to
 `httpx.Limits`), so a call holding a slot always finds a connection, and the
 `pool=` timeout `httpx` is given is only the backstop for a connection that
 is still being handed back.
+
+BRIEF 891, THE SECOND FAULT (2026-12-06 02:42-03:29Z, gx10-1). For 47 minutes
+every Tier B call failed with `httpx.PoolTimeout` at 3 s while the engine sat
+idle, every slot here free. httpcore 1.0.9 closes a cancelled request's
+response in its `except` (shielded only against anyio's own cancel scopes);
+a SECOND `Task.cancel` that lands while that close is awaiting leaves the
+connection `ACTIVE` in the pool with no request on it, for ever. His turn
+cancels a call twice a tick or two apart (the abort cancels the request; the
+consumer's own cancellation reaches the same request through its awaiter),
+and eight of those were the whole pool. So:
+
+* a request task is cancelled at most ONCE (`cancel_once`), and is awaited
+  through `guarded`, so the awaiter's own cancellation reaches it only as
+  that one cancel and waits for its close to finish; a streamed response is
+  closed on its own task (`closed`), which no cancel reaches;
+* and a connection no request holds is closed before the next call takes a
+  slot (`Pool.reap`), whatever path left it: no timer, the call is the event.
+`Pool.health` carries the slots and httpx's own counts (connections in use
+and idle, requests waiting, connections reaped), so a wedge reads as one.
 """
 
 from __future__ import annotations
@@ -48,6 +67,9 @@ __all__ = [
     "POOL_MAX_CONNECTIONS",
     "Lease",
     "Pool",
+    "cancel_once",
+    "closed",
+    "guarded",
     "is_his",
 ]
 
@@ -75,6 +97,77 @@ def is_his(req: Any) -> bool:
         return int(req.priority) == 0 and str(tags.get(HIS_TURN_TAG) or "") == "1"
     except Exception:  # noqa: BLE001 - a request double without tags is not his
         return False
+
+
+def cancel_once(fut: asyncio.Future[Any] | None) -> None:
+    """BRIEF 891: cancel `fut` unless it is done or a cancel is already on
+    its way to it (`Task.cancelling`). A second cancel landing inside
+    httpcore's close of the first is what leaks a connection."""
+    if fut is None or fut.done():
+        return
+    cancelling = getattr(fut, "cancelling", None)
+    if callable(cancelling) and cancelling():
+        return
+    fut.cancel()
+
+
+async def guarded(task: asyncio.Future[Any]) -> Any:
+    """BRIEF 891: await a request task so that nothing but ONE cancel ever
+    reaches it. The awaiter's own cancellation (its deadline, its consumer,
+    his turn) becomes `cancel_once(task)`, and the awaiter then waits for the
+    task's close to finish -- a further cancel of the awaiter is held until
+    it has -- before it raises what it was raising."""
+    task.add_done_callback(_retrieve)
+    try:
+        return await asyncio.shield(task)
+    except BaseException:
+        cancel_once(task)
+        while not task.done():
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait({task})
+        raise
+
+
+async def closed(aw: Any) -> Any:
+    """BRIEF 891: run a response's close to its end on its own task. A close
+    is never cancelled: a cancel of the caller that lands while it awaits is
+    held until it is done, and raised then. (httpcore's close interrupted by
+    a cancel leaves the connection `ACTIVE` with its request still queued.)"""
+    task = asyncio.ensure_future(aw)
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+    return task.result()
+
+
+def _retrieve(task: asyncio.Future[Any]) -> None:
+    """Read a request task's end, so one nobody awaits any more does not log
+    `Task exception was never retrieved`."""
+    if not task.cancelled():
+        task.exception()
+
+
+def _core(client: httpx.AsyncClient) -> Any:
+    """httpcore's pool behind `client` (httpx 0.28.1 / httpcore 1.0.9), or
+    None for a client on another transport (a test's `MockTransport`)."""
+    core = getattr(getattr(client, "_transport", None), "_pool", None)
+    if core is None or not hasattr(core, "_connections") or not hasattr(core, "_requests"):
+        return None
+    return core
+
+
+def _orphans(core: Any) -> list[Any]:
+    """Connections in use that no request in the pool holds: a cancelled
+    request's, left `ACTIVE` (BRIEF 891). A connection still being closed by
+    its request is held by it until the close is done, so it is not here."""
+    held = {id(r.connection) for r in list(core._requests) if r.connection is not None}
+    return [c for c in list(core._connections)
+            if not c.is_idle() and not c.is_closed() and id(c) not in held]
 
 
 class Lease:
@@ -112,7 +205,7 @@ class Lease:
         self.preempted = True
         send = self.send
         if send is not None and not send.done():
-            send.cancel()
+            cancel_once(send)
             self.pool.release(self)
             return
         resp = self.resp
@@ -142,6 +235,8 @@ class Pool:
         #: One future per waiter, made on the waiter's own loop, so a gateway
         #: a test drives from two loops never waits on the other's.
         self._waiters: list[asyncio.Future[None]] = []
+        #: BRIEF 891: connections closed by `reap`, process-lifetime.
+        self.reaped = 0
 
     @property
     def in_use(self) -> int:
@@ -194,5 +289,44 @@ class Pool:
             f"{x.consumer}{'(his)' if x.his else ''}:{now - x.t0:.0f}s"
             for x in sorted(self.leases.values(), key=lambda x: x.seq))
 
+    async def reap(self) -> int:
+        """BRIEF 891: close every connection no request holds, before a call
+        takes a slot. Loud when it finds one; never raises. The count."""
+        core = _core(self.client)
+        if core is None:
+            return 0
+        try:
+            orphans = _orphans(core)
+        except Exception:  # noqa: BLE001 - a pool that cannot be read is left
+            return 0
+        if not orphans:
+            return 0
+        log.warning("gateway: tier %s: %d connection(s) in use with no request on them "
+                    "(a cancelled call's); closed before the next call", self.tier,
+                    len(orphans))
+        for conn in orphans:
+            with contextlib.suppress(Exception):
+                await conn.aclose()
+        self.reaped += len(orphans)
+        return len(orphans)
+
     def health(self) -> dict[str, int]:
-        return {"in_use": self.in_use, "max": self.size}
+        """`/health.gateway.pool` (Tier A) and `pool_b`: the slots held and
+        their size, and BRIEF 891's httpx counts -- connections in use and
+        idle, requests waiting (on a slot or on a connection), and the
+        connections `reap` closed."""
+        conn_in_use = conn_idle = queued = 0
+        core = _core(self.client)
+        if core is not None:
+            with contextlib.suppress(Exception):
+                for conn in list(core._connections):
+                    if conn.is_closed():
+                        continue
+                    if conn.is_idle():
+                        conn_idle += 1
+                    else:
+                        conn_in_use += 1
+                queued = sum(1 for r in list(core._requests) if r.connection is None)
+        waiting = queued + sum(1 for w in self._waiters if not w.done())
+        return {"in_use": self.in_use, "max": self.size, "conn_in_use": conn_in_use,
+                "conn_idle": conn_idle, "waiting": waiting, "reaped": self.reaped}

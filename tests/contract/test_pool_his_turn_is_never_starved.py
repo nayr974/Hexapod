@@ -259,9 +259,15 @@ async def test_a_robot_call_on_a_full_pool_fails_loudly_within_the_bound(
 async def test_pool_health_counts_the_slots_held_and_returns_to_zero(server):
     gw = _gateway(server)
     try:
-        assert gw.pool_health("a") == {"in_use": 0, "max": POOL_MAX_CONNECTIONS}
+        def slots() -> dict[str, int]:
+            health = gw.pool_health("a")
+            return {"in_use": health["in_use"], "max": health["max"]}
+
+        assert slots() == {"in_use": 0, "max": POOL_MAX_CONNECTIONS}
         leaked = await _leak(gw, 3, his=False, consumer="warm")
-        assert gw.pool_health("a") == {"in_use": 3, "max": POOL_MAX_CONNECTIONS}
+        assert slots() == {"in_use": 3, "max": POOL_MAX_CONNECTIONS}
+        #: BRIEF 891: httpx's own count beside the slots.
+        assert gw.pool_health("a")["conn_in_use"] == 3
         await _close_all(leaked)
         assert gw.pool_health("a")["in_use"] == 0
     finally:
@@ -282,7 +288,9 @@ async def test_health_carries_the_tier_a_pool(server):
         leaked = await _leak(brain.gateway, 2, his=False, consumer="warm")
         pool = brain.health()["gateway"]["pool"]
         assert set(pool) == HEALTH_GATEWAY_POOL_KEYS
-        assert pool == {"in_use": 2, "max": POOL_MAX_CONNECTIONS}
+        assert (pool["in_use"], pool["max"]) == (2, POOL_MAX_CONNECTIONS)
+        #: BRIEF 891: Tier B's pool beside it, the same keys.
+        assert set(brain.health()["gateway"]["pool_b"]) == HEALTH_GATEWAY_POOL_KEYS
         await _close_all(leaked)
         assert brain.health()["gateway"]["pool"]["in_use"] == 0
     finally:
