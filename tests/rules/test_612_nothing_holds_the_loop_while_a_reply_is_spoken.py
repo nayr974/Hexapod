@@ -162,8 +162,11 @@ def test_the_start_up_freeze_collects_then_freezes(monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(module.gc, "collect", lambda *a: calls.append("collect") or 0)
     monkeypatch.setattr(module.gc, "freeze", lambda: calls.append("freeze"))
+    #: BRIEF 885 (3): the freeze also sets the old generation's threshold
+    #: (`test_885c_...`); patched so this process's own collector is untouched.
+    monkeypatch.setattr(module.gc, "set_threshold", lambda *t: calls.append("threshold"))
     module.CollectorHold().freeze()
-    assert calls == ["collect", "freeze"], calls
+    assert calls[:2] == ["collect", "freeze"], calls
 
 
 def test_serve_arms_the_collector_and_the_lifespan_freezes_it():

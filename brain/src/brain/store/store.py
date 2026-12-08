@@ -764,11 +764,25 @@ class Store:
 
     def _note_set(self, info: _Table, key: str, written: Any) -> None:
         """BRIEF 557: the row this thread's write to `(table, key)` left, as
-        the statement itself returned it (`RETURNING`), for `last_set`."""
+        the statement itself returned it (`RETURNING`), for `last_set`.
+
+        BRIEF 885 (3): KEPT UNTIL THIS THREAD'S NEXT WRITE, NOT FOR THE LIFE OF
+        THE THREAD. Its readers are the view hooks this same write fires and
+        the caller that made it (`ReadAhead._wrote`, `console.events._written`),
+        each reading it before the thread writes again; nothing reads an older
+        one. Kept per key for the thread's life, every worker thread (the
+        default executor's, the door's, each own thread, the store writer, the
+        loop) held its own decoded copy of every row it had ever set: the
+        live census of 12-08 named `['sets'][('jobs', 'mind_timers')]`
+        among the +89,011 lists and +66,853 dicts of two hours. So a write
+        made outside any view hook starts the thread's record afresh; a
+        write a hook makes (`_firing`) adds to it, so the outer write's row is
+        still there for its caller when the hooks return."""
+        row = None if written is None else self._decode(info, written)
         sets = getattr(self._appended, "sets", None)
-        if sets is None:
+        if sets is None or not getattr(self._appended, "firing", 0):
             sets = self._appended.sets = {}
-        sets[(info.name, key)] = None if written is None else self._decode(info, written)
+        sets[(info.name, key)] = row
 
     def last_set(self, table: str, key: str) -> Row | None:
         """BRIEF 557: the row this THREAD's last `set` (or landed `set_if`) of
@@ -1153,13 +1167,20 @@ class Store:
         return tuple(name for name, _, _ in self._hooks)
 
     def _fire_view_hooks(self, table: str, key: str | None) -> None:
-        for name, hook, tables in self._hooks:
-            if tables is not None and table not in tables:
-                continue
-            try:
-                hook(table, key)
-            except Exception:
-                log.exception("view hook %r failed after a write to %s", name, table)
+        #: BRIEF 885 (3): how deep this thread is in view hooks, so a write a
+        #: hook makes keeps the outer write's `last_set` row (`_note_set`).
+        local = self._appended
+        local.firing = getattr(local, "firing", 0) + 1
+        try:
+            for name, hook, tables in self._hooks:
+                if tables is not None and table not in tables:
+                    continue
+                try:
+                    hook(table, key)
+                except Exception:
+                    log.exception("view hook %r failed after a write to %s", name, table)
+        finally:
+            local.firing -= 1
 
     # -------------------------------------------------------- 04:00 boundary
 

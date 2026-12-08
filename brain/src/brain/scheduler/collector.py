@@ -36,7 +36,20 @@ import logging
 
 log = logging.getLogger("brain.scheduler")
 
-__all__ = ["CollectorHold", "OUT_OF_REACH"]
+__all__ = ["CollectorHold", "OLD_GENERATION_THRESHOLD", "OUT_OF_REACH"]
+
+#: BRIEF 885 (3): THE OLD GENERATION'S THRESHOLD AFTER START-UP, from the live
+#: census of 2026-12-08 (one boot, +5 min to +2 h, 7,212 s apart, CPython
+#: 3.12's default (700, 10, 10)): 76,430 generation-1 collections (636 a
+#: minute) and 4,488 full ones (37 a minute), each full one walking 117,731 to
+#: 284,800 unfrozen objects to find 84.5 of garbage on average (379,456 in
+#: all). At 636 the measured rate allows about one full collection a minute
+#: where it ran 37; what waits for it is about 37 x 84.5 = 3,100 objects of
+#: cyclic garbage, which reference counting cannot free and the next full
+#: collection does. A count of generation-1 collections, the collector's own
+#: unit, not a timer; the young generations keep their defaults, and the
+#: quarter-of-the-long-lived rule still gates each full collection.
+OLD_GENERATION_THRESHOLD = 636
 
 #: The old generation's threshold while a reply is coming: the largest a C
 #: `int` takes (`gc.set_threshold` parses `i`). The old generation's count
@@ -62,11 +75,14 @@ class CollectorHold:
             gc.collect()
             gc.freeze()
             self.frozen = int(gc.get_freeze_count())
+            young = gc.get_threshold()
+            gc.set_threshold(young[0], young[1], OLD_GENERATION_THRESHOLD)
         except Exception:  # noqa: BLE001 - a collector never breaks the boot
             log.exception("collector: the start-up freeze failed")
             return 0
         log.info("collector: %d objects frozen after start-up; full collections "
-                 "wait while a reply is coming", self.frozen)
+                 "every %d generation-1 collections, and they wait while a reply "
+                 "is coming", self.frozen, OLD_GENERATION_THRESHOLD)
         return self.frozen
 
     @property

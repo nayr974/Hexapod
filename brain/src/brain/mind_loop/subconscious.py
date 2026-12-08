@@ -1558,16 +1558,33 @@ class Subconscious:
             write_state(self.store, CURSOR_STATE, state, writer=WRITER)
         return events
 
-    def offer(self, events: Sequence[Event], now: float) -> int:
+    def offer_reads(self) -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+        """BRIEF 885 (3): `offer`'s store reads alone -- the cursor row, the
+        room, this faculty's own row -- so `run` takes them on a worker thread.
+        The live hold lines of 12-08 named `subconscious.offer ->
+        common.read_state -> store.get` on the loop, every `WATCH_S` that
+        brought rows."""
+        return (dict(read_state(self.store, CURSOR_STATE) or {}), read_room(self.store),
+                self._state())
+
+    def offer(self, events: Sequence[Event], now: float,
+              reads: tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]] | None = None
+              ) -> int:
         """Events into the wait. Nobody present: dropped, and the empty clock
-        runs. Returns how many now wait."""
+        runs. Returns how many now wait.
+
+        `reads` is `offer_reads`' answer, read off the loop; without one the
+        reads are taken here, as before 885."""
         if self.quiet():
             #: Quiet: no pass, and nothing waits for one -- what changed
             #: while it dozed is not news when it wakes.
             self.waiting.clear()
             return 0
-        names, unknowns = self.present(now)
-        state = dict(read_state(self.store, CURSOR_STATE) or {})
+        if reads is None:
+            reads = self.offer_reads()
+        cursor_state, room, own = reads
+        names, unknowns = brief_mod.present_roster(room, now)
+        state = dict(cursor_state)
         if not names and not unknowns:
             #: BRIEF 468 (1): the room empty is the visit's end.
             if state.get("empty_since") is None or state.get(VISIT_KEY):
@@ -1584,8 +1601,8 @@ class Subconscious:
             state["empty_since"] = None
             write_state(self.store, CURSOR_STATE, state, writer=WRITER)
         base = salience_needed(self.rest_depth())
-        habit = _habit(self._state())
-        named = named_present(read_room(self.store), names, events)
+        habit = _habit(dict(own))
+        named = named_present(room, names, events)
         #: BRIEF 468 (1): a named person leaving or a new named arrival ends
         #: the visit: what was seen before it is new again.
         if any(visit_edge(e) for e in events) and state.get(VISIT_KEY):
@@ -1817,7 +1834,9 @@ class Subconscious:
         #: the loop; classifying and moving the cursor stay on it.
         fetched = await asyncio.to_thread(self.fetch_rows)
         events = self.read_rows(now, fetched)
-        waiting = self.offer(events, now) if events else len(self.waiting)
+        #: BRIEF 885 (3): and `offer`'s reads, after the cursor's write.
+        waiting = (self.offer(events, now, await asyncio.to_thread(self.offer_reads))
+                   if events else len(self.waiting))
         started = self.maybe_start(now)
         return {"events": len(events), "waiting": waiting, "started": started}
 
