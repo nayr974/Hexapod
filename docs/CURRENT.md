@@ -5036,7 +5036,27 @@ history_gate, setup, ahead, assemble, request_row, writer_queue, request_write; 
 written on the store writer thread, so its ts is when the WRITER reached it; part of the unrecorded time is
 likely writer queue, not a wait the turn stood in. OWED: the first twenty turns of a second or more, by leg;
 smaps at 1 h, 3 h, 6 h of this boot (about 15:08Z, 17:08Z, 20:08Z). Recorded 2026-12-08 14:09Z.
-Next: the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
+HIS REPORT 12-08 (decision 380): after overhearing him for ten minutes it asked a question without checking
+he was free. TRACE: one unprompted line, 56931 at 16:25:13Z (origin topic, frame STRAIGHT), after 128 overheard
+turns in ten minutes (about 357 s of speech, the last 1.9 s old). THE MODEL FIRST CHOSE SILENCE in prose ("I
+stay silent here ... the room's mid-meeting"); not being the STAY_SILENT token it was read as words, withheld
+as `third_person`, retried, and the retry spoke. The gist was starved: every speech onset aborted its call, the
+newest reading was 245 s old (past `GIST_MAX_AGE_S` 180) and had read "free". Nothing in the gate, the
+pressure or L4's inputs carries overheard speech (`HIS_TURN_SOURCES` is voice and web; `scene_brief` carries no
+speech); in 7 days 10 lines were spoken within 120 s of overheard speech, none by the short check.
+LANDED 12-08, 897 c97a4eba9 (FULL receipt r897; Tier A down 17:12:23Z-17:21:43Z, the guard not needed), LIVE
+17:22:30Z (1 WARNING, the known first prefix warm after an engine return; 0 ERROR): (a) WHEN IT CHOOSES
+SILENCE IT IS SILENT. The words answer opens with its choice on its own line (`SAY:`, `STAY_SILENT`,
+`INSTEAD: n`, `FIRST:`; `l4.WORDS_FRAME`); an answer with no choice is `unchosen`, never retried, never
+spoken; the retry sends the same whole frame with why the first was not said and "STAY_SILENT is as good an
+answer as a line"; silence keeps its want (`WANT_KEPT`). (b) THE GIST IS NOT STARVED BY ROOM TALK:
+`OnsetWriter.note_overheard` marks a ruled onset, which no longer aborts the gist, and an aborted one re-runs
+at the next tick; an addressed turn aborts as before. Of 243 answered L4 prompts in 7 days exactly one chose
+silence in prose (today's). NOT BUILT, waiting on his yes: overheard speech as a weight on speaking first, and
+the short check after it. 896's tally: 0 slow of 37 turns on its boot. Smaps on the 896 boot: 1,565 MiB at 1 h,
+1,679 at 3 h (+57 an hour); restarted on this boot (about 18:22Z, 20:22Z, 23:22Z). 842 again unseen (no turn
+of his in the window). Recorded 2026-12-08 17:24Z.
+Next: waiting on his yes: overheard speech weighs on speaking first -> the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
