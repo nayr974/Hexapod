@@ -372,6 +372,14 @@ class Config:
     #: before. `BODY_RIGHT_ANTENNA=1` in the robot's `.env` brings it back
     #: when it is fixed. Read through `pick`, `BODY_MOTION`'s reason.
     right_antenna_enabled: bool = False
+    #: `BODY_ANTENNAS_PRESENT`. BRIEF 894: whether the antennas are fitted at
+    #: all. OFF by default (he runs the robot without them while they are
+    #: replaced): no torque release at start or at a reconnect, and no antenna
+    #: target in what the body sends; the head is unchanged. This is only the
+    #: value the body STARTS with -- the console setting
+    #: `body.antennas_present` reaches it as the v2 `antennas` frame (4.17) on
+    #: every connect and on every write, and that frame wins from then on.
+    antennas_present: bool = False
     #: The `pose` frame's rate. Contract 3.5: 10 Hz AND every completion; the
     #: completion is not a rate and is not configurable.
     pose_period_s: float = 0.1
@@ -552,6 +560,7 @@ class Config:
             "camera_enabled": self.camera_enabled,
             "motion_enabled": self.motion_enabled,
             "right_antenna_enabled": self.right_antenna_enabled,
+            "antennas_present": self.antennas_present,
             "eyes_enabled": self.eyes_enabled,
             "audio_enabled": self.audio_enabled,
             "touch_enabled": self.touch_enabled,
@@ -669,6 +678,9 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.motion_enabled = _as_bool(pick("BODY_MOTION"), cfg.motion_enabled)
     cfg.right_antenna_enabled = _as_bool(
         pick("BODY_RIGHT_ANTENNA"), cfg.right_antenna_enabled
+    )
+    cfg.antennas_present = _as_bool(
+        pick("BODY_ANTENNAS_PRESENT"), cfg.antennas_present
     )
     cfg.touch_enabled = _as_bool(pick("BODY_TOUCH"), cfg.touch_enabled)
     cfg.touch_hz = _as_float(pick("BODY_TOUCH_HZ"), cfg.touch_hz)

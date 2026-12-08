@@ -863,6 +863,9 @@ class BodyShell:
         # BRIEF 629b: the right antenna is offline unless the config says so.
         manager_kwargs: dict[str, Any] = {
             "right_antenna_online": self.cfg.right_antenna_enabled,
+            # BRIEF 894: what the body starts with; the console's `antennas`
+            # frame replaces it (`_note_antennas`).
+            "antennas_present": self.antennas_present,
         }
         if head_pose_factory is not None:
             manager_kwargs["head_pose_factory"] = head_pose_factory
@@ -944,6 +947,25 @@ class BodyShell:
             except Exception:  # noqa: BLE001
                 log.exception("audio frame consumer raised")
         self._note_conversation(frame)
+        self._note_antennas(frame)
+
+    @property
+    def antennas_present(self) -> bool:
+        """BRIEF 894: the brain's last `antennas` frame, else the config's."""
+        held = self.state.antennas_present
+        return self.cfg.antennas_present if held is None else bool(held)
+
+    def _note_antennas(self, frame: Any) -> None:
+        """BRIEF 894: the console's `body.antennas_present` (v2 4.17), as
+        `frames.apply` recorded it, handed to the manager. Never raises."""
+        if not isinstance(frame, dict) or frame.get("type") != "antennas":
+            return
+        if self.motion is None:
+            return
+        try:
+            self.motion.set_antennas_present(self.antennas_present)
+        except Exception:  # noqa: BLE001 -- the frame path must not drop
+            log.exception("the antennas setting could not be applied")
 
     def _note_conversation(self, frame: Any) -> None:
         """TASK 356: take the conversation stamp off a gaze frame; a `hello`
@@ -1194,6 +1216,17 @@ class BodyShell:
         # assert's torque release did, and how often it was re-issued after
         # the daemon came back.
         pose = (self.start_pose or {}).get("pose") or {}
+        # BRIEF 894: whether the antennas are addressed at all, and whose word.
+        seam["antennas"] = {
+            "present": self.antennas_present,
+            "source": (
+                "config BODY_ANTENNAS_PRESENT" if self.state.antennas_present is None
+                else "brain body.antennas_present"
+            ),
+            "release_on_return": (
+                None if self.motion is None else self.motion.right_antenna_on_return
+            ),
+        }
         seam["right_antenna"] = {
             "setting": sdkmod.RIGHT_ANTENNA_SETTING,
             "online": self.cfg.right_antenna_enabled,
@@ -1647,6 +1680,7 @@ class BodyShell:
                         sink,
                         pose_factory=self._start_pose_factory(),
                         right_antenna_online=self.cfg.right_antenna_enabled,
+                        antennas_present=self.antennas_present,
                     ),
                 )
             finally:

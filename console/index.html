@@ -7582,7 +7582,9 @@ const DOMAINS = [
       ["Expression", { group: "Body",
         route: "/api/ledger", load: expressionLoad, glance: expressionGlance, body: expressionBody,
         fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
-        flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"]
+        flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"],
+        //: BRIEF 894: whether the antennas are fitted (off while replaced).
+        knobs: ["body.antennas_present"]
       }],
       //: BRIEF 649: what it can call, what it called, and the outside
       //: services. SLICE 5 (the plan's 7.8): the counts are per tool and day,

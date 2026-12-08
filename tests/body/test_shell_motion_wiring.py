@@ -58,6 +58,9 @@ def _no_daemon(url, *, timeout):
 
 def shell(*, motion=True, sink=None, factory=None, seam_error=None,
           **cfg_kwargs) -> BodyShell:
+    # BRIEF 894: these pin the antennas-FITTED start sequence; absent is
+    # `tests/rules/test_894_*`'s.
+    cfg_kwargs.setdefault("antennas_present", True)
     cfg = configmod.Config(
         brain_url="", motion_enabled=motion, tick_s=0.01, **cfg_kwargs
     )
@@ -451,6 +454,12 @@ def test_the_status_carries_the_seam_failure_when_there_is_one() -> None:
         # the start assert has not run, so nothing was set and nothing is
         # claimed. `asserted: false` with an error would be a different fact.
         "automatic_body_yaw": None,
+        # Brief 894: whose word on the antennas, and no manager to release.
+        "antennas": {
+            "present": True,
+            "source": "config BODY_ANTENNAS_PRESENT",
+            "release_on_return": None,
+        },
         # Brief 629b: offline by default, nothing released yet, no manager.
         "right_antenna": {
             "setting": "BODY_RIGHT_ANTENNA",

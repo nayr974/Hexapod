@@ -201,6 +201,8 @@ async def test_a_mind_thread_after_its_stop_is_refused(store, caplog):
 
 EXPECTED = [
     "start", "scheduler", "warm", "gaze_relay", "rest_watch", "camera_heal",
+    # brief 894 (c): the body app starter, a cancel into a sleep
+    "body_app_start",
     "social_settling", "social_scene", "gates", "body_telemetry", "stop",
     "stop.loop_watch", "stop.realign",
     "stop.exchange_appraisal", "stop.afterthought", "stop.late_context",

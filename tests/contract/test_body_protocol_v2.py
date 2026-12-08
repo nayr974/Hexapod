@@ -102,6 +102,7 @@ BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("volume", "4.14"),
     ("conversation", "4.15"),
     ("sfx_levels", "4.16"),
+    ("antennas", "4.17"),
 )
 
 #: Contract section 8: in the family, never on a robot client's queue. The

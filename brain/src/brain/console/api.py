@@ -1973,6 +1973,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         if name in knobmod.SFX_LEVEL_KNOBS:
             return await _sfx_level_write(api, request, name, row, body)
+        if name == knobmod.ANTENNAS_KNOB:
+            return await _antennas_write(api, request, name, row, body)
         if name == wbcore.KNOB:
             #: BRIEF 722: the word list has one writer and one validation.
             raw = body["value"]
@@ -3609,6 +3611,46 @@ async def _sfx_level_write(
         "frame": frame,
         "clients": clients,
         "body": report,
+        "note": note,
+    }, status_code=200)
+
+
+async def _antennas_write(
+    api: ConsoleAPI, request: Request, name: str, row: dict[str, Any], body: dict[str, Any]
+) -> Any:
+    """BRIEF 894: `body.antennas_present`, validated, stored, sent.
+
+    `_sfx_level_write`'s order: the `state.antennas_present` row first (a
+    body reconnecting converges to it), the knob mirror, then ONE `antennas`
+    frame to every connected body. A non-bool is refused as 400.
+    """
+    from ..body import v2 as v2mod
+
+    try:
+        value = knobmod.validate(name, row, body["value"])
+    except ConsoleError as exc:
+        raise ConsoleError(400, exc.message, exc.detail) from None
+    if not isinstance(value, bool):
+        raise ConsoleError(400, f"{name} is true or false", {"name": name})
+    frame = v2mod.build_antennas(value)
+    api.store.set("state", knobmod.ANTENNAS_STATE_KEY, {"json": value}, writer=WRITER)
+    with contextlib.suppress(Exception):
+        api.store.set("knobs", name, {"value": value}, writer=WRITER)
+    clients = api.broadcast(frame, body.get("session"))
+    note = (f"stored as knobs.{name} and state.{knobmod.ANTENNAS_STATE_KEY} and sent "
+            f"as the body v2 `antennas` frame to {clients} "
+            f"bod{'y' if clients == 1 else 'ies'}; re-sent at every connect")
+    api.ledger(request, "knob_write", {"name": name, "value": value,
+                                       "previous": row.get("value"), "clients": clients})
+    return JSONResponse({
+        "name": name,
+        "value": value,
+        "previous": row.get("value"),
+        "restart_required": False,
+        "applied": None,
+        "error": None,
+        "frame": frame,
+        "clients": clients,
         "note": note,
     }, status_code=200)
 

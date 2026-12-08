@@ -141,6 +141,16 @@ HEAD_PULLS_EVERY_TICKS = 25
 HEAD_PULLS_MAX_VOICES = 24
 
 
+def _antennas_quiet(
+    now: tuple[float, float] | None, last: tuple[float, float] | None,
+) -> bool:
+    """BRIEF 894: the dedup's antenna half. Absent antennas (None) are quiet
+    against absent ones, so their channels alone never cause a send."""
+    if now is None or last is None:
+        return now is None and last is None
+    return abs(now[0] - last[0]) < _ANT_ATOL and abs(now[1] - last[1]) < _ANT_ATOL
+
+
 def _head_pulls_view(probe: dict) -> dict:
     """The probe as bounded JSON: `{voice: {"roll": {"w", "target"}, ...}}`,
     radians, four decimals; at most `HEAD_PULLS_MAX_VOICES` voices."""
@@ -279,8 +289,22 @@ class MovementManager:
         head_pose_factory: Any = create_head_pose,
         health: MotionHealth | None = None,
         right_antenna_online: bool = False,
+        antennas_present: bool = True,
     ) -> None:
         self.current_robot = current_robot
+        #: BRIEF 894: whether the antennas are fitted at all, set by the
+        #: shell from `BODY_ANTENNAS_PRESENT` and then by the console's
+        #: `body.antennas_present` (the v2 `antennas` frame) through
+        #: `set_antennas_present`. False: every pose is sent with
+        #: `antennas=None` (the SDK's "leave them"), no torque release is ever
+        #: issued, and the head and body yaw are exactly what they would have
+        #: been -- the voices still integrate the antenna channels, they are
+        #: just not sent. True: today's behaviour, decision 236's included.
+        self.antennas_present = bool(antennas_present)
+        #: Set when the antennas come back with the right one offline: the
+        #: release decision 236 asks for is issued after the next acknowledged
+        #: send, on the sender thread, so no second thread drives the SDK.
+        self._release_on_next_send = False
         #: BRIEF 629b (decision 236): the right antenna is OFFLINE unless the
         #: shell's `BODY_RIGHT_ANTENNA=1` says otherwise. Offline, every pose
         #: this manager sends carries `RIGHT_ANTENNA_HOLD_RAD` in the right
@@ -291,6 +315,8 @@ class MovementManager:
         #: How many times the release was re-issued, and the last record.
         self.right_antenna_reissues = 0
         self.right_antenna_last_reissue: dict | None = None
+        #: BRIEF 894: the release made when the antennas came back, or None.
+        self.right_antenna_on_return: dict | None = None
         #: True while `set_target` is raising: the daemon is gone. The next
         #: acknowledged send is the reconnect.
         self._sends_failing = False
@@ -1171,9 +1197,30 @@ class MovementManager:
                 return False
         return True
 
+    def set_antennas_present(self, present: bool) -> bool:
+        """BRIEF 894: the console's word on whether the antennas are fitted.
+
+        Any thread; never raises. Coming back with the right antenna offline
+        arms decision 236's release for after the next acknowledged send
+        (the start release was skipped while they were absent). Returns the
+        value now held.
+        """
+        present = bool(present)
+        if present and not self.antennas_present and not self.right_antenna_online:
+            self._release_on_next_send = True
+        if not present:
+            self._release_on_next_send = False
+        if present != self.antennas_present:
+            logger.info("antennas %s (body.antennas_present=%s)",
+                     "present: antenna targets are sent" if present
+                     else "absent: no antenna target or release is sent",
+                     str(present).lower())
+        self.antennas_present = present
+        return present
+
     def _assemble_pose(
         self,
-    ) -> tuple[Any, tuple[float, float], float]:
+    ) -> tuple[Any, tuple[float, float] | None, float]:
         """Build the 4×4 head pose + antenna tuple + body yaw from the
         channel state. Single call to the pose factory per tick.
 
@@ -1200,18 +1247,19 @@ class MovementManager:
         # `set_target(antennas=(a, b))` accepts (left, right) for the
         # physical antennas, matching the integrator's CH_ANT_LEFT /
         # CH_ANT_RIGHT naming.
+        # BRIEF 894: absent antennas are left out of the target altogether.
         antennas = (
             float(sent[CH_ANT_LEFT]),
             float(sent[CH_ANT_RIGHT])
             if self.right_antenna_online else RIGHT_ANTENNA_HOLD_RAD,
-        )
+        ) if self.antennas_present else None
         body_yaw = float(sent[CH_BODY_YAW])
         return head_4x4, antennas, body_yaw
 
     def _issue_command(
         self,
         head: Any,
-        antennas: tuple[float, float],
+        antennas: tuple[float, float] | None,
         body_yaw: float,
     ) -> None:
         """Commit the pose to the sender thread, deduped against the
@@ -1228,10 +1276,8 @@ class MovementManager:
             head_diff_max = max_abs_diff(head, self._last_sent_head)
             if (
                 head_diff_max < _HEAD_ATOL
-                and self._last_sent_antennas is not None
+                and _antennas_quiet(antennas, self._last_sent_antennas)
                 and self._last_sent_yaw is not None
-                and abs(antennas[0] - self._last_sent_antennas[0]) < _ANT_ATOL
-                and abs(antennas[1] - self._last_sent_antennas[1]) < _ANT_ATOL
                 and abs(body_yaw - self._last_sent_yaw) < _YAW_ATOL
             ):
                 return
@@ -1318,14 +1364,21 @@ class MovementManager:
         if self._sends_failing:
             self._sends_failing = False
             self._on_daemon_back()
+        if self._release_on_next_send and self.antennas_present:
+            # BRIEF 894: the antennas came back (decision 236's release).
+            # Not a reissue: it stands in for the start release they skipped.
+            self._release_on_next_send = False
+            self.right_antenna_on_return = release_right_antenna(self.current_robot)
 
     def _on_daemon_back(self) -> None:
         """BRIEF 629b: the sends came back after failing -- a daemon that
         restarted its backend re-enables every motor (`daemon.py:527`,
         `set_motor_control_mode(Enabled)` then `wake_up()`), so the right
         antenna's release is issued again. Sender thread; never raises."""
-        if self.right_antenna_online:
+        if self.right_antenna_online or not self.antennas_present:
+            # BRIEF 894: an absent antenna is never addressed, release included.
             return
+        self._release_on_next_send = False
         self.right_antenna_reissues += 1
         self.right_antenna_last_reissue = release_right_antenna(self.current_robot)
 

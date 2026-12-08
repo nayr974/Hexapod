@@ -2,6 +2,17 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.34 (brief 894, 2026-12-07) -- THE BODY RUNS WITHOUT ITS ANTENNAS.
+
+  Ryan runs the robot with both antennas out while they are replaced. The
+  console's `body.antennas_present` (default false) reaches the body as the
+  v2 `antennas` frame (4.17, converge step 7); `BODY_ANTENNAS_PRESENT`
+  (default off) holds until it arrives. Absent: no torque release at start
+  or at a reconnect, every pose is sent with `antennas=None`, the head is
+  unchanged. Present: today's behaviour, decision 236's included. And a
+  motion fault is counted every time but LOGGED at a rate: the first, the
+  second, then one line a minute with the count (`FAULT_LOG_EVERY_S`).
+
 0.8.33 (brief 840, 2026-12-05) -- THE HEAD MOVES WHILE IT SPEAKS, ON ITS POSE.
 
   Ryan: "the robot's head no longer seems to move when it's talking". The
@@ -467,4 +478,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.33"
+__version__ = "0.8.34"
