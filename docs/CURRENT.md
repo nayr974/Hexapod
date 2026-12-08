@@ -4918,7 +4918,19 @@ free-text notes. The exchange call is equal to main's (AST compare). CORRECTION 
 (55965) was the ROBOT's line on his 55964 "Roon"; he never scrapped Rune. GAP (890): his placed words do not
 raise the ask's want, so the next pass comes no sooner. UNPROVEN until a talk on the name carries the block.
 Recorded 2026-12-08 03:59Z.
-Next: 889 (the exchange judgement's timeouts: the split by cause, then the fix) -> 890 (his words placed on an ask raise its want) -> 885c's three-hour read ->
+LANDED 12-08, 889 4c2a26a28 (GREEN 04:25:19Z), LIVE 04:25:32Z (3 WARNING from the old brain's stop, 0 ERROR):
+THE EXCHANGE JUDGEMENT GOES AHEAD OF AMBIENT TIER B WORK AND IS MADE AGAIN WHEN CUT. THE SPLIT (7 days, 1,212
+rows, 343 DeadlineExceeded; each joined to `model_gateway` rows and the engine's Running/Waiting lines): 325
+were the BRAIN'S OWN Tier B httpx pool (PoolTimeout at about 3 s, every Tier B consumer alike) in ONE window,
+12-06 02:46-03:29Z, with the engine idle: the same window as the cancelled-agenda storm; 18 timed out at 8 s
+while sharing the engine; 0 cut by his turn, 0 over-long prompts. So the steady rate is 1.5%, not the 29%
+recorded above and told to him (corrected to him). Deadline unchanged (a 6-row call alone: p50 3.2 s, p95 6.8
+s). Fix: `JsonRequest.wire_priority` sends engine priority 0 for the exchange pass; one retry (`RETRIES` 1)
+after his turn for a call cut, held or timed out, the row marked `retried`; 888's placement runs once, after
+the last call. FOUND at this restart, an 878 hole: the OLD brain logged "mind: state mind.goals /
+mind.opinions / mind.people could not be read" on a closed database before "brain stopped"; the caller is not
+named (brief 892). Brief 891: what wedged the pool. Recorded 2026-12-08 04:31Z.
+Next: 890 (his words placed on an ask raise its want) -> 891 (the Tier B pool cannot be wedged by cancelled calls) -> 892 (the reader after `stop.store`) -> 885c's three-hour read ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
