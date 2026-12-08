@@ -215,6 +215,7 @@ async def plan(store: Any, ident: str, gw: Any, *,
         fold = AskFold(turn_id=turn_id, heard=heard,
                        asked=robot_before(store, SESSION, turn_id),
                        at=float(epoch(row.get("ts")) or 0.0), asks=((key, shown),),
+                       said=said,
                        notes_shown=len(item.get("notes") or ()) if not placements
                        else AskFold.notes_shown)
         reply, error = None, "not asked"

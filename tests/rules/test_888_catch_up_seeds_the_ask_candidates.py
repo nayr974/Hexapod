@@ -36,6 +36,7 @@ HIS_WORDS = [
 NOTES = [
     "Rune is ruled out: he calls the music system Rune.",
     "The name I keep coming back to is Runa, Old Norse for rune and secret lore.",
+    "Enya-B was his own suggestion, and it is still live.",
 ]
 STANDING = "Runa stays first; Rowan the genuine second. Rune itself is now dead."
 ENYA = "I meant to say Enya-B"
@@ -92,7 +93,10 @@ ANSWERS = {
     WHAT: [{"ask": 1, "name": "Runa", "word": "running", "by": "working"},
            #: Its own thinking calls Rune dead: not his word, never scrapped.
            {"ask": 1, "name": "Rune", "word": "scrapped", "by": "working"},
-           {"ask": 1, "name": "Enya-B", "word": "running", "by": "working"}],
+           {"ask": 1, "name": "Enya-B", "word": "running", "by": "working"},
+           #: Not in its working, and a field word: neither is a candidate.
+           {"ask": 1, "name": "Zephyr", "word": "running", "by": "working"},
+           {"ask": 1, "name": "scrapped", "word": "scrapped", "by": "him"}],
     ENYA: [{"ask": 1, "name": "Enya-B", "word": "offered", "by": "robot"}],
     ROON: [{"ask": 1, "name": "Rune", "word": "scrapped", "by": "him"}],
     OWL: [{"ask": 1, "name": "Owlbot", "word": "running", "by": "him"}],
@@ -159,6 +163,7 @@ def test_the_catch_up_seeds_t55029_from_its_notes_and_the_talk(db, tmp_path):
     assert (owl["word"], owl["by"], owl["turn"]) == ("running", "him", ids[OWL])
     assert by_name(cands, "Runa")["word"] == "running"
     assert [c["name"] for c in cands].count("Rune") == 1
+    assert not {"Zephyr", "scrapped"} & {c["name"] for c in cands}
     assert got["counts"]["placed"] == 4 and got["failed"] == 0
 
     #: --apply: refused with the brain up; the counts asserted; then rows.
