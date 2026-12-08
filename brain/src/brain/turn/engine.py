@@ -7073,7 +7073,21 @@ class RunEngine:
             #: BRIEF 882: his words, only on a reply to his voice or web turn.
             his_text=self._his_text(run),
             speaker=getattr(getattr(run, "turn", None), "speaker", None),
+            #: BRIEF 886: `go_quiet` rules his turn's silence as the phrase does.
+            rule_silence=self._rule_silence(run),
         )
+
+    def _rule_silence(self, run: Run) -> Callable[[str], None] | None:
+        """BRIEF 886: set `Turn.silence_ruled` on this run's turn; None where
+        `_his_text` is empty (no turn of his to rule)."""
+        turn = getattr(run, "turn", None)
+        if turn is None or not self._his_text(run):
+            return None
+
+        def rule(word: str) -> None:
+            turn.silence_ruled = str(word)
+
+        return rule
 
     def _his_text(self, run: Run) -> tuple[str, ...]:
         """BRIEF 882: his turn's words as transcribed, or () when this run is

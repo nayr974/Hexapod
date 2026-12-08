@@ -19,7 +19,9 @@ path:
 * otherwise `GateStack.note_quiet_tool` writes the `social.dismissal` row
   (`route: tool`) and takes the dismissal's own close
   (`addressing.step_dismissed` -> `_addressing_apply`): back to overhearing,
-  his bids withdrawn for `addressing.WITHDRAW_S`.
+  his bids withdrawn for `addressing.WITHDRAW_S`), and stamps the told-silent
+  damper (`route_effects.stamp_told_silent`); the tool rules his turn's
+  silence (`ToolContext.rule_silence` -> `Turn.silence_ruled`), as the phrase.
 
 No phrase is added anywhere; there is no timer.
 """
@@ -100,11 +102,18 @@ def build(gates: Any | Callable[[], Any]) -> list[Tool]:
 
         answer = gate.note_quiet_tool(getattr(ctx, "run_id", None),
                                       who=getattr(ctx, "speaker", None),
-                                      chars=len(his_text[0]))
+                                      text=his_text[0])
         if answer == QUIET_TOOL_PHRASE:
             return {"ok": False, "refused": True, "status": "phrase", "error": ALREADY}
         if answer != QUIET_TOOL_CLOSED:
             return {"ok": False, "error": UNAVAILABLE}
+        #: Planning's ruling: his turn's silence is ruled as the phrase rules
+        #: it (`GateStack._addressing`, `SILENCE_BE_QUIET`).
+        rule = getattr(ctx, "rule_silence", None)
+        if callable(rule):
+            from ..turn.turns import SILENCE_BE_QUIET
+
+            rule(SILENCE_BE_QUIET)
         return {"ok": True, "status": "quiet", "note": QUIET}
 
     return [Tool(name=NAME, description=DESCRIPTION, parameters=PARAMETERS,

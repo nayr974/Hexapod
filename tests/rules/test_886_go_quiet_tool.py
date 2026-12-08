@@ -19,6 +19,7 @@ a scripted gateway of contract delta types and a SQLite store in `tmp_path`.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import importlib
 import json
@@ -28,6 +29,7 @@ from typing import Any
 import pytest
 from brain.gateway import TextDelta, ToolCallDelta, UsageDelta
 from brain.mind_loop import inner_life as il
+from brain.mind_loop import residents, route_effects
 from brain.mind_loop.loop import MindConfig, MindLoop
 from brain.social import addressing as addr
 from brain.social import rows as social_rows
@@ -36,7 +38,9 @@ from brain.store import Store
 from brain.tools import ToolRegistry
 from brain.turn import ManualClock, RunEngine, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+from mind.common import read_state, write_state
 
+from mind import route as route_engine
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -88,7 +92,13 @@ def okay() -> TextDelta:
 
 @pytest.fixture()
 def rig(tmp_path):
-    with Store.open(tmp_path / "hexapod.db") as store:
+    with make_rig(tmp_path / "hexapod.db") as built:
+        yield built
+
+
+@contextlib.contextmanager
+def make_rig(path):
+    with Store.open(path) as store:
         cfg = dataclasses.replace(GateConfig(), rest_mode=MODE_OFF, floor_mode=MODE_OFF,
                                   addressing_mode=MODE_ENFORCE)
         stack = GateStack(config=cfg, store=store, clock=ManualClock(T0),
@@ -260,3 +270,72 @@ async def test_a_web_turn_of_his_is_offered_it(rig):
     assert result.get("ok") is True, result
     assert not is_open(rig)
     assert rig.withdrawn == [("id:Ryan", addr.WITHDRAW_S)]
+
+
+# =========================================================================
+# planning's ruling on 886: the two routes leave the SAME state
+# =========================================================================
+
+#: "Be quiet." one word off, at the same length, so `chars` can agree.
+GARBLED_SAME_LENGTH = "Be quite."
+
+
+def _seed_heard(store, text: str) -> None:
+    """What the mind loop holds of his turn: the heard window's one item."""
+    write_state(store, residents.UTTERANCE_STATE,
+                {"items": [{"text": text, "ts": WALL, "speaker": "id:Ryan"}]},
+                writer=residents.WRITER)
+
+
+def _left(rig, turn: Turn, run_id: str) -> dict[str, Any]:
+    """Every field the phrase path writes, the route field excepted, with the
+    run's own id read as `<run>` (two engines mint two ids)."""
+
+    def norm(value):
+        if isinstance(value, dict):
+            return {k: norm(v) for k, v in value.items()
+                    if k != social_rows.DISMISSAL_ROUTE}
+        if isinstance(value, list):
+            return [norm(v) for v in value]
+        return "<run>" if value == run_id else value
+
+    #: the mind loop's tick, at the gate's wall clock
+    route_effects.capture_told_silent(rig.store, WALL)
+    rows = [r["json"] for r in rig.store.query("ledger", order="id asc")
+            if r["source"] == social_rows.SOURCE or r["source"] == "mood"]
+    for row in rows:
+        if row.get("event") == social_rows.DISMISSAL_EVENT:
+            #: the record of the phrase READ, which the tool route did not do:
+            #: which phrase, and the engine's asking (no asker on this rig).
+            for key in (social_rows.DISMISSAL_PHRASE_INDEX, social_rows.DISMISSAL_FALLBACK,
+                        social_rows.DISMISSAL_BRANCH):
+                row.pop(key, None)
+    return norm({
+        "addressing": dataclasses.asdict(rig.stack.addressing),
+        "silence_ruled": turn.silence_ruled,
+        "withdrawn": list(rig.withdrawn),
+        "told_silent_at": (read_state(rig.store, route_engine.STATE) or {}).get("told_silent_at"),
+        "rows": rows,
+    })
+
+
+async def test_6_the_phrase_and_go_quiet_leave_the_same_state(tmp_path):
+    with make_rig(tmp_path / "phrase.db") as phrase_rig:
+        _seed_heard(phrase_rig.store, "Be quiet.")
+        turn = his("Be quiet.")
+        _gw, run_id = await drive(phrase_rig, turn, [[okay()]])
+        by_phrase = _left(phrase_rig, turn, run_id)
+    with make_rig(tmp_path / "tool.db") as tool_rig:
+        _seed_heard(tool_rig.store, GARBLED_SAME_LENGTH)
+        turn = his(GARBLED_SAME_LENGTH)
+        _gw, run_id = await drive(tool_rig, turn, [[call("Be quite")], [okay()]])
+        by_tool = _left(tool_rig, turn, run_id)
+    assert by_phrase["silence_ruled"] == "be_quiet"
+    assert by_phrase["told_silent_at"] == WALL
+    assert by_phrase["withdrawn"] and by_phrase["rows"]
+    assert len(by_tool["rows"]) == len(by_phrase["rows"])
+    for tool_row, phrase_row in zip(by_tool["rows"], by_phrase["rows"], strict=True):
+        assert tool_row == phrase_row, {
+            k: (tool_row.get(k), phrase_row.get(k)) for k in set(tool_row) | set(phrase_row)
+            if tool_row.get(k) != phrase_row.get(k)}
+    assert by_tool == by_phrase
