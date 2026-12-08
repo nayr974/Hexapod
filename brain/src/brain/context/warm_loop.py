@@ -513,6 +513,18 @@ class PeriodicWarm:
         return await self._shared(trigger)
 
     async def _shared(self, trigger: str) -> dict[str, Any] | None:
+        #: BRIEF 900: a landed reply's warm of his rows in flight is the warm
+        #: this one would send: share it, never a second beside it.
+        landed_of = getattr(self.brain, "landed_warm_in_flight", None)
+        landed = landed_of(self.own_session()) if callable(landed_of) else None
+        if isinstance(landed, asyncio.Task):
+            self.triggers[trigger] = self.triggers.get(trigger, 0) + 1
+            try:
+                return await asyncio.shield(landed)
+            except asyncio.CancelledError:
+                if landed.cancelled():  # superseded by a newer head: not ours
+                    return None
+                raise
         task = self._inflight
         if task is None or task.done():
             task = asyncio.get_running_loop().create_task(self._warm(trigger))

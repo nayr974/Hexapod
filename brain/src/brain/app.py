@@ -2411,6 +2411,18 @@ class Brain:
         self.history_summary: dict[str, Any] | None = None
         self._history_loop: Any = None
         self._history_owed: str | None = None
+        #: BRIEF 900: the warm a landed reply starts at once (`warm_landed`),
+        #: one in flight per session as `(head key, task)`; the seal task
+        #: that is only awaiting one (`_history_busy` lets a newer reply's
+        #: seal start beside it); and the counts of what it did.
+        self._landed_flights: dict[str, tuple[tuple[str, int], Any]] = {}
+        #: BRIEF 900: the last reply row landed per session (`_on_turn_row`,
+        #: which has just read it): a held tail's rows never move the
+        #: region's `last_row_id`, so the head a warm covers is this.
+        self._landed_heads: dict[str, int] = {}
+        self._history_warming: Any = None
+        self.landed_warms: dict[str, int] = {"started": 0, "shared": 0,
+                                             "superseded": 0}
         #: BRIEF 531: overheard words open per session since the last seal
         #: (`_on_overheard_row`).
         self._overheard_open: dict[str, int] = {}
@@ -6867,7 +6879,7 @@ class Brain:
         if self.aligned is None or not self.config.align:
             return
         session = getattr(region, "session_id", "") or self.config.session_id
-        if self._history_task is not None and not self._history_task.done():
+        if self._history_busy():
             if self.config.history_layout == LAYOUT_PER_TURN:
                 # Part E.2: the running per-turn seal picks the owed session up
                 # on its next pass, so this signal is not lost.
@@ -6953,6 +6965,9 @@ class Brain:
         if not session:
             return
         self._overheard_open.pop(session, None)
+        with contextlib.suppress(TypeError, ValueError):
+            self._landed_heads[session] = max(self._landed_heads.get(session, 0),
+                                              int(row.get("id") or 0))
         try:
             self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
         except RuntimeError:  # pragma: no cover - the loop closed under us
@@ -6992,7 +7007,7 @@ class Brain:
             return
         if not self.config.history or self.config.history_layout != LAYOUT_PER_TURN:
             return
-        if self._history_task is not None and not self._history_task.done():
+        if self._history_busy():
             # The running task re-reads the region when it is done, so the
             # only thing that can be lost is the *session*: remember it.
             self._history_owed = session_id
@@ -7015,12 +7030,116 @@ class Brain:
         """
         if self._stopped or self.assembler is None or self.aligned is None:
             return
-        if self._history_task is not None and not self._history_task.done():
+        if self._history_busy():
             self._history_owed = session_id
             return
         self._history_owed = None
         self._history_task = self._history_loop.create_task(
             self.per_turn_seal(session_id), name="history-per-turn")
+
+    def _history_busy(self) -> bool:
+        """Is a seal task running that a new reply must be owed to?
+
+        BRIEF 900: not when that task is only awaiting the warm a landed reply
+        started (`warm_landed`). A reply landing then was owed to a loop that
+        had already finished its passes, and nobody ran it until the next
+        reply; now its seal starts beside the waiting task, and its warm
+        supersedes the one that task awaits.
+        """
+        task = self._history_task
+        if task is None or task.done():
+            return False
+        return task is not self._history_warming
+
+    def _lands_at_once(self, session_id: str) -> bool:
+        """BRIEF 900: does a reply landing on this session start its warm at
+        once (`warm_landed`)? Every session whose prompt holds the tail: his
+        replies and the robot's unprompted lines alike. NOT the inner voice
+        (`NO_TAIL_SESSIONS`): its rows are not in his prompt, so its warm
+        covers none of his next turn's bytes, and 665 measured its bursts
+        evicting his prefix; its seal keeps the deferred warm."""
+        from .context.history import NO_TAIL_SESSIONS
+
+        return bool(session_id) and session_id not in NO_TAIL_SESSIONS
+
+    def _landed_key(self, session_id: str) -> tuple[str, int]:
+        """The head a landed warm covers: the session and the last `turns` row
+        it carries -- the last reply landed (`_landed_heads`) or the region's
+        own `last_row_id`, whichever is later. Read from memory, never the
+        store (the loop reads no store, 490)."""
+        region = (self.assembler.histories.get(session_id)
+                  if self.assembler is not None else None)
+        return (session_id, max(int(getattr(region, "last_row_id", 0) or 0),
+                                int(self._landed_heads.get(session_id, 0))))
+
+    def landed_warm_in_flight(self, session_id: str | None = None) -> Any:
+        """The landed warm in flight for `session_id` (his by default), or
+        `None`. `PeriodicWarm` shares it rather than sending a second warm of
+        the same rows."""
+        flight = self._landed_flights.get(session_id or self.config.session_id)
+        if flight is None or flight[1].done():
+            return None
+        return flight[1]
+
+    async def warm_landed(self, session_id: str) -> dict[str, Any]:
+        """BRIEF 900: the warm that covers a reply just landed, started NOW.
+
+        Read 899: on 353 of 676 of his turns no warm had finished since the
+        last reply, and the history rows past the cached head cost a mean 278
+        uncached tokens against 34. The warm waited for the reply's last
+        audio chunk (`_defer_warm`) and his next turn dropped it. This one is
+        `audio_ok` (665's reading: the voice is on gx10-2 and shares nothing
+        with Tier A), so it runs as ambient work while the reply still
+        speaks, and his next turn aborts it exactly as before
+        (`RunEngine.submit` -> `abort_ambient`; `voice_admission.run_warm`).
+        No timer.
+
+        One in flight per session, keyed on the head it covers
+        (`_landed_key`): the same head shares the warm in flight; a newer
+        head cancels the older one (its rows are a prefix of the newer
+        head's, so one warm of the later head covers both) and starts its
+        own. The superseded caller gets `superseded: True`, never an error.
+        """
+        key = self._landed_key(session_id)
+        flight = self._landed_flights.get(session_id)
+        task = None
+        if flight is not None and not flight[1].done():
+            if key[1] <= flight[0][1]:
+                task = flight[1]
+                self.landed_warms["shared"] += 1
+            else:
+                flight[1].cancel()
+                self.landed_warms["superseded"] += 1
+        if task is None:
+            task = asyncio.get_running_loop().create_task(
+                self.warm_prefix(session_id, repeat=True, audio_ok=True),
+                name="prefix-warm-landed")
+            self._landed_flights[session_id] = (key, task)
+            self.landed_warms["started"] += 1
+            task.add_done_callback(
+                lambda t, s=session_id: self._landed_done(s, t))
+        me = asyncio.current_task()
+        if me is not None and me is self._history_task:
+            self._history_warming = me
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            if task.cancelled() and not (me is not None and me.cancelling()):
+                return {"ran": False, "ok": False, "session": session_id,
+                        "superseded": True,
+                        "reason": "a newer reply landed; its warm covers these rows"}
+            raise
+        finally:
+            if self._history_warming is me:
+                self._history_warming = None
+
+    def _landed_done(self, session_id: str, task: Any) -> None:
+        """A landed warm ended: clear its flight if it is still the one."""
+        flight = self._landed_flights.get(session_id)
+        if flight is not None and flight[1] is task:
+            self._landed_flights.pop(session_id, None)
+        if not task.cancelled():
+            task.exception()  # retrieved: `warm_prefix` raises nothing else
 
     async def _tail_ahead(self, session_id: str) -> Any:
         """BRIEF 798 (4): the session tail's hold (`ContextAssembler.read_tail`)
@@ -7051,6 +7170,12 @@ class Brain:
         somehow never settles gives up rather than spinning.
         """
         result: dict[str, Any] = {"ran": False, "session": session_id, "passes": 0}
+        #: BRIEF 900: was this the seal task when it began? A newer reply's
+        #: seal may start beside it while it awaits a landed warm
+        #: (`_history_busy`); from then the newer task owns the session.
+        mine = asyncio.current_task()
+        mine = mine if mine is not None and mine is self._history_task else None
+        his_turn_came = False
         for _ in range(3):
             session = self._history_owed or session_id
             self._history_owed = None
@@ -7065,9 +7190,22 @@ class Brain:
                     #: (history.py `read_tail` held it 735 and 455 ms at 00:11Z).
                     with await self._tail_ahead(session):
                         self.assembler.refresh_history(session)
-            sealed = await self.reseal_history(session, throttle=False)
+            sealed = await self.reseal_history(
+                session, throttle=False, landed=self._lands_at_once(session))
             result["passes"] += 1
             result.setdefault("seals", []).append(sealed)
+            warm = sealed.get("warm") if isinstance(sealed, Mapping) else None
+            if isinstance(warm, Mapping) and (
+                    warm.get("superseded")
+                    or (mine is not None and self._history_task is not mine)):
+                #: BRIEF 900: a newer reply's seal took over; its warm covers
+                #: these rows too.
+                result["superseded"] = True
+                return result
+            if isinstance(warm, Mapping) and warm.get("aborted"):
+                #: His turn aborted it: his own prefill does the work, and a
+                #: second warm now would sit beside his turn.
+                his_turn_came = True
             if sealed.get("ran"):
                 result["ran"] = True
             region = (self.assembler.histories.get(session)
@@ -7094,8 +7232,8 @@ class Brain:
         #: (`build(sealed_only=True)` on this shape), so the next turn's
         #: request is cached up to his new message. Repeated to stable as a
         #: reseal's warm is (brief 488): one pass does not cache the block it
-        #: ends in. A reply still speaking defers it to its last audio chunk
-        #: (`_defer_warm`).
+        #: ends in. BRIEF 900: a reply still speaking no longer defers it to
+        #: its last audio chunk; it starts at once (`warm_landed`).
         warmed = any(isinstance(s, Mapping) and "warm" in s
                      for s in result.get("seals", ()))
         #: BRIEF 583: first pad the system message so it and the tail through
@@ -7112,9 +7250,17 @@ class Brain:
                 result["pad"] = {"ran": False, "error": f"{type(exc).__name__}: {exc}"}
             if result["pad"].get("ran"):
                 warmed = False
-        if (not warmed and not self._stopped and self.config.prefix_warm
+        if his_turn_came:
+            result["warm_skipped"] = "his turn aborted this seal's warm"
+        elif (not warmed and not self._stopped and self.config.prefix_warm
                 and self._holds_tail(session_id)):
-            result["warm"] = await self.warm_prefix(session_id, repeat=True)
+            #: BRIEF 900: started at once (`warm_landed`), not at the reply's
+            #: last audio chunk; one per head in flight.
+            result["warm"] = (await self.warm_landed(session_id)
+                              if self._lands_at_once(session_id)
+                              else await self.warm_prefix(session_id, repeat=True))
+            if result["warm"].get("superseded"):
+                result["superseded"] = True
         elif result.get("pad", {}).get("ran") and not self.config.prefix_warm:
             #: No warm will ever carry it: the pad is the turn's to send now.
             self.assembler.confirm_tail_pad(session_id)
@@ -7835,7 +7981,8 @@ class Brain:
         )
 
     async def reseal_history(self, session_id: str, *,
-                             throttle: bool = True) -> dict[str, Any]:
+                             throttle: bool = True,
+                             landed: bool = False) -> dict[str, Any]:
         """Re-pad one session's history region, then re-warm. Never raises.
 
         The runtime half of task 13 Part E, and the third caller of the two
@@ -7902,8 +8049,10 @@ class Brain:
                 # Everything below the new seal is already in Tier A's prefix
                 # cache, so this request re-prefills the block the reseal
                 # added and nothing else -- which is what the warm row's
-                # `cached_tokens` is read for.
-                result["warm"] = await self.warm_prefix(session_id, repeat=True)
+                # `cached_tokens` is read for. BRIEF 900: a per-turn seal
+                # after a landed reply warms at once (`warm_landed`).
+                result["warm"] = (await self.warm_landed(session_id) if landed
+                                  else await self.warm_prefix(session_id, repeat=True))
             result["ok"] = True
         except asyncio.CancelledError:
             raise
@@ -10223,6 +10372,12 @@ class Brain:
                 # seen. It is not what held the loop; it was found reading for
                 # what did.
                 await self._history_task
+        #: BRIEF 900: a landed warm in flight, likewise, before the gateway.
+        for _key, landed in list(self._landed_flights.values()):
+            if not landed.done():
+                landed.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await landed
         #: BRIEF 878: every other holder of the store, each its own step: its
         #: tasks cancelled and awaited, and the threads its work started
         #: (`_hold`) awaited, refusing new ones. Before the gateway closes, so
