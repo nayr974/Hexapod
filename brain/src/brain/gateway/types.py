@@ -157,6 +157,13 @@ class _Header:
     tier: Tier
     priority: int
     deadline_s: float | None
+    #: BRIEF 889: the priority the ENGINE is sent (`--scheduling-policy
+    #: priority`, lower first), when it is not `priority`. `priority` stays the
+    #: brain's own word for the call (ambient at `AMBIENT_PRIORITY` or worse:
+    #: held, aborted by his voice, yielding to the voice); this only orders it
+    #: on the engine. None: the engine is sent `priority`, as every caller but
+    #: the exchange pass's judgement.
+    wire_priority: int | None = None
     prefix_id: str | None = None
     thinking: bool = False
     #: Task 12, the `deep_think` 6.1 additions. vLLM 0.28.0 on this box takes

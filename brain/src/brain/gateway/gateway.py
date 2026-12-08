@@ -1999,8 +1999,11 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": cfg.served_model_name,
         "messages": list(req.messages),
-        # Invariant 2: forwarded on every request, on both tiers.
-        "priority": req.priority,
+        # Invariant 2: forwarded on every request, on both tiers. BRIEF 889:
+        # a request's `wire_priority`, when set, is what the engine orders it
+        # by; the brain's own reading of the call stays `priority`.
+        "priority": (req.priority if getattr(req, "wire_priority", None) is None
+                     else int(req.wire_priority)),
         "chat_template_kwargs": {"enable_thinking": bool(req.thinking)},
     }
     if req.max_tokens is not None:

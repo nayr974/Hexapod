@@ -134,8 +134,33 @@ speech carried on, 38205); (d) a statement all in the question's own words
 only touches it, whatever polarity it holds (44924). The dry backlog keeps
 each failed call as {turn, error} (`scrub`).
 
+BRIEF 889: HIS EXCHANGE'S JUDGEMENT GOES AHEAD, AND ONE CUT OR TIMED OUT IS
+MADE AGAIN. 343 of 1,212 exchange judgements in 7 days (to 12-08) ended in
+`DeadlineExceeded`: 325 in one 43-minute window on 12-06 (02:46-03:29Z), the
+brain's Tier B connection pool giving none (`PoolTimeout` at 3 s, every Tier B
+consumer alike, the engine idle); 18 at the 8 s bound, each sent beside the
+reply's afterthought and appraisal and the subconscious, all at the same
+ambient priority on one engine, while a judged 6-row call takes p50 3.2 s and
+p95 6.8 s alone. Each was dropped: a failed row, never asked again. Now:
+
+* the EXCHANGE pass's call is sent to the engine at `WIRE_PRIORITY` (the
+  turn path's 0), so `--scheduling-policy priority` serves it ahead of every
+  ambient Tier B call (the subconscious, the appraisal, `mind.intent`, the
+  inner life); to the brain it is still ambient (`PRIORITY`): held, aborted
+  by his voice and yielding to the voice as before (`JsonRequest.wire_priority`);
+* a call cut by his turn outside this judge's own scope (the voice
+  admission's abort, `AmbientAborted` with no loss of ours), held
+  (`AmbientHeld`), or timed out (`DeadlineExceeded`, the pool's included) is
+  deferrable work that must still happen: it is made AGAIN, ONCE, after his
+  turn (the same `wait_to_start`), and its ledger row says so (`retried`).
+  A retry that fails too is the exchange's row, as before; 888's placement
+  runs once, after the last call.
+
+The deadline is unchanged: the model's own time on the prompt (p95 6.8 s at
+the six rows nearly every call shows) is inside it; the excess was sharing.
+
 Decision 220: it lands live; there is no switch. No counter, timer or cap
-decides anything here: the judgement decides.
+decides anything here but 889's one retry: the judgement decides.
 """
 
 from __future__ import annotations
@@ -155,7 +180,14 @@ from mind import curiosity as curiosity_engine
 from mind import topics
 
 from ..context.emotion_tags import parse_reply
-from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
+from ..gateway import (
+    AmbientAborted,
+    AmbientHeld,
+    BadJson,
+    DeadlineExceeded,
+    JsonRequest,
+    deferrable,
+)
 from ..row_keys import HIS_TURN_SOURCES, is_his_words
 from ..scheduler.hold import wait_to_start
 from ..turn import sampling as _sampling
@@ -173,6 +205,13 @@ STATE = "mind.curiosity_answers"
 
 TIER = "b"
 PRIORITY = 1
+#: BRIEF 889: the engine's order for the EXCHANGE pass's call: the turn path's
+#: 0, ahead of every ambient Tier B call (1, the inner life 2). The brain still
+#: reads it at `PRIORITY` (ambient: held, aborted, yielding).
+WIRE_PRIORITY = 0
+#: BRIEF 889: a judgement cut by his turn or timed out is made again this
+#: many times, after his turn. The brief's one retry.
+RETRIES = 1
 #: Nobody waits on it; the bound only keeps a wedged call from holding the
 #: next exchange's judgement.
 DEADLINE_S = 8.0
@@ -1040,7 +1079,10 @@ class AnswerJudge:
 
     async def judge(self, ex: Exchange, *, pass_name: str) -> dict[str, Any] | None:
         """One exchange, judged: asked again until no reply or onset took its
-        call. None when nothing was close enough to ask about."""
+        call. None when nothing was close enough to ask about. BRIEF 889: a
+        call cut by his turn outside this scope, held, or timed out is asked
+        again `RETRIES` time(s), after his turn (`_again`)."""
+        again = 0
         while True:
             await wait_to_start(self._hold(), tier_b=True)
             #: The reads (every curiosity row, scored) and below the writes (a
@@ -1061,19 +1103,27 @@ class AnswerJudge:
             fold = (await asyncio.to_thread(follower.prepare, ex.session_id)
                     if follower is not None else None)
             t0 = time.monotonic()
+            #: BRIEF 889: cut by his turn (not by our own scope), held, or
+            #: timed out: deferrable work that must still happen.
+            cut = False
             with deferrable.deferrable(CONSUMER, nested=True) as scope:
                 self.scopes.append(scope)
                 try:
-                    reply, error = await self._call(asked, heard, ex.said, pool,
-                                                    nvoiced, fold=fold), None
+                    reply, error = await self._call(
+                        asked, heard, ex.said, pool, nvoiced, fold=fold,
+                        wire_priority=WIRE_PRIORITY if pass_name == PASS_EXCHANGE else None,
+                    ), None
                 except AmbientAborted:
                     reply, error = None, None if scope.lost else "aborted"
+                    cut = not scope.lost
                 except AmbientHeld as exc:
-                    reply, error = None, f"held: {exc}"
+                    reply, error, cut = None, f"held: {exc}", True
                 except BadJson as exc:
                     reply, error = None, f"bad_json: {exc}"
+                except DeadlineExceeded as exc:
+                    reply, error, cut = None, f"{type(exc).__name__}: {exc}", True
                 except TimeoutError:
-                    reply, error = None, "deadline"
+                    reply, error, cut = None, "deadline", True
                 except asyncio.CancelledError:
                     if not scope.lost:
                         raise
@@ -1090,6 +1140,13 @@ class AnswerJudge:
                 log.info("answers: the judgement of turn %s lost its call; it is asked "
                          "again", turn_id)
                 continue
+            if cut and again < RETRIES:
+                #: BRIEF 889: made again after his turn (the wait above), once.
+                again += 1
+                self.counters["retried"] = self.counters.get("retried", 0) + 1
+                log.info("answers: the judgement of turn %s was cut or timed out (%s); "
+                         "it is asked again after his turn", turn_id, error)
+                continue
             ms = int((time.monotonic() - t0) * 1000)
             if fold is not None and isinstance(reply, dict) and not error:
                 from ..social.thread_note import BY_JUDGEMENT
@@ -1100,7 +1157,7 @@ class AnswerJudge:
             await asyncio.to_thread(self.place_on_asks, ex, pass_name=pass_name)
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
                                            error=error, ms=ms, pass_name=pass_name,
-                                           nvoiced=nvoiced)
+                                           nvoiced=nvoiced, retried=again)
 
     # -- BRIEF 725: what the line asked, and the rows nearest in meaning ------
 
@@ -1313,7 +1370,8 @@ class AnswerJudge:
 
     async def _call(self, asked: str, heard: str, said: str,
                     pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                    nvoiced: int = 0, *, fold: Any = None) -> Any:
+                    nvoiced: int = 0, *, fold: Any = None,
+                    wire_priority: int | None = None) -> Any:
         if self.gateway is None:
             raise RuntimeError("no gateway")
         system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
@@ -1329,6 +1387,7 @@ class AnswerJudge:
             tokens += fold.tokens
         req = JsonRequest(
             tier=TIER, priority=PRIORITY, deadline_s=DEADLINE_S,
+            wire_priority=wire_priority,
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": user}],
             schema=shape, schema_name="curiosity_answer",
@@ -1383,7 +1442,8 @@ class AnswerJudge:
     def apply(self, ex: Exchange, turn_id: int, heard: str,
               pool: Sequence[tuple[str, Mapping[str, Any], float]], reply: Any, *,
               error: str | None = None, ms: int = 0,
-              pass_name: str = PASS_EXCHANGE, nvoiced: int = 0) -> dict[str, Any]:
+              pass_name: str = PASS_EXCHANGE, nvoiced: int = 0,
+              retried: int = 0) -> dict[str, Any]:
         """One judgement: what it closed, and its ledger row."""
         now = self.now()
         picked = None if error else validate(reply, len(pool), split(pool))
@@ -1392,6 +1452,9 @@ class AnswerJudge:
             "turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER,
             #: BRIEF 725 (C5): what the call was shown, the voiced rows first.
             "shown": [k for k, _r, _s in pool], "voiced": [k for k, _r, _s in pool[:nvoiced]]}
+        if retried:
+            #: BRIEF 889: its call was cut or timed out and made again.
+            row["retried"] = int(retried)
         if picked is None:
             self.counters[FAILED] += 1
             row.update(outcome=FAILED, error=error or "not an answer")
