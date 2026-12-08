@@ -152,6 +152,10 @@ class Scheduler:
         self._tasks: set[asyncio.Task[Any]] = set()
         #: BRIEF 878: job name -> the holder of the store whose work it is.
         self._holds: dict[str, Any] = {}
+        #: BRIEF 892: the scheduler's own holder: a job no holder named runs
+        #: as the scheduler's work, and `stop` awaits its threads (a cancel
+        #: does not stop a `to_thread`). No job's thread is nobody's.
+        self.threads = _holders.Holder("scheduler")
         self._loop_task: asyncio.Task[Any] | None = None
         self._catch_up_task: asyncio.Task[Any] | None = None
         self._stopping = False
@@ -495,7 +499,7 @@ class Scheduler:
         #: BRIEF 878: a job a holder of the store registered as its own runs
         #: as that holder's work, so its threads are awaited by the holder's
         #: stop step (`brain.store.holders`), before the store closes.
-        held = _holders.bind(self._holds.get(spec.name))
+        held = _holders.bind(self.holder_of(spec.name))
         try:
             try:
                 result = handler()
@@ -611,6 +615,9 @@ class Scheduler:
         must not block the socket".
         """
         self._stopping = False
+        if self.threads.stopped:
+            #: BRIEF 892: a scheduler started again takes threads again.
+            self.threads = _holders.Holder("scheduler")
         self.arm()
         self._loop_task = asyncio.create_task(self._loop(), name="scheduler")
         if catch_up:
@@ -721,6 +728,11 @@ class Scheduler:
         """BRIEF 878: job `name`'s runs are `holder`'s work (`run_job`)."""
         self._holds[name] = holder
 
+    def holder_of(self, name: str) -> Any:
+        """BRIEF 892: whose work job `name`'s threads are: the holder that
+        named it, else the scheduler's own."""
+        return self._holds.get(name) or self.threads
+
     async def stop(self) -> None:
         """Stop the loop and every job in flight. Rows end terminal."""
         self._stopping = True
@@ -736,6 +748,11 @@ class Scheduler:
                     await task
         self._loop_task = None
         self._catch_up_task = None
+        #: BRIEF 892: the cancelled jobs' threads (12-08 04:25:31Z: a mind
+        #: faculty's `to_thread` read ran on through `stop.store`). This step
+        #: returns when they have; a new one is refused. Held jobs' threads
+        #: are their holder's step's (`stop.mind`). No timer: the shutdown's.
+        await self.threads.stop()
         log.info("scheduler stopped")
 
     # ------------------------------------------------------------- health

@@ -3096,6 +3096,12 @@ class MindLoop:
             registered.extend(subconscious.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: the subconscious could not be registered", exc_info=True)
+        #: BRIEF 892: EVERY job registered here is the mind's work, the
+        #: faculties' too (`register_jobs` above): 878 held only the ten and
+        #: the knob jobs, and 12-08 04:25:31Z the inner life's `ask_worth.held`
+        #: thread read goals, opinions and his page after `stop.store`.
+        for name in registered:
+            self._hold_threads(scheduler, name)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
         #: BRIEF 390: brief 173's fault, checked where it can actually occur --
         #: an armed job that IS registered while every hand that arms it is not
