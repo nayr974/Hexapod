@@ -1,0 +1,65 @@
+# 902 READ: the 512 ms wait for his turn's end, and the hub leg. No change made.
+# Window 2026-12-01T19:30Z..2026-12-08T19:30Z, gx10-1 store mode=ro. Q = queried, D = derived. Raw: part123.txt, part4.txt, scripts/.
+
+## (1) what the 512 ms is
+part                         value                      source                                              console?
+VAD silence hold             0.5 s -> 8,000 samples ->  env BRAIN_VOICE_MIN_SILENCE_S (live 0.5; code 0.35)  NO (brain.env,
+                             16 x 512-sample windows =  config.py:271; turn_end.py:107; vad.py:230,388-394      restart)
+                             8,192 = 512 ms
+VAD threshold                0.5 (any window >= resets)  BRAIN_VOICE_VAD_THRESHOLD config.py:264, vad.py:380    NO
+turn-end model               NONE: NoLearnedEou.poll()   turn_end.py:169-175; note_eou_hint has no caller       -
+                             -> None; engine_eou never   in src (EOU_GRACE_S 0.35, turn_end.py:124, unused)
+"confidence"                 fixed log label 0.6/0.9     turn_end.complete(), turn_end.py:215-229               -
+floor (min-turn guard)       voiced span < 0.45 s ->     BRAIN_VOICE_MIN_TURN_S config.py:272; turn_end.py:111,  NO
+                             not complete, 2.0 s         507-527; TURN_MAX_SILENCE_S turn_end.py:117
+                             fallback (commit ~2,512)
+weak-run backstop            2.0 s under 0.70            vad.py:396-410                                          NO
+speculation pause            0.128 s (4 windows)         BRAIN_VOICE_SPECULATE_PAUSE_S config.py:324,           NO
+                             starts Tier A before commit speculate.py:30
+Console knob catalogue (console/knobs.py:101-400): no VAD/silence/turn-end knob.
+Commit paths on 5,512 captures (Q): silence 512 ms 4,549 (82.5%; p50 512.0, min 502.6, max 512.0);
+  commit-anchored, no VAD speech_end 890 (16.1%; first_partial->commit p50 3,156 ms; VAD onset visible in pre window 137/888);
+  min-turn fallback ~2,512 ms 33 (0.6%); other 40.
+
+## (2) committed then continued, 7 days (silence-path n 4,549)
+measure                                                         count           share
+VAD frame >= 0.5 in the 512 ms after commit (turn_cut post) Q   1,509 / 4,519   33.4%
+VAD onset run (4 x >= 0.5) in the 512 ms after commit Q         1,138 / 4,519   25.2% (starts p50 160 ms, p90 352 after)
+next capture's first partial < 1.0 s after commit (D floor)       720 / 4,472   16.1%
+next capture's first partial < 2.0 s after commit (D floor)     2,076 / 4,472   46.4%
+turn_merged (fragment folded into in-flight run) Q                114           2.5% of silence commits; inflight_age p50 1.75 s
+turn_coalesced Q                                                   67           queued_age p50 13.1 s
+barge cancels joined to a capture's commit Q                    24 < 2 s, 41 < 4 s of 59 joined (631 barge rows)
+Rows cannot say whose voice resumes (his vs room); "his" is not separable on 2a/2b.
+
+## (3) replay at 400 / 300 ms (D): Silero from the repo on kept clips, spliced with the recorded 32 pre-commit frames;
+## kept only where the live 16-window rule reproduces the recorded commit exactly (n 160; tolerance 0.12: n 318)
+wait (windows)   premature (inside a pause he resumed from)   on-time turns save   mean saved/turn
+512 (16) live    -- (by construction 0 inside clip)           -                    -
+416 (13)         5/160  = 3.1%   (14/318 = 4.4%)              96 ms                93 ms
+320 (10)        16/160 = 10.0%   (34/318 = 10.7%)             192 ms               173 ms
+Confidence: no model exists. Proxy = max VAD prob inside the run at the candidate commit:
+  final pauses p50 0.31 p90 0.46 vs premature p50 0.34-0.44 p90 0.47-0.49 -> does NOT separate.
+  Gate "shorter wait only if run max < 0.1": 0 premature but sooner on 3.8% of turns (4-7 ms/turn mean). Useless.
+
+## (4) hub: gateway first token -> first_delta (his turns, first_clause_hold, n 906)
+hub p50 80.6 p90 299.9 ms (Q/D); single request n 805 p50 78.1 p90 277.4. Tier A decode 45.0 ms/token p50 (Q).
+what stands between (code order): gateway.py:2198-2202 stamps ttft on the first content/reasoning chunk ->
+  engine ThinkFilter head hold (think_filter.py:137 HEAD_STARTERS, :145 12 words, :159-162 clause mark after 4 words;
+  verdict ~:480-532; every head held until its first word is complete = >= 1 token) -> head-hold (silence/directive only,
+  engine.py:5392-5405) -> ReadBackGuard (echo.py:390; holds only while the opening could be "label:") -> asked guard
+  (engine.py:3467-3513; 8 checks in 7 days, check_ms p50 17) -> echo guard -> _emit_delta engine.py:8945 -> hub ->
+  session.py:4518 marks first_delta. Tag strip and the clause cutter (tts.py) are AFTER the mark
+  (first_delta -> first_clause p50 161 p90 580).
+opening (filter replay, word pieces)          n     hub p50   p90
+plain (not a HEAD_STARTER, no lead tag)      625    56.3     162.0
+first word in HEAD_STARTERS                  152   211.1     435.6
+lead stage tag                                22   388.9     720.1
+Starter/tag openings: 21.6% of turns, 49.1% of summed hub ms, 85 of the 108 turns over 238 ms.
+Plain floor ~1 token (45 ms) is the first-word-complete hold, by design.
+
+## worth one live setting?
+BRAIN_VOICE_MIN_SILENCE_S 0.5 -> 0.4 (commit at 416 ms). Gain ~93 ms mean on the 82.5% silence-path turns
+(less on adopted speculation, which already starts at the 128 ms pause). Risk: ~3-4% more premature commits on
+top of today's 25% post-commit resumption. It is an env setting (brain.env + restart), not a console knob.
+0.3 doubles the gain but ~10% premature; the proxy gate cannot make it safe. Not a knob to hand him by ear as is.

@@ -1,0 +1,43 @@
+# 902 part 4. Same window. hub = first_delta wall (turn_marks anchor_ts+marks_ms.first_delta) - Tier A first token wall (model_gateway ts - total_ms + ttft_ms).
+spec shapes: [('None', 879), (('block', 'cause', 'differs', 'outcome'), 235), (('first_delta_before_submit', 'lead_ms', 'outcome', 'prompt', 'recall_reused', 'saved_ms'), 194)]
+runs with first_delta and a Tier A row: 1064
+hub, 899 definition (first Tier A row of the run by start): n 1064 p50 94.4 p90 823.0
+hub, delivering row (latest first token at or before first_delta): n 1045 p50 96.1 p90 823.0 | first_delta before any first token: 19
+
+by speculation outcome (899 def | delivering row):
+  none           n  633 p50 106.3 p90 1510.2 | n  624 p50 107.6 p90 1480.7
+  aborted        n  237 p50 76.7 p90 291.0 | n  230 p50 80.5 p90 293.1
+  adopted        n  194 p50 92.3 p90 303.6 | n  191 p50 95.0 p90 303.6
+
+by Tier A requests on the run:
+  1  n  957 p50 94.4 p90 851.9 | n  940 p50 96.4 p90 873.0
+  2  n   98 p50 95.0 p90 620.9 | n   96 p50 95.0 p90 436.2
+  3+ n    9 p50 120.8 p90 457.0 | n    9 p50 120.8 p90 457.0
+
+by reply opening (counts only; classes from the assistant row, delivering-row hub), single-request non-speculated runs:
+  lead_tag        yes n   27 p50 408.3 p90 888.4 | no n  907 p50 93.9 p90 863.1
+  say_prefix      yes n    6 p50 2035.9 p90 2398.3 | no n  928 p50 96.1 p90 823.0
+  label_colon     yes n    2 p50 221.0 p90 221.0 | no n  932 p50 97.1 p90 873.0
+  opens_question  yes n   71 p50 92.4 p90 804.4 | no n  863 p50 98.3 p90 888.4
+  no assistant row: 6
+
+by decode mode (single request): {'first_clause_hold': 'n  805 p50 78.1 p90 277.4', None: 'n  135 p50 1309.0 p90 2544.1'}
+asked_again rows: 8 check_ms n    8 p50 17.4 p90 31.5 Counter({'miss': 8})
+
+voice side after the mark: first_delta -> first_clause ms n 1046 p50 160.7 p90 580.0
+
+## his turns (first_clause_hold), Tier A decode interval ms/token (rows o>5): n 1052 p50 45.0 p90 49.9
+his turns, all requests: n  906 p50 80.6 p90 299.9 | 899-def n  906 p50 80.7 p90 301.6
+  spec none     n  486 p50 76.2 p90 301.6
+  spec aborted  n  229 p50 79.5 p90 291.0
+  spec adopted  n  191 p50 95.0 p90 303.6
+single request: n  805 p50 78.1 p90 277.4
+  think-filter hold, word-pieces held before release (replay): {-1: 10, 0: 248, 1: 408, 2: 35, 3: 27, 4: 29, 5: 10, 6: 38}
+    held 1 piece (first word completes on the next)  n  408 p50 40.6 p90 118.6
+    held 0                                           n  248 p50 103.9 p90 193.8
+    held 2-3                                         n   62 p50 203.3 p90 388.9
+    held 4+                                          n   77 p50 304.4 p90 547.2
+    first word in HEAD_STARTERS n  152 p50 211.1 p90 435.6 | not n  647 p50 62.6 p90 184.2
+    lead stage tag: n   22 p50 388.9 p90 720.1 | opens with a question: n   56 p50 58.0 p90 330.7
+    plain opening (no starter, no lead tag): n  625 p50 56.3 p90 162.0 p10 14.5
+    starter or lead tag: 174 turns (21.6%), carry 49.1% of summed hub ms; share of turns with hub > 238 ms that are starter/tag: 85/108

@@ -1,0 +1,58 @@
+# 902 parts 1-3. Window 2026-12-01T19:30:00Z..2026-12-08T19:30:00Z, gx10-1 store mode=ro; clips: the 1000 kept in /home/ryan/voice-clips (2026-12-07T05:27Z on), scored in place on gx10-1.
+# run: python3 -I scripts/an902.py q902_rows.json q902_clipprob.json [align]
+## part 1: commit leg on his captures (turn_marks reason=final, session reachy) (Q)
+captures 5512
+  silence 512                               4549  82.5%
+  commit-anchored (no VAD speech_end)        890  16.1%
+  fallback ~2512                              33   0.6%
+  other speech_end                            29   0.5%
+  other final                                 11   0.2%
+  speech_end->commit ms on silence path: n 4549 p50 512.0 p90 512.0 min 502.619 max 511.993
+  commit-anchored with turn_cut: 888 VAD-onset visible in 1.0 s pre window: 137 max pre prob p50/p90: 0.0279 0.9191
+  commit-anchored first_partial->commit ms: n 876 p50 3156 p90 8247
+
+## part 2: committed, then continued (7 days) (Q/D)
+silence-path captures 4549
+  (a) turn_cut post window 512 ms after commit, n 4519: any frame>=0.5 1509 (33.4%); VAD-onset run (4x>=0.5) 1138 (25.2%); onset start ms after commit n 1138 p50 160 p90 352
+  (b) silence-path commit -> next capture's first partial (or speech_end), same socket, pairs n 4472: {'<0.5s': '102 (2.3%)', '<1.0s': '720 (16.1%)', '<2.0s': '2076 (46.4%)'} gap p10/p25/p50 s 0.84 1.2 2.24
+  (c) turn_merged rows 114 (continuation folded into in-flight run); inflight_age_s n 114 p50 1.75 p90 6.9; audible Counter({False: 112, True: 2})
+      turn_coalesced rows 67; queued_age_s n 67 p50 13.13 p90 26.37
+      run_aborted barge_in: 90; joined to capture 3; s after commit n 3 p50 3.09 p90 3.82; <2s 0; heard_while_speaking 15
+      run_aborted onset-cancelled-continuation: 2; joined to capture 1; s after commit n 1 p50 6.93 p90 6.93; <2s 0; heard_while_speaking 0
+      run_aborted superseded-merge: 114; joined to capture 0; s after commit n 0; <2s 0; heard_while_speaking 2
+      speech_cancelled barge/barge_in 631 (was_speaking 207); joined 59; s after commit n 59 p50 2.45 p90 9.05; <2s 24 <4s 41
+
+## part 3: replay on kept clips (Silero, repo code, fresh state per clip) (D)
+clips scored 1000 joined to silence-path captures 555 {'clip does not align to recorded probs (mean |diff| >= 0.05)': 390, 'reproduced': 160, 'no full turn_cut': 3, 'live rule does not reproduce the commit (silence)': 2}
+aligned clips: clip-vs-recorded mean |diff| p50 0.027 p90 0.045
+validated turns (live 16-frame rule commits exactly at the recorded commit): 160
+  wait 416 ms (13 x 32 ms frames): premature (commit inside a pause he resumed from) 5 (3.1%) {'silence': 5}; on time 155, each 96 ms sooner; mean saved per turn 93 ms
+    run max prob at candidate commit: final pauses n 160 p50 0.31 p90 0.46; premature n 5 p50 0.34 p90 0.49
+    gate 'commit at 416 only if run max < 0.02': premature 0 (0.0%), sooner on 0 (0.0%), mean saved 0 ms/turn
+    gate 'commit at 416 only if run max < 0.05': premature 0 (0.0%), sooner on 1 (0.6%), mean saved 1 ms/turn
+    gate 'commit at 416 only if run max < 0.1': premature 0 (0.0%), sooner on 6 (3.8%), mean saved 4 ms/turn
+    gate 'commit at 416 only if run max < 0.2': premature 1 (0.6%), sooner on 35 (21.9%), mean saved 21 ms/turn
+  wait 320 ms (10 x 32 ms frames): premature (commit inside a pause he resumed from) 16 (10.0%) {'silence': 16}; on time 144, each 192 ms sooner; mean saved per turn 173 ms
+    run max prob at candidate commit: final pauses n 160 p50 0.3 p90 0.46; premature n 16 p50 0.36 p90 0.48
+    gate 'commit at 320 only if run max < 0.02': premature 0 (0.0%), sooner on 0 (0.0%), mean saved 0 ms/turn
+    gate 'commit at 320 only if run max < 0.05': premature 0 (0.0%), sooner on 1 (0.6%), mean saved 1 ms/turn
+    gate 'commit at 320 only if run max < 0.1': premature 0 (0.0%), sooner on 6 (3.8%), mean saved 7 ms/turn
+    gate 'commit at 320 only if run max < 0.2': premature 2 (1.2%), sooner on 35 (21.9%), mean saved 42 ms/turn
+
+# sensitivity: alignment tolerance 0.12
+## part 3: replay on kept clips (Silero, repo code, fresh state per clip) (D)
+clips scored 1000 joined to silence-path captures 555 {'reproduced': 318, 'clip does not align to recorded probs (mean |diff| >= 0.12)': 230, 'no full turn_cut': 3, 'live rule does not reproduce the commit (silence)': 4}
+aligned clips: clip-vs-recorded mean |diff| p50 0.050 p90 0.105
+validated turns (live 16-frame rule commits exactly at the recorded commit): 318
+  wait 416 ms (13 x 32 ms frames): premature (commit inside a pause he resumed from) 14 (4.4%) {'silence': 14}; on time 304, each 96 ms sooner; mean saved per turn 92 ms
+    run max prob at candidate commit: final pauses n 318 p50 0.32 p90 0.47; premature n 14 p50 0.44 p90 0.47
+    gate 'commit at 416 only if run max < 0.02': premature 0 (0.0%), sooner on 0 (0.0%), mean saved 0 ms/turn
+    gate 'commit at 416 only if run max < 0.05': premature 0 (0.0%), sooner on 1 (0.3%), mean saved 0 ms/turn
+    gate 'commit at 416 only if run max < 0.1': premature 0 (0.0%), sooner on 9 (2.8%), mean saved 3 ms/turn
+    gate 'commit at 416 only if run max < 0.2': premature 1 (0.3%), sooner on 58 (18.2%), mean saved 18 ms/turn
+  wait 320 ms (10 x 32 ms frames): premature (commit inside a pause he resumed from) 34 (10.7%) {'silence': 34}; on time 284, each 192 ms sooner; mean saved per turn 171 ms
+    run max prob at candidate commit: final pauses n 318 p50 0.32 p90 0.47; premature n 34 p50 0.41 p90 0.48
+    gate 'commit at 320 only if run max < 0.02': premature 0 (0.0%), sooner on 0 (0.0%), mean saved 0 ms/turn
+    gate 'commit at 320 only if run max < 0.05': premature 0 (0.0%), sooner on 1 (0.3%), mean saved 1 ms/turn
+    gate 'commit at 320 only if run max < 0.1': premature 0 (0.0%), sooner on 9 (2.8%), mean saved 5 ms/turn
+    gate 'commit at 320 only if run max < 0.2': premature 2 (0.6%), sooner on 58 (18.2%), mean saved 35 ms/turn
