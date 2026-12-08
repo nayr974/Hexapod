@@ -5071,7 +5071,26 @@ overheard speech, held 1 (today's 16:25), offered the check 7, unchanged 2 (talk
 the 86 had 0.21 of damper against 0.32 of headroom). UNPROVEN until a submit carries the damper or the ground
 (a watcher is on it). Smaps: the 897 boot read 1,745 MiB at 1 h (one read); restarted on this boot (about
 20:07Z, 22:07Z, 01:07Z). Recorded 2026-12-08 19:09Z.
-Next: the first submit carrying the overheard damper or ground -> the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
+READ 899 (12-08; raw `bench/899/`, 8a2eefbd8 and b2dd94961): REQUEST TO FIRST WORD on 676 of his answered
+voice turns in 7 days (202 of 12-06 left out: the pool wedge): p50 859, p90 1,676 ms. As a sum (p50 band | p90
+band, ms): engine floor 276 | 276; fixed cost 69 | 69; prefill of self, recall, thread, now 143 | 184; of late
+memory 107 | 94; of history past the cached head 73 | 223; room/page/his words/888 47 | 64; head partial or
+miss 26 | 174; wait behind his own aborted speculation 25 | 225; inner turn and warm 1 | 33; jitter 9 | 155;
+first token to first word, unexplained 114 | 238. Slope 345.4 ms + 0.5014 ms a token (n 441). Head fully cached
+on 665 of 676; the day jobs, positions and the scene pass overlapped his turns ZERO times. ADOPTION COLLAPSED:
+kept/discarded 60/29 on 12-04, 5/25 on 12-08. CAUSE: 799 (deployed 12-05 02:50Z) put warm memory in the first
+request's tail while the pause's speculation always has an empty tail and the tail is in the compare, so no
+turn with a non-empty tail was ever kept (0 of 481); 779's other-reading turns skip the compare (92). The room
+block is not in the compare; it was only the first slot named.
+LANDED 12-08, 900 9c939b7c1 (GREEN), LIVE 19:53:32Z (0/0): A WARM FINISHES AFTER EACH REPLY LANDS. A reply's row
+runs `per_turn_seal`, whose warms go through `warm_landed` (`warm_prefix(repeat=True, audio_ok=True)`) at once,
+not after the reply's last audio chunk; one per (session, last reply row), a newer head cancelling the older;
+`_history_busy` fixed a second leak (a reply landing while the seal awaited a warm was owed to a seal nobody
+ran). Unprompted lines the same; inner turns left out (their rows are not in his prompt). OWED: uncached
+history and request-to-first-token on his first twenty turns against 278 tokens and 859/1,676 ms. 901 BUILDING:
+the speculation rides the warm tail read at his pause; kept when the admission's tail is the same, discarded
+when memory arrived that it lacked; other-reading turns stay fresh. Recorded 2026-12-08 19:55Z.
+Next: 901 (the speculation is given a tail) -> his first twenty turns after 900 and thirty after 901 -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
