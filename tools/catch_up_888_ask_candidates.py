@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Brief 888: an ask's candidate list, seeded from its notes and the talk.
+"""Brief 888: an ask's candidate list, seeded from the talk on it.
 
 personality.md 4 (the ask paragraph), audit row 4.2. 888 keeps, on an ask,
 each candidate the ask or the talk has put forward, once, with his latest word
@@ -15,15 +15,18 @@ words, the robot's reply. An exchange the one matcher puts on the ask
 (`mind.asked.talk_on`, with the list as it stands by then) gets THE SAME CALL
 the live path makes (`AnswerJudge._call` with the ask's part alone, Tier B,
 8 s), its request tagged with a BENCH session id (`BENCH_SESSION`): nothing is
-written to the robot's session or any session. The first call is shown every
-note the ask keeps, so its own working's candidates come in; each later one
-the notes a live call is shown. A call that fails is asked again up to
-`ATTEMPTS` times; one that never answers places his words and no candidate,
-and is counted.
+written to the robot's session or any session. Each call is shown what a live
+call is shown. A call that fails is asked again up to `ATTEMPTS` times; one
+that never answers places his words and no candidate, and is counted.
 
-NEVER GUESSED AS SCRAPPED. A candidate only he can scrap: a `scrapped` word by
-`working` (the ask's own thinking) enters as `running` (working), and one by
-the robot as `offered`; his `scrapped` alone scraps.
+PLANNING'S RULING (12-07), held by the live guard (`AskFold._grounded`,
+`mind.asked.add_candidates`) and again here (`settle_words`): a candidate is
+an answer to the ask's own question he or the robot put forward; the robot's
+mention is `offered`, never more; `scrapped` and `running` only on his
+explicit word. NOTHING FROM THE NOTES: the ask's notes are free text with no
+structured candidates, and none is pulled out of them without a word list or
+a model call, so the dry run seeds none from them (Rowan, named only in the
+notes, is not on the list until the talk puts it forward).
 
 --dry-run [--out PLAN]: the read and the calls; the plan (each placed
     exchange with its candidates, the list it ends with, the counts) printed,
@@ -129,13 +132,14 @@ def _said_after(rows: list[Mapping[str, Any]], k: int) -> str:
 
 
 def settle_words(entries: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """NEVER GUESSED AS SCRAPPED: only his word scraps. PURE."""
+    """Planning's ruling, again: the robot's mention is offered, never more;
+    nothing from the ask's own working. PURE."""
     out = []
     for entry in entries:
         e = dict(entry)
-        if e.get("word") == "scrapped" and e.get("by") == "working":
-            e["word"] = "running"
-        elif e.get("word") == "scrapped" and e.get("by") == "robot":
+        if e.get("by") == "working":
+            continue
+        if e.get("by") == "robot":
             e["word"] = "offered"
         out.append(e)
     return out
@@ -208,16 +212,10 @@ async def plan(store: Any, ident: str, gw: Any, *,
         texts, _ = asked.talk_texts(store, session=SESSION, turn=turn_id)
         if not asked.talk_on({asked.ITEMS: [item]}, texts, reply=said, lexicon=lex):
             continue
-        shown = dict(item)
-        if not placements:
-            #: The first call reads every note the ask keeps.
-            shown[asked.STANDING_AT] = 0.0
         fold = AskFold(turn_id=turn_id, heard=heard,
                        asked=robot_before(store, SESSION, turn_id),
-                       at=float(epoch(row.get("ts")) or 0.0), asks=((key, shown),),
-                       said=said,
-                       notes_shown=len(item.get("notes") or ()) if not placements
-                       else AskFold.notes_shown)
+                       at=float(epoch(row.get("ts")) or 0.0), asks=((key, dict(item)),),
+                       said=said)
         reply, error = None, "not asked"
         for attempt in range(ATTEMPTS):
             calls += 1
@@ -238,7 +236,8 @@ async def plan(store: Any, ident: str, gw: Any, *,
     return {"id": ident, "session_id": BENCH_SESSION, "base": base,
             "placements": placements, "calls": calls, "failed": failed,
             "counts": counts_of(item, len(placements)),
-            "candidates": [{k: c.get(k) for k in ("name", "word", "by", "turn", "offered_turn")}
+            "candidates": [{k: c.get(k) for k in ("name", "word", "by", "turn", "offered_turn",
+                                                  "words")}
                            for c in item.get(asked.CANDIDATES) or ()]}
 
 

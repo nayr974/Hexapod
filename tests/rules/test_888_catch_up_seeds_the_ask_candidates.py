@@ -1,10 +1,12 @@
-"""BRIEF 888's catch-up: t55029's candidate list, seeded from its notes and the
-talk since it was asked (`tools/catch_up_888_ask_candidates.py`).
+"""BRIEF 888's catch-up: t55029's candidate list, seeded from the talk since
+it was asked (`tools/catch_up_888_ask_candidates.py`), under planning's ruling
+(12-07): nothing from the notes, the robot's mention only offered, kept or
+scrapped only on his explicit word.
 
 The live shape (gx10-1 store, read mode=ro, 12-07/08): his ask (55029), its
-notes naming Runa and Rune ("Rune is dead"), Enya-B put to him (55253/55254),
-Rune offered (55963) and scrapped on his word (55964, "I think that will get
-confused with Roon"; 55965 "Scrap Rune."), and his "We could just call you
+notes naming Runa and Rune ("Rune is dead"), his Enya-B (55253/55254), Rune
+offered by the robot (55963) and his objection (55964, "I think that will get
+confused with Roon", which does not name it), and his "We could just call you
 Owlbot." (56314). The rows are built here through the store's own append; the
 Tier B client is a double that answers by the exchange it is shown, as the
 live call would; no model is called.
@@ -90,16 +92,23 @@ def seed(store: Any) -> None:
 
 
 ANSWERS = {
-    WHAT: [{"ask": 1, "name": "Runa", "word": "running", "by": "working"},
-           #: Its own thinking calls Rune dead: not his word, never scrapped.
-           {"ask": 1, "name": "Rune", "word": "scrapped", "by": "working"},
-           {"ask": 1, "name": "Enya-B", "word": "running", "by": "working"},
-           #: Not in its working, and a field word: neither is a candidate.
-           {"ask": 1, "name": "Zephyr", "word": "running", "by": "working"},
-           {"ask": 1, "name": "scrapped", "word": "scrapped", "by": "him"}],
-    ENYA: [{"ask": 1, "name": "Enya-B", "word": "offered", "by": "robot"}],
-    ROON: [{"ask": 1, "name": "Rune", "word": "scrapped", "by": "him"}],
-    OWL: [{"ask": 1, "name": "Owlbot", "word": "running", "by": "him"}],
+    #: The notes' names, by `working`, and a field word: none is a candidate.
+    WHAT: [{"ask": 1, "name": "Runa", "word": "running", "by": "working",
+            "words": "Runa stays first"},
+           {"ask": 1, "name": "Zephyr", "word": "running", "by": "him", "words": "Zephyr"},
+           {"ask": 1, "name": "scrapped", "word": "scrapped", "by": "him",
+            "words": "scrapped"}],
+    ENYA: [{"ask": 1, "name": "Enya-B", "word": "offered", "by": "him",
+            "words": "I meant to say Enya-B"},
+           {"ask": 1, "name": "Enya-B", "word": "running", "by": "robot",
+            "words": "Enya-B. That's a real name"}],
+    #: His objection does not name it: never scrapped by him.
+    ROON: [{"ask": 1, "name": "Rune", "word": "offered", "by": "robot",
+            "words": "I landed on Rune"},
+           {"ask": 1, "name": "Rune", "word": "scrapped", "by": "him",
+            "words": "I think that will get confused with Roon"}],
+    OWL: [{"ask": 1, "name": "Owlbot", "word": "running", "by": "him",
+           "words": "We could just call you Owlbot"}],
 }
 
 
@@ -145,26 +154,25 @@ def test_the_catch_up_seeds_t55029_from_its_notes_and_the_talk(db, tmp_path):
                       gw=mod.BenchGateway(tier_b))
     assert snapshot(db) == before, "the dry run wrote nothing"
     #: The same call the live path makes, under a bench session, one per
-    #: exchange on the ask; the rain is not on it.
-    assert [r.tags.get("consumer") for r in tier_b.requests] == ["curiosity_answer"] * 4
+    #: exchange on the ask; the rain is not on it. With no candidate seeded
+    #: from the notes (they hold none in structure), the Enya-B and Rune
+    #: exchanges here share one word ("name") with the ask and name no
+    #: candidate the talk has put forward: the one matcher puts neither on it.
+    assert [r.tags.get("consumer") for r in tier_b.requests] == ["curiosity_answer"] * 2
     assert {r.tags.get("session_id") for r in tier_b.requests} == {mod.BENCH_SESSION}
     assert all(r.tier == "b" for r in tier_b.requests)
-    assert NOTES[0] in str(tier_b.requests[0].messages[-1]["content"]), "every note, once"
     assert RAIN not in json.dumps(got["placements"])
     with Store.open_read_only(db) as store:
         ids = {r["text"]: int(r["id"]) for r in store.query(
             "turns", where={"session_id": SESSION, "role": "user"})}
     cands = got["candidates"]
-    rune = by_name(cands, "Rune")
-    assert (rune["word"], rune["by"], rune["turn"]) == ("scrapped", "him", ids[ROON])
-    enya = by_name(cands, "Enya-B")
-    assert enya["word"] == "offered" and enya["offered_turn"] == ids[ENYA]
+    assert not {"Rune", "Enya-B"} & {c["name"] for c in cands}
     owl = by_name(cands, "Owlbot")
-    assert (owl["word"], owl["by"], owl["turn"]) == ("running", "him", ids[OWL])
-    assert by_name(cands, "Runa")["word"] == "running"
-    assert [c["name"] for c in cands].count("Rune") == 1
-    assert not {"Zephyr", "scrapped"} & {c["name"] for c in cands}
-    assert got["counts"]["placed"] == 4 and got["failed"] == 0
+    #: His naming it, never put forward before: his offer, not his keep.
+    assert (owl["word"], owl["by"], owl["turn"]) == ("offered", "him", ids[OWL])
+    assert owl["words"] == "We could just call you Owlbot"
+    assert not {"Zephyr", "scrapped", "Runa"} & {c["name"] for c in cands}
+    assert got["counts"]["placed"] == 2 and got["failed"] == 0
 
     #: --apply: refused with the brain up; the counts asserted; then rows.
     with pytest.raises(SystemExit, match="stop the brain"):
@@ -183,9 +191,9 @@ def test_the_catch_up_seeds_t55029_from_its_notes_and_the_talk(db, tmp_path):
         talk = [r for r in store.query("ledger", where={"source": asked.LEDGER_SOURCE})
                 if r["json"].get("event") == asked.EV_TALK]
     held = {c["name"]: c for c in item[asked.CANDIDATES]}
-    assert held["Rune"]["word"] == "scrapped" and held["Owlbot"]["by"] == "him"
+    assert held["Owlbot"]["word"] == "offered" and held["Owlbot"]["by"] == "him"
     assert len(item["notes"]) == len(NOTES) and item[asked.STANDING_TEXT] == STANDING
-    assert len(talk) == 4 and {r["json"]["by"] for r in talk} == {mod.BY}
+    assert len(talk) == 2 and {r["json"]["by"] for r in talk} == {mod.BY}
     #: Nothing was written to the robot's session.
     assert snapshot(db)[1] == before[1]
 

@@ -4,11 +4,11 @@ has said about it are in front of the reply when the talk is on an open ask.
 Live 2026-12-07/08 (gx10-1 store, read mode=ro): t55029's notes and standing
 text ("Runa stays first ... Rune itself is now dead") rode no prompt, and
 nothing he said in the talk reached the ask. So the robot offered Rune
-(55963) and he scrapped it (55964, "I think that will get confused with
-Roon"; 55965 "Scrap Rune."), and at 00:20Z it said "Rune's still sitting
-right" (56264); it put Enya-B to him as news (56445) though it was his own
-of the night before (55253/55254); and his "We could just call you Owlbot."
-(56314) never reached the ask.
+(55963), he objected (55964, "I think that will get confused with Roon";
+the "Scrap Rune." after it, 55965, is the robot's line), and at 00:20Z it
+said "Rune's still sitting right" (56264); it put Enya-B to him as news
+(56445) though it was his own of the night before (55253/55254); and his
+"We could just call you Owlbot." (56314) never reached the ask.
 
 (a) his turns on an ask's subject are placed on the ask by the per-turn
 exchange pass (`curiosity_answers.AnswerJudge`, its one Tier B call) through
@@ -140,13 +140,17 @@ async def test_rune_he_scrapped_rides_as_scrapped_on_the_next_turn_on_the_subjec
     turn(store, "assistant", "I've been turning over the name thing, and I landed on Rune. "
          "It's short, it means secret, and it doesn't sound like anything the ears "
          "already mangle.", "r-55963")
+    #: Planning's ruling (12-07): scrapped only on his explicit rejection by
+    #: name (the live 55964 does not name it; see test_888b).
     tier_b = TierB(lambda req: {"ask": [
-        {"ask": 1, "name": "Runa", "word": "running", "by": "working"},
-        {"ask": 1, "name": "Rune", "word": "scrapped", "by": "him"}]})
+        {"ask": 1, "name": "Rune", "word": "offered", "by": "robot",
+         "words": "I landed on Rune"},
+        {"ask": 1, "name": "Rune", "word": "scrapped", "by": "him",
+         "words": "No, scrap Rune"}]})
     his = await exchange(judge(store, tier_b), store,
-                         "I think that will get confused with Roon",
+                         "No, scrap Rune. It will get confused with Roon.",
                          "Fair point — Roon's already in this house, and I'd spend forever "
-                         "being asked if I meant the music. Scrap Rune.", "r-55964")
+                         "being asked if I meant the music.", "r-55964")
     assert tier_b.requests, "the exchange on the ask's subject made its one call"
     assert NAME in tier_b.requests[0].messages[-1]["content"], "the ask was shown to it"
     rune = candidate(store, item["id"], "Rune")
@@ -161,16 +165,18 @@ async def test_rune_he_scrapped_rides_as_scrapped_on_the_next_turn_on_the_subjec
 async def test_enya_b_offered_yesterday_rides_as_already_offered(store):
     item = the_ask(store)
     tier_b = TierB(lambda req: {"ask": [
-        {"ask": 1, "name": "Enya-B", "word": "running", "by": "him"},
-        {"ask": 1, "name": "Enya-B", "word": "offered", "by": "robot"}]})
+        {"ask": 1, "name": "Enya-B", "word": "offered", "by": "him",
+         "words": "I meant to say Enya-B"},
+        {"ask": 1, "name": "Enya-B", "word": "offered", "by": "robot",
+         "words": "Enya-B. That's a real name"}]})
     his = await exchange(judge(store, tier_b), store, "I meant to say Enya-B",
                          "Enya-B. That's a real name, not a nickname. I like it better than "
                          "NYB.", "r-55253")
     enya = candidate(store, item["id"], "Enya-B")
-    assert enya["word"] == "running" and enya["offered_turn"] == his
+    assert (enya["word"], enya["by"]) == ("offered", "him") and enya["offered_turn"] == his
     text = working(store, "What's the latest on the name? Anything new?")
     (line,) = [x for x in text.splitlines() if x.startswith("- Enya-B:")]
-    assert "already offered to him" in line, text
+    assert f"put forward by him (turn {his})" in line, text
     assert WORKING_RULE in text
 
 
@@ -180,16 +186,18 @@ async def test_his_owlbot_is_on_the_ask_after_his_turn(store):
     turn(store, "user", "You know, Reachy?", "r-56312")
     turn(store, "assistant", "Yeah, I'm here. What's up?", "r-56312")
     tier_b = TierB(lambda req: {"ask": [
-        {"ask": 1, "name": "Owlbot", "word": "running", "by": "him"}]})
+        {"ask": 1, "name": "Owlbot", "word": "offered", "by": "him",
+         "words": "We could just call you Owlbot"}]})
     his = await exchange(judge(store, tier_b), store, "We could just call you Owlbot.",
                          "Owlbot. That's the third name today and the first one that sounds "
                          "like a threat.", "r-56314")
     owl = candidate(store, item["id"], "Owlbot")
-    assert (owl["word"], owl["by"], owl["turn"]) == ("running", "him", his)
+    assert (owl["word"], owl["by"], owl["turn"]) == ("offered", "him", his)
     held = asked.by_key(store, asked.key_of(item))
     assert any(h["turn"] == his for h in held[asked.HIS]), "his words are on the ask"
     assert len(held["notes"]) == len(item["notes"]), "outside the twelve"
-    assert "- Owlbot: in the running" in working(store, "Owlbot still sounds good to me.")
+    assert f"- Owlbot: put forward by him (turn {his})" in working(
+        store, "Owlbot still sounds good to me.")
 
 
 @pytest.mark.asyncio
