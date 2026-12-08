@@ -65,6 +65,9 @@ from .pool import (
     POOL_MAX_CONNECTIONS,
     Lease,
     Pool,
+    cancel_once,
+    closed,
+    guarded,
     is_his,
 )
 from .types import (
@@ -490,9 +493,11 @@ async def _entered(opened: Any, ambient: _Ambient,
     enter = ambient.bind(asyncio.ensure_future(opened.__aenter__()))
     lease.send = enter
     try:
-        resp = await enter
+        #: BRIEF 891: the caller's own cancellation reaches the entry only as
+        #: one cancel, and waits for its close.
+        resp = await guarded(enter)
     except asyncio.CancelledError:
-        enter.cancel()
+        cancel_once(enter)
         await asyncio.wait({enter})
         if not enter.cancelled() and enter.exception() is None:
             # The headers came in the same tick as an outer cancellation:
@@ -504,9 +509,25 @@ async def _entered(opened: Any, ambient: _Ambient,
         if ambient.aborted_by:
             raise ambient.error() from None
         raise
-    async with contextlib.AsyncExitStack() as stack:
-        stack.push_async_exit(opened)
+    async with _closes_whole(opened, resp) as entered:
+        yield entered
+
+
+@contextlib.asynccontextmanager
+async def _closes_whole(opened: Any, resp: Any = None) -> AsyncIterator[httpx.Response]:
+    """BRIEF 891: a stream whose close runs to its end (`pool.closed`): the
+    consumer's cancel (his turn's, a second one after an abort) that lands
+    while httpcore is closing the response is held until the connection is
+    handed back, instead of leaving it `ACTIVE` in the pool for ever. Entered
+    here unless `_entered` already did."""
+    if resp is None:
+        resp = await opened.__aenter__()
+    try:
         yield resp
+    except BaseException as exc:
+        await closed(opened.__aexit__(type(exc), exc, exc.__traceback__))
+        raise
+    await closed(opened.__aexit__(None, None, None))
 
 
 def _with_derived_uncached(row: LedgerRow) -> LedgerRow:
@@ -654,7 +675,9 @@ class _Ambient:
         current = self._current
         if current is not None and not current.done():
             with contextlib.suppress(Exception):
-                current.cancel()
+                #: BRIEF 891: once; a second cancel inside httpcore's close
+                #: of the first leaks the connection.
+                cancel_once(current)
         return True
 
     def error(self) -> AmbientAborted:
@@ -1011,10 +1034,12 @@ class ModelGateway:
         return pool
 
     def pool_health(self, tier: str = "a") -> dict[str, int]:
-        """`/health.gateway.pool`: the tier's slots held and its size."""
+        """`/health.gateway.pool` (and `pool_b`): the tier's slots held and
+        its size, and BRIEF 891's httpx counts (`Pool.health`)."""
         pool = self._pools.get(tier)
         if pool is None:
-            return {"in_use": 0, "max": POOL_MAX_CONNECTIONS}
+            return {"in_use": 0, "max": POOL_MAX_CONNECTIONS, "conn_in_use": 0,
+                    "conn_idle": 0, "waiting": 0, "reaped": 0}
         return pool.health()
 
     async def _acquire(self, req: Any) -> Lease:
@@ -1025,6 +1050,9 @@ class ModelGateway:
         and then raises `PoolExhausted`, loudly."""
         tier = str(req.tier)
         pool = self._pool(tier)
+        #: BRIEF 891: a connection a cancelled call left with no request on it
+        #: is closed before this call needs one.
+        await pool.reap()
         if not pool.full:
             return pool.take(req)
         if is_his(req):
@@ -1475,7 +1503,7 @@ class ModelGateway:
             #: enters exactly as it always has. BRIEF 820: and only an ambient
             #: stream's entry is the lease's `send`; a turn's own stream is
             #: never stoppable before its headers.
-            async with (opened if handle is None
+            async with (_closes_whole(opened) if handle is None
                         else _entered(opened, handle[1], lease)) as resp:
                 lease.resp = resp
                 if resp.status_code >= 400:
@@ -1498,10 +1526,13 @@ class ModelGateway:
                             read = handle[1].bind(
                                 asyncio.ensure_future(lines.__anext__()))
                             try:
-                                line = await (read if remaining is None
-                                              else asyncio.wait_for(read, remaining))
+                                #: BRIEF 891: one cancel reaches the read,
+                                #: whoever cancels; its close is waited for.
+                                line = await (guarded(read) if remaining is None
+                                              else asyncio.wait_for(guarded(read),
+                                                                    remaining))
                             except asyncio.CancelledError:
-                                read.cancel()
+                                cancel_once(read)
                                 if handle[1].aborted_by:
                                     raise handle[1].error() from None
                                 raise
@@ -1874,9 +1905,13 @@ class ModelGateway:
                 if handle is not None:
                     handle[1].bind(send)
                 try:
-                    resp = await send
+                    #: BRIEF 891: the 12-06 Tier B wedge. This task's own
+                    #: cancel (its deadline, his turn's yield, the consumer's)
+                    #: reaches the request only as one cancel beside the
+                    #: abort's, and the close it starts is waited for.
+                    resp = await guarded(send)
                 except asyncio.CancelledError:
-                    send.cancel()
+                    cancel_once(send)
                     if lease.preempted:
                         raise _preempted(
                             req, lease, None if handle is None else handle[1]) from None

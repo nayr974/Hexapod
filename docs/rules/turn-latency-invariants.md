@@ -1424,6 +1424,23 @@ for on all 108.
     A stop of 3.077 or 3.252 s is the tell: a cancelled await always reads
     3.00x, a blocking call overruns.
 
+23. **A REQUEST CANCELLED TWICE, THE SECOND INSIDE HTTPCORE'S CLOSE OF THE
+    FIRST, HOLDS ITS CONNECTION FOR EVER.** Brief 891, 2026-12-06
+    02:42:20-03:29:53Z, gx10-1 `brain.log.3.gz`: 405 `PoolTimeout` lines,
+    every Tier B consumer (`deadline of 4.0 s passed (PoolTimeout)` on the
+    judgement first), the engine idle, every gateway slot free. httpx 0.28.1
+    / httpcore 1.0.9 close a cancelled request in an `except` shielded only
+    against anyio's own scopes; a native `Task.cancel` one loop tick later
+    interrupts that close and the connection stays `ACTIVE` with no request.
+    His turn cancels a call twice (the abort, then the consumer's own cancel
+    reaching it through its awaiter); eight such and the pool is gone. **The
+    check:** `/health.gateway.pool_b` (and `pool`): `conn_in_use` above
+    `in_use` with nothing in flight is the wedge; `reaped` counts the
+    connections the gateway closed for it. A cancel that reaches an httpx
+    call goes through `pool.cancel_once` / `pool.guarded`, and a stream
+    closes through `pool.closed`
+    (`tests/contract/test_891_a_cancelled_call_cannot_hold_a_connection.py`).
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any
