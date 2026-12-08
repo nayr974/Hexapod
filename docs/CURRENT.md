@@ -5002,7 +5002,25 @@ with no app, started body (HTTP 200)" at 12:24:04Z, one call, row `body.app_star
 reads on the 891 boot showed RSS 1,754 -> 2,032 MiB in an hour, all of it anonymous mappings (+275), sqlite and
 the libraries flat, 73 threads. Two reads an hour apart on this boot decide it, with the holds and first
 sound beside them. NIGHTLY-VERDICT 12-08 GREEN (head 161b37402). Recorded 2026-12-08 12:25Z.
-Next: the `MALLOC_ARENA_MAX=2` read (two smaps reads, holds, first sound) -> the judge read on short turns (about 12-09 01:11Z) -> waiting on him: clips with other voices for 880; the antennas' return ->
+KEPT 12-08: `MALLOC_ARENA_MAX=2` in the brain's environment. One process, two smaps reads an hour apart: total
+RSS 1,608 -> 1,693 MiB (+85; anonymous +57, [heap] +29) against +278 an hour with default arenas (anonymous
++275); holds 3 in the hour, max 218 ms. He spoke no voice turn in that hour, so first sound has no comparison
+yet. The remaining 85 MiB an hour gets smaps reads at about 1 h, 3 h and 6 h on the next long boot before any
+trimming brief.
+LANDED 12-08, 895 6cf026464 (GREEN 13:39:46Z), LIVE 13:39:57Z (1 WARNING: the boot's first prefix warm, "tier a
+dropped the connection", a known boot shape; 0 ERROR): THE LAST TWO NAMED HOLDERS LEAVE THE LOOP.
+`home_assistant.request` sends through a sync client on `asyncio.to_thread`; `align._scrape_metrics` is
+prefetched off the loop (`row_provider`'s `prefetch`, `gateway._prefetch_extra`) just before the ledger row is
+built. Entry dated 2026-12-08 in `docs/rules/turn-latency-invariants.md`.
+FIRST SOUND, A READ (`turn_marks.speech_end_to_first_heard_ms`, answered voice turns): per day n / p50 / p90
+ms: 12-02 62/2,333/3,476; 12-03 63/2,492/3,263; 12-04 148/2,819/5,728; 12-05 93/2,939/9,010; 12-06
+355/1,960/3,775; 12-07 102/2,872/4,325; 12-08 58/3,513/6,659 (to about 13:40Z). Stages p50/p90, 12-07 ->
+12-08: speech end to admitted 786/1,272 -> 980/1,684; assembly 300/694 -> 332/1,587; request to first token
+838/1,294 -> 852/1,772; first token to first clause 185/658 -> 437/816; TTS first byte 539/866 -> 441/913;
+playback 93/135 -> 96/158. The +0.64 s of 12-08 sits in stage 1, stage 4 and assembly's tail; candidates:
+`first_stands_under_s` 0 and the swap (stage 1), 866's and 888's blocks (assembly). A SPLIT IS OWED before any
+change. Recorded 2026-12-08 13:41Z.
+Next: the first-sound split (stage 1 by the second pass's rows; the first clause; assembly by what rode) -> the judge read on short turns (about 12-09 01:11Z) -> smaps at 1 h, 3 h, 6 h -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
