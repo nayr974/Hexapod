@@ -656,6 +656,9 @@ class LiveReads:
     #: BRIEF 859b (3): his withdrawal named no single ask: the open asks by
     #: subject and the question which (`mind.asked.ask_which_block`); "".
     ask_which: str = ""
+    #: BRIEF 888 (b): what it has worked out on an ask his turn is on
+    #: (`mind.asked.working_block`); "".
+    ask_working: str = ""
 
 
 class LiveBlockSource:
@@ -735,9 +738,10 @@ class LiveBlockSource:
         from ..social import thread_note as _thread_note
 
         session = str(session_id or "")
+        lexicon = subject.lexicon(self.store)
         return LiveReads(
             session_id=session, states=states, entities=entities, events=events,
-            lexicon=subject.lexicon(self.store),
+            lexicon=lexicon,
             #: BRIEF 733 (B): his words, for a build read ahead of his row.
             own_line=_own_line.block(self.store, session_id=session,
                                      pending=str(pending or "")),
@@ -747,7 +751,10 @@ class LiveBlockSource:
             sight_closed=_sight_close.reads(self.store, session_id=session,
                                             user_text=str(user_text or "")),
             thread=_thread_note.block(self.store, session),
-            ask_which=_asked.ask_which_block(self.store))
+            ask_which=_asked.ask_which_block(self.store),
+            ask_working=_asked.working_block(
+                self.store, session=session, pending=str(pending or user_text or ""),
+                lexicon=lexicon))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -930,6 +937,18 @@ class LiveBlockSource:
         from mind import asked as _asked
 
         return _asked.ask_which_block(self.store)
+
+    def ask_working(self, session_id: str, user_text: str = "") -> str:
+        """BRIEF 888 (b): what it has worked out on an ask his turn is on
+        (`mind.asked.working_block`), else "". Never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return str(getattr(ahead, "ask_working", "") or "")
+        from mind import asked as _asked
+
+        return _asked.working_block(self.store, session=str(session_id or ""),
+                                    pending=str(user_text or ""),
+                                    lexicon=self.subject_lexicon())
 
     def thread(self, session_id: str) -> str:
         """BRIEF 750: the follower's note for the turn being built
@@ -1148,6 +1167,13 @@ BID_CAUSE_SLOT = "bid_cause"
 #: by subject, and to ask him which he meant; protected, just above his
 #: words. No slot otherwise.
 ASK_WHICH_SLOT = "ask_which"
+#: BRIEF 888 (b): his turn is on something he asked it to think over: where
+#: its thinking stands and the candidates with his latest word on each
+#: (`mind.asked.working_block`), as its own working. Just above his words,
+#: the last block to give ground, paid for by widening the budget by its size
+#: (866's rule) and riding whole or not at all (876's): a tail that would cut
+#: it drops it entire. No slot otherwise.
+ASK_WORKING_SLOT = "ask_working"
 #: BRIEF 465 (1): the inner life's private observation and frame, the LAST
 #: block of its pass's user message (never the system position).
 INNER_FRAME_SLOT = "inner_frame"
@@ -2201,6 +2227,16 @@ class ContextAssembler:
                 slots.insert([s.name for s in slots].index("user"),
                              TailBlock(ASK_WHICH_SLOT, which, protected=True))
                 budget += self.count_tokens(which)
+            #: BRIEF 888 (b): its working on an ask his turn is on.
+            working = ""
+            if (not inner_life and session_id and user_text and self.live is not None
+                    and hasattr(self.live, "ask_working")):
+                working = self.live.ask_working(session_id, user_text)
+            working_cost = self.count_tokens(working) if working else 0
+            if working:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(ASK_WORKING_SLOT, working))
+                budget += working_cost
             #: BRIEF 556: why it just moved, nearest his words of all.
             if (not inner_life and self.live is not None
                     and hasattr(self.live, "bid_cause")):
@@ -2291,6 +2327,16 @@ class ContextAssembler:
                 slots, budget = with_late(plain_slots, plain_budget, late)
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=budget, count_tokens=self.count_tokens)
+            #: BRIEF 888 (b): the ask's working rides whole or not at all
+            #: (876's rule): a tail that cut it drops it entire, and its
+            #: widening with it, and is fitted again.
+            if working and ASK_WORKING_SLOT in truncated:
+                plain_slots = [s for s in plain_slots if s.name != ASK_WORKING_SLOT]
+                slots = [s for s in slots if s.name != ASK_WORKING_SLOT]
+                plain_budget -= working_cost
+                budget -= working_cost
+                fitted, tail_tokens, truncated = fit_tail(
+                    slots, budget=budget, count_tokens=self.count_tokens)
             #: BRIEF 877: a warm view line rides whole or not at all. When the
             #: late tail must be cut, its view lines yield ENTIRE (and their
             #: instruction) before any card or fact line is cut, and their
