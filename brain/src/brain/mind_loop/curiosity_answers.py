@@ -703,6 +703,10 @@ class AskFold:
     asked: str
     at: float
     asks: tuple[tuple[str, dict[str, Any]], ...]
+    #: How many of an ask's newest notes since its standing text are shown;
+    #: the catch-up (`tools/catch_up_888_ask_candidates.py`) shows them all
+    #: once, so its first call reads every note.
+    notes_shown: int = ASK_NOTES_SHOWN
 
     def schema(self) -> dict[str, Any]:
         from mind import asked as _asked
@@ -732,7 +736,7 @@ class AskFold:
             since = float(item.get(_asked.STANDING_AT) or 0.0)
             notes = [str(n_.get("text") or "") for n_ in item.get("notes") or ()
                      if isinstance(n_, Mapping) and float(n_.get("at") or 0.0) > since]
-            for note in notes[-ASK_NOTES_SHOWN:]:
+            for note in notes[-self.notes_shown:] if self.notes_shown > 0 else ():
                 lines.append(f"- its note: {_clip(note, ASK_NOTE_CHARS)}")
             cands = [c for c in item.get(_asked.CANDIDATES) or ()
                      if isinstance(c, Mapping) and c.get("name")]
