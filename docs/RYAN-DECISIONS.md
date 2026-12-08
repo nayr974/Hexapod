@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 382. The old telemetry leftovers are deleted (his own session; recorded 2026-12-08 21:52Z)
+**His words.** Asked what was in progress and shown the list waiting on him, which included "delete or keep the old telemetry leftovers on the boxes": "delete old telemtry leftovers".
+**Effect.** The onnxruntime / 1DS event stores, `deviceid` files and `/tmp/mat-debug-*` logs removed from both boxes on 2026-12-08, each by its own name after a dry run (623 paths on gx10-2, 39 on gx10-1), no content or device id printed. The telemetry switch stays set on every unit that loads the library. One 51-byte session file per box (`/tmp/.ses`) was outside the set named when the hold was made and is left until he says.
+
 ### 381. Overheard talk weighs against the robot speaking first, with the short check when it does (his own session; recorded 2026-12-08 19:09Z)
 **His words.** Shown 898's replay over the week's 96 unprompted lines (of the 10 spoken within two minutes of overheard talk: 1 held, 7 offered the check, 2 unchanged; of the other 86: none held, 10 offered the check; the 12-06 greeting still spoken) and the fade of one minute, with the recommendation to land it: "yes".
 **Effect.** Brief 898, live 2026-12-08 19:07:18Z: a weight, not a rule; talk before his arrival does not count; the fade is the console setting `social.overheard_half_life_s` (60 s), his to move if it reads too quiet or too forward. Closes the question left open in 380.

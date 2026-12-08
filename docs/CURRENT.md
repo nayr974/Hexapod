@@ -5114,6 +5114,18 @@ CLOSED 12-08, 903 (results 044851d7f, `docs/results/903-turn-end-model.md`): sma
 went on from finished too (AUC 0.76-0.78); "commit at 200 ms when it says finished" saves 254 ms a turn and adds
 5 premature commits in 70, about what a blind shorter hold buys. Not built into the commit rule. 30 ms a call
 on one CPU thread; no connect under strace. Recorded 2026-12-08 20:52Z.
+TIER A's SPEED, READ 12-08 (7 days of gateway rows): decode on his voice replies p10/p50/p90 21.5 / 23.3 / 26.3
+tok/s (n 768; today 23.4), inner-life passes alone 23.1, with a second stream decoding 19.8 (n 11); the 47.7
+and 37.9 quoted in the first-sound split were a few-token burst window and are NOT a decode rate; prompt read
+about 1,800 tok/s cold; his turns carry a 28,800-token cached head and a 767-token tail (p90 1,761);
+`--max-num-seqs 4`; vLLM, Qwen3.8-Flash-Next-NVFP4, kv-cache fp8.
+DELETED 12-08 on his word (decision 382): the onnxruntime / 1DS telemetry leftovers on both boxes. gx10-2: 623
+paths (`~/.cache/Microsoft/DeveloperTools/.onnxruntime/onnxruntime.db`, its `deviceid`, 621
+`/tmp/mat-debug-*.log`); gx10-1: 39 paths (`onnxruntime.db`, `-wal`, `-shm`, `deviceid`, 35 logs). A fresh list
+equal to the dry run on each box before the first rm; each removed by its own name; 0 left; the dirs stay,
+empty. Nothing had been written after 12-06. `ORT_DISABLE_TELEMETRY=1` read present on brain and perception
+(gx10-1) and the TTS unit (gx10-2), the only processes with onnxruntime mapped. LEFT, outside the named set:
+`/tmp/.ses` on each box (51 B, the 1DS session file); put to him. Recorded 2026-12-08 21:52Z.
 Next: his first thirty turns after 901 (and 900's twenty) -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
