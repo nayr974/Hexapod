@@ -266,6 +266,23 @@ class ConvergeState:
             values.append(got)
         return v2.build_sfx_levels(*values)
 
+    def antennas_frame(self) -> frames.Frame:
+        """Contract 2.1 step 7 / 4.17 (brief 894). Always a frame, v2 only.
+
+        `state.antennas_present` is the console's `body.antennas_present` as
+        last written; never written or not a bool reads as
+        `v2.DEFAULT_ANTENNAS_PRESENT` (False at the 894 landing).
+        """
+        held = self._state("antennas_present")
+        if not isinstance(held, bool):
+            if held is not None:
+                log.warning(
+                    "converge: state.antennas_present is %r, not a bool; "
+                    "pushing %s", held, v2.DEFAULT_ANTENNAS_PRESENT,
+                )
+            held = v2.DEFAULT_ANTENNAS_PRESENT
+        return v2.build_antennas(held)
+
     def _mood_frame(self) -> frames.Frame | None:
         """Contract 2.1 step 1, and TASK 43 PART B.4: the row it reads.
 
@@ -429,6 +446,8 @@ def build_app(
             # 2.1 step 6, v2 only (brief 536): the beeps' balance against
             # speech, so a restart on either side keeps his levels.
             queued.append(converge.sfx_levels_frame())
+            # 2.1 step 7, v2 only (brief 894): whether the antennas are fitted.
+            queued.append(converge.antennas_frame())
         for frame in queued:
             if debug_frames:
                 _validate_out(frame)

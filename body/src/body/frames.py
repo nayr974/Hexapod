@@ -140,6 +140,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "volume",
     "conversation",
     "sfx_levels",
+    "antennas",
 )
 
 #: Contract 4.16, brief 536 (body 0.8.20): the three filler-sound family
@@ -801,6 +802,10 @@ class BodyState:
     #: frame -- the banks keep their own construction defaults then. Only the
     #: valid fields of a frame are recorded; the audio service applies them.
     sfx_levels: dict[str, float] | None = None
+    #: 2.1 step 7 / 4.17, brief 894. The console's `body.antennas_present` as
+    #: the brain last sent it, or None before any frame -- the shell's
+    #: `BODY_ANTENNAS_PRESENT` holds until then.
+    antennas_present: bool | None = None
     mood: tuple[str | None, float] | None = None
     rest: tuple[float, bool, str | None, str] | None = None
     #: 4.10
@@ -934,6 +939,13 @@ def apply(state: BodyState, frame: Any) -> bool:
                 continue
             held[name] = number
         state.sfx_levels = held
+        return True
+    if kind == "antennas":
+        # 4.17, brief 894. Exactly a boolean or nothing changes: a malformed
+        # frame must not turn absent antennas back on (or the reverse).
+        present = frame.get("present")
+        if isinstance(present, bool):
+            state.antennas_present = present
         return True
     if kind == "rest":
         depth = frame.get("depth")

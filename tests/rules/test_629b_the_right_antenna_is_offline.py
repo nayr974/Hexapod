@@ -78,6 +78,9 @@ class Sink:
 def _shell(sink: Sink, environ: dict[str, str], tmp_path) -> BodyShell:
     """The shell as `main()` builds it: the config read through `load`, so the
     setting's default is the one the robot gets."""
+    # BRIEF 894: these are the antennas-FITTED behaviours (decision 236), so
+    # the body starts with them present; absent is `test_894_*`'s.
+    environ = {"BODY_ANTENNAS_PRESENT": "1", **environ}
     cfg = configmod.load(environ, env_file=str(tmp_path / "absent.env"))
     cfg.brain_url = ""
     cfg.tick_s = 0.01

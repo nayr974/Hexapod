@@ -57,6 +57,13 @@ schema, its conformance test in both directions, and this line.
   empty, when the body has nothing to read it from, and an older body sends
   none, which the brain reads as "no source". Same 5 s rate; no change key.
 
+* **2026-12-07 — the `antennas` frame (brief 894, body 0.8.34).** Brain to
+  body, `{"type": "antennas", "ts", "present"}`, `present` a boolean: the
+  console knob `body.antennas_present` (default false). Sent on a knob write
+  and as converge step 7 on every v2 connect. False: the body sends no antenna
+  target (`set_target(antennas=None)`) and releases no antenna motor; the head
+  is unchanged. Additive: an older body ignores it (invariant 12).
+
 * **2026-11-17 — the `sfx_levels` frame and `status.sfx_levels` (brief 536,
   body 0.8.20).** The third additive FRAME since the freeze (4.16):
   `{"type": "sfx_levels", "ts", "beep", "chirp", "thinking"}`, each a number
@@ -421,6 +428,8 @@ After `hello`, and before the pump starts, in this order:
 6. `sfx_levels` (always, v2 connections only — added by brief 536, see the
    CHANGE-LOG): the three filler-sound scales from `state.sfx_levels`, a
    missing or unreadable family as 1.0
+7. `antennas` (always, v2 connections only — added by brief 894, see the
+   CHANGE-LOG): `state.antennas_present`, false when never written
 
 Steps 1 to 4 are unchanged from v1 2.1. `mute`, `beeps`, `rest` and now
 `volume` are **absolute state**, re-pushed on every connect precisely so a body
@@ -998,15 +1007,15 @@ test (section 9), not a promise.
 
 ### 4.0 What is on this socket, and what is not
 
-Seventeen frames reach a robot client:
+Eighteen frames reach a robot client:
 
 `hello`, `user_message_ack`, `assistant_delta`, `run_state`, `mood`, `mute`,
 `beeps`, `rest`, `session_reset`, `gaze`, `look_at`, `sfx`, `emotion`,
-`base_state`, `volume`, `conversation`, `sfx_levels`.
+`base_state`, `volume`, `conversation`, `sfx_levels`, `antennas`.
 
-`volume` was added 2026-09-15 (4.14), `conversation` 2026-11-05 (4.15) and
-`sfx_levels` 2026-11-17 (4.16, all in the CHANGE-LOG); the other fourteen are
-the freeze's.
+`volume` was added 2026-09-15 (4.14), `conversation` 2026-11-05 (4.15),
+`sfx_levels` 2026-11-17 (4.16) and `antennas` 2026-12-07 (4.17, all in the
+CHANGE-LOG); the other fourteen are the freeze's.
 
 Six frames exist in this protocol family and are **never delivered to a robot
 client**: `user_message`, `tool_call`, `speaker_relabel`, `wake`,
@@ -1485,6 +1494,25 @@ fail-loud rule), then hands them to `SfxBanks.set_scales`, which re-renders the
 banks off the output callback's thread. It reports what it holds on
 `status.sfx_levels` (3.10). An older body ignores the frame (invariant 12) and
 sends no `status.sfx_levels`, and the console says the knob is not applied.
+
+### 4.17 `antennas`
+
+```json
+{"type": "antennas", "ts": "…", "present": false}
+```
+
+Added by brief 894 (body 0.8.34). Whether the robot's antennas are fitted, as
+the console knob `body.antennas_present` holds it (default false). Absolute
+state: sent on a knob write and re-pushed on every v2 connect after
+`sfx_levels` (2.1 step 7). A non-boolean is refused by the console route with
+400 and the builder raises on one; the body changes nothing on one. False: no
+antenna target is sent (`set_target(antennas=None)`, the SDK's "leave them")
+and no antenna motor is released at start or at a reconnect; the head, the
+body yaw and every animation's head motion are unchanged. True: today's
+behaviour, decision 236's right-antenna release included (issued once when
+the antennas come back, since the start release was skipped). Until the frame
+arrives the body holds its own `BODY_ANTENNAS_PRESENT` (default off). An older
+body ignores the frame (invariant 12).
 
 ---
 

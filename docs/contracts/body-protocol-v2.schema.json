@@ -433,7 +433,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume", "conversation", "sfx_levels"]
+          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume", "conversation", "sfx_levels", "antennas"]
         }
       },
       "oneOf": [
@@ -453,7 +453,8 @@
         { "$ref": "#/$defs/base_state" },
         { "$ref": "#/$defs/volume" },
         { "$ref": "#/$defs/conversation" },
-        { "$ref": "#/$defs/sfx_levels" }
+        { "$ref": "#/$defs/sfx_levels" },
+        { "$ref": "#/$defs/antennas" }
       ]
     },
 
@@ -750,6 +751,18 @@
       }
     },
 
+    "antennas": {
+      "description": "Brain to body. ADDED by brief 894 (body 0.8.34; contract section 4.17 and the CHANGE-LOG). Whether the robot's antennas are fitted, as the console knob body.antennas_present holds it (default false at that landing). Absolute state, sent on a knob write and re-pushed on every v2 connect after `sfx_levels` (2.1 step 7). False: the body sends no antenna target and releases no antenna motor; the head is unchanged. A non-boolean `present` changes nothing. An older body ignores it (invariant 12).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "present"],
+      "properties": {
+        "type": { "const": "antennas" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "present": { "type": "boolean" }
+      },
+      "x-emitter-required": ["type", "ts", "present"]
+    },
     "sfx_levels": {
       "description": "Brain to body. ADDED by brief 536 (body 0.8.20; contract section 4.16 and the CHANGE-LOG). The three family scales of the body's filler sounds, as the console knobs robot.beep_volume, robot.chirp_volume and robot.thinking_volume hold them: BALANCE against speech, never a second level -- `volume` (4.14) still scales everything. Absolute state, sent whole on any change and re-pushed on every v2 connect after `volume` (2.1 step 6). The body applies it through `SfxBanks.set_scales`, which re-renders the banks, and reports what it holds on `status.sfx_levels`. An older body ignores it (invariant 12).",
       "type": "object",

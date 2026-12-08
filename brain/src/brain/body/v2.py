@@ -84,6 +84,7 @@ V2_ONLY_ROBOT_FRAMES: tuple[str, ...] = (
     "volume",
     "conversation",
     "sfx_levels",
+    "antennas",
 )
 
 #: Contract 1 and 2.0. The value of `hello.protocol`.
@@ -113,6 +114,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "volume",
     "conversation",
     "sfx_levels",
+    "antennas",
 )
 
 #: Contract 4.0 and section 8: in the family, never on a robot client's
@@ -164,7 +166,10 @@ SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled", "ref
 #: `sfx_levels` is step 6 (4.16, brief 536, body 0.8.20), v2 only for
 #: `volume`'s reason: the balance of the beeps against speech that the console
 #: set, so a body or brain restart keeps Ryan's levels.
-CONVERGE_ORDER = ("mood", "mute", "beeps", "rest", "volume", "sfx_levels")
+#: `antennas` is step 7 (4.17, brief 894, body 0.8.34), v2 only for the same
+#: reason: the console's `body.antennas_present`, so a body that restarts
+#: learns at once whether its antennas are fitted.
+CONVERGE_ORDER = ("mood", "mute", "beeps", "rest", "volume", "sfx_levels", "antennas")
 
 #: Contract 4.14, and it is the console knob's default read twice on purpose:
 #: `brain/console/knobs.py` declares `robot.volume` as an int 0-100 defaulting
@@ -193,6 +198,12 @@ SFX_LEVEL_FIELDS: tuple[str, ...] = ("beep", "chirp", "thinking")
 SFX_LEVEL_MIN = 0.0
 SFX_LEVEL_MAX = 4.0
 DEFAULT_SFX_LEVEL = 1.0
+
+#: Contract 4.17, brief 894: the console knob `body.antennas_present`'s
+#: default, pushed when the store has never been written. False at the 894
+#: landing: the antennas are out while they are replaced. Asserted equal to
+#: the knob catalogue's value by the brief's test.
+DEFAULT_ANTENNAS_PRESENT = False
 
 #: Contract 3.2. The body's own abort causes, closed. Each maps to a
 #: `brain.turn.why` cause, which is the whole point: `why.WHY_BODY_ABORT`
@@ -532,6 +543,21 @@ def build_sfx_levels(
             )
         out[name] = number
     return out
+
+
+def build_antennas(present: Any, *, ts: str | None = None) -> Frame:
+    """Contract 4.17, brief 894 (body 0.8.34). Whether the antennas are fitted.
+
+    Absolute state, sent by the knob write and re-pushed on every v2 connect
+    (2.1 step 7). RAISES on anything but a bool, `build_volume`'s rule: the
+    console route refuses one with 400 before a frame exists.
+    """
+    if not isinstance(present, bool):
+        raise ValueError(
+            f"antennas.present must be true or false, not {present!r} "
+            f"({type(present).__name__})"
+        )
+    return {"type": "antennas", "ts": ts or iso_ms(), "present": present}
 
 
 def build_conversation(value: Any, *, ts: str | None = None) -> Frame:
@@ -1393,6 +1419,7 @@ __all__ = [
     "BODY_FRAMES",
     "CONVERGE_ORDER",
     "CAMERA_DETAIL_REQUIRED",
+    "DEFAULT_ANTENNAS_PRESENT",
     "DEFAULT_SFX_LEVEL",
     "DEFAULT_VOLUME_LEVEL",
     "FAULT_STATES",
@@ -1434,6 +1461,7 @@ __all__ = [
     "build_run_state",
     "build_session_reset",
     "build_sfx",
+    "build_antennas",
     "build_sfx_levels",
     "build_user_message_ack",
     "build_volume",

@@ -232,6 +232,20 @@ CATALOGUE: tuple[KnobSpec, ...] = (
             "robot.volume still scales everything."
         ),
     ),
+    # --- brief 894: whether the antennas are fitted. False at that landing
+    # (he runs the robot without them while they are replaced). Pushed as the
+    # body v2 `antennas` frame by the knob write itself and on every connect.
+    _spec(
+        "body.antennas_present",
+        type="bool",
+        value=False,
+        description=(
+            "Whether the robot's antennas are fitted. Off: the body sends no "
+            "antenna target and releases no antenna motor; the head and the "
+            "emotions are otherwise unchanged. On: the antennas move as before "
+            "(the right one stays offline unless BODY_RIGHT_ANTENNA=1)."
+        ),
+    ),
     _spec(
         "robot.mute",
         type="bool",
@@ -490,6 +504,11 @@ SFX_LEVEL_KNOBS: dict[str, str] = {
     "robot.chirp_volume": "chirp",
     "robot.thinking_volume": "thinking",
 }
+
+#: BRIEF 894: the knob the `antennas` frame carries, and the `state` row the
+#: converge push reads it from (`ConvergeState.antennas_frame`).
+ANTENNAS_KNOB = "body.antennas_present"
+ANTENNAS_STATE_KEY = "antennas_present"
 
 #: Why a body's levels are missing, in plain words, keyed by
 #: `BodyTelemetry.sfx_levels()["why"]`. Each reads after "not applied: ".

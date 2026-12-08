@@ -465,8 +465,10 @@ def test_property_4_a_hold_is_never_converge_state() -> None:
     # and the list is spelled out rather than length-checked so that the next
     # addition has to be typed here too, which is the whole point of reading
     # the brain's own constant.
-    # ... and a sixth on brief 536 (`sfx_levels`, contract 4.16).
-    assert v2.CONVERGE_ORDER == ("mood", "mute", "beeps", "rest", "volume", "sfx_levels")
+    # ... and a sixth on brief 536 (`sfx_levels`, contract 4.16), and a
+    # seventh on brief 894 (`antennas`, contract 4.17).
+    assert v2.CONVERGE_ORDER == (
+        "mood", "mute", "beeps", "rest", "volume", "sfx_levels", "antennas")
 
 
 def test_a_hold_ends_at_its_deadline_with_no_link_and_no_hook() -> None:

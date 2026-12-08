@@ -222,7 +222,8 @@ def test_converge_re_pushes_the_three_after_a_reconnect(store, tmp_path) -> None
     # A NEW connection: the body rebooted, or the brain restarted.
     push = _converge(store)
     assert [f["type"] for f in push] == ["hello", "mute", "beeps", "volume", "sfx_levels"]
-    assert v2.CONVERGE_ORDER[-2:] == ("volume", "sfx_levels")
+    # brief 894 added `antennas` (4.17) after it as step 7
+    assert v2.CONVERGE_ORDER[-3:-1] == ("volume", "sfx_levels")
     levels = push[-1]
     assert (levels["beep"], levels["chirp"], levels["thinking"]) == (0.5, 0.25, 2.0)
 

@@ -392,8 +392,14 @@ def assert_start_pose(
     sleep: Any = None,
     monotonic: Any = None,
     right_antenna_online: bool = False,
+    antennas_present: bool = True,
 ) -> dict:
     """Enable the motors and command the neutral pose, once, fail-soft.
+
+    BRIEF 894: with `antennas_present` False (the antennas are out) no torque
+    release is sent and the neutral `goto_target` carries no `antennas` at
+    all -- the SDK's own default, "leave them" -- so nothing addresses a motor
+    that is not there. True is today's behaviour, decision 236's included.
 
     WHAT THIS IS FOR. Ryan, during F.1 on 2026-09-15: *"the robot did not
     exit its rest position when the app started."* The shell inherits
@@ -487,7 +493,8 @@ def assert_start_pose(
         except Exception as exc:  # noqa: BLE001 -- THE line the daemon left bare
             _note("enable_motors", exc)
 
-    if not right_antenna_online:
+    record["antennas_present"] = bool(antennas_present)
+    if antennas_present and not right_antenna_online:
         record["right_antenna"] = release_right_antenna(sink)
 
     goto = getattr(sink, "goto_target", None)
@@ -508,12 +515,14 @@ def assert_start_pose(
 
     issued = monotonic()
     try:
-        goto(
-            head=neutral,
-            antennas=start_pose_antennas(right_antenna_online),
-            duration=float(goto_s),
-            body_yaw=0.0,
-        )
+        goto_kw: dict[str, Any] = {
+            "head": neutral,
+            "duration": float(goto_s),
+            "body_yaw": 0.0,
+        }
+        if antennas_present:
+            goto_kw["antennas"] = start_pose_antennas(right_antenna_online)
+        goto(**goto_kw)
         record["goto"] = True
     except Exception as exc:  # noqa: BLE001
         _note("goto_target", exc)

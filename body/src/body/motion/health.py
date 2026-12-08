@@ -81,6 +81,13 @@ FIRST_TICK_GRACE_S = 5.0
 #: Bound on the retained fault words. The COUNT is never truncated.
 MAX_FAULTS_KEPT = 32
 
+#: BRIEF 894: the fault LOG's rate, per `where`. Every fault is counted; the
+#: first is logged with its words, the second says the rest are counted, and
+#: after that one line per this many seconds carries the count. A rate on the
+#: log only, read when a fault arrives: no timer runs to produce a line, so a
+#: fault that stops stops the log too, and `/status` still carries the count.
+FAULT_LOG_EVERY_S = 60.0
+
 
 class MonotonicClock:
     """The default clock: `time.monotonic()`, and nothing else.
@@ -143,6 +150,9 @@ class MotionHealth:
 
         self.fault_count = 0
         self.faults: list[Fault] = []
+        #: BRIEF 894: per `where`, `[faults counted, faults at the last line,
+        #: when the last line was logged]` -- the log's rate, nothing else.
+        self._fault_log: dict[str, list] = {}
         self.tick_stalled = False
         self.send_stalled = False
 
@@ -233,7 +243,7 @@ class MotionHealth:
                     self.max_send_ms = send_ms
 
     def note_fault(self, where: str, words: str, *, at_mono_s: float | None = None) -> Fault:
-        """One fault, counted, with its words kept. Logged once, here.
+        """One fault, counted, with its words kept. Logged here, at a rate.
 
         At WARNING, which is the single most consequential line in this
         module: the swallowed `set_target` exception was at DEBUG, and that
@@ -246,10 +256,37 @@ class MotionHealth:
         )
         with self._lock:
             self.fault_count += 1
+            total = self.fault_count
             self.faults.append(fault)
             if len(self.faults) > MAX_FAULTS_KEPT:
                 del self.faults[:-MAX_FAULTS_KEPT]
-        log.warning("motion fault %d -- %s", self.fault_count, fault.line())
+            # BRIEF 894: counted every time, LOGGED at a rate. A daemon that
+            # refuses every send faults ~47 times a second, and a line per
+            # fault buried every other line on the Pi.
+            seen = self._fault_log.setdefault(where, [0, 0, None])
+            seen[0] += 1
+            here = seen[0]
+            line = None
+            if here == 1:
+                line = "first"
+            elif here == 2:
+                line = "second"
+            elif fault.at_mono_s - seen[2] >= FAULT_LOG_EVERY_S:
+                line = "minute"
+            if line is not None:
+                since, seen[1], seen[2] = here - seen[1], here, fault.at_mono_s
+        if line == "first":
+            log.warning("motion fault %d -- %s", total, fault.line())
+        elif line == "second":
+            log.warning(
+                "motion fault %d -- %s (repeating: every %s fault is counted, "
+                "one line a minute)", total, fault.line(), where,
+            )
+        elif line == "minute":
+            log.warning(
+                "motion fault %d -- %s (%d %s faults, %d since the last line)",
+                total, fault.line(), here, where, since,
+            )
         return fault
 
     def close_windows(self, now_mono_s: float) -> None:
@@ -473,6 +510,7 @@ class StallWatch(threading.Thread):
 
 
 __all__ = [
+    "FAULT_LOG_EVERY_S",
     "FIRST_TICK_GRACE_S",
     "MonotonicClock",
     "MAX_FAULTS_KEPT",
