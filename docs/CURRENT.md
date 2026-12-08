@@ -5020,7 +5020,23 @@ ms: 12-02 62/2,333/3,476; 12-03 63/2,492/3,263; 12-04 148/2,819/5,728; 12-05 93/
 playback 93/135 -> 96/158. The +0.64 s of 12-08 sits in stage 1, stage 4 and assembly's tail; candidates:
 `first_stands_under_s` 0 and the swap (stage 1), 866's and 888's blocks (assembly). A SPLIT IS OWED before any
 change. Recorded 2026-12-08 13:41Z.
-Next: the first-sound split (stage 1 by the second pass's rows; the first clause; assembly by what rode) -> the judge read on short turns (about 12-09 01:11Z) -> smaps at 1 h, 3 h, 6 h -> waiting on him: clips with other voices for 880; the antennas' return ->
+THE FIRST-SOUND SPLIT (12-07 n=102, all Parakeet; 12-08 n=58, all Cohere; p50/p90 ms): STAGE 1: the
+end-of-turn wait is flat (512/512); `second_pass_ms` 28/90 -> 164/283, so 883's swap is about +136 of the +194
+ms; `first_stands_under_s` moves NO timing (`_maybe_second_pass` awaits the second pass on every turn; the
+knob only chooses which text is kept). STAGE 4: first token to first clause 185/658 -> 437/816 with
+`first_clause_chars` p50 20 -> 39 and decode 47.7 -> 37.9 tok/s: a longer first clause, unattributed, not
+chased by cutting clauses. ASSEMBLY p90: carried by none of the four `commit_to_submit` legs (1,063 to 1,657
+ms unrecorded on turns of a second or more); 1,726 before 885c's landing and 780 after on n=13, a hint. No
+view line rode on either day: 866 is STILL UNPROVEN.
+LANDED 12-08, 896 8ba57da09 (GREEN), LIVE 14:07:43Z (0/0): ASSEMBLY'S LEGS COVER ITS WHOLE SPAN. In
+`brain/turn/engine.py`, laps of one monotonic stopwatch (`_SubmitLegs`) inside the existing
+`commit_to_submit.legs`, summing to `admitted_ms`: admit, recall_wait, late_wait, invited_wait, presence_wake,
+history_gate, setup, ahead, assemble, request_row, writer_queue, request_write; names pinned in
+`rows.COMMIT_TO_SUBMIT_SPAN_LEGS`; no remainder leg. BUILDER'S FINDING: since 798b the `turn_request` row is
+written on the store writer thread, so its ts is when the WRITER reached it; part of the unrecorded time is
+likely writer queue, not a wait the turn stood in. OWED: the first twenty turns of a second or more, by leg;
+smaps at 1 h, 3 h, 6 h of this boot (about 15:08Z, 17:08Z, 20:08Z). Recorded 2026-12-08 14:09Z.
+Next: the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
