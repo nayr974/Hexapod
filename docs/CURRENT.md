@@ -5126,7 +5126,23 @@ equal to the dry run on each box before the first rm; each removed by its own na
 empty. Nothing had been written after 12-06. `ORT_DISABLE_TELEMETRY=1` read present on brain and perception
 (gx10-1) and the TTS unit (gx10-2), the only processes with onnxruntime mapped. LEFT, outside the named set:
 `/tmp/.ses` on each box (51 B, the 1DS session file); put to him. Recorded 2026-12-08 21:52Z.
-Next: his first thirty turns after 901 (and 900's twenty) -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
+900 AND 901 SEEN LIVE, NOT YET THE GAIN (his first 20 answered turns after 19:53:32Z, 9 before 901 and 11
+after; p50/p90): request to first token 1,318/3,337 ms against 899's 859/1,676; uncached 1,081/2,561 tokens
+against 716/1,397; only 4 of 20 turns had a finished warm; all 8 speculations after 901 DISCARDED
+(tail_memory 4, other_listen 2, rest 1, unsplit 1). Part of the gap is the talk itself (2-3k uncached on 5
+turns; one turn 7,465 ms with no gateway ttft).
+LANDED 12-08, 900b 552801f73 (GREEN), LIVE 22:21:09Z (0/0): THE LANDED WARM IS NOT STARTED TWICE. 900's warm
+does run while the reply's audio plays and finishes; at `audio.end` the recorder's `spoken` mark fired the
+turns hook AGAIN on the same row and `_on_turn_row` took it for a new reply: a SECOND seal and warm of the same
+head at the last chunk, which his onset aborted and his admission dropped ("waits for the last audio chunk" was
+that duplicate). Now a re-fire on the same row is skipped unless the mark changes how the line renders
+(provisional silent to spoken, or cut); about 6 of 31 spoken replies still re-seal for that reason. The
+audio-start hold stays for other ambient work (it protects GPU sharing on one box: results 18, invariants
+:637); nothing is recorded against a Tier A warm on gx10-1 while TTS plays from gx10-2. Test through the real
+recorder and audio marks, red on 900. OWED: his next twenty (finished-warm turns, uncached history, request to
+first token, the reply's audio marks); 901's thirty with the lookup's timing against pause and commit.
+Recorded 2026-12-08 22:22Z.
+Next: his next twenty turns after 900b and 901's thirty -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
