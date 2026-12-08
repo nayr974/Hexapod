@@ -8156,8 +8156,18 @@ class RunEngine:
             #: 645's early judgement and 641's invited reads start at the
             #: commit, never here: the speculation carries neither, and a run
             #: whose first request does is not adopted.
-            shadow.late_tail = ""
-            shadow.recall_block = await self._speculative_recall(turn, spec)
+            #: BRIEF 901: but the late tail IS read here, as his commit's
+            #: `tail_for` will read it (`LateContext.pause_tail`): the warm
+            #: memory in hand this instant and the kept results on his subject
+            #: (read beside recall, as the commit reads them), never a wait for
+            #: a leg still out. The commit compares the bytes (`KEY_FIELDS`).
+            riding = self._pause_riding(shadow)
+            try:
+                shadow.recall_block = await self._speculative_recall(turn, spec)
+                shadow.late_tail = await self._pause_tail(shadow, spec, riding)
+            finally:
+                if riding is not None and not riding.done():
+                    riding.cancel()
             if not spec.live:
                 return
             shadow.tool_specs = self._tool_specs(shadow)
@@ -8274,6 +8284,62 @@ class RunEngine:
                 log.debug("speculate: the label could not be predicted", exc_info=True)
         return self.label_for(speaker, turn.speaker_epoch, seq)
 
+    def _late_reads_at_pause(self, shadow: Run) -> Any:
+        """BRIEF 901: the late context, when his commit will read a tail for
+        this turn (`_start_late`'s own test), else None."""
+        late = self.late_context
+        if (late is None or self.tools is None or not self._late_serves(shadow)
+                or not callable(getattr(late, "pause_tail", None))):
+            return None
+        return late
+
+    def _pause_riding(self, shadow: Run) -> asyncio.Future[Any] | None:
+        """BRIEF 901: the kept results on his subject, read beside the pause's
+        recall (`LateContext.pause_riding`). Never raises."""
+        late = self._late_reads_at_pause(shadow)
+        if late is None:
+            return None
+        try:
+            return asyncio.ensure_future(late.pause_riding(
+                shadow.session_id, getattr(shadow.turn, "text", "") or ""))
+        except Exception:  # noqa: BLE001 - a speculation never costs a turn
+            log.debug("speculate: no kept-results read at the pause", exc_info=True)
+            return None
+
+    async def _pause_tail(self, shadow: Run, spec: _spec.Speculation,
+                          riding: asyncio.Future[Any] | None) -> str:
+        """BRIEF 901: the speculation's late tail, read as his commit's would
+        be (`LateContext.pause_tail`), with what warm memory holds NOW."""
+        late = self._late_reads_at_pause(shadow)
+        if late is None:
+            return ""
+        kept: list[Any] = []
+        if riding is not None:
+            with contextlib.suppress(Exception):
+                kept = list(await riding or ())
+        return str(late.pause_tail(shadow, riding=kept, recall=spec.recall) or "")
+
+    def _speculation_split(self, run: Run, cause: str | None,
+                           differs: str | None) -> str:
+        """BRIEF 901: the adoption table's column for this claim: `kept`, a
+        late tail with warm memory the pause did not ride (`tail_memory`), a
+        tail of kept results only (`tail_riding`), 779's other listen
+        (`other_listen`), or `rest`."""
+        if cause is None:
+            return "kept"
+        if _other_reading_of(run):
+            return "other_listen"
+        if differs == "late_tail":
+            late = self.late_context
+            memory, riding = (False, 0)
+            with contextlib.suppress(Exception):
+                memory, riding = late.tail_parts(run)
+            if memory:
+                return "tail_memory"
+            if riding:
+                return "tail_riding"
+        return "rest"
+
     def _speculation_key(self, run: Run, user_text: str, directive: str) -> tuple[Any, ...]:
         """The assembly inputs a run and a speculation must share (module
         docstring, rule 1). The history is not in it: the session is idle at
@@ -8316,8 +8382,11 @@ class RunEngine:
             spec.differs = _spec.key_difference(spec.key, key)
             return None
         shadow = spec.shadow
+        #: BRIEF 901: and the views and pages that rode the pause's build,
+        #: its late tail's among them (877), as the turn's own.
         for name in ("build_ms", "noticed", "bid_cause", "invited", "room_chars",
-                     "room_sha", "scene_chars", "scene_sha", "sightings"):
+                     "room_sha", "scene_chars", "scene_sha", "sightings",
+                     "views_rode", "pages_rode"):
             with contextlib.suppress(Exception):
                 setattr(run, name, getattr(shadow, name))
         spec.base_taken_by = run.run_id
@@ -8348,6 +8417,9 @@ class RunEngine:
             #: to differ is a field of the request the decode mode sets.
             differs = _spec.wire_difference(request, spec.request)
             cause = _spec.CAUSE_PROMPT if differs is not None else None
+        #: BRIEF 901: whether the pause rode a late tail, and the claim's
+        #: column (`_speculation_split`), on every outcome.
+        rode = {"pause_tail": bool(getattr(spec.shadow, "late_tail", "") or "")}
         if cause is not None:
             detail: dict[str, Any] = {}
             if cause == _spec.CAUSE_PROMPT:
@@ -8356,8 +8428,10 @@ class RunEngine:
                 detail = {"differs": differs,
                           "block": _spec.block_difference(
                               spec.blocks, getattr(run, "prompt_blocks", ()) or ())}
+            split = self._speculation_split(run, cause, detail.get("differs"))
             self._end_speculation(spec, cause, **detail)
-            run.speculation_outcome = {"outcome": "aborted", "cause": cause, **detail}
+            run.speculation_outcome = {"outcome": "aborted", "cause": cause, **detail,
+                                       "split": split, **rode}
             return
         spec.adopted_by = run.run_id
         spec.adopted_at = self.clock.now()
@@ -8381,6 +8455,7 @@ class RunEngine:
             #: and its recall the pause's read when it was reused.
             "prompt": spec.spec_id,
             "recall_reused": getattr(run, "recall_reused", None) == spec.spec_id,
+            "split": self._speculation_split(run, None, None), **rode,
         }
         self.speculation_stats.last = {"session_id": run.session_id,
                                        "run_id": run.run_id, **run.speculation_outcome}
