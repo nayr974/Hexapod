@@ -1,0 +1,72 @@
+pop2 rows 465 scored 401 not scored (not copied / rotated / RMS fit >= 0.05) 64
+meta {"calls": 1614, "feat_ms_p50_p90": [3.64, 5.1], "model_ms_p50_p90": [26.8, 36.83], "total_ms_p50_p90_max": [30.43, 41.89, 69.45], "model_ms_intra2_p50_p90": [16.99, 21.76], "rss_after_load_kib": 105904, "maxrss_kib": 179952, "ort": "1.20.1", "np": "1.26.4", "inputs": ["input_features['s6', 80, 800]"], "outputs": ["logits['s6', 1]"]}
+silero (fresh state, live grid) vs recorded 32 pre-commit probs: mean|diff| p50 0.068 p90 0.2566 n 397
+n per group {'CONTINUED': 35, 'CONT_X overheard/none': 238, 'CONT_X addressed': 58, 'FINISHED': 70} by why {('CONTINUED', 'merged'): 27, ('CONTINUED', 'barge<2s'): 8, ('CONTINUED_X', 'same-speaker onset<2s, none'): 17, ('CONTINUED_X', 'same-speaker onset<2s, overheard'): 221, ('CONTINUED_X', 'same-speaker onset<2s, admitted'): 40, ('CONTINUED_X', 'same-speaker onset<2s, merged'): 18, ('FINISHED', 'admitted'): 67, ('FINISHED', 'merged'): 3}
+  CONTINUED: next onset after commit s p10/p50/p90 0.633 0.685 1.022; <0.5 0 <1 31 <2 35 of 35
+  CONT_X addressed: next onset after commit s p10/p50/p90 0.602 0.681 1.228; <0.5 1 <1 48 <2 58 of 58
+
+## called finished (p > th) at each cut
+th 0.5
+  FINISHED                  200  62/ 70  88.6% |    300  60/ 70  85.7% | commit  62/ 70  88.6%
+  CONTINUED                 200  18/ 35  51.4% |    300  20/ 35  57.1% | commit  20/ 35  57.1%
+  CONT_X addressed          200  37/ 58  63.8% |    300  41/ 58  70.7% | commit  44/ 58  75.9%
+  CONT_X overheard/none     200 158/238  66.4% |    300 168/238  70.6% | commit 175/238  73.5%
+th 0.7
+  FINISHED                  200  60/ 70  85.7% |    300  59/ 70  84.3% | commit  61/ 70  87.1%
+  CONTINUED                 200  13/ 35  37.1% |    300  16/ 35  45.7% | commit  18/ 35  51.4%
+  CONT_X addressed          200  34/ 58  58.6% |    300  36/ 58  62.1% | commit  42/ 58  72.4%
+  CONT_X overheard/none     200 147/238  61.8% |    300 160/238  67.2% | commit 162/238  68.1%
+th 0.9
+  FINISHED                  200  53/ 70  75.7% |    300  57/ 70  81.4% | commit  59/ 70  84.3%
+  CONTINUED                 200  11/ 35  31.4% |    300  14/ 35  40.0% | commit  14/ 35  40.0%
+  CONT_X addressed          200  26/ 58  44.8% |    300  29/ 58  50.0% | commit  35/ 58  60.3%
+  CONT_X overheard/none     200 129/238  54.2% |    300 136/238  57.1% | commit 148/238  62.2%
+  prob p10/p50/p90 FINISHED: {'p_200': (0.1502, 0.9719, 0.9865), 'p_300': (0.296, 0.9759, 0.987), 'p_commit': (0.4607, 0.983, 0.9885)}
+  prob p10/p50/p90 CONTINUED: {'p_200': (0.0084, 0.6253, 0.9786), 'p_300': (0.0081, 0.6702, 0.9836), 'p_commit': (0.017, 0.7434, 0.987)}
+  prob p10/p50/p90 CONT_X addressed: {'p_200': (0.0206, 0.7988, 0.9816), 'p_300': (0.0426, 0.9042, 0.9843), 'p_commit': (0.0411, 0.9557, 0.9875)}
+
+## internal pauses (Silero run 224..480 ms inside the turn, he resumed before 512) -- todays rule never commits there
+  FINISHED: turns 70, with >=1 such pause 6, pauses 7 (>=320 ms 3); called finished at 200: 5, at 300: 3
+  CONTINUED: turns 35, with >=1 such pause 18, pauses 30 (>=320 ms 16); called finished at 200: 23, at 300: 13
+  CONT_X addressed: turns 58, with >=1 such pause 24, pauses 42 (>=320 ms 24); called finished at 200: 24, at 300: 16
+
+## rule: commit at C ms of silence if model p > th, else hold to 512 (today). Addressed turns.
+  FINISHED                               C 200 th 0.5: n 70; premature today 0, rule 5 (of which new inside-pause 5); sooner on 57, mean saved 254 ms/turn
+  FINISHED                               C 200 th 0.7: n 70; premature today 0, rule 5 (of which new inside-pause 5); sooner on 55, mean saved 245 ms/turn
+  FINISHED                               C 200 th 0.9: n 70; premature today 0, rule 5 (of which new inside-pause 5); sooner on 48, mean saved 214 ms/turn
+  FINISHED                               C 300 th 0.5: n 70; premature today 0, rule 3 (of which new inside-pause 3); sooner on 57, mean saved 173 ms/turn
+  FINISHED                               C 300 th 0.7: n 70; premature today 0, rule 2 (of which new inside-pause 2); sooner on 57, mean saved 173 ms/turn
+  FINISHED                               C 300 th 0.9: n 70; premature today 0, rule 2 (of which new inside-pause 2); sooner on 55, mean saved 167 ms/turn
+  CONTINUED                              C 200 th 0.5: n 35; premature today 35, rule 35 (of which new inside-pause 16); sooner on 11, mean saved 98 ms/turn
+  CONTINUED                              C 200 th 0.7: n 35; premature today 35, rule 35 (of which new inside-pause 14); sooner on 9, mean saved 80 ms/turn
+  CONTINUED                              C 200 th 0.9: n 35; premature today 35, rule 35 (of which new inside-pause 12); sooner on 8, mean saved 71 ms/turn
+  CONTINUED                              C 300 th 0.5: n 35; premature today 35, rule 35 (of which new inside-pause 10); sooner on 15, mean saved 91 ms/turn
+  CONTINUED                              C 300 th 0.7: n 35; premature today 35, rule 35 (of which new inside-pause 10); sooner on 13, mean saved 79 ms/turn
+  CONTINUED                              C 300 th 0.9: n 35; premature today 35, rule 35 (of which new inside-pause 9); sooner on 11, mean saved 67 ms/turn
+  FINISHED+CONTINUED                     C 200 th 0.5: n 105; premature today 35, rule 40 (of which new inside-pause 21); sooner on 68, mean saved 202 ms/turn
+  FINISHED+CONTINUED                     C 200 th 0.7: n 105; premature today 35, rule 40 (of which new inside-pause 19); sooner on 64, mean saved 190 ms/turn
+  FINISHED+CONTINUED                     C 200 th 0.9: n 105; premature today 35, rule 40 (of which new inside-pause 17); sooner on 56, mean saved 166 ms/turn
+  FINISHED+CONTINUED                     C 300 th 0.5: n 105; premature today 35, rule 38 (of which new inside-pause 13); sooner on 72, mean saved 145 ms/turn
+  FINISHED+CONTINUED                     C 300 th 0.7: n 105; premature today 35, rule 37 (of which new inside-pause 12); sooner on 70, mean saved 141 ms/turn
+  FINISHED+CONTINUED                     C 300 th 0.9: n 105; premature today 35, rule 37 (of which new inside-pause 11); sooner on 66, mean saved 133 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 200 th 0.5: n 163; premature today 93, rule 98 (of which new inside-pause 38); sooner on 93, mean saved 178 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 200 th 0.7: n 163; premature today 93, rule 98 (of which new inside-pause 35); sooner on 87, mean saved 167 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 200 th 0.9: n 163; premature today 93, rule 98 (of which new inside-pause 29); sooner on 75, mean saved 144 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 300 th 0.5: n 163; premature today 93, rule 96 (of which new inside-pause 25); sooner on 103, mean saved 134 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 300 th 0.7: n 163; premature today 93, rule 95 (of which new inside-pause 24); sooner on 98, mean saved 127 ms/turn
+  FINISHED+CONTINUED+CONT_X addressed    C 300 th 0.9: n 163; premature today 93, rule 95 (of which new inside-pause 20); sooner on 90, mean saved 117 ms/turn
+
+## hold longer (to H after speech end) when the model says unfinished at the 512 commit point, th 0.5
+  H 1000 FINISHED+CONTINUED                     (with C 200): premature today 35, rule 40, avoided by the hold 0; finished turns held longer 8; mean saved 137 ms/turn
+  H 1000 FINISHED+CONTINUED+CONT_X addressed    (with C 200): premature today 93, rule 97, avoided by the hold 1; finished turns held longer 8; mean saved 106 ms/turn
+  H 1500 FINISHED+CONTINUED                     (with C 200): premature today 35, rule 32, avoided by the hold 8; finished turns held longer 8; mean saved 146 ms/turn
+  H 1500 FINISHED+CONTINUED+CONT_X addressed    (with C 200): premature today 93, rule 80, avoided by the hold 18; finished turns held longer 8; mean saved 136 ms/turn
+  H 2000 FINISHED+CONTINUED                     (with C 200): premature today 35, rule 32, avoided by the hold 8; finished turns held longer 8; mean saved 117 ms/turn
+  H 2000 FINISHED+CONTINUED+CONT_X addressed    (with C 200): premature today 93, rule 80, avoided by the hold 18; finished turns held longer 8; mean saved 114 ms/turn
+  H 2512 FINISHED+CONTINUED                     (with C 200): premature today 35, rule 32, avoided by the hold 8; finished turns held longer 8; mean saved 88 ms/turn
+  H 2512 FINISHED+CONTINUED+CONT_X addressed    (with C 200): premature today 93, rule 79, avoided by the hold 19; finished turns held longer 8; mean saved 104 ms/turn
+
+## separation (ROC AUC, FINISHED vs each continued group; 0.5 = chance)
+  CONTINUED              {'p_200': 0.779, 'p_300': 0.764, 'p_commit': 0.759}
+  CONT_X addressed       {'p_200': 0.69, 'p_300': 0.681, 'p_commit': 0.682}
+  CONT_X overheard/none  {'p_200': 0.644, 'p_300': 0.645, 'p_commit': 0.674}

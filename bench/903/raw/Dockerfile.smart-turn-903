@@ -1,0 +1,6 @@
+FROM python:3.12.8-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends strace && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir numpy==1.26.4 onnxruntime==1.20.1 transformers==4.46.3
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 OMP_NUM_THREADS=1
+RUN useradd -u 1000 -m runner
+USER runner
