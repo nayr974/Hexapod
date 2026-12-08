@@ -2012,6 +2012,36 @@ def strip_first(text: str) -> tuple[str, bool]:
     return out, bool(n)
 
 
+#: BRIEF 897 (a): THE SPEAK CHOICE of a remark's answer: `SAY:` at its head
+#: (after leading tags), upper case as the frame spells it, the line after it
+#: or on the line below. Like `FIRST:` it is control, stripped by `strip_say`.
+_HEAD_SAY_RE = re.compile(
+    r"^\s*(?:\[[^\]\n]*\]\s*)*(?:\*{1,2}|_{1,2})?SAY[ \t]*:")
+#: Whether each run's answer carried a choice, as its hold read it at the
+#: terminal (`note_choice`), newest last, bounded as `_FIRST_CUED`.
+_CHOSE: dict[str, bool] = {}
+
+
+def chose_say(text: str) -> bool:
+    """BRIEF 897 (a): does this answer open with the `SAY:` choice? Pure."""
+    return bool(_HEAD_SAY_RE.match(text or ""))
+
+
+def note_choice(run_id: str, chose: bool) -> None:
+    """BRIEF 897 (a): the hold read this run's answer: a choice or none."""
+    if not run_id:
+        return
+    _CHOSE[str(run_id)] = bool(chose)
+    while len(_CHOSE) > FIRST_CUED_KEPT:
+        _CHOSE.pop(next(iter(_CHOSE)))
+
+
+def choice_of(run_id: Any) -> bool | None:
+    """BRIEF 897 (a): did this run's answer carry its choice? None when no
+    hold has read it (a check called on its own). Read, never taken."""
+    return _CHOSE.get(str(run_id or ""))
+
+
 def note_first(run_id: str) -> None:
     """BRIEF 774: this run's line was a `FIRST:` check."""
     if not run_id:
@@ -2242,13 +2272,20 @@ class RemarkHold(SilenceHold):
             self._declined = True
             return "", True
         held = self._edited(held)
+        #: BRIEF 897 (a): the answer's choice, read before its cue is stripped.
+        said = chose_say(held)
         #: BRIEF 727 (d): the speak-first line's control cue is not its words.
         held = strip_say(held)
+        if said:
+            held = held.lstrip()
         #: BRIEF 774: the `FIRST:` answer is control too; the run is noted
         #: before the line's checks, which hold a check line to its own rule.
         held, first = strip_first(held)
         if first:
             note_first(self.run_id)
+        #: BRIEF 897 (a): noted for the line's checks (`l4.check_run`): an
+        #: answer of the words job with no choice is no line to him.
+        note_choice(self.run_id, said or first)
         #: BRIEF 849b: the length bound and an afterthought's drop are
         #: ordinary shaping; only the line's checks REFUSE a line it meant to
         #: say (`refused`, read by the engine for `reply.lost` `withheld`).
@@ -5618,6 +5655,9 @@ __all__ = [
     "strip_first",
     "first_cued",
     "note_first",
+    "chose_say",
+    "choice_of",
+    "note_choice",
     "floor_score",
     "gaze_on_robot",
     "is_quiet",

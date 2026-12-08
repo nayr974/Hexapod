@@ -86,6 +86,7 @@ __all__ = [
     "ONSET_FIRST_VOICED_WALL",
     "ONSET_KEYS",
     "ONSET_OPEN_WALL",
+    "ONSET_OVERHEARD",
     "ONSET_PID",
     "ONSET_REASON",
     "ONSET_REASON_CEILING",
@@ -1857,6 +1858,12 @@ ONSET_REPLY_COMING = "reply_coming"
 #: reader takes the reply hold as leaked (the brain's `reply_held` drops it at
 #: the same comparison), the onset's `ONSET_DEADLINE_WALL` rule.
 ONSET_REPLY_DEADLINE_WALL = "reply_deadline_wall"
+#: BRIEF 897 (b): THE ADDRESSING GATE'S RULING ON THE ONSET UNDER WAY, published
+#: beside it (`OnsetWriter.note_overheard`): true once the utterance this onset
+#: began was stored as overheard. `ONSET_BUSY` is unchanged by it (SEV still
+#: reads any voice); the gist reads a ruled onset as nobody's turn, so a call
+#: aborted at that onset is made again at once. A new onset is a new ruling.
+ONSET_OVERHEARD = "overheard"
 
 #: Every key of the object, for the round-trip test and for a reader that
 #: wants to check it has them all.
@@ -1864,7 +1871,7 @@ ONSET_KEYS: frozenset[str] = frozenset({
     ONSET_VERSION, ONSET_BUSY, ONSET_FIRST_VOICED_WALL, ONSET_OPEN_WALL,
     ONSET_WRITTEN_WALL, ONSET_PID, ONSET_DEADLINE_WALL, ONSET_SEQ,
     ONSET_SESSION_ID, ONSET_RUN_ID, ONSET_REASON, ONSET_REPLY_COMING,
-    ONSET_REPLY_DEADLINE_WALL,
+    ONSET_REPLY_DEADLINE_WALL, ONSET_OVERHEARD,
 })
 
 

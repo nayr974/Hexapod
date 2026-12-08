@@ -746,7 +746,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: offered; `silent` and `instead` are the model's own and spend as
         #: before. A words dict without an outcome (before 690) reads as 530's
         #: test did.
-        refused = (said.get("outcome") in l4.UNHEARD if said.get("outcome")
+        #: BRIEF 897 (a): and a choice of silence keeps its want as a refusal
+        #: does (`l4.WANT_KEPT`); it is still charged to the words job.
+        refused = (said.get("outcome") in l4.WANT_KEPT if said.get("outcome")
                    else said.get("admitted") is False)
         #: BRIEF 774 (step 3): IT ASKED FIRST WHETHER HE HAS A MOMENT. The line
         #: was heard, the want was not spent: nothing below marks it raised,

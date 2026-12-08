@@ -61,6 +61,7 @@ from .row_keys import (
     ONSET_FILENAME,
     ONSET_FIRST_VOICED_WALL,
     ONSET_OPEN_WALL,
+    ONSET_OVERHEARD,
     ONSET_PID,
     ONSET_REASON,
     ONSET_REASON_CEILING,
@@ -430,10 +431,11 @@ class OnsetWriter:
 
         Called from the run engine's gate-drop branch when the addressing gate
         stores the turn as `overheard` (`RunEngine.submit`), and from nowhere
-        else. Marks the onset as ruled; it does not clear it, write the file,
-        or touch a bound run. Refused (returns False) when no onset is busy,
-        when a run is already bound to it (an admitted turn of his owns it),
-        or when the session differs from the one that heard it.
+        else. Marks the onset as ruled and (BRIEF 897 (b)) writes the file
+        with the ruling; it does not clear the onset or touch a bound run.
+        Refused (returns False) when no onset is busy, when a run is already
+        bound to it (an admitted turn of his owns it), or when the session
+        differs from the one that heard it.
 
         BRIEF 389: `heard_at` is the ruled utterance's COMMIT, wall clock
         (`Turn.committed_at`, else the gateway's `committed.COMMITS` mark, read
@@ -469,6 +471,9 @@ class OnsetWriter:
                     return False
             self._overheard_seq = self._seq
             self.ruled_overheard += 1
+            #: BRIEF 897 (b): the ruling is published beside the onset, so the
+            #: gist a voice aborted is made again at once (`ONSET_OVERHEARD`).
+            self._write_locked()
             return True
 
     def note_reply_hold(self, coming: Any, max_s: float) -> None:
@@ -611,6 +616,10 @@ class OnsetWriter:
             ONSET_RUN_ID: self._run_id,
             ONSET_REPLY_COMING: sorted(self._reply),
             ONSET_REPLY_DEADLINE_WALL: self._reply_deadline_locked(),
+            #: BRIEF 897 (b): the onset under way was ruled overheard, by the
+            #: snapshot's own rule (a run bound since is his turn).
+            ONSET_OVERHEARD: bool(self._busy and self._run_id is None
+                                  and self._overheard_seq == self._seq),
         }
 
     def _write_locked(self) -> None:

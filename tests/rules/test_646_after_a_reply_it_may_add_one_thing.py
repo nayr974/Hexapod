@@ -606,9 +606,10 @@ async def test_the_follow_ups_frame_carries_his_turn_and_the_reply_as_spoken(sto
 
 #: Every OTHER remark's frame and directive, byte for byte: as they stood
 #: before 646 (c5bf67e7), RE-PINNED AT 728, which rewrote them in the first
-#: person as the telling frame (`test_728_it_tells_what_it_has.py`).
+#: person as the telling frame (`test_728_it_tells_what_it_has.py`), and
+#: WORDS_FRAME re-pinned at 897 (a), which asks for the choice on a line of its own.
 PINNED = {
-    "WORDS_FRAME": "6de26fd637c6f564df740dd57817af5391ee8c3ef815b052b6e3aeb87c9bb30c",
+    "WORDS_FRAME": "54a4f50576e0eb8bbd597a7ac79c8cc4c0809c04bee5c5bb109077f6d24160ee",
     "WANT_FRAME": "a37016b37695e80ab46a24c96c8acf433a70d78d404c61590dd783637a0d5fa1",
     "NO_WANT_FRAME": "a761c878034379db9e883ec1a6f972a12901ea0dc6acd32476540dd35ee05203",
     "DIRECTIVE": "0c1464919c9503e3baedc691357a8a2eb3b79499dba35cfa519433a7e7e0aba1",

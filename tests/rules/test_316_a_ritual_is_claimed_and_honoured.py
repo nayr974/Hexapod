@@ -321,8 +321,12 @@ def test_a_claim_that_returns_NONE_drops_the_raise_and_asks_for_NO_WORDS(store):
 # ---------------------------------------------------------------------- arm 3
 
 
-def test_a_run_that_CHOSE_SILENCE_honours_was_silent_and_starves_no_claim(store):
-    """**D9's fix reaching the raise: an honoured day needs a spoken line.**
+def test_a_run_that_CHOSE_SILENCE_reverts_its_claim_and_starves_none(store):
+    """**BRIEF 897 (a)**: a choice of silence keeps its want as a refusal
+    keeps it: the claim is reverted (no day skipped, the beat still owed),
+    not honoured `silent`. The rest is 316's arm as written.
+
+    **D9's fix reaching the raise: an honoured day needs a spoken line.**
 
     `STAY_SILENT` is a reply, not a failure -- the beat was claimed, the robot
     then said nothing, and 6.4's reading is `silent`: `skip_recent += 1`, no
@@ -347,11 +351,12 @@ def test_a_run_that_CHOSE_SILENCE_honours_was_silent_and_starves_no_claim(store)
     after = beat(store)
     assert after["pending"] is None, (
         f"a silent run left the claim pending: {after}")
-    assert after["skip_recent"] == 1, after
+    assert after["skip_recent"] == 0, after
     assert after["honor_days"] == [], (
         "an unspoken beat must not count as a day it was lived")
-    assert after["last_honor_at"] is None and after["last_fired"] == at, after
-    assert events(store) == ["claimed", "silent"], ritual_rows(store)
+    assert after["last_honor_at"] is None and after["last_fired"] is None, after
+    assert events(store)[0] == "claimed" and "silent" not in events(store), \
+        ritual_rows(store)
     assert "said" not in ritual_rows(store)[-1], ritual_rows(store)
 
 

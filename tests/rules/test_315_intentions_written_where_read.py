@@ -358,8 +358,13 @@ def test_a_ONCE_intention_leaves_the_agenda_when_it_has_fired(store):
     assert collect(store, now=at + 1.0) == []
 
 
-def test_a_remark_that_CHOSE_SILENCE_still_spent_the_refractory(store):
-    """**THE COST OF 6.3's ORDER, SAID OUT LOUD RATHER THAN DISCOVERED.**
+def test_a_remark_that_CHOSE_SILENCE_keeps_its_want(store):
+    """**BRIEF 897 (a) REVERSED THIS ARM**: a choice of silence keeps its want
+    as a refusal keeps it, so the intention is put back open, unfired, and
+    stays on the agenda. What follows is the arm as 315 wrote it, kept for
+    the reasoning it rested on, which 897 overrules for a silence.
+
+    **THE COST OF 6.3's ORDER, SAID OUT LOUD RATHER THAN DISCOVERED.**
 
     The refractory is stamped before the act, so a run that then answered
     `STAY_SILENT` has spent it. That is the rule as the design writes it -- "so
@@ -375,13 +380,8 @@ def test_a_remark_that_CHOSE_SILENCE_still_spent_the_refractory(store):
     assert result["performed"] is False, result
 
     after = one_row(store)
-    assert after["last_fired_ts"] == at, after
-    assert after["status"] == "fired", after
-    #: AND THE ITEM GOES ANYWAY. The retraction is deliberately NOT under the
-    #: `spoke` gate the same-day mark is under: an item left behind by a silent
-    #: run would be re-offered tomorrow against a row that is already closed.
-    #: Mutation it reds on: gating `_drop_item` on `spoke`.
-    assert collect(store, now=at + 1.0) == []
+    assert after["status"] == "open" and after["fired_count"] == 0, after
+    assert collect(store, now=at + 1.0), "a silence took its want off the agenda"
 
 
 # ---------------------------------------------------------------------- arm 3

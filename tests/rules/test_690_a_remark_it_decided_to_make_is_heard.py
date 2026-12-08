@@ -214,7 +214,7 @@ def test_2_an_UNHEARD_call_does_not_weigh_on_the_next_and_a_SILENT_one_does(stor
     assert l4.used_this_hour(store, social_rows.L4_WORDS, now=now + 5.0) == 3
 
 
-def test_2_a_PREEMPTED_intention_is_put_back_and_a_SILENT_one_stays_fired(store):
+def test_2_a_PREEMPTED_intention_is_put_back_and_so_is_a_SILENT_one(store):
     at = t315.epoch(t315.SAID_ON, hour=14)
     row = t315.seed_intention(store, at=at)
     asyncio.run(perform_mod.perform(
@@ -224,12 +224,13 @@ def test_2_a_PREEMPTED_intention_is_put_back_and_a_SILENT_one_stays_fired(store)
     after = t315.one_row(store)
     assert after["status"] == "open" and after["fired_count"] == 0, after
     assert t315.collect(store, now=at + 1.0), "the item left the agenda on a preempt"
-    #: STAY_SILENT is the model's own choice: charged as before 690 (315's arm).
+    #: BRIEF 897 (a): STAY_SILENT is the model's own choice and keeps its want
+    #: as a refusal keeps it (it is still charged to the words job).
     asyncio.run(perform_mod.perform(
         t315.decision_for(row), store=store, engine=_Engine(store, [("SILENT", "")]),
         speech_enabled=True, rest_factor=0.0, tts_ok=lambda: True, session_id=SESSION,
         now=at + 10.0))
-    assert t315.one_row(store)["status"] == "fired"
+    assert t315.one_row(store)["status"] == "open"
 
 
 def test_2_an_ERRORED_ritual_beat_is_REVERTED_not_spent(store):
@@ -396,7 +397,8 @@ def test_5_the_REMARK_HOLD_withholds_a_line_its_check_refuses():
     l4._note_context("r690-hold", ctx_of(row))
     hold = RemarkHold(speak=l4.speakable, check=l4.check_run)
     hold.run_id = "r690-hold"
-    hold.feed(row["words"])
+    #: BRIEF 897 (a): an answer that chose to speak, so its line is checked.
+    hold.feed("SAY: " + row["words"])
     assert hold.flush() == ("", False)
     assert hold.take_withheld() == row["words"]
     assert l4._forget_run("r690-hold") == "narration"
@@ -501,7 +503,8 @@ def raise_ritual(store: Any, lines: list[str]) -> tuple[dict[str, Any], _HoldEng
     t316.person_row(store, key, label="Ryan")
     at = t316.in_window(seeded)
     item = t316.ritual_item(store, seeded, now=at)
-    engine = _HoldEngine(store, [("", line) for line in lines])
+    #: BRIEF 897 (a): each answer chose to speak (`SAY:`).
+    engine = _HoldEngine(store, [("", "SAY: " + line) for line in lines])
     result = asyncio.run(perform_mod.perform(
         t316.decision_for(item), store=store, engine=engine, speech_enabled=True,
         rest_factor=0.0, tts_ok=lambda: True, session_id=SESSION, present=[key], now=at))
@@ -531,7 +534,7 @@ def test_ruling_a_RITUAL_line_in_the_third_person_is_still_re_asked(store):
     ("night", "While you were out I took up Dried egg. The briefing has 3 stories."),
 ])
 def test_ruling_Morning_handed_another_item_is_re_asked(store, origin, subject):
-    engine = _HoldEngine(store, [("", "Morning."), ("", "Morning.")])
+    engine = _HoldEngine(store, [("", "SAY: Morning."), ("", "SAY: Morning.")])
     out = words(store, engine, origin=origin, subject=subject, item_why="")
     assert len(engine.turns) == 2, "asked for once more"
     assert out["outcome"] == "dropped_unspeakable" and out["unspeakable"] == "off_item", out

@@ -545,16 +545,24 @@ async def interpret(engine: Any, store: Any, *, enabled: bool,
 #: model echoes is still true. It read "You are about to speak first ...
 #: Otherwise say the one thing you have been meaning to say", and the model
 #: turned it onto him ("you were going to say something about Alec", 12-01).
+#: BRIEF 897 (a): THE ANSWER CARRIES ITS CHOICE AS A FIELD APART FROM ITS
+#: WORDS, on a line of its own at the head: `SAY:` (the line to him after it),
+#: `STAY_SILENT`, `INSTEAD: <n>`, or `FIRST:` where the busy frame offers it.
+#: At 12-08 16:25Z it answered "I stay silent here -- the note is about his
+#: audio preferences ..." with no token, which was read as words, withheld,
+#: retried and spoken. An answer with no choice is `unchosen`: no line.
 WORDS_FRAME = (
-    "I am about to speak first, unprompted. Two answers other than words are "
-    "open to me and both are real choices, not failures:\n"
+    "I am about to speak first, unprompted. My answer starts with my choice, on a "
+    "line of its own, and I never put the choice or my reasons for it into words. "
+    "Silence and something smaller are as real choices as a line, not failures:\n"
+    "  * I reply SAY: and, on the next line, the one thing I say to him, in a "
+    "sentence or two, and nothing else;\n"
     "  * I reply exactly STAY_SILENT if saying anything now would be worse than "
     "saying nothing;\n"
     "  * I reply exactly INSTEAD: <n> with n 0, 1, 2 or 3 if something smaller than "
     "a sentence fits better -- 0 a glance, 1 a small curious lift of my "
     "antennas, 2 a glance with a stronger feeling and a short tick, 3 a show of "
-    "what I feel.\n"
-    "Otherwise I say one thing to him, in a sentence or two, and nothing else."
+    "what I feel."
 )
 
 #: **TASK 219 STEP 2: THE BOUND ON "A SENTENCE OR TWO", IN CHARACTERS, RULED 400.**
@@ -1102,6 +1110,11 @@ OUTCOMES: tuple[str, ...] = (OUTCOME_SPOKEN, OUTCOME_SILENT, OUTCOME_INSTEAD,
 #: barged line was not heard as said, and is one of these.
 UNHEARD: frozenset[str] = frozenset({OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
                                      OUTCOME_DROPPED, OUTCOME_REFUSED, OUTCOME_BARGED})
+#: BRIEF 897 (a): THE OUTCOMES WHOSE WANT IS KEPT AS A REFUSAL KEEPS IT
+#: (`perform`: nothing marked raised, the intention put back, a ritual not
+#: spent): nothing heard, and the model's own choice of silence. A silence
+#: is still charged to the words job's pressure (`UNHEARD` alone is not).
+WANT_KEPT: frozenset[str] = UNHEARD | {OUTCOME_SILENT}
 
 #: BRIEF 693 (b): A LINE IS `spoken` ONLY AT ITS AUDIO'S END, AND ITS OUTCOME
 #: FOLLOWS THE SPEECH OUTCOME AND NOTHING ELSE (planning's ruling). After a
@@ -1190,7 +1203,12 @@ UNSPEAKABLE_OVERHEARD = "overheard_as_said"
 #: THE ITEM (`first_holds_item`): the check is a check, not the thing. Refused
 #: once and asked again.
 UNSPEAKABLE_FIRST_HOLDS_ITEM = "first_holds_item"
-UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_FIRST_HOLDS_ITEM, UNSPEAKABLE_TAG_ALONE,
+#: BRIEF 897 (a): AN ANSWER WITH NO CHOICE (no `SAY:`, `FIRST:`, `INSTEAD`
+#: or `STAY_SILENT` at its head, as its hold read it): it cannot be read as a
+#: line addressed to him. Never retried; its want is kept (`WANT_KEPT`).
+UNSPEAKABLE_UNCHOSEN = "unchosen"
+UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_UNCHOSEN, UNSPEAKABLE_FIRST_HOLDS_ITEM,
+                                UNSPEAKABLE_TAG_ALONE,
                                 UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
@@ -1245,11 +1263,16 @@ RETRY_WORDS: dict[str, str] = {
                             "told me, or did not say I overheard it; I say that I "
                             "overheard it, not said to me, and ask him openly"),
 }
-#: BRIEF 728: first person, as the frame it follows.
+#: BRIEF 728: first person, as the frame it follows. BRIEF 897 (a): THE SAME
+#: WHOLE QUESTION, SILENCE OFFERED AS EQUALLY: the frame above is sent whole
+#: again and this only says why the first answer was not said. It read "I say
+#: it now, to him ...", and at 12-08 16:25Z the retry of an answer that chose
+#: silence spoke.
 RETRY_FRAME = (
-    "\n\nA moment ago I was asked for this line and it was not said, because "
-    "{reason}. I say it now, to him as “you”, about that thing, in a "
-    "sentence or two -- or I reply exactly STAY_SILENT."
+    "\n\nA moment ago I answered this and what I wrote was not said, because "
+    "{reason}. I answer the same question again, every choice above as open as "
+    "before: STAY_SILENT is as good an answer as a line, and if I speak, my "
+    "answer starts with SAY: on a line of its own."
 )
 
 #: BRIEF 690 (5): NARRATION OF ITS OWN DELIBERATION OR OF CHECKING (660's
@@ -2286,9 +2309,13 @@ def check_run(run_id: Any, text: Any) -> str:
             return ""
         #: BRIEF 715 (i): the recount's verdict was searched off the loop
         #: (`precheck_run`); the hold's terminal on the loop only reads it.
-        from ..turn.gates import first_cued
+        from ..turn.gates import choice_of, first_cued
 
-        if first_cued(run_id):
+        if choice_of(run_id) is False:
+            #: BRIEF 897 (a): the hold read the answer and it carried no
+            #: choice: no line to him, and never asked again.
+            reason = UNSPEAKABLE_UNCHOSEN
+        elif first_cued(run_id):
             #: BRIEF 774: a check line asks whether he has a moment and holds
             #: nothing of the item; no other check applies to it.
             reason = first_holds_item(text, subject=str(ctx.get("subject") or ""),
@@ -3046,6 +3073,8 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
 __all__ = [
     "OUTCOMES",
     "UNHEARD",
+    "UNSPEAKABLE_UNCHOSEN",
+    "WANT_KEPT",
     "UNSPEAKABLE",
     "bears_on_item",
     "check_run",

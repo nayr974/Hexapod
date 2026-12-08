@@ -59,6 +59,7 @@ from .row_keys import (
     ONSET_FILENAME,
     ONSET_FIRST_VOICED_WALL,
     ONSET_OPEN_WALL,
+    ONSET_OVERHEARD,
     ONSET_PID,
     ONSET_REASON,
     ONSET_REPLY_COMING,
@@ -154,6 +155,15 @@ class OnsetState:
     #: is past its leak bound or its writer is gone. Independent of `busy`:
     #: a greeting's reply is coming with nobody speaking.
     reply_coming: tuple[str, ...] = ()
+    #: BRIEF 897 (b): the brain ruled the onset under way overheard
+    #: (`ONSET_OVERHEARD`): a voice in the room, not a turn of his. `busy` is
+    #: unchanged by it; only a reader that asks whose voice it is reads this.
+    overheard: bool = False
+
+    @property
+    def his_voice(self) -> bool:
+        """BRIEF 897 (b): busy, and not ruled overheard."""
+        return bool(self.busy and not self.overheard)
 
     def as_row(self) -> dict[str, Any]:
         """The state as it goes onto a `sev_held` / `sev_aborted` row."""
@@ -170,6 +180,7 @@ class OnsetState:
             "onset_to_read_ms": self.onset_to_read_ms,
             "read_us": round(self.read_us, 1),
             ONSET_REPLY_COMING: list(self.reply_coming),
+            ONSET_OVERHEARD: self.overheard,
         }
 
 
@@ -246,7 +257,7 @@ class OnsetReader:
             state.busy, state.reason, state.seq, state.pid,
             state.first_voiced_wall, state.open_wall, state.written_wall,
             state.deadline_wall, state.session_id, state.run_id,
-            read_us, onset_ms, state.reply_coming,
+            read_us, onset_ms, state.reply_coming, state.overheard,
         )
         with self._lock:
             self.reads += 1
@@ -303,7 +314,8 @@ class OnsetReader:
         if written is not None and (now - float(written)) > self.stale_s:
             if not _pid_alive(pid):
                 return OnsetState(False, NOT_BUSY_STALE, **common)
-        return OnsetState(True, str(obj.get(ONSET_REASON) or ""), **common)
+        return OnsetState(True, str(obj.get(ONSET_REASON) or ""),
+                          overheard=obj.get(ONSET_OVERHEARD) is True, **common)
 
     def _reply(self, obj: dict[str, Any], now: float, written: Any,
                pid: Any) -> tuple[str, ...]:

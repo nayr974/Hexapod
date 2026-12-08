@@ -120,6 +120,11 @@ TASK 75 (2026-09-23) CHANGED BOTH HALVES OF THAT SENTENCE.
   published beside the onset, `OnsetState.reply_coming`: a greeting or a bid
   has no onset of his), and an aborted slot is DUE AGAIN, run at the first
   fresh frame after his turn and the reply's last audio, the grid untouched.
+  **BRIEF 897 (b)**: an onset the brain rules overheard (`ONSET_OVERHEARD`)
+  is nobody's turn: it aborts nothing and holds no rerun, so a call a voice in
+  the room aborted is made again at its ruling; and a due-again slot the
+  store's yield finds speaking waits (re-probed each `AGAIN_PROBE_S`) rather
+  than being spent before its grid.
 
 And results 33 A.3.5 found the other half: 869 calls in a day, zero failures,
 median cadence 60.1 s -- **and not one ledger row**. All of that had to be
@@ -194,6 +199,11 @@ log = logging.getLogger(__name__)
 #: rules 9, "Gist fold", reason column: "The gist engine runs every 60s when
 #: the room is active". CARRY.
 GIST_EVERY_S = 60.0
+
+#: BRIEF 897 (b): how often a slot due again after an abort re-asks the
+#: store's yield while that still reads the robot speaking (one store round
+#: trip a second at most, never one per tick).
+AGAIN_PROBE_S = 1.0
 
 #: rules 9, same row: the fold is "withheld when `last_good.ts` older than
 #: `180 s`"; caveat 14: `SCENE_GIST_MAX_AGE_S 180`. CARRY.
@@ -1385,6 +1395,8 @@ class GistStage:
         #: (`SpeechProbe`) is asked as for any due slot. Nothing is spent by an
         #: abort: the grid (`_next_slot_at`) is where the handoff left it.
         self._due_again = False
+        #: BRIEF 897 (b): when a due-again slot last found the store busy.
+        self._again_probe_at: float | None = None
         # -- TASK 75 PART B.1: the onset channel and THE THIRD THREAD -------
         #: The SAME channel SEV reads (`speech_onset.OnsetReader`, task 54
         #: Part B): the gateway writes it at `vad.py:278`, the instant the VAD
@@ -1464,10 +1476,25 @@ class GistStage:
         # the frame is one the worker would actually send, so the probe runs
         # once per slot and not eight times a second.
         if self.speech is not None:
+            if again and self._next_slot_at is not None and now < self._next_slot_at \
+                    and self._again_probe_at is not None \
+                    and now - self._again_probe_at < AGAIN_PROBE_S:
+                return
             busy, reason, detail = self._speech_busy()
             if busy:
+                if again and self._next_slot_at is not None and now < self._next_slot_at:
+                    #: BRIEF 897 (b): A SLOT DUE AGAIN IS NOT SPENT BY THE
+                    #: STORE'S YIELD before its grid: the robot's own speech
+                    #: row can read busy a moment past the reply hold's fall,
+                    #: and spending the slot there left the camera reading a
+                    #: minute old. It waits, re-probed every `AGAIN_PROBE_S`,
+                    #: and writes nothing while it waits; at the grid it is an
+                    #: ordinary slot again.
+                    self._again_probe_at = now
+                    return
                 self._skip_slot(now, reason, detail)
                 return
+        self._again_probe_at = None
         #: BRIEF 476 (2): the tier, by the subconscious's switch.
         tier = self._pick_tier()
         with self._lock:
@@ -1536,7 +1563,8 @@ class GistStage:
         c.skipped_speech += 1
         c.by_reason[reason] = c.by_reason.get(reason, 0) + 1
         #: BRIEF 600: a slot due again after an abort that the store's yield
-        #: still finds busy is skipped like any due slot, and is spent.
+        #: still finds busy AT ITS GRID is skipped like any due slot, and is
+        #: spent (BRIEF 897 (b): before the grid it waits, `__call__`).
         self._due_again = False
         base = self._next_slot_at if self._next_slot_at is not None else now
         nxt = base + self.every_s
@@ -1814,7 +1842,9 @@ class GistStage:
                 #: BRIEF 600: his onset, or a reply the brain holds as certain
                 #: (598's reply hold, published beside the onset): either ends
                 #: the call, which is then due again.
-                if state.busy or state.reply_coming:
+                #: BRIEF 897 (b): an onset ruled overheard is nobody's turn,
+                #: so it neither aborts a call nor holds the rerun.
+                if state.his_voice or state.reply_coming:
                     self.abort_for_voice(state, flight=flight)
                     break
                 time.sleep(self.onset_watch_s)
@@ -1828,7 +1858,9 @@ class GistStage:
             state = self._onset_read()
         except Exception:  # noqa: BLE001 - an unread onset holds nothing
             return False
-        return bool(state.busy or getattr(state, "reply_coming", ()))
+        #: BRIEF 897 (b): a voice ruled overheard holds nothing.
+        his = bool(getattr(state, "his_voice", state.busy))
+        return bool(his or getattr(state, "reply_coming", ()))
 
     def abort_for_voice(self, state: OnsetState | None = None, *,
                         flight: dict[str, Any] | None = None) -> bool:
