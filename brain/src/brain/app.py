@@ -10085,7 +10085,11 @@ class Brain:
         from .context.warm_memory import BOOT_WAIT_S
 
         try:
-            return bool(await asyncio.wait_for(asyncio.to_thread(boot), BOOT_WAIT_S))
+            #: BRIEF 892: the load's thread is the warm memory's work: a boot
+            #: past its bound or cancelled leaves it running, and
+            #: `stop.warm_memory` awaits it before the store closes.
+            with _holders.bound(self._hold("warm_memory")):
+                return bool(await asyncio.wait_for(asyncio.to_thread(boot), BOOT_WAIT_S))
         except TimeoutError:
             log.warning("warm memory: the boot load passed %.0f s; the socket answers "
                         "and the keeper finishes it", BOOT_WAIT_S)

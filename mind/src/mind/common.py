@@ -675,7 +675,11 @@ def read_state(store: StoreLike, name: str) -> dict[str, Any] | None:
     try:
         row = store.get("state", state_key(name))
     except Exception:  # noqa: BLE001 - a read must never kill a tick
-        log.warning("mind: state %s could not be read", name, exc_info=True)
+        #: BRIEF 892: the traceback alone stops at this frame; `stack_info`
+        #: names the CALLER (12-08 04:25:31Z's three reads after the store
+        #: closed could not say whose they were).
+        log.warning("mind: state %s could not be read", name, exc_info=True,
+                    stack_info=True)
         return None
     if not row:
         note_read(name, None)
