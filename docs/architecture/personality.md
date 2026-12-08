@@ -1288,7 +1288,12 @@ ask as his, apart from its own notes, and a note that repeats a kept note is not
 candidates still live with the reason for each, what is ruled out, what it leans to.
 Every pass reads it after his words, and a pass restates it only when a note has left
 its window of twelve since the text was written, so older notes leave without loss
-(859e). What the ask came to is one agenda item kept until told (3.4).
+(859e). When his turn is on an open ask's subject, his words are placed on the ask as he
+says them and the reply is shown the ask's working: the standing text, the kept notes and
+his last words on it, with one line that what is already put forward is not presented as
+new (888; decision 378). No list of candidates with his verdict on each is kept: the
+small model could not tell a candidate from a word on the real talk, so his words reach
+the standing text through the ask's own passes. What the ask came to is one agenda item kept until told (3.4).
 Nothing of the inner life starts while the engine-down spell is open (3.6's voice
 paragraph, 842): the mull, the scene pass and the ask's backstop start nothing and
 spend nothing until the engine answers, and a pass whose reply came back empty or

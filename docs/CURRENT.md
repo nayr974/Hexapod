@@ -4896,7 +4896,29 @@ needs his explicit word; a fresh dry run before any apply. 885c BUILT (9c0addbc7
 `_appended.sets` kept, per thread, a decoded copy of every row it ever set (now kept only to that thread's next
 write); gen-2 threshold 636 from 37 full collections a minute finding about 84.5 objects each;
 `Subconscious.offer`'s reads off the loop. Recorded 2026-12-08 03:15Z.
-Next: 885c (the grower and the on-loop reads; its boot starts the three-hour read) -> 888 (reworked; fresh dry run to the planner first) -> 889 (the exchange judgement's timeouts) ->
+LANDED 12-08, 885c be46a3298 (GREEN 03:29:29Z), LIVE 03:29:41Z (0/0): THE GROWER AND THE ON-LOOP READS. The
+store's `_appended.sets` is kept only to that thread's next write outside a view hook; `CollectorHold.freeze`
+sets the gen-2 threshold to 636 (boot line: "collector: 115529 objects frozen after start-up; full
+collections every 636 generation-1 collections, and they wait while a reply is coming");
+`Subconscious.offer`'s reads run by `asyncio.to_thread(offer_reads)`. Read and found bounded: `Event.data`,
+`PromptBlock`, `HisTurn`, re.Pattern, sqlite3.Statement, ws writes. OPEN: coroutine-held dicts and timer
+tuples; the room reads in `can_start`/`screen` still on the loop. READ OWED on the first boot that lasts three
+hours: holds at 1 h, 2 h, 3 h, the census at +5 min and +2 h (a +5 min census is taken on every boot).
+LANDED 12-08, 888 597e5d0a1 (GREEN 03:52:54Z), LIVE 03:53:06Z (0/0): THE ASK'S WORKING RIDES THE REPLY WHEN
+HIS TURN IS ON ITS SUBJECT, WITHOUT A CANDIDATE LIST. (a) `AnswerJudge.place_on_asks`, no model call:
+`asked.talk_on` runs `subject.turn_on` over his turn, the turns before it and the reply against the ask's
+subject, standing text and notes; `asked.place_talk` -> `place(on=)` puts his words in HIS outside the 12
+notes, sets `talk_at`, writes `asked.talk`. (b) `asked.working_block` in `ASK_WORKING_SLOT`: the standing
+text, the kept notes, his last 6 placed words and one line that what the notes show as already put forward is
+not presented as new; widened by its size, whole or dropped. DROPPED after two dry runs on the real talk (177
+and 180 Tier B calls, nothing written): the per-candidate list with his word on each; even reduced to
+"offered" and his named rejection, about 9 of 25 entries were junk (plate, Embarrassment, Woodchuck, Analog
+Productions), one a false scrap ("You know, Reachy?"), one missed (Envy), and Rowan could not be seeded from
+free-text notes. The exchange call is equal to main's (AST compare). CORRECTION to the trace: "Scrap Rune."
+(55965) was the ROBOT's line on his 55964 "Roon"; he never scrapped Rune. GAP (890): his placed words do not
+raise the ask's want, so the next pass comes no sooner. UNPROVEN until a talk on the name carries the block.
+Recorded 2026-12-08 03:59Z.
+Next: 889 (the exchange judgement's timeouts: the split by cause, then the fix) -> 890 (his words placed on an ask raise its want) -> 885c's three-hour read ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
