@@ -4983,7 +4983,26 @@ robot attached 07:18:43Z, voice and camera up. MOTION IS MOCK from 07:18Z: head 
 real. REVERSAL when they return: copy `.orig` back and restart the daemon. 894 BUILT (dee0711c0):
 `body.antennas_present` (false), fault logging limited, `body` started by the app route while detached; body
 0.8.34 to deploy. 893 and 894 land after the nightly receipt (09:30Z to about 11:20Z). Recorded 2026-12-08 09:07Z.
-Next: 893 (a reply survives a voice-socket reconnect) -> 894 (antennas absent; body 0.8.34) -> the smaps read (the native growth) -> the judge read on short turns (about 12-09 01:11Z) -> waiting on him: clips with other voices for 880 ->
+LANDED 12-08, 893 424e0ee6e (GREEN 12:04:08Z, after one refusal: the planner's 09:07Z push arrived as CODE
+under a waiting land) and 894 b0fd7cedb (GREEN 12:22:38Z), ONE PUBLISH 12:22:58Z (0/0). 893: A REPLY IS NOT
+LOST AT A VOICE-SOCKET RECONNECT (`gateway_voice/driven.py`): `RunObservers.release` -> orphan keeps the run
+watcher when the last socket closes while it holds a reply no socket has voiced, or his final is out and not
+acked; the next socket adopts it and gets the held reply whole, and only that socket; the bound is an event
+(his next acked turn, or the run's broken end), after which it is written `cancelled` with `reply.lost` and its
+cause; a run ending with words and no socket writes `reply.lost`. UNPROVEN until a reply outlives a reconnect.
+894: THE ANTENNAS ARE ABSENT. `body.antennas_present` (catalogue default false) rides a v2 `antennas` frame
+(contract 4.17, converge step 7) on each knob write and connect; absent: no release at start or in
+`_on_daemon_back`, `set_target(antennas=None)`, the start pose without antennas; faults counted, logged first,
+second, then one a minute per `where`; `brain/body/app_start.py` starts `body` by the app route when the daemon
+runs with no app and the robot is detached. BODY 0.8.34 deployed by the usual route (pip into the apps venv,
+no sudo). (c) PROVEN: after the deploy's stop at 12:23:40Z the brain logged "body app start: daemon running
+with no app, started body (HTTP 200)" at 12:24:04Z, one call, row `body.app_started_by_brain`; attached
+12:24:08Z. (a) and (b)'s body side wait for real motors (mock motors make no fault). SETTING ON TRIAL:
+`MALLOC_ARENA_MAX=2` in the brain's environment from this boot (read back from the running child): the smaps
+reads on the 891 boot showed RSS 1,754 -> 2,032 MiB in an hour, all of it anonymous mappings (+275), sqlite and
+the libraries flat, 73 threads. Two reads an hour apart on this boot decide it, with the holds and first
+sound beside them. NIGHTLY-VERDICT 12-08 GREEN (head 161b37402). Recorded 2026-12-08 12:25Z.
+Next: the `MALLOC_ARENA_MAX=2` read (two smaps reads, holds, first sound) -> the judge read on short turns (about 12-09 01:11Z) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
