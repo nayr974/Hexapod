@@ -4353,6 +4353,13 @@ class VoiceSession:
             COMMITS.note(self.session_id, at, text=text)
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))
+        if not self.drive and not rejected and has_speech(text):
+            #: BRIEF 893: the Pi submits these words over `/robot`; their run
+            #: may be acked after this socket has closed, and the watcher has
+            #: to stay for the socket that replaces it.
+            note_final = getattr(self._observer, "note_final_out", None)
+            if note_final is not None:
+                note_final()
         #: BRIEF 800: the final is out; a failing push may now say so.
         self._holding_lost_turn = False
         if not self.drive or rejected or not has_speech(text):

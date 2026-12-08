@@ -435,7 +435,7 @@ class SpeechOutcomeRecorder:
             log.exception("speech outcome: counting a chunk failed")
 
     def note_cancelled(self, observer: Any, *, run_id: str | None = None,
-                       why: str = "") -> None:
+                       why: str = "", over_mark: bool = False) -> None:
         """**This reply will never be spoken.** Task 30 Part C. Never raises.
 
         `gateway_voice/floor.py`'s queue calls it for a reply a barge dropped
@@ -454,6 +454,9 @@ class SpeechOutcomeRecorder:
 
         Ruling 2 still governs: a run whose mark is already written is not
         re-marked, so a drop that races the socket's own close writes once.
+        BRIEF 893: `over_mark` is the hand-over's bound -- a reply whose closed
+        socket marked it and that no successor spoke is `cancelled`, whatever
+        the close wrote, unless audio of it ever opened.
         """
         try:
             rid = self._run_id(observer, run_id)
@@ -464,6 +467,8 @@ class SpeechOutcomeRecorder:
                 over = self._over(state)
                 marked, state.marked = state.marked, True
                 chunks = state.chunks
+                if over_mark and not state.opened:
+                    marked = False
             _fire(over, rid)
             if marked:
                 return
