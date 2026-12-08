@@ -707,6 +707,8 @@ class AskFold:
     #: the catch-up (`tools/catch_up_888_ask_candidates.py`) shows them all
     #: once, so its first call reads every note.
     notes_shown: int = ASK_NOTES_SHOWN
+    #: The robot's reply, for the grounding of a name (`entries`).
+    said: str = ""
 
     def schema(self) -> dict[str, Any]:
         from mind import asked as _asked
@@ -741,14 +743,44 @@ class AskFold:
             cands = [c for c in item.get(_asked.CANDIDATES) or ()
                      if isinstance(c, Mapping) and c.get("name")]
             lines.append("Its candidates so far: " + ("; ".join(
-                f"{c['name']} ({c.get('word') or _asked.WORD_RUNNING})" for c in cands)
+                f"{c['name']} = {c.get('word') or _asked.WORD_RUNNING}" for c in cands)
                 if cands else "none listed yet"))
         lines.append("Which candidates does this exchange, or an ask's own thinking, "
-                     "put forward or give his word on?")
+                     "put forward or give his word on? Name a listed candidate again only "
+                     "when this exchange changes his word on it.")
         return "\n".join(lines)
 
+    def _grounded(self, i: int, name: str, by: str, word: str) -> tuple[str, str] | None:
+        """BRIEF 888: a name the call gave is kept only where the texts it was
+        shown say it, and his word only where it is his: `(by, word)`, or
+        None. A name of the exchange's (the line before, his words, the reply)
+        for him or the robot; of the ask's working (its standing text and
+        notes) for `working`. Running by him needs his own words to name it;
+        else it is the robot's offer. Never a field word, never the ask's
+        subject. PURE."""
+        from mind import asked as _asked
+
+        key = _asked.name_key(name)
+        _k, item = self.asks[i]
+        if (not key or key in {_asked.name_key(w) for w in (*_asked.WORDS, *_asked.BYS)}
+                or key == _asked.name_key(_asked.display(item))):
+            return None
+
+        def has(*texts: object) -> bool:
+            return any(key in _asked.name_key(t) for t in texts)
+
+        if by == _asked.BY_WORKING:
+            notes = [n.get("text") for n in item.get("notes") or () if isinstance(n, Mapping)]
+            return (by, word) if has(item.get(_asked.STANDING_TEXT), *notes) else None
+        if not has(self.asked, self.heard, self.said):
+            return None
+        if by == _asked.BY_HIM and word == _asked.WORD_RUNNING and not has(self.heard):
+            return _asked.BY_ROBOT, _asked.WORD_OFFERED
+        return by, word
+
     def entries(self, reply: Any) -> dict[int, list[dict[str, Any]]]:
-        """The reply's candidates per ask (0-based); a malformed one is none."""
+        """The reply's candidates per ask (0-based); a malformed one is none,
+        and one its texts do not ground (`_grounded`) is none."""
         from mind import asked as _asked
 
         out: dict[int, list[dict[str, Any]]] = {}
@@ -761,8 +793,10 @@ class AskFold:
             if not 0 <= i < len(self.asks) or e.get("word") not in _asked.WORDS \
                     or e.get("by") not in _asked.BYS or not str(e.get("name") or "").strip():
                 continue
-            out.setdefault(i, []).append({"name": str(e["name"]), "word": e["word"],
-                                          "by": e["by"]})
+            got = self._grounded(i, str(e["name"]), str(e["by"]), str(e["word"]))
+            if got is not None:
+                out.setdefault(i, []).append({"name": str(e["name"]), "word": got[1],
+                                              "by": got[0]})
         return out
 
 
@@ -1495,7 +1529,7 @@ class AnswerJudge:
             before = ex.asked if ex.asked is not None else robot_before(
                 self.store, ex.session_id, int(turn_id))
             return AskFold(turn_id=int(turn_id), heard=str(heard), asked=before,
-                           at=float(at),
+                           at=float(at), said=str(ex.said or ""),
                            asks=tuple((_asked.key_of(i), dict(i)) for i in on))
         except Exception:  # noqa: BLE001 - an unread ask costs the judgement nothing
             log.warning("answers: the asks of %s were not read", ex.run_id, exc_info=True)
