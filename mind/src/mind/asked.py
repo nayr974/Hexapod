@@ -510,7 +510,6 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
           context: str = "", subject: str = "", said: str = "",
           vectors: Mapping[str, Sequence[float]] | None = None,
           his_notes: Sequence[Mapping[str, Any]] = (), on: str = "",
-          candidates: Sequence[Mapping[str, Any]] = (),
           at: float | None = None) -> tuple[str, dict[str, Any]]:
     """Where an ask goes on `state` (changed in place): `kept` (an item already
     cites this turn or run), `joined` or `reopened` (a held ask of the same
@@ -522,9 +521,9 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
     this exchange. `said` is his turn's own words when `what` is the reply's
     (the tool's). BRIEF 888 (a): with `on` (an ask's key) it is his turn in
     the talk on that ask, not an ask: `placed`, his words (`said`) held
-    apart from the twelve and `candidates` kept (`add_candidates`); nothing
-    else of the ask moves (`missing` when it is not one still talked of).
-    PURE but for `state`."""
+    apart from the twelve (`add_his`) and when (`TALK_AT`); nothing else of
+    the ask moves (`missing` when it is not one still talked of). PURE but
+    for `state`."""
     rows = state.setdefault(ITEMS, [])
     if on:
         held = find(state, on)
@@ -534,7 +533,6 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
         own = his_words({"id": turn, "ts": iso(when), "role": "user", "source": "voice",
                          "text": said}) if said else None
         add_his(held, [own] if own is not None else [])
-        add_candidates(held, candidates, turn=turn, at=when)
         held[TALK_AT] = round(when, 3)
         return "placed", held
     for item in rows:
@@ -1299,19 +1297,6 @@ def merge_plan(state: dict[str, Any], src: str, dst: str, *, now: float,
         if src_ not in (b.get("sources") or ()):
             b["sources"] = [*(b.get("sources") or ()), src_][-NOTES_KEPT:]
     his = add_his(b, [*(a.get(HIS) or ()), *his_notes])
-    #: BRIEF 888: the twin's candidates join the held ask's, each once.
-    held = [dict(c) for c in b.get(CANDIDATES) or () if isinstance(c, Mapping)]
-    for c in a.get(CANDIDATES) or ():
-        if not isinstance(c, Mapping):
-            continue
-        same = next((h for h in held if name_key(h.get("name")) == name_key(c.get("name"))),
-                    None)
-        if same is None:
-            held.append(dict(c))
-        elif as_float(c.get("at")) > as_float(same.get("at")):
-            held[held.index(same)] = {**same, **dict(c)}
-    if held:
-        b[CANDIDATES] = held
     more = [n for n in (a.get("notes") or () if notes is None else notes)
             if isinstance(n, Mapping)]
     reopened = b.get("state") == HAS and a.get("state") == OPEN
@@ -1781,142 +1766,43 @@ def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, 
 #: THE ASK, AND WHAT IT HAS WORKED OUT REACHES THE REPLY.** 12-07: t55029's
 #: notes and standing text ("... Rune is dead") rode no prompt and nothing he
 #: said in the talk reached the ask, so it offered Rune after he scrapped it
-#: (55963/55964) and Enya-B, his own, as new (56445).
+#: and Enya-B, his own, as new (56445).
 #:
-#: * ON THE SUBJECT (`talk_on`): his turn, with the turns just before it (the
-#:   robot's line he answers, back to the first gap over `EXCHANGE_GAP_S`, at
-#:   most `HIS_NOTES_MAX`), is on an ask when THE ONE MATCHER's turn mode
-#:   (`mind.subject.turn_on`, BRIEF 504/508, the store's lexicon) joins the
-#:   exchange (his turn, the line before it, the reply) to the ask's subject,
-#:   his asking words or one of his own words on it, or any of the talk's
-#:   texts to one of its candidates by name. An ask still talked of is one he
-#:   has not dropped and that is not merged away (`TALK_STATES`): a told
-#:   ask's subject is still talked about (t55029 was told at 17:41:29Z and
-#:   the talk on it ran on for hours).
-#: * THE CANDIDATES (`CANDIDATES`): each name the ask or the talk has put
-#:   forward, once (`name_key`), with his latest word on it (`WORD_OFFERED`,
-#:   `WORD_RUNNING`, `WORD_SCRAPPED`), the turn it rests on and whether the
-#:   robot has already put it to him (`offered_turn`). Held on the item
-#:   beside his words, outside the twelve notes, never trimmed. No list is
-#:   kept by hand: they come from the exchange pass's one judgement
-#:   (`brain.mind_loop.curiosity_answers`) on the exchange, under planning's
-#:   ruling (12-07, `add_candidates`): only an answer to the ask's own
-#:   question that he or the robot put forward, the robot's mention never
-#:   more than offered, and scrapped only on his explicit rejection by name
-#:   (no "running": planning's fallback after the 12-08 dry run). The
-#:   ask's notes hold no structured candidates, so none is seeded from them.
+#: * ON THE SUBJECT (`talk_on`): his turn, with the turns just before it (back
+#:   to the first gap over `EXCHANGE_GAP_S`, at most `HIS_NOTES_MAX`), is on
+#:   an ask when THE ONE MATCHER's turn mode (`mind.subject.turn_on`, the
+#:   store's lexicon) joins the exchange (his turn, the line before it, the
+#:   reply) to the ask's subject, his asking words, one of his own words on
+#:   it, its standing text or one of its kept notes, each alone. CODE ONLY,
+#:   NO MODEL CALL: planning's final ruling (12-08) dropped the per-candidate
+#:   list after two dry runs showed the call could not tell a candidate from
+#:   a word. An ask still talked of is one he has not dropped and that is not
+#:   merged away (`TALK_STATES`): a told ask's subject is still talked about.
+#: * PLACED (`place_talk`, `place(on=)`): his turn's words onto the ask's own
+#:   list (`HIS`, 859d), outside the twelve notes, by the exchange pass's
+#:   code after its call (`brain.mind_loop.curiosity_answers`).
 #: * THE REPLY'S WORKING (`working_block`): when his turn is on an ask, its
-#:   standing text and that list ride the reply's tail as its own working,
-#:   with `WORKING_RULE`.
-CANDIDATES = "candidates"
-WORD_OFFERED = "offered"
-WORD_RUNNING = "running"
-WORD_SCRAPPED = "scrapped"
-WORDS = (WORD_OFFERED, WORD_RUNNING, WORD_SCRAPPED)
-#: PLANNING'S FALLBACK (12-08): the 888 dry run still read "running" and
-#: "scrapped" where he gave neither, so the call gives only offered or his
-#: explicit rejection, and no new "running" is kept (an older row's stays).
-CALL_WORDS = (WORD_OFFERED, WORD_SCRAPPED)
-BY_HIM = "him"
-BY_ROBOT = "robot"
-#: A candidate its own thinking (notes, standing text) names: entered once,
-#: and never over a word said in the talk.
-BY_WORKING = "working"
-BYS = (BY_HIM, BY_ROBOT, BY_WORKING)
-NAME_CHARS = 60
-#: The words a candidate rests on, as said.
-WORDS_CHARS = 200
+#:   standing text, its kept notes and his newest placed words ride the
+#:   reply's tail whole, with `WORKING_RULE`.
 TALK_STATES = (OPEN, HAS, TOLD)
 #: When his turn was last placed on it.
 TALK_AT = "talk_at"
 EV_TALK = "asked.talk"
 WORKING_HEAD = "What I have worked out on something he asked me to think over (my own working)"
-WORKING_RULE = ("A candidate he scrapped is not offered again, and one already offered "
-                "is not presented as new.")
-_WORD_SAYS = {WORD_OFFERED: "offered to him, no word from him yet",
-              WORD_RUNNING: "in the running", WORD_SCRAPPED: "scrapped"}
-
-
-def name_key(name: object) -> str:
-    """One candidate, however written ("Enya-B", "enya b"). PURE."""
-    return re.sub(r"[^a-z0-9]+", "", str(name or "").lower())
-
-
-def _clean_name(name: object) -> str:
-    return truncate(" ".join(str(name or "").split()).strip(" \"'.,;:!?"), NAME_CHARS)
-
-
-def add_candidates(item: dict[str, Any], entries: Iterable[Mapping[str, Any]], *,
-                   turn: int | None, at: float) -> int:
-    """BRIEF 888: the candidates of one exchange onto the ask, each kept once
-    by `name_key`, with the words it rests on (`words`). Planning's ruling
-    (12-07), the same for any ask:
-
-    * The robot's own mention is `offered` (by the robot), never more,
-      whatever word came with it.
-    * His putting one forward himself is `offered` by him.
-    * `scrapped` is HIS word on a candidate already put forward (held, or
-      offered earlier in this same exchange): his `scrapped` of one never
-      put forward is no candidate at all.
-    * No `running` (planning's fallback, 12-08): a `running` is read as
-      `offered`, his putting it forward.
-    * One the ask's own working names (`BY_WORKING`) only enters a candidate
-      not yet held, and only as `offered` in its working: never kept or
-      scrapped by inference.
-
-    His word replaces an older word; an `offered` marks the turn it was put
-    forward (`offered_turn`) and is its word while he has given none. The
-    number changed. PURE but for `item`."""
-    have = [dict(c) for c in item.get(CANDIDATES) or () if isinstance(c, Mapping)]
-    changed = 0
-    #: An offer in this exchange comes before his word on it.
-    order = sorted((dict(e) for e in entries if isinstance(e, Mapping)),
-                   key=lambda e: str(e.get("word") or "") != WORD_OFFERED)
-    for e in order:
-        name = _clean_name(e.get("name"))
-        key = name_key(name)
-        word = str(e.get("word") or "")
-        by = str(e.get("by") or "")
-        words = truncate(" ".join(str(e.get("words") or "").split()), WORDS_CHARS)
-        if not key or word not in WORDS or by not in BYS:
-            continue
-        got = next((c for c in have if name_key(c.get("name")) == key), None)
-        if by == BY_WORKING:
-            if got is None:
-                have.append({"name": name, "word": WORD_OFFERED, "by": BY_WORKING,
-                             "turn": None, "at": None})
-                changed += 1
-            continue
-        if by == BY_ROBOT or word == WORD_RUNNING:
-            word = WORD_OFFERED
-        if word == WORD_SCRAPPED and (got is None or got.get("by") == BY_WORKING):
-            continue
-        if got is None:
-            got = {"name": name, "word": "", "by": by, "turn": None, "at": None}
-            have.append(got)
-        if word == WORD_OFFERED:
-            got["offered_turn"] = as_int(turn) or None
-            got["offered_at"] = round(float(at), 3)
-            if got.get("word") in ("", None) or got.get("by") == BY_WORKING:
-                got.update(word=WORD_OFFERED, by=by, turn=as_int(turn) or None,
-                           at=round(float(at), 3), words=words)
-            changed += 1
-            continue
-        if got.get("at") is not None and got.get("by") != BY_WORKING \
-                and as_float(got.get("at")) > float(at):
-            continue
-        got.update(word=word, by=by, turn=as_int(turn) or None, at=round(float(at), 3),
-                   words=words)
-        changed += 1
-    item[CANDIDATES] = have
-    return changed
+WORKING_RULE = ("What my notes show as already put forward to him is not presented "
+                "as new.")
+#: His newest words on it that ride the reply.
+WORKING_HIS = HIS_NOTES_MAX
 
 
 def _texts_on(item: Mapping[str, Any]) -> list[str]:
     """What an ask is about, each text on its own: its subject, his asking
-    words, and his own words on it (`HIS`, 859d)."""
+    words, his own words on it (`HIS`, 859d), where its thinking stands
+    (859e) and its kept notes (what it has put forward names its answers)."""
     texts = [str(item.get("subject") or ""), str(item.get("what") or "")]
     texts += [str(h.get("text") or "") for h in item.get(HIS) or () if isinstance(h, Mapping)]
+    texts.append(str(item.get(STANDING_TEXT) or ""))
+    texts += [str(n.get("text") or "") for n in item.get("notes") or () if isinstance(n, Mapping)]
     return [t for t in dict.fromkeys(texts) if t.strip()]
 
 
@@ -1926,29 +1812,19 @@ def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object 
     talk just before it, newest first (`talk_texts`); `reply`: the robot's
     reply, once there is one. By THE ONE MATCHER's turn mode
     (`mind.subject.turn_on`, the store's `lexicon`): the exchange (his turn,
-    the line before it and the reply, as one text) against the ask's subject,
-    his asking words or one of his own words on it (`HIS`), each alone; or
-    any of the talk's texts against one of its candidates by name. Asks in
+    the line before it and the reply, as one text) against each of the ask's
+    texts (`_texts_on`), each alone. Asks in
     `TALK_STATES` only. PURE."""
     from . import subject as _subject
 
     texts = [str(t or "") for t in texts if str(t or "").strip()]
-    out: list[dict[str, Any]] = []
     if not texts:
-        return out
+        return []
     said = " ".join(str(reply or "").split())
     exchange = " ".join([*texts[:2], said]).strip()
-    talk = [*texts, said] if said else texts
-    for item in state.get(ITEMS) or ():
-        if item.get("state") not in TALK_STATES:
-            continue
-        about = _texts_on(item)
-        names = [str(c.get("name") or "") for c in item.get(CANDIDATES) or ()
-                 if isinstance(c, Mapping) and c.get("name")]
-        if any(_subject.turn_on(exchange, a, lexicon=lexicon) for a in about) or any(
-                _subject.turn_on(t, n, lexicon=lexicon) for n in names for t in talk):
-            out.append(item)
-    return out
+    return [item for item in state.get(ITEMS) or ()
+            if item.get("state") in TALK_STATES
+            and any(_subject.turn_on(exchange, a, lexicon=lexicon) for a in _texts_on(item))]
 
 
 def _speech_of(row: Mapping[str, Any]) -> str:
@@ -2004,14 +1880,12 @@ def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
 
 
 def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: float,
-               candidates: Iterable[Mapping[str, Any]] = (), now: float,
-               run_id: str = "") -> tuple[str, dict[str, Any] | None]:
+               now: float, run_id: str = "") -> tuple[str, dict[str, Any] | None]:
     """BRIEF 888 (a): his turn on the ask `key`, placed by `place` (`on=`):
-    his words held apart from the twelve, the exchange's candidates kept. One
-    `asked.talk` ledger row. Never raises."""
-    entries = [dict(c) for c in candidates if isinstance(c, Mapping)]
+    his words held apart from the twelve. One `asked.talk` ledger row. No
+    model call. Never raises."""
     kw = {"what": "", "turn": turn, "said": said, "now": now, "by": "talk",
-          "on": key, "candidates": entries, "at": at}
+          "on": key, "at": at}
     try:
         wrote = cas_update(store, STATE, [_op_place(kw)], writer=WRITER, shape=_shape)
     except Exception:  # noqa: BLE001
@@ -2020,46 +1894,33 @@ def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: f
     if wrote is None:
         return "failed", None
     item = find(wrote, key)
-    if item is None:
+    if item is None or as_float(item.get(TALK_AT)) != round(float(at), 3):
         return "missing", None
-    _ledger(store, {"event": EV_TALK, "id": item.get("id"), "turn": turn, "run_id": run_id,
-                    "candidates": entries})
+    _ledger(store, {"event": EV_TALK, "id": item.get("id"), "turn": turn, "run_id": run_id})
     return "placed", item
 
 
-def working_text(item: Mapping[str, Any], *, now: float | None = None) -> str:
+def working_text(item: Mapping[str, Any]) -> str:
     """BRIEF 888 (b): one ask's working as the reply reads it: what he asked,
-    where its thinking stands, each candidate once with his latest word and
-    the turn it rests on, and `WORKING_RULE`. "" when it holds neither. PURE."""
+    where its thinking stands, its kept notes, his newest words on it, and
+    `WORKING_RULE`. "" when it holds none of the three. PURE."""
     standing = str(item.get(STANDING_TEXT) or "")
-    cands = [c for c in item.get(CANDIDATES) or () if isinstance(c, Mapping) and c.get("name")]
-    if not standing and not cands:
+    notes = [str(n.get("text") or "") for n in item.get("notes") or ()
+             if isinstance(n, Mapping) and str(n.get("text") or "").strip()]
+    his = [h for h in item.get(HIS) or () if isinstance(h, Mapping) and h.get("text")]
+    his = his[-WORKING_HIS:]
+    if not (standing or notes or his):
         return ""
     lines = [f"{WORKING_HEAD}: {display(item)}"]
     if standing:
         lines.append(f"Where my thinking stands: {standing}")
-    if cands:
-        lines.append("The candidates so far, each with his latest word:")
-    for c in cands:
-        word = str(c.get("word") or WORD_RUNNING)
-        offered = as_int(c.get("offered_turn")) or (
-            as_int(c.get("turn")) if word == WORD_OFFERED else 0)
-        if word == WORD_OFFERED and c.get("by") == BY_WORKING:
-            says = "in my own working, not yet put to him"
-        elif word == WORD_OFFERED and c.get("by") == BY_HIM:
-            says = f"put forward by him (turn {offered}), not yet kept or scrapped by him"
-        elif word == WORD_OFFERED:
-            says = f"already offered to him (turn {offered}), no word from him yet"
-        else:
-            says = _WORD_SAYS.get(word, word)
-            if c.get("by") == BY_WORKING:
-                says += " (my own working, not yet put to him)"
-            elif c.get("turn"):
-                own = ", his own" if c.get("by") == BY_HIM and word == WORD_RUNNING else ""
-                says += f" (turn {as_int(c['turn'])}{own})"
-            if offered:
-                says += f"; already offered to him (turn {offered})"
-        lines.append(f"- {c['name']}: {says}")
+    if notes:
+        lines.append("My notes on it, oldest first:")
+        lines += [f"- {n}" for n in notes]
+    if his:
+        lines.append("What he has said on it (his words, not mine):")
+        lines += [f"- \"{h['text']}\"" + (f" (turn {as_int(h['turn'])})" if h.get("turn")
+                                          else "") for h in his]
     lines.append(WORKING_RULE)
     return "\n".join(lines)
 
@@ -2070,8 +1931,10 @@ def working_block(store: StoreLike, *, session: str, pending: str = "",
     ask: each such ask's `working_text`, and only theirs. "" otherwise.
     Never raises."""
     try:
+        if not str(pending or "").strip():
+            return ""
         texts, _row = talk_texts(store, session=session, pending=pending)
-        if not texts or not str(pending or "").strip():
+        if not texts:
             return ""
         on = talk_on(load(store), texts, lexicon=lexicon)
         return "\n\n".join(t for t in (working_text(i) for i in on) if t)
@@ -2094,12 +1957,9 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["CANDIDATES", "EV_TALK", "TALK_STATES", "WORDS", "WORD_OFFERED",
-           "WORD_RUNNING", "WORD_SCRAPPED", "CALL_WORDS", "WORKING_RULE", "add_candidates",
-           "name_key",
-           "place_talk", "talk_before", "talk_on", "talk_texts", "working_block",
-           "working_text", "EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD",
-           "STANDING_RUN",
+__all__ = ["EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",
+           "talk_on", "talk_texts", "working_block", "working_text",
+           "EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD", "STANDING_RUN",
            "STANDING_TEXT", "is_standing_line", "standing_from", "standing_owed",
            "write_standing", "EV_MERGED", "EV_REOPENED", "HIS", "MERGED", "MERGED_INTO",
            "SLIP_KIND",

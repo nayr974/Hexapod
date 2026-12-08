@@ -279,43 +279,6 @@ SYSTEM = (
 #: BRIEF 750: the follower's note rides this call; its part of the prompt.
 THREAD_HEAD = "ALSO, `thread`: the robot's note of the talk."
 
-#: **BRIEF 888 (a): HIS TURN ON AN ASK'S SUBJECT IS PLACED ON THE ASK.** When
-#: the exchange is on something he asked the robot to think over
-#: (`mind.asked.talk_on`, THE ONE MATCHER's turn mode), this call also reads,
-#: per ask, the candidates the exchange puts forward and his explicit word on
-#: each, with the words each rests on (`ask` in its schema; planning's ruling
-#: 12-07 in `ASK_RULES`, held by `AskFold._grounded` and
-#: `mind.asked.add_candidates`); `mind.asked.place_talk` keeps them on the
-#: ask with his words. One call: with no curiosity close to the
-#: exchange the call carries the ask's part alone (`ASK_ALONE`).
-ASK_HEAD = "ALSO, `ask`: what he asked the robot to think over."
-ASK_RULES = (
-    "Each ask below is a question the person asked the robot to think over. A "
-    "candidate is an answer to THAT ask's own question which he or the robot puts "
-    "forward in this exchange as an answer to it. A person or thing he mentions, a "
-    "word in a joke, an item in a list of something else, or anything said about "
-    "another topic is not a candidate, even if it could be one. List in `ask`, by the "
-    "ask's number, each candidate this exchange puts forward or gives his word on, "
-    "with `words`: the exact words from this exchange it rests on, copied as said, "
-    "that name the candidate. `by` is whose words they are: `robot` for the robot's "
-    "line, whose word is always `offered`, whatever the robot says of it; `him` for "
-    "his own words. His word is `scrapped` only when his words reject that candidate "
-    "outright, by name; anything else of his on it (putting it forward, liking it, "
-    "joking, hedging, waiting to agree, denying something else he heard) is "
-    "`offered`. The ask's standing text and notes are the "
-    "robot's own thinking, shown for context: a name there is not put forward by this "
-    "exchange. Leave out a candidate the exchange says nothing new about."
-)
-ASK_ALONE = ("You read one exchange between a person and a small robot, and what the "
-             "person has asked the robot to think over.\n" + ASK_RULES)
-#: The bound only keeps the reply whole; it decides nothing.
-ASK_TOKENS_BASE = 24
-#: Each entry quotes the words it rests on: 160 cut 18 of 230 replies
-#: mid-string on the 888 dry run (12-08).
-ASK_TOKENS_PER = 480
-ASK_NOTES_SHOWN = 4
-ASK_NOTE_CHARS = 240
-
 
 def schema(n: int, questions: int | None = None) -> dict[str, Any]:
     """`questions` of the `n` are questions (numbered first); the rest are
@@ -702,118 +665,6 @@ class Exchange:
     asked: str | None = None
 
 
-@dataclass(frozen=True)
-class AskFold:
-    """BRIEF 888 (a): the asks his turn is on, for the exchange's one call."""
-
-    turn_id: int
-    heard: str
-    asked: str
-    at: float
-    asks: tuple[tuple[str, dict[str, Any]], ...]
-    #: How many of an ask's newest notes since its standing text are shown,
-    #: as context only (no candidate is taken from them).
-    notes_shown: int = ASK_NOTES_SHOWN
-    #: The robot's reply, for the grounding of a name (`entries`).
-    said: str = ""
-
-    def schema(self) -> dict[str, Any]:
-        from mind import asked as _asked
-
-        return {"type": "array", "items": {
-            "type": "object", "additionalProperties": False,
-            "required": ["ask", "name", "word", "by", "words"],
-            "properties": {
-                "ask": {"type": "integer", "minimum": 1, "maximum": max(1, len(self.asks))},
-                "name": {"type": "string", "maxLength": _asked.NAME_CHARS},
-                "word": {"type": "string", "enum": list(_asked.CALL_WORDS)},
-                "by": {"type": "string", "enum": [_asked.BY_HIM, _asked.BY_ROBOT]},
-                "words": {"type": "string", "maxLength": _asked.WORDS_CHARS}}}}
-
-    @property
-    def tokens(self) -> int:
-        return ASK_TOKENS_BASE + ASK_TOKENS_PER * len(self.asks)
-
-    def user(self) -> str:
-        from mind import asked as _asked
-
-        lines: list[str] = []
-        for n, (_key, item) in enumerate(self.asks, start=1):
-            lines.append(f"Ask {n}: {_clip(_asked.display(item), QUESTION_CHARS)}")
-            standing = str(item.get(_asked.STANDING_TEXT) or "")
-            if standing:
-                lines.append(f"Where its thinking stands: {_clip(standing)}")
-            since = float(item.get(_asked.STANDING_AT) or 0.0)
-            notes = [str(n_.get("text") or "") for n_ in item.get("notes") or ()
-                     if isinstance(n_, Mapping) and float(n_.get("at") or 0.0) > since]
-            for note in notes[-self.notes_shown:] if self.notes_shown > 0 else ():
-                lines.append(f"- its own note (context): {_clip(note, ASK_NOTE_CHARS)}")
-            cands = [c for c in item.get(_asked.CANDIDATES) or ()
-                     if isinstance(c, Mapping) and c.get("name")]
-            lines.append("Its candidates so far: " + ("; ".join(
-                f"{c['name']} = {c.get('word') or _asked.WORD_OFFERED}"
-                f" ({c.get('by') or _asked.BY_ROBOT})" for c in cands)
-                if cands else "none listed yet"))
-        lines.append("Which answers to an ask's own question does this exchange put "
-                     "forward, or give his explicit word on? Name a listed candidate again "
-                     "only when this exchange changes his word on it.")
-        return "\n".join(lines)
-
-    def _grounded(self, i: int, name: str, by: str, word: str,
-                  words: str) -> tuple[str, str] | None:
-        """BRIEF 888, planning's ruling (12-07), where code can check it:
-        `(by, word)` to keep, or None. WHO SAID IT AND THE TURN: `words` must
-        be in THIS exchange, in the speaker's own text (his turn for `him`;
-        the line before it or the reply for `robot`), and name the
-        candidate. The robot's mention is `offered`, never more. Never a
-        field word, never the ask's subject; nothing by `working` (the
-        ask's notes are context, not this exchange). Whether he kept or
-        scrapped one he has put forward is the call's reading of his
-        explicit words (`ASK_RULES`); `mind.asked.add_candidates` holds the
-        rest (a word only on a candidate already put forward). PURE."""
-        from mind import asked as _asked
-
-        key = _asked.name_key(name)
-        _k, item = self.asks[i]
-        if (not key or key in {_asked.name_key(w) for w in (*_asked.WORDS, *_asked.BYS)}
-                or key == _asked.name_key(_asked.display(item))):
-            return None
-        quote = _asked.name_key(words)
-        if not quote or key not in quote:
-            return None
-        if by == _asked.BY_HIM:
-            #: Planning's fallback (12-08 dry run): no "running"; his word is
-            #: offered or his explicit rejection.
-            return ((by, word if word == _asked.WORD_SCRAPPED else _asked.WORD_OFFERED)
-                    if quote in _asked.name_key(self.heard) else None)
-        if by == _asked.BY_ROBOT and any(quote in _asked.name_key(t)
-                                         for t in (self.asked, self.said)):
-            return by, _asked.WORD_OFFERED
-        return None
-
-    def entries(self, reply: Any) -> dict[int, list[dict[str, Any]]]:
-        """The reply's candidates per ask (0-based); a malformed one is none,
-        and one its texts do not ground (`_grounded`) is none."""
-        from mind import asked as _asked
-
-        out: dict[int, list[dict[str, Any]]] = {}
-        got = reply.get("ask") if isinstance(reply, Mapping) else None
-        for e in got if isinstance(got, list) else ():
-            if not isinstance(e, Mapping) or isinstance(e.get("ask"), bool) \
-                    or not isinstance(e.get("ask"), int):
-                continue
-            i = int(e["ask"]) - 1
-            if not 0 <= i < len(self.asks) or e.get("word") not in _asked.WORDS \
-                    or e.get("by") not in _asked.BYS or not str(e.get("name") or "").strip():
-                continue
-            got = self._grounded(i, str(e["name"]), str(e["by"]), str(e["word"]),
-                                 str(e.get("words") or ""))
-            if got is not None:
-                out.setdefault(i, []).append({"name": str(e["name"]), "word": got[1],
-                                              "by": got[0], "words": str(e["words"])})
-        return out
-
-
 def _speech(text: Any) -> str:
     speech, _tags, _cues = parse_reply(str(text or ""), head=True)
     return " ".join(speech.split())
@@ -994,21 +845,15 @@ def asks_the_robot(heard: Any) -> bool:
     return any(plain == p or plain.startswith(p + " ") for p in ASKS_THE_ROBOT)
 
 
-def exchange_lines(asked: str, heard: str, said: str) -> str:
-    """The exchange as the call reads it: the line before, his words, the reply."""
+def user_message(asked: str, heard: str, said: str,
+                 pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                 voiced: int = 0) -> str:
     lines = []
     if asked:
         lines.append(f"The robot had said: \"{_clip(asked)}\"")
     lines.append(f"The person said: \"{_clip(heard)}\"")
     if said:
         lines.append(f"The robot replied: \"{_clip(said)}\"")
-    return "\n".join(lines)
-
-
-def user_message(asked: str, heard: str, said: str,
-                 pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                 voiced: int = 0) -> str:
-    lines = exchange_lines(asked, heard, said).split("\n")
     q = split(pool)
     if q:
         lines.append("")
@@ -1203,19 +1048,14 @@ class AnswerJudge:
             #: a worker thread: 618's reason, the loop is the reply's.
             prepared = await self.gather(ex, pass_name=pass_name)
             follower = self.follower if pass_name == PASS_EXCHANGE else None
-            #: BRIEF 888 (a): the asks his turn is on, read with the rest.
-            ask = (await asyncio.to_thread(self.ask_fold, ex)
-                   if pass_name == PASS_EXCHANGE else None)
             if prepared is None:
                 if follower is not None:
                     #: BRIEF 750: no judgement runs; the follower's own call
                     #: writes the note at the same point.
                     await follower.write(ex.session_id)
-                if ask is None:
-                    return None
-                #: BRIEF 888 (a): the call carries the ask's part alone.
-                prepared = (ask.turn_id, ask.heard, ask.asked, [], 0)
-                follower = None
+                #: BRIEF 888 (a): no call, and his turn still reaches the ask.
+                await asyncio.to_thread(self.place_on_asks, ex, pass_name=pass_name)
+                return None
             turn_id, heard, asked, pool, nvoiced = prepared
             #: BRIEF 750: the note rides this call (one call, not two).
             fold = (await asyncio.to_thread(follower.prepare, ex.session_id)
@@ -1225,7 +1065,7 @@ class AnswerJudge:
                 self.scopes.append(scope)
                 try:
                     reply, error = await self._call(asked, heard, ex.said, pool,
-                                                    nvoiced, fold=fold, ask=ask), None
+                                                    nvoiced, fold=fold), None
                 except AmbientAborted:
                     reply, error = None, None if scope.lost else "aborted"
                 except AmbientHeld as exc:
@@ -1256,10 +1096,8 @@ class AnswerJudge:
 
                 await asyncio.to_thread(follower.apply, fold, reply.get("thread"),
                                         by=BY_JUDGEMENT)
-            if ask is not None:
-                await asyncio.to_thread(self.apply_ask, ex, ask, reply, error=error)
-                if not pool:
-                    return None
+            #: BRIEF 888 (a): after the call, in code; the call is as it was.
+            await asyncio.to_thread(self.place_on_asks, ex, pass_name=pass_name)
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
                                            error=error, ms=ms, pass_name=pass_name,
                                            nvoiced=nvoiced)
@@ -1456,27 +1294,12 @@ class AnswerJudge:
 
     async def _call(self, asked: str, heard: str, said: str,
                     pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                    nvoiced: int = 0, *, fold: Any = None, ask: AskFold | None = None) -> Any:
+                    nvoiced: int = 0, *, fold: Any = None) -> Any:
         if self.gateway is None:
             raise RuntimeError("no gateway")
-        if pool or ask is None:
-            system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
-            shape = schema(len(pool), split(pool))
-            tokens = MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool)
-            if ask is not None:
-                #: BRIEF 888 (a): the ask's part, after the judgement's.
-                system = f"{system}\n\n{ASK_HEAD}\n{ASK_RULES}"
-                user = f"{user}\n\n{ASK_HEAD}\n{ask.user()}"
-                shape = {**shape, "required": [*shape["required"], "ask"],
-                         "properties": {**shape["properties"], "ask": ask.schema()}}
-                tokens += ask.tokens
-        else:
-            #: BRIEF 888 (a): no curiosity is close; the ask's part alone.
-            system = ASK_ALONE
-            user = f"{exchange_lines(asked, heard, said)}\n\n{ask.user()}"
-            shape = {"type": "object", "additionalProperties": False, "required": ["ask"],
-                     "properties": {"ask": ask.schema()}}
-            tokens = ask.tokens
+        system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
+        shape = schema(len(pool), split(pool))
+        tokens = MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool)
         if fold is not None:
             #: BRIEF 750: the follower's note, in the same call: its words
             #: after the judgement's, its fields under `thread`.
@@ -1499,53 +1322,42 @@ class AnswerJudge:
 
     # -- BRIEF 888 (a): his turn on an ask --------------------------------
 
-    def ask_fold(self, ex: Exchange) -> AskFold | None:
-        """On a worker thread: the asks his turn is on (`mind.asked.talk_on`
-        over his turn, the talk just before it and the reply), or None.
-        Never raises."""
+    def place_on_asks(self, ex: Exchange, *, pass_name: str = PASS_EXCHANGE) -> int:
+        """BRIEF 888 (a), on a worker thread, NO MODEL CALL: his turn whose
+        exchange THE ONE MATCHER puts on an ask's subject (`mind.asked.talk_on`
+        over his turn, the talk just before it and the reply) is placed on
+        each such ask (`mind.asked.place_talk`): his words held outside the
+        twelve notes (859d). The exchange pass only. The number placed. Never
+        raises."""
         from mind import asked as _asked
         from mind import subject as _subject
 
         try:
-            if ex.session_id != self.session_id:
-                return None
+            if pass_name != PASS_EXCHANGE or ex.session_id != self.session_id:
+                return 0
             turn_id, heard = ex.turn_id, ex.heard
             if not turn_id:
                 found = his_turn(self.store, ex.run_id)
                 if found is None:
-                    return None
+                    return 0
                 turn_id, heard = found
-            texts, row = _asked.talk_texts(self.store, session=ex.session_id, turn=turn_id)
+            texts, row = _asked.talk_texts(self.store, session=ex.session_id,
+                                           turn=int(turn_id))
             on = _asked.talk_on(_asked.load(self.store), texts, reply=ex.said,
                                 lexicon=_subject.lexicon(self.store))
-            if not on:
-                return None
             at = epoch((row or {}).get("ts")) or self.now()
-            before = ex.asked if ex.asked is not None else robot_before(
-                self.store, ex.session_id, int(turn_id))
-            return AskFold(turn_id=int(turn_id), heard=str(heard), asked=before,
-                           at=float(at), said=str(ex.said or ""),
-                           asks=tuple((_asked.key_of(i), dict(i)) for i in on))
-        except Exception:  # noqa: BLE001 - an unread ask costs the judgement nothing
-            log.warning("answers: the asks of %s were not read", ex.run_id, exc_info=True)
-            return None
-
-    def apply_ask(self, ex: Exchange, ask: AskFold, reply: Any, *,
-                  error: str | None = None) -> int:
-        """BRIEF 888 (a): his turn placed on each ask it is on, with the
-        candidates the call read (none when it failed: his words still are).
-        The number placed."""
-        from mind import asked as _asked
-
-        entries = {} if error else ask.entries(reply)
-        placed = 0
-        for i, (key, _item) in enumerate(ask.asks):
-            got, _ = _asked.place_talk(self.store, key, turn=ask.turn_id, said=ask.heard,
-                                       at=ask.at, candidates=entries.get(i, ()),
-                                       now=self.now(), run_id=ex.run_id)
-            placed += got == "placed"
-        self.counters["ask_placed"] = self.counters.get("ask_placed", 0) + placed
-        return placed
+            placed = 0
+            for item in on:
+                got, _ = _asked.place_talk(self.store, _asked.key_of(item), turn=int(turn_id),
+                                           said=str(heard), at=float(at), now=self.now(),
+                                           run_id=ex.run_id)
+                placed += got == "placed"
+            self.counters["ask_placed"] = self.counters.get("ask_placed", 0) + placed
+            return placed
+        except Exception:  # noqa: BLE001 - an unplaced turn costs the judgement nothing
+            log.warning("answers: the turn of %s was not placed on an ask", ex.run_id,
+                        exc_info=True)
+            return 0
 
     # -- the effect ---------------------------------------------------------
 
