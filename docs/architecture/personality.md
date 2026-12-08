@@ -1286,9 +1286,10 @@ and reopens it when he gave it more to work on; what he offered himself is kept 
 ask as his, apart from its own notes, and a note that repeats a kept note is not kept
 (859d). The ask also carries one standing text, where its thinking stands: the
 candidates still live with the reason for each, what is ruled out, what it leans to.
-Every pass reads it after his words, and a pass restates it only when a note has left
-its window of twelve since the text was written, so older notes leave without loss
-(859e). When his turn is on an open ask's subject, his words are placed on the ask as he
+Every pass reads it after his words, and a pass restates it when a note has left its
+window of twelve since the text was written, so older notes leave without loss (859e), or
+when he has said something on the subject since: his words placed on the ask raise its
+want, so a pass follows the talk and takes them into the text (890). When his turn is on an open ask's subject, his words are placed on the ask as he
 says them and the reply is shown the ask's working: the standing text, the kept notes and
 his last words on it, with one line that what is already put forward is not presented as
 new (888; decision 378). No list of candidates with his verdict on each is kept: the

@@ -4930,7 +4930,16 @@ after his turn for a call cut, held or timed out, the row marked `retried`; 888'
 the last call. FOUND at this restart, an 878 hole: the OLD brain logged "mind: state mind.goals /
 mind.opinions / mind.people could not be read" on a closed database before "brain stopped"; the caller is not
 named (brief 892). Brief 891: what wedged the pool. Recorded 2026-12-08 04:31Z.
-Next: 890 (his words placed on an ask raise its want) -> 891 (the Tier B pool cannot be wedged by cancelled calls) -> 892 (the reader after `stop.store`) -> 885c's three-hour read ->
+LANDED 12-08, 890 96e260a7d (GREEN 04:52:24Z), LIVE 04:52:42Z (0/0, the old brain's stop included): HIS WORDS
+PLACED ON AN ASK RAISE ITS WANT. `held_wants` adds `ASK_GROW_HL_S` per word of his placed since the ask's last
+pass (`his_since`), up to `ASK_WANT_MAX`, spent by the pass; `standing_owed` is also true when he has words
+after `standing_at` (`his_unseen`), so that pass restates the standing text with no note out of the twelve,
+and they then count as seen. UNPROVEN until a talk on the name is followed by a pass that restates.
+892 BUILT (27a8f8446), landing next: the reader after `stop.store` was `ask_worth.held` under
+`asyncio.to_thread` from the inner life's job; 878's `_hold_threads` covered ten jobs and the knob jobs, so 14
+mind jobs (among them `mind_subconscious` with 885c's `offer_reads`, and `mind_inner_life`) and warm memory's
+boot thread were held by nobody. Recorded 2026-12-08 04:58Z.
+Next: 892 (every mind job's threads held to its stop step) -> 891 (the Tier B pool cannot be wedged by cancelled calls) -> 885c's three-hour read ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
