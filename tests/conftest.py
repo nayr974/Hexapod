@@ -477,6 +477,10 @@ NET_ALLOWLIST: dict[str, str] = {
         "A stand-in Tier A on one uvicorn server on an ephemeral loopback port: "
         "the 2026-12-03 pool fault is httpx's own connection limit, which a "
         "MockTransport does not have.",
+    "tests/contract/test_891_a_cancelled_call_cannot_hold_a_connection.py":
+        "BRIEF 891: a stand-in chat endpoint on an asyncio server on an ephemeral "
+        "loopback port; a connection left ACTIVE by a cancelled request is "
+        "httpcore's own pool state, which a MockTransport does not have.",
     "tests/contract/test_console_api.py":
         "The SSE stream tests need a real server: `TestClient` cannot hold a "
         "streaming response open across a heartbeat, so these six run uvicorn "

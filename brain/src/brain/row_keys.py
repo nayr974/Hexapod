@@ -2658,7 +2658,11 @@ HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
 #: held and its size (`ModelGateway.pool_health`). Nested, so declared beside
 #: `HEALTH_WRITES` the way `HEALTH_ENGINE_KEYS` is;
 #: `tests/contract/test_pool_his_turn_is_never_starved.py` holds it equal.
-HEALTH_GATEWAY_POOL_KEYS: frozenset[str] = frozenset({"in_use", "max"})
+#: BRIEF 891: and httpx's own counts beside the slots (`pool.Pool.health`):
+#: connections in use and idle, requests waiting, connections reaped; the
+#: same keys on `/health.gateway.pool_b`, Tier B's pool.
+HEALTH_GATEWAY_POOL_KEYS: frozenset[str] = frozenset({
+    "in_use", "max", "conn_in_use", "conn_idle", "waiting", "reaped"})
 
 #: BRIEF 429 (5): the key `/health.mind.inner_life` gains -- rows written with
 #: `turns.source='inner_life'` since boot. Nested, so declared beside
