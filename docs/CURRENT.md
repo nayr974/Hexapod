@@ -4881,7 +4881,22 @@ his closes at the robot's next spoken reply (`agenda.fulfilled`), and an offer w
 booked `offer` (`voiced.is_offer`) so 879's asked-aloud rule closes it, (c) an item pointing at content it does
 not carry. The Enby line (formed 12-07 02:48Z, never told, one silent try) is left to expire. UNPROVEN until a
 talk on a goal's subject passes without such a line. Recorded 2026-12-08 02:47Z.
-Next: 888 (the ask's working and his word on each candidate ride the reply; catch-up for t55029) -> 886 (going quiet as a tool) -> 889 (the exchange judgement's timeouts) -> 885c (the growers and the on-loop reads) ->
+LANDED 12-08, 886 deb1c78f6 (GREEN 03:13:35Z), LIVE 03:13:47Z (0/0): GOING QUIET IS A TOOL THE REPLY CAN CALL
+ON HIS WORDS. "Be quiet" was a phrase read (`mind.route.DISMISSAL_CANDIDATE_RE`: be quiet, not now, shut up,
+hush, quiet down, leave me alone, stop talking, i'm busy; a word off misses it). `go_quiet(his_words)`
+(`tools/quiet.py`) -> `GateStack.note_quiet_tool` writes `social.dismissal` with route tool, then
+`addressing.step_dismissed` (the phrase's own close) and sets `silence_ruled` and the mind's told-silent
+damper as the phrase does; refused off a reply to his voice or web turn and where the phrase already fired;
+both routes leave the same state (test). No phrase added. UNPROVEN until he asks in other words.
+888 HELD: its catch-up's dry run (read-only, 180 Tier B calls) misread: Runa, Enya-B, Perch "running" on the
+robot's word alone; Owlbot "scrapped" on "we could just call you Owlbot"; Woodchuck, Allison, Regina as
+candidates; Rowan missing. The live path uses the same call. Rework ruled, generic to any ask: a candidate is
+an answer to the ask's own question put forward as one; the robot's mention is offered; scrapped or running
+needs his explicit word; a fresh dry run before any apply. 885c BUILT (9c0addbc7), landing next: the store's
+`_appended.sets` kept, per thread, a decoded copy of every row it ever set (now kept only to that thread's next
+write); gen-2 threshold 636 from 37 full collections a minute finding about 84.5 objects each;
+`Subconscious.offer`'s reads off the loop. Recorded 2026-12-08 03:15Z.
+Next: 885c (the grower and the on-loop reads; its boot starts the three-hour read) -> 888 (reworked; fresh dry run to the planner first) -> 889 (the exchange judgement's timeouts) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

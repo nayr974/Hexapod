@@ -2373,7 +2373,8 @@ console's button, two knocks on the head, "mute yourself" by voice, and his havi
 left, and it has no timer of its own; "mute yourself" is held to his next words when he
 speaks over the acknowledgement, 501, 511; asked in any other wording, or heard a word off,
 the reply itself may mute through a tool that must quote the words of his it acts on and
-works only on a reply to him, 882; a mute left on comes off by itself only
+works only on a reply to him, 882; being told to be quiet has the same second route, the
+tool leaving exactly the state the phrase leaves, 886; a mute left on comes off by itself only
 when he has been gone ten minutes without a break, and a return inside that keeps it
 on, 644, decision 244), and **tasks** (reminders with a time, 6.3).
 
