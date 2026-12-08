@@ -2641,7 +2641,10 @@ def test_the_prompt_picker_shows_one_session_unless_asked_task_188(client: Any) 
 #: or read off that module's own ledger rows (`_gesture_rows`, `view`).
 BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_robot_action",
                                        "_sfx_level_write", "stop", "validate_mark",
-                                       "_gesture_rows", "view"})
+                                       "_gesture_rows", "view",
+                                       # brief 894: the antennas knob sends its
+                                       # frame by `_sfx_level_write`'s route
+                                       "_antennas_write"})
 
 #: Functions that read `turns` or `runs` -- the only two session-scoped tables
 #: in the store -- WITHOUT a session in the call. Each is listed with why that
