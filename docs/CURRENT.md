@@ -5100,6 +5100,20 @@ landed after the pause discards; 779's other-reading turns stay fresh. `commit_t
 shadow's `views_rode`/`pages_rode`. OWED: kept/discarded on his first thirty turns by split, and
 request-to-first-token against 859/1,676 ms; 900's twenty (only 4 fell on 900 alone). UNPROVEN until then.
 Smaps restarted on this boot (about 21:14Z, 23:14Z, 02:14Z). Recorded 2026-12-08 20:16Z.
+READ 902 (12-08; raw `bench/902/`, b4a0eeb33): THE END-OF-TURN WAIT is the VAD's silence hold alone:
+`BRAIN_VOICE_MIN_SILENCE_S` 0.5 -> 16 windows of 512 samples = 512 ms; there is NO turn-end model
+(`NoLearnedEou.poll()` returns None; the logged confidence is a fixed label); a voiced span under 0.45 s falls
+back to 2.0 s; none of it is a console setting. Of 5,512 captures in 7 days 82.5% commit on the silence path.
+After 4,549 silence commits a VAD onset follows within 512 ms on 25.2% (his or the room's, the rows cannot
+tell); 114 merged. Replayed on kept clips: a 416 ms hold is premature on 3.1% and saves 93 ms; 320 ms on 10.0%
+and saves 173. Gateway first token to first word (p50 81, p90 300 ms): ThinkFilter's hold of a reply whose first
+word is a head starter (152 turns, 211/436 ms) or a stage tag (22 turns, 389/720) is 49% of that leg's time;
+left as it is (decision 193's guard). NO SHORTER HOLD.
+CLOSED 12-08, 903 (results 044851d7f, `docs/results/903-turn-end-model.md`): smart-turn v3 on his kept clips
+(70 finished, 35 continued) calls finished turns finished 88.6% of the time but calls 51-57% of the pauses he
+went on from finished too (AUC 0.76-0.78); "commit at 200 ms when it says finished" saves 254 ms a turn and adds
+5 premature commits in 70, about what a blind shorter hold buys. Not built into the commit rule. 30 ms a call
+on one CPU thread; no connect under strace. Recorded 2026-12-08 20:52Z.
 Next: his first thirty turns after 901 (and 900's twenty) -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
