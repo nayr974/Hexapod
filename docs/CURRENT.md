@@ -4839,7 +4839,20 @@ commit stays unlinked. THE 2 WARNINGS are `loop_watch` holds in the NEW brain (2
 unsampled", selector read): 175 such lines since 20:00Z 12-07, not tied to 884: brief 885. Since 20:24Z the
 first-pass brief fired 13 times, all overheard; his last addressed voice turn 20:03:12Z.
 Recorded 2026-12-07 23:05Z.
-Next: 885 (what holds the brain's event loop past 200 ms, about once a minute) -> the second pass's empties on his addressed short turns (a read, when he has spoken) -> waiting on him: clips with other voices for 880 ->
+885 STEP 1 (reads, 12-07): `loop_watch` holds per day | p50/p95/max ms | >=500 | >=1000: 12-01 3,351 |
+269/855/1,385 | 936 | 49; 12-02 4,855 | 284/769/1,902 | 1,079 | 27; 12-03 7,697 | 248/752/12,111 | 946 | 31;
+12-04 17,766 | 265/1,077/8,944 | 1,192 | 500; 12-05 5,053 | 249/567/13,089 | 126 | 64; 12-06 1,879 |
+227/324/78,677 | 10 | 7; 12-07 4,530 | 237/352/1,675 | 15 | 1. No step at any landing; THE RATE GROWS WITH
+UPTIME (boots under 1 h 0-60 an hour; runs of 2-3.4 h 210-560 an hour); on 12-07 1,767 of 2,701 lines had a
+gen-2 collection holding at least half the hold: a growing heap that a full collection walks. HIS TURNS (995
+since 11-30): 90 had a hold of 200 ms or more between speech end and first sound (27.9 s in all, max 1,154
+ms); 169 had one inside the reply (85.4 s). STEP 2 LANDED 12-08 d181b3c90 (GREEN 00:05:56Z), LIVE 00:06:14Z
+(0/0): the watch's own thread samples the loop thread's stack during a hold and the line names the frames,
+our outermost frames and the loop's CPU. STEP 3 in order: an off-loop heap census in the brain (counts by
+type, owners of the top growers, keyed through the console API), read at +5 min and +2 h of ONE boot; the
+unbounded growers fixed first; `gc.freeze` and the threshold only for what remains. No periodic restart.
+Recorded 2026-12-08 00:08Z.
+Next: 885 step 3 (the heap census, then the growers; no other brain restart between its two reads, to keep the growth read on one process) with 886 built on its branch meanwhile (going quiet as a tool, as 882 did for the mute) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
