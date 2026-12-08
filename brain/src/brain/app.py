@@ -2420,6 +2420,10 @@ class Brain:
         #: which has just read it): a held tail's rows never move the
         #: region's `last_row_id`, so the head a warm covers is this.
         self._landed_heads: dict[str, int] = {}
+        #: BRIEF 900b: the reply row each session's last seal was started for,
+        #: and how its line renders (`_said_key`), so a re-fire of the `turns`
+        #: hook on that same row is not taken for a reply landing.
+        self._landed_said: dict[str, tuple[int, tuple[bool, bool]]] = {}
         self._history_warming: Any = None
         self.landed_warms: dict[str, int] = {"started": 0, "shared": 0,
                                              "superseded": 0}
@@ -6965,6 +6969,19 @@ class Brain:
         if not session:
             return
         self._overheard_open.pop(session, None)
+        #: BRIEF 900b: THE SAME ROW AGAIN IS NOT A REPLY LANDING. The reply's
+        #: `audio.end` writes its `speech_outcome` (`Store.set_speech_outcome`),
+        #: which fires this hook on the row already sealed and warmed at its
+        #: terminal; that second seal's warm went out at the last audio chunk
+        #: and his next turn aborted and dropped it (live 12-08 21:52-21:54Z).
+        #: Taken again only when the mark changed how the line renders (a
+        #: provisional `silent` now `spoken`, a `cut`): those bytes are new.
+        with contextlib.suppress(TypeError, ValueError):
+            row_id = int(row.get("id") or 0)
+            said = self._said_key(row)
+            if row_id and self._landed_said.get(session) == (row_id, said):
+                return
+            self._landed_said[session] = (row_id, said)
         with contextlib.suppress(TypeError, ValueError):
             self._landed_heads[session] = max(self._landed_heads.get(session, 0),
                                               int(row.get("id") or 0))
@@ -6972,6 +6989,16 @@ class Brain:
             self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
         except RuntimeError:  # pragma: no cover - the loop closed under us
             return
+
+    @staticmethod
+    def _said_key(row: Mapping[str, Any]) -> tuple[bool, bool]:
+        """BRIEF 900b: what of a reply row's outcome changes its history line
+        (`history.said_line`): left out (`silent`, `cancelled`) or cut. NULL
+        and `spoken` render the same words."""
+        from .context.history import UNDELIVERED_OUTCOMES
+
+        outcome = str(row.get("speech_outcome") or "")
+        return (outcome in UNDELIVERED_OUTCOMES, outcome == "cut")
 
     def _on_overheard_row(self, row: dict[str, Any]) -> None:
         """BRIEF 531: seal the region once a block of overheard lines is open.
