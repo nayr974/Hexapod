@@ -4955,7 +4955,35 @@ every gateway slot reads free. 12-06: 405 PoolTimeout lines 02:42:20-03:29:53Z, 
 request task, awaited; a stream's close on a task no cancel reaches; `Pool.reap` closes connections no request
 holds before the next call takes a slot (a WARNING, no timer); `/health.gateway.pool` and `pool_b` carry
 in_use, max, conn_in_use, conn_idle, waiting, reaped. Recorded 2026-12-08 05:23Z.
-Next: 891 (the pools cannot be wedged by a double cancel; its boot is 885c's three-hour read) ->
+885c PROVEN, THE THREE-HOUR READ (the 892 boot, 05:18:04Z to 08:18:04Z): holds per hour 11, 13, 13 (p95 492,
+489, 508 ms; one at 500 ms or more, none at 1,000), against 0-60 under 1 h rising to 210-560 an hour at 2-3.4 h
+before. Gen-2 objects +16% at +1 h 57 m (+142% before); RSS still +675 MiB (native, not the Python heap: a
+smaps read on the next boot). His 18 voice turns on that boot: 0 with a hold of 200 ms or more before the
+reply (90 of 995 before). Remaining frames spread thin (selector reads, `store._query`, `align._scrape_metrics`,
+`home_assistant.request` on the loop, `subject.match_words`): no 885d. The body was off 06:57:10Z-07:18:43Z and
+in mock motors after.
+LANDED 12-08, 891 a003d080a (FULL receipt r891c: engine-free GREEN 07:24:38Z after the test fix 6a51bd060 to
+`test_decision_off_the_loop` (an event, not a 50 ms budget, decides its order); window GREEN, Tier A down
+08:19:09Z-08:28:45Z, the guard not needed), LIVE 09:01:03Z (0/0): THE POOLS CANNOT BE WEDGED BY A DOUBLE
+CANCEL. `/health.gateway.pool` and `pool_b` read in_use, max, conn_in_use, conn_idle, waiting, reaped (reaped 0).
+892 PROVEN at that restart: "shutdown finished in 1.200 s (budget 3.0 s, last step 'stop.store')", 0 WARNING.
+842's window passed with no turn of his: still unseen.
+HIS REPORT 12-08 06:43Z (a reply not spoken): 56644 was written and never sent to TTS: the STT stream ended
+(no close frame, after 13.4 s of his silence), the voice socket closed and a new one attached 2.9 s later, and
+the run "ended without this socket speaking it" with no `speech_outcome` and no `reply.lost`. No hold, pool or
+TTS fault near it; 4 of 92 replies unspoken in 24 h, the other 3 barge-ins; 4 such stream drops in 7 days,
+cause not found. 893 BUILT (8c0efc18f): the reply is held for the socket that replaces it until his next acked
+turn or the run's broken end, spoken once, else written lost with its cause.
+THE ANTENNAS ARE OUT (decision 379): he removed both for replacement; reachy_mini 1.15.1 refuses to start
+without them ("Missing motors" from the compiled reachy_mini_motor_controller 1.6.0; no flag, no small edit).
+On his own word in the worker's session, 07:17:40Z-07:18:00Z from gx10-1's Pi login:
+`/opt/reachy_overrides/daemon_launcher.sh` copied to `.orig` and ` --mockup-sim` appended to its one exec line;
+daemon restarted; `body` started by the app route at 07:18:37Z (the antenna-touch autostart cannot fire);
+robot attached 07:18:43Z, voice and camera up. MOTION IS MOCK from 07:18Z: head pose and motion health are not
+real. REVERSAL when they return: copy `.orig` back and restart the daemon. 894 BUILT (dee0711c0):
+`body.antennas_present` (false), fault logging limited, `body` started by the app route while detached; body
+0.8.34 to deploy. 893 and 894 land after the nightly receipt (09:30Z to about 11:20Z). Recorded 2026-12-08 09:07Z.
+Next: 893 (a reply survives a voice-socket reconnect) -> 894 (antennas absent; body 0.8.34) -> the smaps read (the native growth) -> the judge read on short turns (about 12-09 01:11Z) -> waiting on him: clips with other voices for 880 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
