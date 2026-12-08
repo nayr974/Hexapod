@@ -268,6 +268,14 @@ MUTE_TOOL_PHRASE = "phrase"
 MUTE_TOOL_NO_RUN = "no_run"
 #: His words the tool quotes, as they ride the row: bounded by length.
 MUTE_TOOL_WORDS_MAX = 200
+#: BRIEF 886: `GateStack.note_quiet_tool`'s answers. `closed`: the reply's
+#: `go_quiet` closed the conversation and withdrew his bids (or had already,
+#: on this run); `phrase`: the dismissal list already read this run, so its
+#: own path (and the decision engine's word) stands and the call adds
+#: nothing; `no_run`: nothing to act on.
+QUIET_TOOL_CLOSED = "closed"
+QUIET_TOOL_PHRASE = "phrase"
+QUIET_TOOL_NO_RUN = "no_run"
 #: **BRIEF 843 (a): HOW MANY RUNS WHOSE LINE WAS NOT A REPLY ARE HELD** for
 #: their audio's falling edge (`GateStack._not_replies`). Bounded by count,
 #: never by a clock, as `MUTE_PENDING_MAX` is: an edge that never comes is
@@ -2597,6 +2605,10 @@ class GateStack:
         #: words (`_note_mute_words`): they mute it, or take it back. Bounded
         #: as `_mute_pending` is, never by a clock -- no timer is added.
         self._mute_cut: dict[str, dict[str, Any]] = {}
+        #: BRIEF 886: run id -> the route that read a dismissal on that run
+        #: (`phrase`: the candidate list at this gate; `tool`: `go_quiet`).
+        #: Bounded as `_mute_pending` is, never by a clock.
+        self._dismissal_read: dict[str, str] = {}
         #: BRIEF 843 (a): run id -> why its line was not a reply to him (a
         #: canned fault line, a silent or failed run, 842's notice), held for
         #: the audio's falling edge so that edge renews nothing.
@@ -4014,6 +4026,9 @@ class GateStack:
         if index is None:
             return False
         rows_mod = _social_rows()
+        #: BRIEF 886: this run's dismissal is the phrase's, whatever the
+        #: engine answers, so a `go_quiet` on its reply adds nothing.
+        self._note_dismissal_read(turn.run_id, rows_mod.DISMISSAL_ROUTE_PHRASE)
         if self.ask_dismissal is None:
             #: 271: no asker bound at all. Withdraws, under `unconfigured`
             #: with the `not_bound` fallback that already distinguished it
@@ -4095,10 +4110,12 @@ class GateStack:
             event=FLOOR_INERT_EVENT, source=DECISION_SOURCE, at=float(wall))
         return branch is not None
 
-    def _dismissal_row(self, *, index: int, turn: Turn, wall: float,
+    def _dismissal_row(self, *, index: int | None, turn: Turn, wall: float,
                        chosen: str | None, p: float | None, ms: int | None,
                        fallback: str | None, consumed: bool = False,
-                       branch: str | None = None) -> None:
+                       branch: str | None = None,
+                       route: str | None = None,
+                       chars: int | None = None) -> None:
         """One `social.dismissal` row per CANDIDATE. 2026-10-13's shape.
 
         A decision's own numbers on its row: what was asked, what came back,
@@ -4121,7 +4138,8 @@ class GateStack:
                         "event": rows_mod.DISMISSAL_EVENT,
                         "ts": _addressing_stamp(wall),
                         rows_mod.DISMISSAL_PHRASE_INDEX: index,
-                        rows_mod.DISMISSAL_CHARS: len(turn.text or ""),
+                        rows_mod.DISMISSAL_CHARS: (
+                            len(turn.text or "") if chars is None else int(chars)),
                         rows_mod.DISMISSAL_WHO: (turn.speaker or "").strip() or None,
                         rows_mod.DISMISSAL_VERDICT: chosen,
                         rows_mod.DISMISSAL_P: p,
@@ -4134,6 +4152,9 @@ class GateStack:
                         #: 271: which of the five withdrawing paths acted,
                         #: NULL on the one verdict that saves.
                         rows_mod.DISMISSAL_BRANCH: branch,
+                        #: BRIEF 886: the list at this gate, or `go_quiet`.
+                        rows_mod.DISMISSAL_ROUTE: (
+                            route or rows_mod.DISMISSAL_ROUTE_PHRASE),
                     },
                 },
                 writer=self.writer,
@@ -4151,6 +4172,61 @@ class GateStack:
                                source=rows_mod.DISMISSAL_EVENT, cause=f"{who}:sent it away")
             except Exception:
                 log.debug("the dismissal was not felt", exc_info=True)
+
+    def _note_dismissal_read(self, run_id: str | None, route: str) -> None:
+        """BRIEF 886: remember which route read a dismissal on this run."""
+        key = str(run_id or "")
+        if not key:
+            return
+        self._dismissal_read[key] = route
+        while len(self._dismissal_read) > MUTE_PENDING_MAX:
+            self._dismissal_read.pop(next(iter(self._dismissal_read)))
+
+    def note_quiet_tool(self, run_id: str | None, *, who: str | None = None,
+                        chars: int = 0) -> str:
+        """BRIEF 886: the reply's `go_quiet` tool read his "be quiet".
+
+        The SAME path a confirmed dismissal phrase takes at this gate: one
+        `social.dismissal` row that withdrew (`route: tool`, felt as the
+        phrase's is, 848 (3)), and the close `step_voice` makes on it
+        (`addressing.step_dismissed`, reason `dismissal`) taken by
+        `_addressing_apply`, which writes the transition and withdraws that
+        person's bids for `addressing.WITHDRAW_S`. His next lines are
+        overheard. No phrase is added; no timer.
+
+        Returns `QUIET_TOOL_CLOSED` (done, or already done by the tool on this
+        run), `QUIET_TOOL_PHRASE` (the candidate list already read this run:
+        its path and the engine's answer stand) or `QUIET_TOOL_NO_RUN`.
+        Never raises."""
+        try:
+            key = str(run_id or "")
+            if not key:
+                return QUIET_TOOL_NO_RUN
+            rows_mod = _social_rows()
+            held = self._dismissal_read.get(key)
+            if held == rows_mod.DISMISSAL_ROUTE_PHRASE:
+                return QUIET_TOOL_PHRASE
+            if held == rows_mod.DISMISSAL_ROUTE_TOOL:
+                return QUIET_TOOL_CLOSED
+            self._note_dismissal_read(key, rows_mod.DISMISSAL_ROUTE_TOOL)
+            who = (who or "").strip() or None
+            wall = self.wall_clock()
+            self._dismissal_row(
+                index=None, turn=Turn(text="", speaker=who), wall=wall,
+                chosen=None, p=None, ms=None, fallback=None, consumed=True,
+                branch=rows_mod.DISMISSAL_BRANCH_CONFIRMED,
+                route=rows_mod.DISMISSAL_ROUTE_TOOL, chars=int(chars))
+            self._addressing_apply(_addressing_mod().step_dismissed(
+                self.addressing, now=self.clock.now(), who=who,
+                chars=int(chars), run_id=key))
+            log.info("quiet: %s asked it to be quiet on run %s (the tool); closed "
+                     "and withdrawn", who, key)
+            return QUIET_TOOL_CLOSED
+        except Exception as exc:  # noqa: BLE001 - a request never costs a turn
+            log.warning("quiet: the tool's request did not take", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_DISMISSAL, exc)
+            return QUIET_TOOL_NO_RUN
 
     def _addressing_apply(self, step: Any) -> None:
         """Take a `Step`: store the state, write its row, honour a withdrawal.

@@ -22,8 +22,9 @@ were found by somebody *needing* the tool rather than by a test:
   section).
 
 **THE SHAPE OF THE SWEEP.** `REGISTERED` builds every family this brain can
-register -- the five core families, `rest`, `mute` (882), and all three integrations' --
-against stand-ins, and `PROMISES` is one row per tool stating, in the words of
+register -- the five core families, `rest`, `mute` (882), `quiet` (886), and all
+three integrations' -- against stand-ins, and `PROMISES` is one row per tool
+stating, in the words of
 that tool's own description, what the seam beneath it must see. A name in the
 registry with no row in `PROMISES` fails by name, so a new tool cannot
 register unverified; a row in `PROMISES` naming no registered tool fails too,
@@ -69,6 +70,7 @@ from brain.tools import deep_think as deep_think_tool
 from brain.tools import enrolment as enrolment_tool
 from brain.tools import memory as memory_tool
 from brain.tools import mute as mute_tool
+from brain.tools import quiet as quiet_tool
 from brain.tools import rest as rest_tool
 from brain.tools import web as web_tool
 from brain.tools.config import ToolsConfig
@@ -337,6 +339,10 @@ class StubGate:
         self._seams.wrote("gate.note_mute_tool", run_id)
         return "owed"
 
+    def note_quiet_tool(self, run_id, **cause):
+        self._seams.wrote("gate.note_quiet_tool", run_id)
+        return "closed"
+
 
 # ==========================================================================
 # the world: every family this brain can register
@@ -386,6 +392,7 @@ def world(tmp_path):
         cfg, transport=web_transport(seams), search=web_searcher(seams)))
     registry.register_family("rest", rest_tool.build(StubRest(seams)))
     registry.register_family("mute", mute_tool.build(StubGate(seams)))
+    registry.register_family("quiet", quiet_tool.build(StubGate(seams)))
 
     client = ha.HomeAssistantClient(
         "https://ha.invalid", "llat_stub", transport=ha_transport(seams))
@@ -665,6 +672,13 @@ PROMISES: dict[str, Promise] = {
         clause="BRIEF 882: 'Only when he asks it of you on this turn' -- the "
                "sweep's context is no reply to his turn (`his_text` empty), so "
                "the schema's own payload is refused and nothing is held.",
+        ok=False, refusal="his own turn",
+    ),
+    # ---------------------------------------------------------------- quiet
+    "go_quiet": Promise(
+        clause="BRIEF 886: 'Only when he tells you so on this turn' -- the "
+               "sweep's context is no reply to his turn (`his_text` empty), so "
+               "the schema's own payload is refused and nothing is closed.",
         ok=False, refusal="his own turn",
     ),
     # --------------------------------------------------------- home assistant

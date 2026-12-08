@@ -66,6 +66,7 @@ __all__ = [
     "arrival_in_conversation",
     "closed",
     "dismissal_candidate_in",
+    "step_dismissed",
     "MUTE_REQUEST_PHRASES",
     "MUTE_REQUEST_ACK_LINE",
     "mute_request_in",
@@ -1468,6 +1469,33 @@ def arrival_in_conversation(
         if 0.0 <= age <= grace_s:
             return f"voice {age:.1f}s ago"
     return None
+
+
+def step_dismissed(
+    state: Addressing,
+    *,
+    now: float,
+    who: str | None,
+    chars: int = 0,
+    run_id: str | None = None,
+) -> Step:
+    """BRIEF 886: his "be quiet" in other words, read by the reply's `go_quiet`.
+
+    The SAME close `step_voice` takes on a confirmed dismissal phrase
+    (`ADDRESSING_BY_DISMISSAL`, admitted, `who` the turn's speaker or the
+    state's): back to CLOSED, so his next lines are overheard, and the caller
+    (`GateStack._addressing_apply`) withdraws that person's bids as it does
+    for the phrase. Pure, like every other step.
+    """
+    return _close(
+        state,
+        now=now,
+        reason=rows.ADDRESSING_BY_DISMISSAL,
+        chars=int(chars),
+        who=who or state.who,
+        admit=True,
+        run_id=run_id,
+    )
 
 
 def step_wake(

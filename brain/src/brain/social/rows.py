@@ -964,10 +964,20 @@ DISMISSAL_BRANCHES: tuple[str, ...] = (
     DISMISSAL_BRANCH_UNCONFIGURED,
 )
 
+#: **BRIEF 886: WHICH ROUTE READ IT.** `phrase`: the candidate list above,
+#: read at the gate ahead of the model (every row before 886 was this one).
+#: `tool`: the reply's `go_quiet` call on his words when the list missed
+#: them; that row has no `phrase_index` and no verdict (the engine was not
+#: asked: his words quoted from his own turn are the confirmation), it
+#: withdrew, and its `branch` is `confirmed`.
+DISMISSAL_ROUTE = "route"
+DISMISSAL_ROUTE_PHRASE = "phrase"
+DISMISSAL_ROUTE_TOOL = "tool"
+
 DISMISSAL_ROW_KEYS: frozenset[str] = frozenset({
     DISMISSAL_PHRASE_INDEX, DISMISSAL_CHARS, DISMISSAL_WHO, DISMISSAL_VERDICT,
     DISMISSAL_P, DISMISSAL_MS, DISMISSAL_FALLBACK, DISMISSAL_WITHDREW,
-    DISMISSAL_FOR_S, DISMISSAL_BRANCH,
+    DISMISSAL_FOR_S, DISMISSAL_BRANCH, DISMISSAL_ROUTE,
 })
 
 
@@ -1761,6 +1771,9 @@ __all__ = [
     "DISMISSAL_BRANCH_UNCONFIGURED",
     "DISMISSAL_BRANCHES",
     "DISMISSAL_ROW_KEYS",
+    "DISMISSAL_ROUTE",
+    "DISMISSAL_ROUTE_PHRASE",
+    "DISMISSAL_ROUTE_TOOL",
     "ADDRESSING_SINCE",
     "ADDRESSING_SPOKE_AT",
     "ADDRESSING_ABSENT_SINCE",

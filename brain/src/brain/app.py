@@ -3173,6 +3173,13 @@ class Brain:
 
         self.tools.register_family(MUTE_FAMILY, build_mute_tools(lambda: self.gates))
         self.tool_families = list(self.tool_families) + [MUTE_FAMILY]
+        #: BRIEF 886: `go_quiet`, over the same gate stack, so his "be quiet"
+        #: in any wording takes the dismissal's own path (close, withdraw).
+        from .tools.quiet import FAMILY as QUIET_FAMILY
+        from .tools.quiet import build as build_quiet_tools
+
+        self.tools.register_family(QUIET_FAMILY, build_quiet_tools(lambda: self.gates))
+        self.tool_families = list(self.tool_families) + [QUIET_FAMILY]
         #: TASK 218 STEP 1b: **THE `briefing` FAMILY IS APPLIED AT BOOT, AND
         #: THE POSITION IS THE POINT.** Before this line nothing applied it at
         #: a boot at all: the family is keyed on the SUMMARY ROW and not on the
