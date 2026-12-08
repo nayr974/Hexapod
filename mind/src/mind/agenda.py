@@ -45,7 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import cooling, reach, sighting, worth
+from . import cooling, reach, sighting, talk_items, worth
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
@@ -1154,6 +1154,17 @@ def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: eyes-only reading (`worth.stamp`); the record carries its kind.
         if worth.stamp(store, state):
             save(store, state)
+        #: BRIEF 887: AN ITEM DOES NOT TELL A TALK WHAT THE TALK JUST SAID.
+        #: Its grounds (their turns, and whether any is not a turn) and what its
+        #: line points at are stamped at the same first touch; an item whose
+        #: point the robot's reply has met (or marked fulfilled) closes here,
+        #: at the first read after the reply; and the talk in progress's start
+        #: rides the loaded state for `due_refusal` (`talk_items.refusal`).
+        at = time.time() if now is None else now
+        if talk_items.stamp(store, state) + talk_items.close_met(store, state, now=at):
+            save(store, state)
+        state[talk_items.TALK_BEGAN_KEY] = (talk_items.talk_began(store, at)
+                                            if talk_items.wants_talk(state) else None)
         return state
     return empty_state()
 
@@ -1892,6 +1903,11 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     #: at an hour (`worth.fade_reason`).
     if worth.faded(row, now=now):
         return worth.fade_reason(row)
+    #: BRIEF 887: grounded only in the talk in progress (a), met (b), or
+    #: pointing at a thing it does not carry (c) -- not submitted.
+    held = talk_items.refusal(state, row)
+    if held:
+        return held
     if not moment_matches(item, moment):
         return DUE_MOMENT
     if item.target is not None and item.target not in tuple(present):

@@ -44,8 +44,13 @@ FRAME = "frame"
 MEANING = "meaning"
 MINTED = "minted"
 NONE = "none"
+#: BRIEF 887 (b): a line with no question and no frame that told one of the
+#: robot's own open OFFERS in other words ("I've been sitting on it all day
+#: and I've got one I actually like." for "I've got a name I like. Want to
+#: hear it?"): the offer was made aloud, so his next turn answers it.
+OFFER = "offer"
 #: The bookings that name a row the line voiced.
-VOICED = (FRAME, MEANING, MINTED)
+VOICED = (FRAME, MEANING, MINTED, OFFER)
 
 #: The origin a raise's frame is noted under, and a reply's.
 ORIGIN_RAISE = "raise"
@@ -69,6 +74,18 @@ NOT_MINTED: tuple[str, ...] = (
     "could you repeat", "did i get", "you want the", "want to hear", "you good",
     "still there", "can you hear", "you hear me",
 )
+
+
+#: BRIEF 887 (b): the openings of a question that is the robot's offer to
+#: tell or do something it holds, not a question about him.
+OFFERS: tuple[str, ...] = ("want to hear", "want me to", "do you want me", "shall i",
+                           "should i tell", "you want the")
+
+
+def is_offer(question: Any) -> bool:
+    """BRIEF 887 (b): is this stored question the robot's own offer? Pure."""
+    low = " ".join(str(question or "").lower().replace("\u2019", "'").split())
+    return any(o in low for o in OFFERS)
 
 
 def _plain(text: Any) -> str:
@@ -205,7 +222,8 @@ def voiced_keys(line: Mapping[str, Any] | None) -> list[str]:
 
 
 __all__ = [
-    "FRAME", "MEANING", "MINTED", "MINT_ORIGIN", "NONE", "ORIGIN_RAISE", "ORIGIN_REPLY",
-    "STATE", "VOICED", "book", "booked", "entry", "mintable", "note_frame",
+    "FRAME", "MEANING", "MINTED", "MINT_ORIGIN", "NONE", "OFFER", "OFFERS", "ORIGIN_RAISE",
+    "ORIGIN_REPLY", "STATE", "VOICED", "book", "booked", "entry", "is_offer", "mintable",
+    "note_frame",
     "questions_in", "voiced_keys",
 ]

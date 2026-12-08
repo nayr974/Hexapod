@@ -1167,6 +1167,25 @@ class AnswerJudge:
         whole = not asked and bool(rows)
         if whole:
             asked = [_clip(_speech(line.get("text")), QUESTION_CHARS)]
+        #: BRIEF 887 (b): A LINE WITH NO QUESTION AND NO FRAME is read whole
+        #: against the robot's own open OFFERS alone ("Want to hear it?"): one
+        #: it told in other words was made aloud, and 879's asked-aloud rule
+        #: closes it on his next turn. 12-08 01:58:40 and 02:01:22 the teaser
+        #: was told so and booked to nothing.
+        offers = {k: r for k, r in live if voiced.is_offer(r.get("question"))} \
+            if not asked and not rows else {}
+        if offers:
+            said = _clip(_speech(line.get("text")), QUESTION_CHARS)
+            if said:
+                vectors = await self._embed([said, *(RowVectors.text(r)
+                                                     for r in offers.values())])
+                near_offer = await asyncio.to_thread(
+                    rank_frames, vectors[:1], dict(zip(offers, vectors[1:], strict=False)))
+                if near_offer and near_offer[0] and near_offer[0][0][0] >= VOICED_BAR:
+                    best = near_offer[0][0]
+                    out.append({"question": str(offers[best[1]].get("question") or said),
+                                "key": best[1], "how": voiced.OFFER,
+                                "score": round(best[0], 4)})
         if asked:
             vectors = await self._embed([*asked, *(RowVectors.text(r) for r in rows.values())])
             q_vecs, f_vecs = vectors[:len(asked)], dict(zip(rows, vectors[len(asked):],
