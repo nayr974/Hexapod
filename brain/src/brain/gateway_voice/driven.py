@@ -125,6 +125,16 @@ ON_SPEECH_ARITY = 3
 #: `__qualname__` or its type's name -- ours, never anything of Ryan's.
 ON_SPEECH_UNVERIFIED: dict[str, int] = {}
 
+#: BRIEF 893: replies handed to the socket that replaced a closed one, and
+#: replies recorded lost because none came while they were his turn's answer.
+#: Process-lifetime; read by the tests and the log, not on `/health`.
+HANDED_OVER: dict[str, int] = {"handed": 0, "lost": 0}
+
+#: BRIEF 893: the `reply.lost` causes this module writes (reason `fault`).
+LOST_NO_SUCCESSOR = "socket closed, no successor"
+LOST_NEWER_TURN = "socket closed, his newer turn came first"
+LOST_NEVER_ATTACHED = "no socket attached"
+
 
 def on_speech_unverified() -> dict[str, int]:
     """The counter, for `/health.voice`. A copy, so a reader cannot edit it."""
@@ -276,6 +286,27 @@ class RunObserver:
         #: cancel path detaches its socket from it. Set by `_bind`, cleared at
         #: `_begin`.
         self._run_bound = False
+        #: BRIEF 893: THE HAND-OVER. Live 2026-12-08 06:43:50Z the shell's one
+        #: socket closed, the ack of his turn's run came 103 ms later, and the
+        #: socket that replaced it attached 2.9 s after that -- to a fresh
+        #: observer that had never seen the ack, so the reply was neither
+        #: spoken nor recorded. `orphaned`: the last socket closed and this
+        #: observer is kept, because a reply of his turn may still be handed
+        #: to the socket that replaces it. `_held_run`: the run whose reply
+        #: is waiting for that socket (nothing of it heard). `_handed`: the
+        #: one sink it was handed to, so two sockets never both speak it.
+        #: `_final_out`: his final went out on a drive-0 socket and its run
+        #: has not been acked yet. THE BOUND on "still his turn's answer" is
+        #: an EVENT, not a duration: the session's next `user_message_ack`
+        #: (his newer turn), or the run's broken terminal (a barge, an abort,
+        #: an error). `on_orphan_over` is the registry's, called once nothing
+        #: is held any more.
+        self.orphaned = False
+        self._held_run: str | None = None
+        self._handed: Any = None
+        self._final_out = False
+        self._lost_run: str | None = None
+        self.on_orphan_over: Callable[[RunObserver], None] | None = None
 
     # ------------------------------------------------------------ lifecycle
 
@@ -348,6 +379,19 @@ class RunObserver:
             self.cancel_first_clause("attached before the cut")
         if self.run_id is None:
             return
+        if self._held_run is not None and self._held_run == self.run_id:
+            # BRIEF 893: the reply whose socket closed before a word of it was
+            # heard goes to this socket, whole, and to this socket only.
+            self._held_run = None
+            self._handed = sink
+            self.consumed = 0
+            HANDED_OVER["handed"] += 1
+            log.info("voice: run %s on %s handed to the socket that replaced the "
+                     "closed one (%d chars, done=%s)", self.run_id, self.session_id,
+                     len(self.text), self.done)
+        elif self._handed is not None and self._handed is not sink:
+            # Handed to another socket already: this one waits for the next run.
+            return
         tail = self.text[self.consumed :]
         if self.done is not None and not tail:
             # The last run is over and every word of it was spoken by somebody
@@ -371,6 +415,97 @@ class RunObserver:
 
     def forget_socket(self, socket: Any) -> None:
         self._sockets = [s for s in self._sockets if s is not socket]
+        if getattr(socket, "_speaks", True):
+            # BRIEF 893: a speaking socket went; a reply nothing has voiced is
+            # kept for the socket that replaces it.
+            self._hold_unspoken()
+
+    # ------------------------------------------- brief 893: the hand-over
+
+    def note_final_out(self) -> None:
+        """His final went to the client on a drive-0 socket: its run's ack is
+        coming over `/robot`, and may land after that socket has closed."""
+        self._final_out = True
+
+    def _unspoken(self) -> bool:
+        """Is the current run a reply no sink has made a sound of, that could
+        still be spoken? A broken terminal, or a terminal with no words, is
+        not; a run whose audio opened anywhere is not (never twice)."""
+        if self.run_id is None or is_broken_terminal(self.done):
+            return False
+        if self.done is not None and not self.text.strip():
+            return False
+        return not RECORDER.audio_opened(self.run_id)
+
+    def _hold_unspoken(self) -> None:
+        if self._held_run is None and not self._bound and self._unspoken():
+            self._held_run = self.run_id
+            self._handed = None
+            log.info("voice: run %s on %s held for the socket that replaces the "
+                     "closed one (%d chars so far, done=%s)", self.run_id,
+                     self.session_id, len(self.text), self.done)
+
+    def orphan(self) -> bool:
+        """The last voice socket on the session closed. True: keep watching,
+        because a reply of his turn -- streaming now, or acked next -- may be
+        handed to the socket that replaces it."""
+        self._hold_unspoken()
+        if self._held_run is None and not self._final_out:
+            return False
+        self.orphaned = True
+        log.info("voice: the last socket on %s closed; its watcher stays for the "
+                 "socket that replaces it (held %s, final out %s)", self.session_id,
+                 self._held_run, self._final_out)
+        return True
+
+    def adopt(self) -> None:
+        """A socket opened on an orphaned session: it is the successor."""
+        if self.orphaned:
+            self.orphaned = False
+            log.info("voice: a new socket on %s took over the watcher (held %s)",
+                     self.session_id, self._held_run)
+
+    def _orphan_done(self) -> None:
+        if not self.orphaned or self._held_run is not None or self._final_out:
+            return
+        callback = self.on_orphan_over
+        if callback is None:
+            return
+        try:
+            callback(self)
+        except Exception:  # noqa: BLE001 - closing a watcher never breaks a frame
+            log.exception("voice: closing the orphaned watcher of %s failed",
+                          self.session_id)
+
+    def _lose_held(self) -> None:
+        """THE BOUND PASSED: his newer turn was acked with the reply still held.
+        A finished reply with words is recorded lost; any other is the run's
+        own terminal's business."""
+        rid, self._held_run = self._held_run, None
+        if rid is None or rid != self.run_id:
+            return
+        if self.done != "final" or not self.text.strip():
+            return
+        cause = LOST_NO_SUCCESSOR if self.orphaned else LOST_NEWER_TURN
+        RECORDER.note_cancelled(self, run_id=rid, why=cause, over_mark=True)
+        self._note_lost(rid, cause)
+
+    def _note_lost(self, run_id: str, cause: str) -> None:
+        """One `reply.lost` (via the speaking writer's unspoken hook, which
+        `Brain._addressing_reply_unspoken` writes). Never raises."""
+        if self._lost_run == run_id:
+            return
+        self._lost_run = run_id
+        HANDED_OVER["lost"] += 1
+        log.warning("voice: run %s on %s reached final with %d chars and was "
+                    "never spoken -- %s", run_id, self.session_id, len(self.text),
+                    cause)
+        try:
+            from ..speaking_state import writer
+
+            writer().note_unspoken(cause, session_id=self.session_id, run_id=run_id)
+        except Exception:  # noqa: BLE001 - a record never breaks the pump
+            log.exception("voice: recording run %s lost failed", run_id)
 
     def _driven_speaker_expected(self) -> bool:
         """Is a driven socket going to ask for this session's runs?
@@ -595,8 +730,18 @@ class RunObserver:
         kind = frame.get("type")
         if kind == "user_message_ack":
             run_id = frame.get("run_id")
+            if self._held_run is not None and str(run_id or "") != self._held_run:
+                # BRIEF 893: the bound. A newer turn of his was acked before any
+                # socket took the held reply: it is no longer his answer.
+                self._lose_held()
+            waiting, self._final_out = self._final_out, False
             if run_id:  # null exactly when a gate dropped the turn
                 self._begin(str(run_id))
+                if self.orphaned and waiting:
+                    # His turn's run, acked after its socket closed: held for
+                    # the socket that replaces it (the 06:43:50Z ordering).
+                    self._held_run = str(run_id)
+            self._orphan_done()
             return
         run_id = frame.get("run_id")
         if not run_id or run_id != self.run_id:
@@ -619,6 +764,8 @@ class RunObserver:
             if self._sinks:
                 self.consumed = len(self.text)
                 for sink in list(self._sinks):
+                    if self._handed is not None and sink is not self._handed:
+                        continue  # BRIEF 893: handed to one socket only
                     self._bind(sink)
                     await sink.on_run_text(text)
             elif self.presynth is not None:
@@ -687,7 +834,15 @@ class RunObserver:
                     # `error` half of the broken-terminal test caught when this
                     # call was deferred with the rest.
                     RECORDER.note_run_end(self, self.done, run_id=str(run_id))
+            held = self._held_run == str(run_id)
+            if held and (broken or not self.text.strip()):
+                # BRIEF 893: nothing left to hand over; the writes below are
+                # the run's own, exactly as without a hand-over.
+                self._held_run = None
+                held = False
             for sink in list(self._sinks):
+                if self._handed is not None and sink is not self._handed:
+                    continue  # BRIEF 893: handed to one socket only
                 await sink.on_run_end(self.done)
             # TASK 79: for every other terminal the outcome write comes AFTER
             # the sinks have been given it, and only when no speech is pending.
@@ -727,7 +882,10 @@ class RunObserver:
             # the truth about a reply -- and costs it permanently, because a
             # `'silent'` written over a reply whose `audio.end` never arrives
             # is never corrected.
-            if not self.audio_open and not broken and self._pending_speech() is False:
+            # BRIEF 893: a reply held for a successor socket is not `silent`;
+            # it is spoken when one attaches, or recorded lost at the bound.
+            if (not held and not self.audio_open and not broken
+                    and self._pending_speech() is False):
                 RECORDER.note_run_end(self, self.done, run_id=str(run_id))
             # BRIEF 423: AFTER every write above, so the run's rows are what
             # they were; the line is extra audio, not part of the run.
@@ -737,6 +895,7 @@ class RunObserver:
             # `LOST_LINE` as its reply -- so this is the backstop for the rest.)
             if not self.text and engine_down(self.done, frame.get("reason"), self.via):
                 self._offline_line()
+            self._orphan_done()
 
     def _offline_line(self) -> None:
         """BRIEF 423: speak `OFFLINE_LINE` on the session's speaker, once per
@@ -851,7 +1010,11 @@ class RunObserver:
             log.warning(
                 "voice: run %s on %s reached final with %d chars and no socket "
                 "ever spoke it", self.run_id, self.session_id, len(self.text))
+            # BRIEF 893 (b): unspoken and recorded -- its outcome was written
+            # at the terminal; the `reply.lost` row is this one.
+            self._note_lost(self.run_id, LOST_NEVER_ATTACHED)
         self._run_bound = False
+        self._handed = None
         if self.run_id is not None and self._bound:
             # The sockets that were speaking the run that just ended do not
             # speak this one: reply *n*'s socket is still draining its audio
@@ -918,6 +1081,7 @@ class RunObservers:
         #: failure and not a quiet reply with the yield rule missing.
         self.on_speech = _accept_on_speech(on_speech, where="RunObservers")
         self._by_session: dict[str, RunObserver] = {}
+        self._closing: set[asyncio.Task[None]] = set()
 
     def acquire(self, session_id: str) -> RunObserver | None:
         if self.hub is None:
@@ -929,6 +1093,9 @@ class RunObservers:
             self._by_session[session_id] = observer
             observer.start()
         observer.refs += 1
+        adopt = getattr(observer, "adopt", None)
+        if adopt is not None:
+            adopt()  # BRIEF 893: the successor of a closed socket
         return observer
 
     async def release(self, observer: RunObserver | None) -> None:
@@ -937,5 +1104,22 @@ class RunObservers:
         observer.refs -= 1
         if observer.refs > 0:
             return
+        orphan = getattr(observer, "orphan", None)
+        if orphan is not None and orphan():
+            # BRIEF 893: kept until a successor socket acquires it or nothing
+            # is held any more (`RunObserver._orphan_done`).
+            observer.on_orphan_over = self._orphan_over
+            return
         self._by_session.pop(observer.session_id, None)
         await observer.aclose()
+
+    def _orphan_over(self, observer: RunObserver) -> None:
+        """An orphaned watcher holds nothing more: close it as the last
+        release would have. A task, because this is called from its pump."""
+        if observer.refs > 0 or self._by_session.get(observer.session_id) is not observer:
+            return
+        self._by_session.pop(observer.session_id, None)
+        task = asyncio.get_running_loop().create_task(
+            observer.aclose(), name=f"voice:observer-close:{observer.session_id}")
+        self._closing.add(task)
+        task.add_done_callback(self._closing.discard)
