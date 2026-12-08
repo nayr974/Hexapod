@@ -584,10 +584,16 @@ def capture_told_silent(store: Any, now: float) -> bool:
     recent = [h for h in heard if now - as_float(h.get("ts")) <= TOLD_SILENT_WINDOW_S]
     if not any(route_engine.TOLD_SILENT_RE.search(str(h.get("text") or "")) for h in recent):
         return False
+    return stamp_told_silent(store, now)
+
+
+def stamp_told_silent(store: Any, now: float) -> bool:
+    """The stamp itself: `told_silent_at = now` on the route state. BRIEF 886:
+    `capture_told_silent`'s write, and the one `GateStack.note_quiet_tool`
+    makes when the reply's `go_quiet` read his "be quiet" in other words."""
     state = route_engine.load(store, now)
     state["told_silent_at"] = now
-    write_state(store, route_engine.STATE, state, writer=WRITER)
-    return True
+    return write_state(store, route_engine.STATE, state, writer=WRITER)
 
 
 def _stamp(state: dict[str, Any], key: str) -> float | None:
@@ -813,6 +819,7 @@ __all__ = [
     "apply",
     "apply_emotion",
     "capture_told_silent",
+    "stamp_told_silent",
     "context_for",
     "curiosity_allowed",
     "curiosity_pressure",

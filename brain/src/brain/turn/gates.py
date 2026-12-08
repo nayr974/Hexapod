@@ -2609,6 +2609,9 @@ class GateStack:
         #: (`phrase`: the candidate list at this gate; `tool`: `go_quiet`).
         #: Bounded as `_mute_pending` is, never by a clock.
         self._dismissal_read: dict[str, str] = {}
+        #: BRIEF 886: run id -> the roster's word the addressing gate read on
+        #: that run, so the tool's close row carries what the phrase's does.
+        self._roster_read: dict[str, str | None] = {}
         #: BRIEF 843 (a): run id -> why its line was not a reply to him (a
         #: canned fault line, a silent or failed run, 842's notice), held for
         #: the audio's falling edge so that edge renews nothing.
@@ -3748,6 +3751,10 @@ class GateStack:
             word = room_age(
                 room, wall, max_age_s=self.config.floor_n_present_fresh_s
             ).why
+            if turn.run_id:
+                self._roster_read[str(turn.run_id)] = word
+                while len(self._roster_read) > MUTE_PENDING_MAX:
+                    self._roster_read.pop(next(iter(self._roster_read)))
             before = self.addressing
             from ..social.question_floor import WHY_SPOKE
 
@@ -4183,7 +4190,7 @@ class GateStack:
             self._dismissal_read.pop(next(iter(self._dismissal_read)))
 
     def note_quiet_tool(self, run_id: str | None, *, who: str | None = None,
-                        chars: int = 0) -> str:
+                        text: str = "") -> str:
         """BRIEF 886: the reply's `go_quiet` tool read his "be quiet".
 
         The SAME path a confirmed dismissal phrase takes at this gate: one
@@ -4191,8 +4198,10 @@ class GateStack:
         phrase's is, 848 (3)), and the close `step_voice` makes on it
         (`addressing.step_dismissed`, reason `dismissal`) taken by
         `_addressing_apply`, which writes the transition and withdraws that
-        person's bids for `addressing.WITHDRAW_S`. His next lines are
-        overheard. No phrase is added; no timer.
+        person's bids for `addressing.WITHDRAW_S`, and the told-silent damper
+        (`route_effects.stamp_told_silent`, the mind loop's own stamp). His
+        next lines are overheard; the tool rules his turn's silence
+        (`Turn.silence_ruled`). No phrase is added; no timer.
 
         Returns `QUIET_TOOL_CLOSED` (done, or already done by the tool on this
         run), `QUIET_TOOL_PHRASE` (the candidate list already read this run:
@@ -4215,10 +4224,18 @@ class GateStack:
                 index=None, turn=Turn(text="", speaker=who), wall=wall,
                 chosen=None, p=None, ms=None, fallback=None, consumed=True,
                 branch=rows_mod.DISMISSAL_BRANCH_CONFIRMED,
-                route=rows_mod.DISMISSAL_ROUTE_TOOL, chars=int(chars))
+                route=rows_mod.DISMISSAL_ROUTE_TOOL, chars=len(text or ""))
             self._addressing_apply(_addressing_mod().step_dismissed(
-                self.addressing, now=self.clock.now(), who=who,
-                chars=int(chars), run_id=key))
+                self.addressing, now=self.clock.now(), who=who, text=str(text or ""),
+                names=self.config.addressing_openers,
+                roster=self._roster_read.get(key), run_id=key))
+            #: Planning's ruling: the told-silent damper, stamped as the mind
+            #: loop's `capture_told_silent` stamps it for the phrase (its own
+            #: write, at the wall clock; the capture cannot read other words).
+            if self.store is not None:
+                from ..mind_loop.route_effects import stamp_told_silent
+
+                stamp_told_silent(self.store, wall)
             log.info("quiet: %s asked it to be quiet on run %s (the tool); closed "
                      "and withdrawn", who, key)
             return QUIET_TOOL_CLOSED

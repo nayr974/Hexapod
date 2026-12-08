@@ -1476,7 +1476,9 @@ def step_dismissed(
     *,
     now: float,
     who: str | None,
-    chars: int = 0,
+    text: str = "",
+    names: tuple[str, ...] | list[str] = (),
+    roster: str | None = None,
     run_id: str | None = None,
 ) -> Step:
     """BRIEF 886: his "be quiet" in other words, read by the reply's `go_quiet`.
@@ -1485,15 +1487,18 @@ def step_dismissed(
     (`ADDRESSING_BY_DISMISSAL`, admitted, `who` the turn's speaker or the
     state's): back to CLOSED, so his next lines are overheard, and the caller
     (`GateStack._addressing_apply`) withdraws that person's bids as it does
-    for the phrase. Pure, like every other step.
+    for the phrase. Its transition carries what `step_voice`'s would: the
+    line's length, the name in it (`token`) and the roster's word. Pure.
     """
     return _close(
         state,
         now=now,
         reason=rows.ADDRESSING_BY_DISMISSAL,
-        chars=int(chars),
+        chars=_chars(text),
+        roster=_roster_word(roster),
         who=who or state.who,
         admit=True,
+        token=name_token(text, names),
         run_id=run_id,
     )
 

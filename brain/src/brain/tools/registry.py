@@ -443,6 +443,9 @@ class ToolContext:
     #: BRIEF 882: the asking turn's speaker (`Turn.speaker`), for a row's
     #: `who`. None where the turn names nobody.
     speaker: str | None = None
+    #: BRIEF 886: rule his turn's silence (`Turn.silence_ruled`), as the
+    #: gate's dismissal phrase does; set only where `his_text` is, else None.
+    rule_silence: Callable[[str], None] | None = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it
