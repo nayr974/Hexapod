@@ -1,0 +1,36 @@
+start  deploy 2026-12-01T00:00:00
+751b   deploy 2026-12-04T17:41:31.847Z
+793    deploy 2026-12-04T22:34:46.552Z
+798    deploy 2026-12-05T02:11:23.251Z
+799    deploy 2026-12-05T02:50:42.300Z
+799b   deploy 2026-12-05T03:49:12.581Z
+799c   deploy 2026-12-05T08:13:01.351Z
+842    deploy 2026-12-06T07:41:33.262Z
+866    deploy 2026-12-07T08:28:28.105Z
+876    deploy 2026-12-07T17:38:30.426Z
+877    deploy 2026-12-07T17:54:57.274Z
+888    deploy 2026-12-08T03:53:08.088Z
+896    deploy 2026-12-08T14:07:45.490Z
+897    deploy 2026-12-08T17:22:32.570Z
+
+window(after)	turns	KEPT	late_tail	base_not_taken	speaker_label	other	| tail non-empty	warm memory in 1st req
+start	205	147	43	2	6	7	| 45	0
+751b	28	16	3	9	0	0	| 7	0
+793	13	7	2	4	0	0	| 2	0
+798	6	3	1	2	0	0	| 3	0
+799	8	1	5	2	0	0	| 7	7
+799b	16	1	12	3	0	0	| 15	10
+799c	87	28	23	33	1	2	| 55	51
+842	77	13	38	23	1	2	| 60	47
+866	9	2	4	3	0	0	| 7	7
+876	0	0	0	0	0	0	| 0	0
+877	24	6	10	8	0	0	| 18	16
+888	8	0	4	3	1	0	| 7	7
+896	0	0	0	0	0	0	| 0	0
+897	0	0	0	0	0	0	| 0	0
+
+first turn with warm memory in its first request: 2026-12-05T03:24:36.948Z
+base_not_taken by hour on 12-04/05: Counter({'2026-12-04T20': 8, '2026-12-05T02': 5, '2026-12-05T04': 3, '2026-12-04T17': 2, '2026-12-05T03': 2, '2026-12-04T15': 1, '2026-12-05T01': 1})
+tail non-empty and KEPT, all days: 0
+tail empty and discarded prompt_differs, by differs: Counter({'speaker_label/room': 8, 'base_not_taken/room': 8, 'invited_reads/None': 4, 'base_not_taken/other_reading': 3, 'recall/room': 2, 'speaker_label/user': 1, 'invited_reads/own_line': 1, 'recall/recall': 1, 'base_not_taken/page_on_turn': 1, 'base_not_taken/system': 1})
+no late row: Counter()

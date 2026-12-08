@@ -1,0 +1,10 @@
+entities cols: ['key', 'kind', 'label', 'x', 'y', 'frame', 'last_seen', 'confidence']
+t+ 1.0s changed: room_ts doing | entities last_seen 3, distance@0.1m 0, confidence@0.01 3, top12 order changed True, entered 1
+t+ 2.0s changed: room_ts doing | entities last_seen 1, distance@0.1m 0, confidence@0.01 0, top12 order changed True, entered 0
+t+ 3.1s changed: room_ts doing | entities last_seen 3, distance@0.1m 0, confidence@0.01 1, top12 order changed True, entered 0
+t+ 4.1s changed: room_ts doing | entities last_seen 11, distance@0.1m 0, confidence@0.01 11, top12 order changed True, entered 1
+t+ 5.1s changed: room_ts doing | entities last_seen 1, distance@0.1m 0, confidence@0.01 0, top12 order changed True, entered 0
+t+ 6.2s changed: room_ts doing | entities last_seen 5, distance@0.1m 0, confidence@0.01 4, top12 order changed True, entered 0
+t+ 7.2s changed: room_ts doing | entities last_seen 1, distance@0.1m 0, confidence@0.01 0, top12 order changed True, entered 0
+t+ 8.2s changed: room_ts doing | entities last_seen 2, distance@0.1m 0, confidence@0.01 1, top12 order changed True, entered 0
+room_now keys: ['anon_suppressed', 'camera', 'camera_dark_s', 'camera_frozen_s', 'camera_ok', 'doing', 'events', 'frame_age_s', 'gaze', 'gist', 'identity_states', 'last_frame_ts', 'last_present_ts', 'lighting', 'n_present', 'names', 'object_aliases', 'object_relations', 'objects', 'people', 'roster', 'roster_frame', 'ts', 'unknowns', 'writer']

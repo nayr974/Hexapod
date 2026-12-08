@@ -1,0 +1,10 @@
+day	turns	kept	tail_memory	tail_riding	other_listen	rest	kept%	| other_listen also with non-empty tail	any non-empty tail kept
+2026-12-01	63	41	0	15	0	7	65	| 0	0
+2026-12-02	33	26	0	5	0	2	78	| 0	0
+2026-12-03	48	36	0	9	0	3	75	| 0	0
+2026-12-04	89	60	0	17	11	1	67	| 5	0
+2026-12-05	57	14	16	9	18	0	24	| 14	0
+2026-12-06	102	31	28	7	32	4	30	| 30	0
+2026-12-07	59	11	16	9	21	2	18	| 20	0
+2026-12-08	30	5	13	1	10	1	16	| 10	0
+rest: Counter({'speaker_label': 9, 'invited_reads': 5, 'recall': 3, 'not_ready': 2, 'directive': 1})

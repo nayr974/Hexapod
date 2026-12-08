@@ -1,0 +1,27 @@
+day	KEPT	late_tail/room	base_not_taken/room	speaker_label/room	late_tail/late_context	invited_reads/None	base_not_taken/other_reading	recall/room	other:not_ready	late_tail/self	recall/recall	directive/room	base_not_taken/page_on_turn	base_not_taken/system	speaker_label/user	invited_reads/own_line	base_not_taken/late_context
+2026-12-01	41	15	0	2	0	2	0	0	0	0	1	0	0	0	1	1	0
+2026-12-02	26	4	0	0	1	0	0	1	0	0	0	1	0	0	0	0	0
+2026-12-03	36	9	0	3	0	0	0	0	0	0	0	0	0	0	0	0	0
+2026-12-04	60	17	9	0	0	0	1	1	0	0	0	0	0	0	0	0	1
+2026-12-05	14	24	15	0	1	0	2	0	0	0	0	0	1	0	0	0	0
+2026-12-06	31	33	31	1	2	1	0	0	2	0	0	0	0	1	0	0	0
+2026-12-07	11	22	21	1	2	1	0	0	0	1	0	0	0	0	0	0	0
+2026-12-08	5	13	10	1	1	0	0	0	0	0	0	0	0	0	0	0	0
+
+KEPT 224 [('tail_empty', 224)]
+late_tail/room 137 [('riding', 65), ('riding+warm_memory', 36), ('warm_memory', 33), ('inflight_line+riding', 1), ('riding+warm_memory+web/partial', 1), ('inflight_line+riding+warm_memory', 1)]
+late_tail/late_context 7 [('riding', 6), ('warm_memory', 1)]
+base_not_taken/room 86 [('warm_memory', 54), ('riding+warm_memory', 15), ('tail_empty', 8), ('riding', 7), ('warm_memory+web/partial', 2)]
+
+per day: late_tail discards whose tail had warm memory in the first request
+2026-12-01 late_tail discards 15 with warm memory in first request 0 | kept with non-empty tail 0 | turns with memory in first request 0
+2026-12-02 late_tail discards 5 with warm memory in first request 0 | kept with non-empty tail 0 | turns with memory in first request 0
+2026-12-03 late_tail discards 9 with warm memory in first request 0 | kept with non-empty tail 0 | turns with memory in first request 0
+2026-12-04 late_tail discards 17 with warm memory in first request 0 | kept with non-empty tail 0 | turns with memory in first request 0
+2026-12-05 late_tail discards 25 with warm memory in first request 16 | kept with non-empty tail 0 | turns with memory in first request 28
+2026-12-06 late_tail discards 35 with warm memory in first request 28 | kept with non-empty tail 0 | turns with memory in first request 59
+2026-12-07 late_tail discards 25 with warm memory in first request 16 | kept with non-empty tail 0 | turns with memory in first request 36
+2026-12-08 late_tail discards 14 with warm memory in first request 13 | kept with non-empty tail 0 | turns with memory in first request 22
+[(('build_ms', 'embed_ms', 'invited_ms', 'recall_ms'), 92)]
+recall_reused on kept: Counter({True: 224})
+sessions: Counter({'reachy': 481})

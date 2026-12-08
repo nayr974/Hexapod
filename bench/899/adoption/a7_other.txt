@@ -1,0 +1,19 @@
+('KEPT', False) 224
+('base_not_taken/late_context', True) 1
+('base_not_taken/other_reading', True) 3
+('base_not_taken/page_on_turn', True) 1
+('base_not_taken/room', True) 86
+('base_not_taken/system', True) 1
+('directive/room', False) 1
+('invited_reads/None', False) 4
+('invited_reads/own_line', False) 1
+('late_tail/late_context', False) 7
+('late_tail/room', False) 137
+('late_tail/self', False) 1
+('not_ready/None', False) 2
+('recall/recall', False) 1
+('recall/room', False) 2
+('speaker_label/room', False) 8
+('speaker_label/user', False) 1
+base_not_taken by day (other_reading True/False): [(('2026-12-04', True), 11), (('2026-12-05', True), 18), (('2026-12-06', True), 32), (('2026-12-07', True), 21), (('2026-12-08', True), 10)]
+other_reading True by day, all runs: [('2026-12-04', 11), ('2026-12-05', 18), ('2026-12-06', 32), ('2026-12-07', 21), ('2026-12-08', 10)]

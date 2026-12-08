@@ -1,0 +1,23 @@
+# 899 adoption read. gx10-1 store mode=ro, 2026-12-01..12-09 UTC. Q = queried, D = derived.
+population: every commit_to_submit row with a speculation dict, session reachy: 481 (Q). 899's decomposition
+set (Tier A turns with ttft+usage) is a subset, so per-day counts here are a little larger (12-04 60/89 here vs 53/79).
+
+per day (a9_final.txt, Q): kept | late tail with warm memory (799) | late tail riding only (751/751b) | other listen (base not taken) | rest
+  12-01..12-04: 65-78% kept; discards are late tail riding + (from 12-04) other listen. No warm memory in any tail before 12-05T03:24:36Z.
+  12-05..12-08: 16-30% kept.
+  A non-empty late tail was NEVER kept: 0 of 481 (Q). Every kept turn had tail_tokens 0 (Q).
+
+"late tail": the speculation's shadow run has late_tail forced "" (engine.py:8159) and late_tail is in the key
+  (speculation.py:184, engine.py:8277); so any commit whose tail is non-empty fails at engine.py:8314 (D, code).
+  From 799 (deployed 12-05T02:50:42Z) the warm memory legs' results join the tail at the first request
+  (late_context.py:1263-1286); late_context.memory "in the first request" on 0 turns before, 145 after (Q).
+"base not taken": 92 of 92 carry 779's other-reading line in request 1; 0 of the other 389 do (Q, a7_other.txt).
+  engine.py:8305-8307 returns before the key compare for such a run, so differs is never set and the claim
+  says base_not_taken (engine.py:8345). 779 reached main in the wb7 merge 12-04 01:01 -0700; first case 12-04T15Z (Q).
+  78 of 92 also carried a non-empty late tail and would have failed 8314 anyway (Q).
+"with the room": block_difference names the FIRST differing slot in build order now, room, self, recall, user, ...
+  (assembly.py:2048-2055); room is second and the commit rebuilt it later, so room is named whenever its
+  non-volatile text moved (D). The room is not in KEY_FIELDS: when the key matches, the pause's room is taken whole.
+room fields that move every second (a6_cadence.txt, 8 samples 1 s apart, Q): entity roster order (sorted by
+  -last_seen, blocks.py:484,1147) changed in 8/8; an entity's 'unsure (0.xx)' confidence (blocks.py:1183) in 6/8;
+  room_now.ts every sample (rendered as 'Seen N s ago', masked by VOLATILE speculation.py:203). Distance at 0.1 m: 0/8.
