@@ -1264,7 +1264,6 @@ class LateContext:
         if late is None:
             return ""
         try:
-            parts: list[str] = []
             if late.request_at is None:
                 late.request_at = self.now()
             mine = self.holding.of_run(late.run_id)
@@ -1274,36 +1273,122 @@ class LateContext:
             #: memory lookups keep planning's ruling: held, for his next turn
             #: and for 646.)
             in_hand = [x for x in mine if x.origin == WARM and x.ready]
-            for lookup in in_hand:
-                lookup.text = self._memory_text(late, lookup.query, lookup.result)
-                if not lookup.text:
-                    self.holding.drop(lookup, "nothing new")
-            for lookup in [*late.riding, *in_hand, *this_reply]:
-                if lookup.text and self.holding.use(lookup, IN_TAIL, "tail"):
-                    self.counters["in_tail"] += 1
-                    parts.append(lookup.text)
-                    if lookup.source == MEMORY and lookup in in_hand:
-                        late.memory_in = True
-            #: BRIEF 866: the view instruction once in the tail.
-            from ..context.blocks import carrying, one_view_instruction, views_of
-
-            #: BRIEF 877: the parts' views, by id, carried by the joined tail.
-            carried = [v for part in parts for v in views_of(part)]
-            parts = one_view_instruction(parts)
-            out = [TAIL_HEADER, TAIL_FRAME, *parts] if parts else []
-            #: The line is for a lookup KNOWN to be running. A judgement still
-            #: out says nothing yet: its lookups land in a later window.
-            flying = [x for x in this_reply if x.in_flight]
-            for lookup in flying:
-                what = "web search" if lookup.source == WEB else "memory search"
-                out.append(IN_FLIGHT_LINE.format(what=what, query=lookup.query))
-                late.in_flight_line = True
-            text = "\n".join(out)
+            text = self._compose(late, late.riding, in_hand, this_reply, take=True)
             late.tail_tokens = _tokens(text) if text else 0
-            return carrying(text, carried)
+            return text
         except Exception:  # noqa: BLE001 - garnish
             log.debug("late context: no tail for %s", late.run_id, exc_info=True)
             return ""
+
+    def _compose(self, late: _RunLate, riding: Sequence[Lookup], in_hand: Sequence[Lookup],
+                 this_reply: Sequence[Lookup], *, take: bool) -> str:
+        """The tail's bytes from its three sources, in `tail_for`'s order.
+        `take` moves each result used into the tail (`Holding.use`), as the
+        run's own read does; without it (BRIEF 901, the pause's read) nothing
+        is moved, dropped, counted or marked: the same bytes, read only."""
+        parts: list[str] = []
+        used: set[int] = set()
+        texts: dict[int, str] = {}
+        for lookup in in_hand:
+            text = self._memory_text(late, lookup.query, lookup.result)
+            if take:
+                lookup.text = text
+                if not text:
+                    self.holding.drop(lookup, "nothing new")
+            texts[id(lookup)] = text
+        for lookup in [*riding, *in_hand, *this_reply]:
+            text = texts.get(id(lookup), lookup.text)
+            if take:
+                if not (lookup.text and self.holding.use(lookup, IN_TAIL, "tail")):
+                    continue
+                self.counters["in_tail"] += 1
+                if lookup.source == MEMORY and lookup in in_hand:
+                    late.memory_in = True
+            elif (not text or id(lookup) in used or not lookup.text
+                  or lookup.state not in (PENDING, KEPT)):
+                #: `Holding.use`'s own test, without the move.
+                continue
+            used.add(id(lookup))
+            parts.append(text)
+        #: BRIEF 866: the view instruction once in the tail.
+        from ..context.blocks import carrying, one_view_instruction, views_of
+
+        #: BRIEF 877: the parts' views, by id, carried by the joined tail.
+        carried = [v for part in parts for v in views_of(part)]
+        parts = one_view_instruction(parts)
+        out = [TAIL_HEADER, TAIL_FRAME, *parts] if parts else []
+        #: The line is for a lookup KNOWN to be running. A judgement still
+        #: out says nothing yet: its lookups land in a later window.
+        flying = [x for x in this_reply if x.in_flight]
+        for lookup in flying:
+            what = "web search" if lookup.source == WEB else "memory search"
+            out.append(IN_FLIGHT_LINE.format(what=what, query=lookup.query))
+            if take:
+                late.in_flight_line = True
+        return carrying("\n".join(out), carried)
+
+    # -- BRIEF 901: the pause reads the tail its commit would -----------------
+
+    async def pause_riding(self, session_id: str, heard: str) -> list[Lookup]:
+        """BRIEF 901: `prepare`'s read of the kept results on his subject, at
+        his pause, for the speculation: the same rule (a closed conversation's
+        do not ride; the subject is the same embed), nothing dropped or
+        forgotten. Never raises; [] for none."""
+        try:
+            heard = str(heard or "").strip()
+            now = self.now()
+            kept = [x for x in self.holding.of_session(str(session_id or ""))
+                    if x.state == KEPT and not (x.landed_at is not None and
+                                                now - x.landed_at > self.conversation_gap_s)]
+            if not kept or not heard:
+                return []
+            close = await self._same_subject(heard, [x.query for x in kept])
+            return [x for x, on in zip(kept, close, strict=True) if on]
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - garnish
+            log.debug("late context: the pause read no kept results", exc_info=True)
+            return []
+
+    def pause_tail(self, run: Any, *, riding: Sequence[Lookup] = (),
+                   recall: Any = None) -> str:
+        """BRIEF 901: the tail `tail_for` would give his run, read at his pause
+        for the speculation's shadow run (keyed by its own `run_id`, which the
+        record never holds): the partial's lookups his commit would adopt
+        (`adopt`'s survival rule on the pause's words), the warm results IN
+        HAND this instant, `riding` (`pause_riding`), the memory rendered
+        against the pause's own recall. Never waits for a leg still out, and
+        moves nothing: the commit's `tail_for` is what takes them. Never
+        raises; "" for nothing."""
+        try:
+            heard = str(getattr(getattr(run, "turn", None), "text", "") or "").strip()
+            sid = str(getattr(run, "session_id", "") or "")
+            if not heard:
+                return ""
+            hits = getattr(recall, "hits", ()) or ()
+            late = _RunLate(run_id=str(getattr(run, "run_id", "") or ""), session_id=sid,
+                            heard=heard,
+                            recall_block=str(getattr(run, "recall_block", "") or ""),
+                            recall_texts=tuple(str(getattr(h, "text", "") or "")
+                                               for h in hits))
+            mine = [x for x in self.holding.of_session(sid)
+                    if x.origin in (PARTIAL, WARM) and not x.run_id
+                    and x.state != DROPPED
+                    and survived(x.query, getattr(x, "partial", ""), heard)]
+            this_reply = [x for x in mine if x.source in IN_THIS_REPLY]
+            in_hand = [x for x in mine if x.origin == WARM and x.ready]
+            return self._compose(late, list(riding), in_hand, this_reply, take=False)
+        except Exception:  # noqa: BLE001 - garnish
+            log.debug("late context: no pause tail", exc_info=True)
+            return ""
+
+    def tail_parts(self, run: Any) -> tuple[bool, int]:
+        """BRIEF 901: what the run's tail carried, for the speculation's split:
+        (a warm memory result, the number of kept results riding)."""
+        late = self._runs.get(getattr(run, "run_id", ""))
+        if late is None:
+            return False, 0
+        return bool(late.memory_in), len(late.riding)
 
     def active(self, run: Any) -> bool:
         """Is anything of this run's still to land or to be folded?"""
