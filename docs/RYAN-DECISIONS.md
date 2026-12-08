@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 381. Overheard talk weighs against the robot speaking first, with the short check when it does (his own session; recorded 2026-12-08 19:09Z)
+**His words.** Shown 898's replay over the week's 96 unprompted lines (of the 10 spoken within two minutes of overheard talk: 1 held, 7 offered the check, 2 unchanged; of the other 86: none held, 10 offered the check; the 12-06 greeting still spoken) and the fade of one minute, with the recommendation to land it: "yes".
+**Effect.** Brief 898, live 2026-12-08 19:07:18Z: a weight, not a rule; talk before his arrival does not count; the fade is the console setting `social.overheard_half_life_s` (60 s), his to move if it reads too quiet or too forward. Closes the question left open in 380.
+
 ### 380. Overheard talk and whether he can be interrupted (his own session; recorded 2026-12-08 17:24Z)
 **His words.** "the robot overheard a bunch of stuff this morning, which is fine, but then it asked a question without asking if I was busy - does it make a judgement on overheard talk to see if I'm interruptable?"
 **Answer given.** No: only the camera's reading bears on it, and speech not addressed to the robot counts for nothing once it is ruled overheard. The trace showed the model had itself chosen silence ("the room's mid-meeting") and a retry spoke over that choice, and that room talk had starved the camera's reading.

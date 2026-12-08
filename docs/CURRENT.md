@@ -5056,7 +5056,22 @@ silence in prose (today's). NOT BUILT, waiting on his yes: overheard speech as a
 the short check after it. 896's tally: 0 slow of 37 turns on its boot. Smaps on the 896 boot: 1,565 MiB at 1 h,
 1,679 at 3 h (+57 an hour); restarted on this boot (about 18:22Z, 20:22Z, 23:22Z). 842 again unseen (no turn
 of his in the window). Recorded 2026-12-08 17:24Z.
-Next: waiting on his yes: overheard speech weighs on speaking first -> the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> clips with other voices for 880; the antennas' return ->
+LANDED 12-08, 898 fbda78cf3 (LIGHT GREEN), LIVE 19:07:18Z (0/0), on his yes (decision 381): OVERHEARD SPEECH
+WEIGHS ON SPEAKING FIRST. `social/overheard_talk.py`: `weighted_seconds` sums each overheard utterance's
+seconds since his newest arrival, halved per half-life of age (the speaker label never read); `damper` = 12 x
+(1 - e^(-S/60)), beside the his-turn damper in `Gate._dampers`, on robot-started spoken lines, named
+`overheard` in `damper_why`, taken off the drive so banked pressure can outweigh it. A second busy ground
+beside the camera's ("I overheard, not said to me: talk in the room, N s of it in the last 5 minutes, the last
+X ago") so L4 may answer `FIRST:`, `INSTEAD:` or `STAY_SILENT`. Talk before his newest arrival counts for
+neither. Setting `social.overheard_half_life_s` (10-900, default 60, live; the console's Speaking up card): 60
+because the gap between overheard utterances is p50 5 s, p90 25 s, p95 63 s over 4,201; at 90 the replay held
+2 of the 86. REPLAY over the 96 unprompted lines spoken in 7 days (`bench/898/`): of the 10 within 120 s of
+overheard speech, held 1 (today's 16:25), offered the check 7, unchanged 2 (talk before his arrival); of the
+86 others, held 0, offered the check 10; the 12-06 greeting still spoken. The margin is thin (the closest of
+the 86 had 0.21 of damper against 0.32 of headroom). UNPROVEN until a submit carries the damper or the ground
+(a watcher is on it). Smaps: the 897 boot read 1,745 MiB at 1 h (one read); restarted on this boot (about
+20:07Z, 22:07Z, 01:07Z). Recorded 2026-12-08 19:09Z.
+Next: the first submit carrying the overheard damper or ground -> the first twenty slow turns by leg -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
