@@ -3271,6 +3271,8 @@ class RunEngine:
                 #: turn, never from the row.
                 run.user_turn_deferred = True
                 user_turn_id = None
+                #: BRIEF 896: no admission row; the span starts where it would.
+                self._start_submit_legs(run)
             else:
                 run.user_seq, user_turn_id = self._persist_user_turn(run)
                 # Task 45: if the submitter rewrote a mishearing of the
@@ -3328,20 +3330,26 @@ class RunEngine:
             #: below waits on it (decision 216). A kept result on this turn's
             #: subject is read while recall runs.
             kept = self._start_late(session, run, user_turn_id)
+            #: BRIEF 896: each wait below is its own `commit_to_submit` leg.
+            _enter_leg(run, "recall_wait_ms")
             await self._prepare_recall(
                 run, exclude=(("turns", user_turn_id),) if user_turn_id is not None else ())
+            _enter_leg(run, "late_wait_ms")
             if self.late_context is not None:
                 self.late_context.recall_done(run)
             if kept is not None:
                 with contextlib.suppress(Exception):
                     await kept
+            _enter_leg(run, "invited_wait_ms")
             if asked is not None:
                 run.invited_mind = await self._invited_reads_done(asked)
+            _enter_leg(run, "presence_wake_ms")
             # Task 32 route 2, the answering half. After recall, so the ack and
             # the `user_message` frame are already out and nothing the person
             # sees waits on it; before `_stream`, because the one system line
             # it may add has to be in the context `_messages_for` builds.
             await self._answer_presence_wake(run, face)
+            _enter_leg(run, "history_gate_ms")
             #: BRIEF 398: this turn's directives join the vote of every
             #: spoken robot turn for `directive_echo.RECENT_S`, on any session.
             self.recent_directives.note(run.turn.directives)
@@ -3349,6 +3357,7 @@ class RunEngine:
             if gate is not None:
                 #: BRIEF 600: the one wait decision 216 allows a reply.
                 await gate(run.session_id)
+            _enter_leg(run, "setup_ms")
             try:
                 state, reason = await self._stream_his(session, run)
             except _asked.AskedAgain as hit:
@@ -6014,6 +6023,7 @@ class RunEngine:
         """Burst k: the same prefix, plus the reply so far to be continued."""
         run.requests_sent += 1
         request = self._burst_shape(run, base, text_so_far, max_tokens)
+        _enter_leg(run, "request_row_ms")  # BRIEF 896
         #: BRIEF 672: request 1 claims (or aborts) the speculation BEFORE its
         #: rows, so `commit_to_submit` says which happened.
         self._claim_speculation(run, request)
@@ -6064,6 +6074,7 @@ class RunEngine:
         # Part A.1).
         run.requests_sent += 1
         request = self._request_shape(run, self._messages_for(run, ahead=ahead))
+        _enter_leg(run, "request_row_ms")  # BRIEF 896
         self._claim_speculation(run, request)
         self._record_request(run, self._recorded_request(run, request), run.requests_sent)
         if run.requests_sent == 1:
@@ -6337,8 +6348,16 @@ class RunEngine:
                           run.run_id)
             return
         run_id = run.run_id
+        #: BRIEF 896: the first row's write is stamped on the legs' clock,
+        #: start and end, for the `commit_to_submit` row queued after it.
+        marks: list[float] | None = [] if index == 1 else None
+        if marks is not None:
+            with contextlib.suppress(Exception):
+                run.request_write_marks = marks
 
         def write() -> None:
+            if marks is not None:
+                marks.append(time.monotonic())
             try:
                 if system is not None:
                     self._store_prompt_text("system", *system)
@@ -6349,6 +6368,9 @@ class RunEngine:
                 )
             except Exception:
                 log.exception("the turn_request ledger row for %s was not stored", run_id)
+            finally:
+                if marks is not None:
+                    marks.append(time.monotonic())
 
         #: BRIEF 798b (3, 6): the row is built here; it and the prompt texts
         #: (`_store_prompt_text`'s read and its write, together) are made on
@@ -6544,6 +6566,7 @@ class RunEngine:
             except TypeError:  # an assembler (or double) before 715
                 return take(run.session_id)
 
+        _enter_leg(run, "ahead_ms")
         reading = asyncio.ensure_future(asyncio.to_thread(_take))
         self._reading_ahead.add(reading)
         reading.add_done_callback(self._reading_ahead.discard)
@@ -6553,6 +6576,8 @@ class RunEngine:
             log.warning("engine: the live reads could not be taken ahead",
                         exc_info=True)
             return None
+        finally:
+            _enter_leg(run, "assemble_ms")
 
     def _messages_for(self, run: Run, ahead: Any = None) -> list[dict[str, Any]]:
         """The turn's messages, the prefix the paced path reuses every burst.
@@ -6564,6 +6589,7 @@ class RunEngine:
         continuous, a burst, the post-tool continuation -- carries the same
         transcript without any of them knowing about tools.
         """
+        _enter_leg(run, "assemble_ms")  # BRIEF 896
         user_text, directive = note_in_instruction_position(run.turn)
         directive = self._with_read_only_line(run, directive)
         #: BRIEF 665: THE STEPS OF A RUN APPEND. The tail (`## Now`, the room,
@@ -8402,7 +8428,12 @@ class RunEngine:
             recall_ms = (None if marks.get("return_ms") is None
                          else marks["return_ms"] - marks["start_ms"])
             late = self.late_context
-            self.store.append("ledger", {"source": "gateway", "json": {
+            #: BRIEF 896: the admission-to-request stopwatch, closed here, at
+            #: the `turn_request` row's hand-off to the store writer.
+            watch = getattr(run, "submit_legs", None)
+            closed = watch.close() if watch is not None else None
+            span_legs: dict[str, Any] = dict.fromkeys(turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS)
+            row = {
                 "event": turn_rows.COMMIT_TO_SUBMIT_EVENT,
                 "run_id": run.run_id,
                 "session_id": run.session_id,
@@ -8419,14 +8450,47 @@ class RunEngine:
                     "invited_ms": run.invited_ms,
                     "embed_ms": (late.embed_ms(run) if late is not None else None),
                     "build_ms": run.build_ms,
+                    #: BRIEF 896: the waits, each its own leg, summing to
+                    #: `admitted_ms` (`turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS`).
+                    **span_legs,
                 },
+                #: BRIEF 896: the turn's admission (its `turn_admitted` row)
+                #: to this request's `turn_request` row, ms, on the clock
+                #: the legs above are read on; None for a run never admitted.
+                "admitted_ms": None,
                 #: BRIEF 672: what became of the speculative start at this
                 #: request -- adopted (its lead and the ms saved) or aborted
                 #: (the cause) -- or None when there was none to claim.
                 "speculation": run.speculation_outcome,
-            }}, writer=self.writer)
+            }
         except Exception:  # noqa: BLE001 - an instrument never costs the turn
             log.exception("the commit_to_submit row for %s was not stored", run.run_id)
+            return
+        marks = getattr(run, "request_write_marks", None)
+        run_id = run.run_id
+
+        def write() -> None:
+            #: BRIEF 896: on the store writer, behind the `turn_request` row
+            #: (one writer, in order), so its queue and its write are known.
+            try:
+                if closed is not None:
+                    legs, t0, handed = closed
+                    end = handed
+                    if isinstance(marks, list) and len(marks) == 2:
+                        legs["writer_queue_ms"] = max(0.0, marks[0] - handed) * 1e3
+                        legs["request_write_ms"] = (marks[1] - marks[0]) * 1e3
+                        end = marks[1]
+                    else:
+                        legs["writer_queue_ms"] = legs["request_write_ms"] = None
+                    row["legs"].update({k: (None if v is None else round(v, 1))
+                                        for k, v in legs.items()})
+                    row["admitted_ms"] = round((end - t0) * 1e3, 1)
+                self.store.append("ledger", {"source": "gateway", "json": row},
+                                  writer=self.writer)
+            except Exception:  # noqa: BLE001 - an instrument never costs the turn
+                log.exception("the commit_to_submit row for %s was not stored", run_id)
+
+        RunEngine._write_off_the_loop(self, write)
 
     def _embed_row(self, run: Run, turn_id: int, text: str) -> None:
         """One `embeddings` row for a `turns` row, after it (rule 6).
@@ -8941,6 +9005,16 @@ class RunEngine:
         log.info("merge: turn %s replaces %s (runs %s)", row_id, list(marked or ()),
                  ",".join(over))
 
+    def _start_submit_legs(self, run: Run) -> None:
+        """BRIEF 896: the run's admission-to-request stopwatch, started once
+        and only before its first request (a deferred row written at the
+        finish starts nothing). Never raises."""
+        if (getattr(run, "submit_legs", None) is not None
+                or getattr(run, "requests_sent", 0)):
+            return
+        with contextlib.suppress(Exception):
+            run.submit_legs = _SubmitLegs("admit_ms")
+
     def _record_turn_admitted(self, run: Run, seq: int, turn_id: int) -> None:
         """TASK 48 PART B, INSTRUMENTS 3 AND 4, on one id-joinable row.
 
@@ -8972,6 +9046,9 @@ class RunEngine:
             committed = COMMITS.take(run.session_id)
             source = "gateway" if committed is not None else "none"
         seen = getattr(turn, "room_seen", None)
+        #: BRIEF 896: the span the `commit_to_submit` legs partition starts
+        #: here, with `admitted_ts`; the row's own write is `admit_ms`.
+        self._start_submit_legs(run)
         why.write_row(
             self.store,
             turn_rows.build_turn_admitted_row(
@@ -9597,6 +9674,52 @@ class _ClaimHold(RemarkHold):
 def _directive_hold() -> Any:
     """BRIEF 398: the terminal hold a guarded presence or delivery turn gets."""
     return RemarkHold(speak=_speak_any)
+
+
+class _SubmitLegs:
+    """BRIEF 896: the stopwatch from a run's admission to its first request.
+
+    One monotonic clock (`time.monotonic`, the loop's own in production, and
+    readable on the store's writer thread) read at each boundary; the time
+    since the last boundary is charged to the leg the run was in, and the run
+    then enters the next. The legs therefore partition the span and sum to it
+    (`turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS`). Closed on the loop at the first
+    request's hand-off to the store writer; every later boundary (a post-tool
+    pass, a retry) is a no-op. The writer's two legs are added by the
+    `commit_to_submit` row's own write (`RunEngine._record_submit`)."""
+
+    __slots__ = ("_now", "_leg", "_at", "_t0", "legs")
+
+    def __init__(self, first: str, now: Callable[[], float] = time.monotonic) -> None:
+        self._now = now
+        self._t0 = self._at = float(now())
+        self._leg: str | None = first
+        self.legs = dict.fromkeys(turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS, 0.0)
+
+    def enter(self, leg: str | None) -> None:
+        if self._leg is None:
+            return
+        t = float(self._now())
+        self.legs[self._leg] = self.legs.get(self._leg, 0.0) + (t - self._at) * 1e3
+        self._at, self._leg = t, leg
+
+    def close(self) -> tuple[dict[str, float | None], float, float] | None:
+        """The legs (ms) so far, the span's start and the close, both on the
+        clock; once, None after."""
+        if self._leg is None:
+            return None
+        self.enter(None)
+        return dict(self.legs), self._t0, self._at
+
+
+def _enter_leg(run: Any, leg: str) -> None:
+    """BRIEF 896: the run enters `leg` of its admission-to-request span. A
+    module function, not a method, so an engine double that drives
+    `_messages_for` through the class needs nothing; never raises."""
+    legs = getattr(run, "submit_legs", None)
+    if legs is not None:
+        with contextlib.suppress(Exception):
+            legs.enter(leg)
 
 
 def _ms_from(start: float | None, end: float | None) -> int | None:

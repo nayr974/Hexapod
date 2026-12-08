@@ -426,7 +426,8 @@ async def test_commit_to_submit_names_each_leg(store):
     (row,) = [r["json"] for r in store.query(
         "ledger", where={"source": "gateway", "event": "commit_to_submit"})]
     legs = row["legs"]
-    assert set(legs) == {"recall_ms", "invited_ms", "embed_ms", "build_ms"}, legs
+    #: BRIEF 896 adds the span's own legs beside these four (its test).
+    assert {"recall_ms", "invited_ms", "embed_ms", "build_ms"} <= set(legs), legs
     assert legs["recall_ms"] is not None and legs["recall_ms"] >= 0
     assert legs["build_ms"] is not None and legs["build_ms"] >= 0
     #: No kept result to embed on this turn: the leg did not run.

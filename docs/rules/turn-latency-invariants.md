@@ -1136,6 +1136,25 @@ for on all 108.
     either name; `tests/rules/test_895_the_last_two_holders_leave_the_loop.py`
     (798's `on_the_loop`, and a ticker beside a 0.5 s fake).
 
+    **2026-12-08 (896): EVERY WAIT BETWEEN ADMISSION AND THE REQUEST IS A
+    LEG.** On his >= 1 s turns, `turn_admitted` -> `turn_request` held
+    1,063-1,657 ms that 667's four legs did not name. The `commit_to_submit`
+    row now carries `admitted_ms` (admission to the first `turn_request`
+    row's append) and, in the same `legs` dict, the legs that partition it
+    (`turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS`: admit, recall wait, late wait,
+    invited wait, presence wake, history gate, setup, ahead, assemble,
+    request row, writer queue, request write), one `time.monotonic`
+    stopwatch (`engine._SubmitLegs`), contiguous, so they sum to the span.
+    Since 798b the `turn_request` row is written on the store writer, behind
+    every write queued before it: its `ts` is the writer's, not the
+    request's, so `writer_queue_ms` is time the request did NOT wait. The
+    `commit_to_submit` row is written on the writer right after it, to read
+    that queue. The four 667 legs keep their meanings and overlap these.
+    The gateway's pool lease comes after the row and is not in the span.
+    **The check:** `tests/rules/test_896_every_wait_before_the_request_has_a_leg.py`
+    (a 200 ms fake on each wait lands under its leg; the sum equals the span
+    within 5 ms).
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in

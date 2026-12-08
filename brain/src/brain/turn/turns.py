@@ -605,6 +605,12 @@ class Run:
     #: None when the leg did not run.
     invited_ms: int | None = None
     build_ms: int | None = None
+    #: BRIEF 896: the stopwatch from admission to the first request
+    #: (`engine._SubmitLegs`), None until the run is admitted.
+    submit_legs: Any = None
+    #: BRIEF 896: the first `turn_request` row's write on the store writer,
+    #: its start and end on the legs' clock (`engine._record_request`).
+    request_write_marks: Any = None
     #: Task 13 E.14, defect D-E2. The guard that stops a CONTINUATION request
     #: from re-emitting text this run has already spoken (`engine._EchoGuard`),
     #: armed for the request and `None` outside one, plus how many characters

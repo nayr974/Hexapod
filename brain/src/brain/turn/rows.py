@@ -360,6 +360,7 @@ __all__ = [
     "TURN_MERGED_EVENT",
     "TURN_REQUEST_EVENT",
     "COMMIT_TO_SUBMIT_EVENT",
+    "COMMIT_TO_SUBMIT_SPAN_LEGS",
     "TURN_REQUEST_WRITES",
     "body_sha",
     "DROPPED_EMPTY_REASON",
@@ -469,6 +470,40 @@ TURN_REQUEST_EVENT = "turn_request"
 #: commit (the run's start, its PENDING row) to the request leaving, `ms`.
 #: The console's `commit_to_submit` series reads it.
 COMMIT_TO_SUBMIT_EVENT = "commit_to_submit"
+
+#: BRIEF 896: the `commit_to_submit` legs that PARTITION the row's
+#: `admitted_ms` (the turn's admission -- its `turn_admitted` row -- to its
+#: first `turn_request` row's append), in the order the run passes through
+#: them. One monotonic stopwatch, each leg ends where the next begins, so
+#: their sum is the span (each is rounded to 0.1 ms). The 667 legs beside them
+#: (`recall_ms`, `invited_ms`, `embed_ms`, `build_ms`) keep their meanings and
+#: overlap these: invited and embed run on threads beside recall's wait.
+#:   admit_ms          the admission's own rows and reads before recall starts
+#:                     (the `turn_admitted` row, the name fixup, the speaker
+#:                     label, the frames, the early lookups' starts)
+#:   recall_wait_ms    the turn's wait on recall (`_prepare_recall`)
+#:   late_wait_ms      the wait on the lookup that started early (645's kept
+#:                     result and its subject embed) after recall
+#:   invited_wait_ms   the wait on the invited reads after recall
+#:   presence_wake_ms  the dwell wake's answering half
+#:   history_gate_ms   the fold at the hard edge the turn waits behind
+#:   setup_ms          the stream's own setup (tool specs, the recovery
+#:                     wrapper) up to the live reads
+#:   ahead_ms          the live reads taken ahead on a worker thread
+#:                     (`assembler.take_ahead`; a lock an off-loop reseal
+#:                     holds is waited for here)
+#:   assemble_ms       the prompt's build and the request's shape
+#:   request_row_ms    the speculation's claim and the `turn_request` row,
+#:                     built and handed to the store's writer
+#:   writer_queue_ms   that row's wait in the store writer's queue (BRIEF
+#:                     798b: the row is written off the loop, behind every
+#:                     write queued before it; the request has left by then)
+#:   request_write_ms  the row's own write (its `prompt_text` rows, then it)
+COMMIT_TO_SUBMIT_SPAN_LEGS = (
+    "admit_ms", "recall_wait_ms", "late_wait_ms", "invited_wait_ms",
+    "presence_wake_ms", "history_gate_ms", "setup_ms", "ahead_ms",
+    "assemble_ms", "request_row_ms", "writer_queue_ms", "request_write_ms",
+)
 
 #: TASK 104 ITEM 4, THE GROUNDING FIELD. One object, four numbers, no text:
 #: the `## Room model (live)` block that went into THIS request and the
