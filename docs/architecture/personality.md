@@ -1861,7 +1861,11 @@ there; any other close needs the judgement to quote the words that answer that q
 so a line he turned to say to someone else cannot settle a question it never asked. Its
 note-taking tool matches a new question against stored questions and never against the
 words of a stored answer, and when he denies or refuses a line it told, the item is
-withdrawn and not argued. What the robot has worked out for itself closes the
+withdrawn and not argued. What it brings up does not repeat the talk it is in (887; decision
+378): an item whose only grounds are turns of the talk in progress is not told in that
+talk, an item bound to a turn of his closes at the robot's next spoken reply, an offer it
+voiced is booked as asked so his answer closes it, and an item that points at something it
+does not carry is not told. What the robot has worked out for itself closes the
 same way: the judgement is shown the realisations and reveries (4.3) near the exchange
 as the robot's own conclusions, and one that his words settle or contradict closes as
 "settled by what he told me", his turn the source, and only when his turn shares a

@@ -4852,7 +4852,36 @@ our outermost frames and the loop's CPU. STEP 3 in order: an off-loop heap censu
 type, owners of the top growers, keyed through the console API), read at +5 min and +2 h of ONE boot; the
 unbounded growers fixed first; `gc.freeze` and the threshold only for what remains. No periodic restart.
 Recorded 2026-12-08 00:08Z.
-Next: 885 step 3 (the heap census, then the growers; no other brain restart between its two reads, to keep the growth read on one process) with 886 built on its branch meanwhile (going quiet as a tool, as 882 did for the mute) ->
+885 STEP 3a, THE CENSUS (2a2d7f4a9, live 12-08 00:30:06Z; `GET /api/debug/heap` behind the console's token):
+one process read at +5 min and +2 h: RSS 1,379 -> 2,110 MiB; gen-2 objects 117,731 -> 284,800. Grew most: list
++89,011, dict +66,853, `mind.reach.HisTurn` 0 -> 2,966 (`reach.Context.his`), `assembly.PromptBlock` 45 -> 651
+(`CapturedPrompt.blocks`), re.Pattern 68 -> 562, sqlite3.Statement 663 -> 963; owners of the lists and dicts:
+the store read-ahead's `sets[('jobs','mind_timers')]`, the console's `Event.data`, websockets'
+`ServerProtocol.writes`. The census's own walk held the GIL 114 ms plus 461 ms over the referrers. NAMED HOLDS
+(16 in the first 38 min): `subconscious.offer` -> `common.read_state` -> `store.get` ON the loop (302 ms);
+`blocks.on_my_mind_items` -> `_curiosity_picks` -> `subject.pressure_on` (236 ms). The fix builds on
+review/885c: the unbounded growers first, the on-loop reads moved off, then `gc.freeze`/threshold for what
+remains.
+THE SECOND PASS, LIVE READ (12-08 01:10Z): his 10 addressed turns since the swap: 0 empty; 141 ms p50, 363 ms
+p95. On 2 of 10 the right second text was overruled by 782's rule ("Hey would you?" over "Hey, Richie."; "I
+rel." over "Hi, robot."). SETTING CHANGED LIVE on his one-setting rule: `hearing.first_stands_under_s` 1.0 ->
+0.0 at 01:11:07Z by the console's route, no restart; 0 firings on his turns since. JUDGE READ owed about
+12-09 01:11Z (his short addressed turns since: first | second | which stood).
+HIS REPORT 12-08 (decision 378): the unprompted lines on the name did not follow the talk. TRACE: none came
+from t55029; three `connect` items, each living 300 s, were made from his own near-empty turns against goal
+#128 and carried only their text ("he agrees to hear the name I've been saving"); one already fulfilled stayed
+live and drove a second "Hey - got a second?"; t55029's notes and standing rode no prompt and nothing said
+in the talk reached it (Rune offered after he scrapped it, Enya-B twice, Runa four times); the teaser "I've
+got a name I like. Want to hear it?" (12-06) never closed; the exchange pass reached no answer in 8 s on 341
+of 1,182 calls in 7 days.
+LANDED 12-08, 887 daf0101d9 (GREEN 02:45:44Z), LIVE 02:45:57Z (0/0): AN AGENDA ITEM DOES NOT TELL A TALK WHAT
+THE TALK JUST SAID. `mind/talk_items.py`: grounds stamped at `agenda.load`; `agenda.due_refusal` holds (a) an
+item grounded only in the talk in progress (bound `thread_note.talk_started`), (b) an item bound to a turn of
+his closes at the robot's next spoken reply (`agenda.fulfilled`), and an offer with no question or frame is
+booked `offer` (`voiced.is_offer`) so 879's asked-aloud rule closes it, (c) an item pointing at content it does
+not carry. The Enby line (formed 12-07 02:48Z, never told, one silent try) is left to expire. UNPROVEN until a
+talk on a goal's subject passes without such a line. Recorded 2026-12-08 02:47Z.
+Next: 888 (the ask's working and his word on each candidate ride the reply; catch-up for t55029) -> 886 (going quiet as a tool) -> 889 (the exchange judgement's timeouts) -> 885c (the growers and the on-loop reads) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
