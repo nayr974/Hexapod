@@ -1802,7 +1802,8 @@ def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, 
 #:   (`brain.mind_loop.curiosity_answers`) on the exchange, under planning's
 #:   ruling (12-07, `add_candidates`): only an answer to the ask's own
 #:   question that he or the robot put forward, the robot's mention never
-#:   more than offered, and kept or scrapped only on his explicit word. The
+#:   more than offered, and scrapped only on his explicit rejection by name
+#:   (no "running": planning's fallback after the 12-08 dry run). The
 #:   ask's notes hold no structured candidates, so none is seeded from them.
 #: * THE REPLY'S WORKING (`working_block`): when his turn is on an ask, its
 #:   standing text and that list ride the reply's tail as its own working,
@@ -1812,6 +1813,10 @@ WORD_OFFERED = "offered"
 WORD_RUNNING = "running"
 WORD_SCRAPPED = "scrapped"
 WORDS = (WORD_OFFERED, WORD_RUNNING, WORD_SCRAPPED)
+#: PLANNING'S FALLBACK (12-08): the 888 dry run still read "running" and
+#: "scrapped" where he gave neither, so the call gives only offered or his
+#: explicit rejection, and no new "running" is kept (an older row's stays).
+CALL_WORDS = (WORD_OFFERED, WORD_SCRAPPED)
 BY_HIM = "him"
 BY_ROBOT = "robot"
 #: A candidate its own thinking (notes, standing text) names: entered once,
@@ -1850,10 +1855,11 @@ def add_candidates(item: dict[str, Any], entries: Iterable[Mapping[str, Any]], *
     * The robot's own mention is `offered` (by the robot), never more,
       whatever word came with it.
     * His putting one forward himself is `offered` by him.
-    * `scrapped` and `running` are HIS word on a candidate already put
-      forward (held, or offered earlier in this same exchange): his
-      `scrapped` of one never put forward is no candidate at all; his
-      `running` of one is his putting it forward (`offered` by him).
+    * `scrapped` is HIS word on a candidate already put forward (held, or
+      offered earlier in this same exchange): his `scrapped` of one never
+      put forward is no candidate at all.
+    * No `running` (planning's fallback, 12-08): a `running` is read as
+      `offered`, his putting it forward.
     * One the ask's own working names (`BY_WORKING`) only enters a candidate
       not yet held, and only as `offered` in its working: never kept or
       scrapped by inference.
@@ -1881,12 +1887,10 @@ def add_candidates(item: dict[str, Any], entries: Iterable[Mapping[str, Any]], *
                              "turn": None, "at": None})
                 changed += 1
             continue
-        if by == BY_ROBOT:
+        if by == BY_ROBOT or word == WORD_RUNNING:
             word = WORD_OFFERED
-        if word != WORD_OFFERED and (got is None or got.get("by") == BY_WORKING):
-            if word == WORD_SCRAPPED:
-                continue
-            word = WORD_OFFERED
+        if word == WORD_SCRAPPED and (got is None or got.get("by") == BY_WORKING):
+            continue
         if got is None:
             got = {"name": name, "word": "", "by": by, "turn": None, "at": None}
             have.append(got)
@@ -2091,7 +2095,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
 
 
 __all__ = ["CANDIDATES", "EV_TALK", "TALK_STATES", "WORDS", "WORD_OFFERED",
-           "WORD_RUNNING", "WORD_SCRAPPED", "WORKING_RULE", "add_candidates", "name_key",
+           "WORD_RUNNING", "WORD_SCRAPPED", "CALL_WORDS", "WORKING_RULE", "add_candidates",
+           "name_key",
            "place_talk", "talk_before", "talk_on", "talk_texts", "working_block",
            "working_text", "EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD",
            "STANDING_RUN",
