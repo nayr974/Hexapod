@@ -156,7 +156,9 @@ def finish(store: Any, now: float, *, text: str = POEM, choice: str = "make",
 
 @pytest.mark.asyncio
 async def test_A_MAKE_CHOICE_WRITES_A_GOAL_WITH_A_PLAN_AND_NO_MIND_MADE_ROW(store):
-    """MUTATION (pre-370): `make` wrote one `mind.made` row and a bid at once."""
+    """MUTATION (pre-370): `make` wrote one `mind.made` row and a bid at once.
+    BRIEF 916 (b): the goal a make choice writes is a PROJECT of its own (its
+    stages planned by the plan call), no longer an enrichment goal."""
     now = in_window(store)
     seed(store, now)
     task, tools, sent = build(store, now, answer(
@@ -165,9 +167,9 @@ async def test_A_MAKE_CHOICE_WRITES_A_GOAL_WITH_A_PLAN_AND_NO_MIND_MADE_ROW(stor
     assert out["relief"]["choice"] == "make" and out["relief"]["declined"] is None
     assert out["relief"]["doer"] == act.ENRICH_DOER
     (goal,), _archived = goal_rows(store)
-    assert goal[goals.ENRICH_FIELD] == "make" and goal["plan"] == POEM_PLAN
+    assert not goals.is_enrichment(goal) and goal["title"] == "a poem about the kettle at dusk"
     assert goal["kind"] == "project" and goal["origin"] == "self"
-    assert goals.enrichment_state(goal) == goals.STATE_OPEN and goal["steps"] == []
+    assert not goal.get("plan") and not goal.get("steps")
     assert rows(store, act.EVENT_MADE) == [], "nothing is made yet"
     assert relief_items(store) == [] and goal_items(store) == [], "nothing offered"
     assert len(sent) == 1 and tools.order() == []
@@ -188,11 +190,14 @@ async def test_THREE_PASSES_ADVANCE_ONE_STEP_EACH_AND_COMPLETION_SATISFIES(store
     turns_before = turns(store)
     task, tools, sent = build(
         store, now,
-        answer("make", topic="a poem about the kettle at dusk", plan=POEM_PLAN),
         answer("make", topic="the kettle again"), step("held calm, a kettle, dusk"),
         answer("make", topic="kettles"), step(draft),
         answer("make", topic=""), step(POEM))
-    await relief_pass(task, store, now)
+    #: BRIEF 916 (b): a make CHOICE now mints a project; the open enrichment
+    #: goal these passes work is minted by its own writer.
+    assert goals.create_enrichment(store, choice="make",
+                                   title="a poem about the kettle at dusk",
+                                   why="", plan=POEM_PLAN, now=now) is not None
     eased = []
     for i in (1, 2, 3):
         at = now + i * PASS_S

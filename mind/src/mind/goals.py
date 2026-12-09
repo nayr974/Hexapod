@@ -1367,6 +1367,27 @@ def raised_pressure_of(store: StoreLike, *, now: float) -> float:
 
 # ----------------------------------------------------- the one nightly call
 
+#: BRIEF 916 (a), decision 385: the `project` slot's one item, apart from
+#: `new`: one project of its own, or none (the slot empty). `subject` names the
+#: thing in the world it is about; its page is made from it (from the title
+#: when it is blank). `cites` may be empty: a project of its own may grow from
+#: a taste or an open question that carries no token.
+PROJECT_SLOT = "project"
+PROJECT_ITEM: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "subject": {"type": "string"},
+        "motivation": {"type": "string"},
+        "next_step": {"type": "string"},
+        "cites": {"type": "array", "items": {"type": "string"}},
+        "about": {"type": "string"},
+    },
+    "required": ["title", "subject"],
+}
+PROJECT_SLOT_SCHEMA: dict[str, Any] = {"type": "array", "maxItems": 1,
+                                       "items": PROJECT_ITEM}
+
 #: Brief 324 clause 1's answer shape, verbatim.
 NIGHTLY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -1402,6 +1423,9 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                     "cites": {"type": "array", "items": {"type": "string"},
                               "minItems": 1},
                     "about": {"type": "string"},
+                    #: BRIEF 916 (a): what it is about; a `project`'s page is
+                    #: made from it.
+                    "subject": {"type": "string"},
                     #: BRIEF 497 (1): the own-hand step beside a question, and
                     #: whether the goal turns on what only he knows.
                     "own_step": {"type": "string"},
@@ -1413,6 +1437,8 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
             },
         },
         "focus": {"type": "string"},
+        #: BRIEF 916 (a): one project of its own, or none.
+        "project": json.loads(json.dumps(PROJECT_SLOT_SCHEMA)),
     },
     "required": [],
 }
@@ -1427,7 +1453,25 @@ def nightly_schema(sources: Mapping[str, Mapping[str, Any]] | None) -> dict[str,
     if tokens:
         cites = schema["properties"]["new"]["items"]["properties"][CITES_FIELD]
         cites["items"] = {"type": "string", "enum": tokens}
+    _narrow_project_cites(schema, sources)
     return schema
+
+
+def _narrow_project_cites(schema: dict[str, Any],
+                          sources: Mapping[str, Mapping[str, Any]] | None) -> None:
+    """BRIEF 916 (a): the `project` slot cites only what is ITS OWN (an
+    interest, a worked topic, something found out): his turns are not its
+    ground. With none shown it may cite nothing."""
+    slot = schema.get("properties", {}).get(PROJECT_SLOT)
+    if not isinstance(slot, dict):
+        return
+    own = sorted(str(t) for t, s in (sources or {}).items()
+                 if s.get("kind") not in (CITE_TURN, None))
+    cites = slot["items"]["properties"][CITES_FIELD]
+    if own:
+        cites["items"] = {"type": "string", "enum": own}
+    else:
+        cites["maxItems"] = 0
 
 
 #: How much of the digest reaches the prompt. Caps, because the digest's lists
@@ -1765,6 +1809,71 @@ PROJECT_RULE = (
     "questions (an `i`, `p` or `c` token) first, never from an errand of his; "
     "a project citing only what he said stays an ordinary goal."
 )
+#: BRIEF 916 (a), decisions 385 and 386: the slot apart from `new`. "Or none"
+#: is a real answer: no quota, and 386's friction still decides whether a
+#: project it takes on starts.
+PROJECT_SLOT_RULE = (
+    "`project` is a slot APART from `new`: one project of your own you would "
+    "take on, or none. Empty is a real answer and needs no reason. It grows "
+    "from YOUR interests, tastes, open questions and what you found out "
+    "(listed under `For the project slot`), never from his turns of the day. "
+    "Give its `subject`: the thing in the world it is about, a short noun "
+    "phrase; its page is made from it. Cite the `i`, `p` or `c` tokens it "
+    "grew from, if any. A project on a goal you already hold takes that goal "
+    "up as the project."
+)
+#: BRIEF 916 (a): how many of its open questions the slot shows.
+OWN_QUESTIONS = 5
+
+
+def own_ground(store: StoreLike | None) -> dict[str, list[str]]:
+    """BRIEF 916 (a): what is ITS OWN beyond the citable sources, for the
+    `project` slot: its tastes (`taste.taste_line`) and its open questions
+    (`curiosity.open_rows`). Reads only; each leg fail-soft."""
+    out: dict[str, list[str]] = {"tastes": [], "questions": []}
+    if store is None:
+        return out
+    try:
+        from . import taste
+
+        line = taste.taste_line(taste.load(store))
+        if line:
+            out["tastes"].append(truncate(line, 2 * SOURCE_CHARS))
+    except Exception:  # noqa: BLE001 - no taste read is no line
+        log.warning("goals: the tastes could not be read", exc_info=True)
+    try:
+        from . import curiosity
+
+        for _key, row in curiosity.open_rows(store):
+            q = " ".join(str(row.get("question") or "").split())
+            if q:
+                out["questions"].append(truncate(q, SOURCE_CHARS))
+            if len(out["questions"]) >= OWN_QUESTIONS:
+                break
+    except Exception:  # noqa: BLE001 - no question read is no line
+        log.warning("goals: the open questions could not be read", exc_info=True)
+    return out
+
+
+def project_slot_lines(sources: Mapping[str, Mapping[str, Any]] | None,
+                       own: Mapping[str, Sequence[str]] | None = None) -> list[str]:
+    """BRIEF 916 (a): the `project` slot's ground, ITS OWN FIRST: its
+    interests, tastes, open questions and findings, then the topics it has
+    worked. His turns are not listed here: they are not its ground."""
+    sources = sources or {}
+    own = own or {}
+    return [
+        "For the project slot (one project of your own, or none). What is "
+        "yours comes first; his turns of the day are not its ground:",
+        "My interests:", *(_source_lines(sources, CITE_INTEREST) or ["(none)"]),
+        "My tastes:", *([f"- {t}" for t in own.get("tastes") or ()] or ["(none)"]),
+        "My open questions:",
+        *([f"- {q}" for q in own.get("questions") or ()] or ["(none)"]),
+        "What I found out:", *(_source_lines(sources, CITE_RESOLVED) or ["(none)"]),
+        "Topics I have worked on:", *(_source_lines(sources, CITE_TOPIC) or ["(none)"]),
+    ]
+
+
 NEXT_STEP_RULE = (
     "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
     f"what you have ({CAN_DO}) and the occasion that "
@@ -1780,7 +1889,8 @@ NEXT_STEP_RULE = (
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any,
-                     sources: Mapping[str, Mapping[str, Any]] | None = None
+                     sources: Mapping[str, Mapping[str, Any]] | None = None,
+                     own: Mapping[str, Sequence[str]] | None = None
                      ) -> list[dict[str, Any]]:
     """The one call's messages: s12's prompt, grounded in the digest's four fields.
 
@@ -1822,6 +1932,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         "made. A note that names nothing keeps the goal active.",
         #: BRIEF 911 (a), decision 385: what a project is and what it grows from.
         PROJECT_RULE,
+        #: BRIEF 916 (a): the slot apart from `new`.
+        PROJECT_SLOT_RULE,
         f"`new`: at most {new_max(sources)}, and only if a real new intention is "
         "evident IN RYAN'S LIFE: something he said today, an interest, a topic "
         "you have worked on, or something you found out.",
@@ -1881,6 +1993,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         *(f"- {i}" for i in intentions),
         "My current goals:",
         current_goals_str(state),
+        #: BRIEF 916 (a): the project slot's own ground, its own first.
+        *project_slot_lines(sources, own),
     ])
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -1929,6 +2043,10 @@ def retire_uncited(state: dict[str, Any], *, now: float) -> int:
         if not isinstance(goal, dict) or is_enrichment(goal) or goal.get(CITES_FIELD):
             continue
         if str(goal.get("origin") or "pass") == "ryan":
+            continue
+        if str(goal.get("origin") or "") == "self" and goal.get("kind") == PROJECT_SLOT:
+            #: BRIEF 916 (a): a project of its own may cite nothing (a taste,
+            #: an open question); like an enrichment goal, it is its activity.
             continue
         if str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
             continue
@@ -1987,7 +2105,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
                                  "skipped": why, "gap": gap, **decayed})
         return {"result": {**out, "skipped": why, "gap": gap}}
 
-    messages = nightly_messages(state, d, sources)
+    messages = nightly_messages(state, d, sources, own_ground(store))
     schema = nightly_schema(sources)
     payload, why = once(("goals.nightly", 1), lambda: call_json(
         digest, messages, schema, schema_name="goals", consumer="goals.nightly",
@@ -2010,6 +2128,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     refused: list[dict[str, Any]] = []
     #: BRIEF 914 (a): a `done` the model claimed on a staged project.
     project_refused: list[tuple[str, str]] = []
+    #: BRIEF 916 (c): ordinary goals a `new` project took up.
+    promoted: list[str] = []
     resent = False
     resend_answer: Mapping[str, Any] | None = None
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
@@ -2047,7 +2167,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
         lex = store_lexicon(store, state)
         uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
                             counts=counts, refused=refused, now=now, waiting=waiting,
-                            lexicon=lex)
+                            lexicon=lex, promoted=promoted)
         if uncited and counts["minted"] < allowed:
             #: BRIEF 478 (2): AN UNCITED GOAL IS SENT BACK ONCE, WITH THAT SAID.
             #: 11-13's pass refused two goals for citing nothing while ten of
@@ -2065,7 +2185,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
                 resend_answer = again
                 still = _take_new(state, again.get("new"), sources, allowed=allowed,
                                   counts=counts, refused=refused, now=now,
-                                  waiting=waiting, lexicon=lex)
+                                  waiting=waiting, lexicon=lex, promoted=promoted)
                 refused.extend(still)
         else:
             refused.extend(uncited)
@@ -2136,7 +2256,11 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     return {"state": state, "out": out, "counts": counts, "refused": refused,
             "resent": resent, "answers": answers, "gap": gap, "retried": retried,
             "decayed": decayed, "before_ids": before_ids,
-            "project_refused": project_refused}
+            "project_refused": project_refused,
+            #: BRIEF 916: taken after the pass's save (outside its guarded run).
+            "promoted": promoted, "sources": sources,
+            "project_offer": (payload or {}).get(PROJECT_SLOT) if payload else None,
+            "lexicon": lex if payload is not None else None}
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
@@ -2172,6 +2296,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             projects.refuse_close(store, gid, why, now=now, by="nightly")
     resent, answers, gap, retried = got["resent"], got["answers"], got["gap"], got["retried"]
     decayed, before_ids = got["decayed"], got["before_ids"]
+    #: BRIEF 916 (a), (c): a `new` project minted or taken up gets its page,
+    #: and the slot's one project of its own (or none) is offered.
+    open_project_pages(store, [*minted_ids(state, before_ids), *got.get("promoted", ())],
+                       now=now, by="nightly")
+    take_project(store, got.get("project_offer"), got.get("sources") or {},
+                 now=now, by="nightly", lexicon=got.get("lexicon"))
     #: **BRIEF 481 (3): THE STEP HAS A SECOND DOOR.** A goal this pass minted
     #: with no step is given its first step by the step faculty (its prompt,
     #: `_write_step_pass`, and its recorder, `record_first_step`) in this same
@@ -2451,7 +2581,8 @@ def _take_new(state: dict[str, Any], offered: Any,
               now: float, require_step: bool = False,
               not_like: Sequence[str] = (),
               waiting: Sequence[str] = (),
-              lexicon: Any = None) -> list[dict[str, Any]]:
+              lexicon: Any = None,
+              promoted: list[str] | None = None) -> list[dict[str, Any]]:
     """Mint what an answer's `new` may mint; return the UNCITED ones refused.
 
     A meta-refused goal goes straight onto `refused` (a resend would not
@@ -2513,6 +2644,26 @@ def _take_new(state: dict[str, Any], offered: Any,
                 [(sources.get(str(c)) or {}).get("text") or "" for c in cites]):
             refused.append(_refused(item, REFUSED_HEARING))
             continue
+        if str(item.get("kind") or "") == PROJECT_SLOT:
+            #: BRIEF 916 (c): A PROJECT OFFERED ON A GOAL IT ALREADY HOLDS.
+            #: Its own grounds take that ordinary goal up as the project
+            #: (`promote`: its history kept, its plan call next); one grounded
+            #: only in his turns is refused as a self-started project, the row
+            #: saying why. Was refused `step_of_goal` or `duplicate` (12-09).
+            grounds = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
+                       for c in cites]
+            other, found = overlapping(state, item, lexicon)
+            if other is not None and promotable(other):
+                if not _own_grounds("pass", grounds):
+                    refused.append({**_refused(item, REFUSED_OWN_GROWN),
+                                    "reason": OWN_GROWN_WHY, "goal": str(other["id"]),
+                                    **found.record()})
+                    continue
+                promote(other, item, cites=cites, grounds=grounds, now=now, by="pass",
+                        subject_text=str(item.get(SUBJECT_FIELD) or ""))
+                if promoted is not None:
+                    promoted.append(str(other["id"]))
+                continue
         #: BRIEF 508: each by THE ONE MATCHER, the words it matched on the row.
         found = duplicates(item.get("title"), open_titles(state), lexicon,
                            repeats=not_like)
@@ -2579,6 +2730,10 @@ def _take_new(state: dict[str, Any], offered: Any,
             made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
                                 for c in cites]
             made[ABOUT_FIELD] = about or (ABOUT_SELF if about_self(made) else "")
+            #: BRIEF 916 (a): what it is about, when it said (a project's page).
+            said = truncate(" ".join(str(item.get(SUBJECT_FIELD) or "").split()), 80)
+            if said:
+                made[SUBJECT_FIELD] = said
         counts["minted"] += int(made is not None)
     return uncited
 
@@ -5162,6 +5317,8 @@ PROPOSE_SCHEMA: dict[str, Any] = {
     },
 }
 PROPOSE_SCHEMA["properties"]["new"]["items"]["properties"][SUBJECT_FIELD] = {"type": "string"}
+#: BRIEF 916 (a): the idle mind's propose carries the slot too.
+PROPOSE_SCHEMA["properties"][PROJECT_SLOT] = json.loads(json.dumps(PROJECT_SLOT_SCHEMA))
 
 
 @dataclass
@@ -5205,6 +5362,8 @@ def _propose_system() -> str:
         "REFUSED.",
         #: BRIEF 911 (a), decision 385.
         PROJECT_RULE,
+        #: BRIEF 916 (a): the slot apart from `new`.
+        PROJECT_SLOT_RULE,
     ])
 
 
@@ -5260,6 +5419,7 @@ def prepare_propose(store: StoreLike, now: float, *, want: str, session: str = "
     schema = json.loads(json.dumps(PROPOSE_SCHEMA))
     schema["properties"]["new"]["items"]["properties"][CITES_FIELD]["items"] = {
         "type": "string", "enum": sorted(sources)}
+    _narrow_project_cites(schema, sources)
     user = "\n".join([
         *head,
         "What Ryan said today (his words, each with its turn id):",
@@ -5269,6 +5429,8 @@ def prepare_propose(store: StoreLike, now: float, *, want: str, session: str = "
         "Things I found out:", *_source_lines(sources, CITE_RESOLVED),
         *_source_lines(sources, CITE_FINDING),
         "My current goals:", current_goals_str(state),
+        #: BRIEF 916 (a): the project slot's own ground, its own first.
+        *project_slot_lines(sources, own_ground(store)),
     ])
     return ProposePass(system=_propose_system(), user=user, want=str(want), by=by,
                        sources=sources, not_like=not_like, follows=follows,
@@ -5288,11 +5450,12 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
               if isinstance(g, Mapping)}
     counts: dict[str, int] = {"minted": 0, "uncited_archived": 0, "matched": 0}
     refused: list[dict[str, Any]] = []
+    promoted: list[str] = []
     refused.extend(_take_new(state, offered, pass_.sources, allowed=1, counts=counts,
                              refused=refused, now=now, require_step=True,
                              not_like=pass_.not_like,
                              waiting=waiting_asks(store, {}),
-                             lexicon=store_lexicon(store, state)))
+                             lexicon=store_lexicon(store, state), promoted=promoted))
     minted = [find(state, i) for i in minted_ids(state, before)]
     made = minted[0] if minted else None
     if made is not None:
@@ -5310,7 +5473,7 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
             state["focus_id"] = str(made["id"])
     archive_closed(state, now=now, **mood_hooks(store, now))
     save(store, state, now=now)
-    why = ("" if made is not None else
+    why = ("" if made is not None or promoted else
            str(refused[0].get("why")) if refused else
            ("no answer" if not isinstance(reply, Mapping) else "proposed nothing"))
     _row(store, EVENT_PROPOSED, {
@@ -5328,6 +5491,9 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                            "title": str((made or {}).get("title") or ""),
                            "next_step": str((made or {}).get("next_step") or ""),
                            "displaced": int(counts.get("displaced", 0))}
+    if promoted:
+        #: BRIEF 916 (c): an ordinary goal of its own taken up as the project.
+        out["promoted"] = list(promoted)
     return {**out, "refused": why} if why else out
 
 
@@ -5749,7 +5915,283 @@ def registered() -> bool:
     return get("goals") is not None
 
 
+# ------------------------- BRIEF 916: a project of its own, offered and taken
+
+#: **BRIEF 916 (decision 385: "Self-fulfillment. Creative pieces, learning,
+#: researching something it's personally interested in").** The minting passes
+#: (the nightly goals pass and the idle mind's propose) carry a `project` slot
+#: apart from `new`: one project of its own, or none. What comes of an offer
+#: is ONE `goals.project.offered` row: `minted` (a new goal of kind `project`,
+#: its page made or found from its `subject`, else its title), `promoted` (an
+#: ordinary goal of its own on the same subject taken up as the project, its
+#: history kept) or `refused` with why. "None" writes nothing. Whether it
+#: STARTS is still 386's friction (`projects.route`, read once here so the row
+#: says so; a held start writes its own `goals.project.start_held`).
+REFUSED_OWN_GROWN = "own_grown"
+OWN_GROWN_WHY = ("a project of its own grows from its own interests, tastes, open "
+                 "questions or findings; this one cites only his turns")
+#: On a goal taken up as a project: `{at, kind_was, offer, cites, by}`.
+PROMOTED_FIELD = "promoted"
+#: On a project the slot minted: `{at, by}`.
+OFFERED_FIELD = "offered"
+EVENT_PROJECT_OFFERED = "goals.project.offered"
+OFFER_NONE = "none"
+OFFER_MINTED = "minted"
+OFFER_PROMOTED = "promoted"
+OFFER_REFUSED = "refused"
+#: BRIEF 916 (b): the enrichment choices (370) that mint a project: make,
+#: research and go deeper. Reflect stays 370's enrichment goal.
+PROJECT_CHOICES: tuple[str, ...] = tuple(c for c in ENRICH_CHOICES if c != relief.REMEMBER)
+#: Where a project's page is minted from (`pages.mint`'s ref).
+OFFER_REF = "goals.project:{by}"
+
+
+def _own_grounds(origin: str, grounds: Sequence[Mapping[str, Any]]) -> bool:
+    from . import projects
+
+    return projects.own_grown({"origin": origin, FROM_FIELD: list(grounds)})
+
+
+def overlapping(state: Mapping[str, Any], item: Mapping[str, Any],
+                lexicon: Any = None) -> tuple[dict[str, Any] | None, Any]:
+    """BRIEF 916 (c): the open goal this offer is on, by THE ONE MATCHER (its
+    title against the goal's title or step, or the same subject), with the
+    match; `(None, empty match)` when none. Pure."""
+    title = str(item.get("title") or "")
+    said = slug(" ".join(str(item.get(SUBJECT_FIELD) or "").split()))
+    for goal in (state.get("goals") or ()):
+        if not isinstance(goal, dict) or is_enrichment(goal) \
+                or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        found = subject.match(title, goal.get("title"), lexicon)
+        if not found and goal.get("next_step"):
+            found = same_ask(title, [goal.get("next_step")], lexicon)
+        if found:
+            return goal, found
+        if said and said == slug(goal_subject(goal)):
+            return goal, subject.Match()
+    return None, subject.Match()
+
+
+def promotable(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 916 (c): an ordinary goal of ITS OWN: not a project with a plan,
+    not one he handed it, not his (`origin: ryan`), not an enrichment. Pure."""
+    from . import projects
+
+    return (not projects.is_project(goal) and not projects.handed(goal)
+            and str(goal.get("origin") or "pass") != "ryan" and not is_enrichment(goal))
+
+
+def promote(goal: dict[str, Any], item: Mapping[str, Any], *, cites: Sequence[str],
+            grounds: Sequence[Mapping[str, Any]], now: float, by: str,
+            subject_text: str = "") -> dict[str, Any]:
+    """BRIEF 916 (c): take `goal` up as the project `item` offered: its kind
+    set to project, its own grounds added to its citations, its log, steps and
+    findings KEPT, a line on its log, `PROMOTED_FIELD` stamped. Pure."""
+    title = truncate(" ".join(str(item.get("title") or "").split()), TITLE_CHARS)
+    was = str(goal.get("kind") or KIND_DEFAULT)
+    goal["kind"] = PROJECT_SLOT
+    have = [dict(f) for f in (goal.get(FROM_FIELD) or ()) if isinstance(f, Mapping)]
+    for g in grounds:
+        if not any(h.get("kind") == g.get("kind") and h.get("ref") == g.get("ref")
+                   for h in have):
+            have.append(dict(g))
+    goal[FROM_FIELD] = have
+    goal[CITES_FIELD] = [*dict.fromkeys([*(goal.get(CITES_FIELD) or ()), *cites])]
+    said = truncate(" ".join(str(subject_text or "").split()), 80)
+    if said and not goal_subject(goal):
+        goal[SUBJECT_FIELD] = said
+    goal[PROMOTED_FIELD] = {"at": iso(now), "kind_was": was, "offer": title,
+                            "cites": list(cites), "by": str(by or "")}
+    goal["log"] = [*(goal.get("log") or []),
+                   {"at": iso(now), "note": f"taken up as a project of my own: {title}"}
+                   ][-LOG_KEEP:]
+    return goal
+
+
+def project_offers(offered: Any) -> list[dict[str, Any]]:
+    """The slot's one item with a title, or [] ("none"). Pure."""
+    raw = [offered] if isinstance(offered, Mapping) else offered
+    return [dict(r) for r in (raw if isinstance(raw, list) else [])
+            if isinstance(r, Mapping) and str(r.get("title") or "").strip()][:1]
+
+
+def offer_verdict(state: Mapping[str, Any], item: Mapping[str, Any],
+                  sources: Mapping[str, Mapping[str, Any]], lexicon: Any = None
+                  ) -> dict[str, Any]:
+    """BRIEF 916: what becomes of one project offer: `{status, why, cites,
+    grounds, origin, goal}`. Its cites are only what it was shown; with none
+    it is its own (`origin: self`). Refused: about its own workings, grounded
+    only in his turns (`own_grown`), or a project it already holds. Pure."""
+    from .interests import is_workings
+
+    cites = cited(item, sources)
+    grounds = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]} for c in cites]
+    origin = "pass" if cites else "self"
+    out = {"cites": cites, "grounds": grounds, "origin": origin, "goal": "", "why": ""}
+    title = str(item.get("title") or "")
+    if is_workings(title) or about_self({"title": title, ABOUT_FIELD: item.get(ABOUT_FIELD)}):
+        return {**out, "status": OFFER_REFUSED, "why": REFUSED_WORKINGS}
+    if not _own_grounds(origin, grounds):
+        return {**out, "status": OFFER_REFUSED, "why": REFUSED_OWN_GROWN,
+                "reason": OWN_GROWN_WHY}
+    other, found = overlapping(state, item, lexicon)
+    if other is None:
+        return {**out, "status": OFFER_MINTED}
+    if promotable(other):
+        return {**out, "status": OFFER_PROMOTED, "goal": str(other["id"]),
+                "subject": goal_subject(other)}
+    return {**out, "status": OFFER_REFUSED, "why": REFUSED_DUPLICATE,
+            "goal": str(other["id"]), **found.record()}
+
+
+@row_writer
+def _write_offer(store: StoreLike, item: Mapping[str, Any], verdict: Mapping[str, Any],
+                 *, about: str, now: float, by: str) -> dict[str, Any] | None:
+    """BRIEF 916: the offer minted, or the ordinary goal promoted, on the
+    goals row (one guarded run). None when it could not be written."""
+    state = load(store)
+    if verdict["status"] == OFFER_PROMOTED:
+        goal = find(state, str(verdict["goal"]))
+        if goal is None or not promotable(goal):
+            return None
+        promote(goal, item, cites=verdict["cites"], grounds=verdict["grounds"], now=now,
+                by=by, subject_text=about)
+    else:
+        goal = mint(state, title=str(item.get("title") or ""), now=now, kind=PROJECT_SLOT,
+                    horizon=str(item.get("horizon") or "long"),
+                    motivation=str(item.get("motivation") or ""),
+                    next_step=item.get("next_step") or "", origin=str(verdict["origin"]))
+        if goal is None:
+            return None
+        goal[SUBJECT_FIELD] = about
+        goal[CITES_FIELD] = list(verdict["cites"])
+        goal[FROM_FIELD] = [dict(g) for g in verdict["grounds"]]
+        goal[MINTED_AT_FIELD] = iso(now)
+        about = str(item.get(ABOUT_FIELD) or "").strip().lower()
+        goal[ABOUT_FIELD] = about if about in ABOUTS else "world"
+        goal[OFFERED_FIELD] = {"at": iso(now), "by": str(by or "")}
+        if str(item.get("topic_key") or ""):
+            #: BRIEF 916 (b): the topic a research or go-deeper choice named.
+            goal["topic_key"] = str(item["topic_key"])
+    if not state.get("focus_id"):
+        state["focus_id"] = str(goal["id"])
+    save(store, state, now=now)
+    return dict(goal)
+
+
+def take_project(store: StoreLike, offered: Any,
+                 sources: Mapping[str, Mapping[str, Any]] | None, *, now: float,
+                 by: str, lexicon: Any = None) -> dict[str, Any]:
+    """BRIEF 916: ONE project offer (the slot's, or an enrichment choice's)
+    taken through `offer_verdict`: its page made or found BEFORE the goal is
+    written (from `subject`, else the title, which may not yet be a goal's
+    title), then minted or promoted, then 386's friction read (`route`).
+    ONE `goals.project.offered` row; "none" writes nothing. Never raises."""
+    from . import pages, projects
+
+    items = project_offers(offered)
+    if not items:
+        return {"status": OFFER_NONE}
+    item = items[0]
+    title = truncate(" ".join(str(item.get("title") or "").split()), TITLE_CHARS)
+    said = truncate(" ".join(str(item.get(SUBJECT_FIELD) or "").split()),
+                    projects.SUBJECT_CHARS)
+    row: dict[str, Any] = {"at": round(float(now), 3), "ts": iso(now), "by": str(by or ""),
+                           "title": title, "subject": said}
+    try:
+        verdict = offer_verdict(load(store), item, sources or {}, lexicon)
+        row.update({"status": verdict["status"], "why": verdict.get("why") or "",
+                    "cites": list(verdict["cites"]), "goal": verdict.get("goal") or ""})
+        if verdict.get("reason"):
+            row["reason"] = verdict["reason"]
+        if verdict["status"] != OFFER_REFUSED:
+            about = said or str(verdict.get("subject") or "") or title
+            page, why = projects.subject_page(store, about, ref=OFFER_REF.format(by=by),
+                                              now=now, standing=pages.FOUND)
+            row.update({"page": str((page or {}).get("id") or ""), "page_why": why,
+                        "subject": about})
+            goal = _write_offer(store, item, verdict, about=about, now=now, by=by)
+            if goal is None:
+                row.update({"status": OFFER_REFUSED, "why": "no goal could be written"})
+            else:
+                row["goal"] = str(goal["id"])
+                which = projects.route(store, row["goal"], now)
+                row["plan"] = which == projects.PLAN_NAME
+                row["held"] = len([g for g in projects.active_projects(load(store))
+                                   if g.get("id") != row["goal"]])
+    except Exception as exc:  # noqa: BLE001 - an offer never costs its pass
+        log.warning("goals: the project offer was not taken", exc_info=True)
+        row.update({"status": OFFER_REFUSED, "why": f"{type(exc).__name__}: {exc}"})
+    _row(store, EVENT_PROJECT_OFFERED, row)
+    return row
+
+
+def open_project_pages(store: StoreLike, ids: Sequence[str], *, now: float,
+                       by: str) -> list[str]:
+    """BRIEF 916 (a): each of these goals that is a project of its own waiting
+    on its plan, with no page answering, gets its subject's page (its
+    `subject`, else its title). The ids given a page. Never raises."""
+    from . import pages, projects
+
+    made: list[str] = []
+    for gid in dict.fromkeys(str(i) for i in ids if i):
+        try:
+            goal = find(load(store), gid)
+            if goal is None or not projects.needs_plan(goal) \
+                    or projects.work_page(store, goal) is not None:
+                continue
+            about = goal_subject(goal) or str(goal.get("title") or "")
+            page, _why = projects.subject_page(store, about, ref=OFFER_REF.format(by=by),
+                                               now=now, standing=pages.FOUND)
+            if page is not None:
+                made.append(gid)
+        except Exception:  # noqa: BLE001 - a page never costs the pass
+            log.warning("goals: a project's page was not made", exc_info=True)
+    return made
+
+
+def apply_propose_and_project(store: StoreLike, now: float,
+                              reply: Mapping[str, Any] | None,
+                              pass_: ProposePass) -> dict[str, Any]:
+    """BRIEF 916 (a): the day proposal (`apply_propose`, one guarded run),
+    then, after its save, a `new` project's page and the `project` slot's
+    offer (`take_project`). `project` on the result: the offer's status."""
+    out = apply_propose(store, now, reply, pass_)
+    open_project_pages(store, [str(out.get("minted") or ""), *out.get("promoted", ())],
+                       now=now, by="propose")
+    offer = take_project(store, (reply or {}).get(PROJECT_SLOT)
+                         if isinstance(reply, Mapping) else None,
+                         pass_.sources, now=now, by="propose")
+    return {**out, "project": str(offer.get("status") or OFFER_NONE),
+            **({"project_goal": offer["goal"]} if offer.get("goal") else {})}
+
+
 __all__ = [
+    "EVENT_PROJECT_OFFERED",
+    "OFFERED_FIELD",
+    "OFFER_MINTED",
+    "OFFER_NONE",
+    "OFFER_PROMOTED",
+    "OFFER_REFUSED",
+    "OWN_GROWN_WHY",
+    "PROJECT_CHOICES",
+    "PROJECT_ITEM",
+    "PROJECT_SLOT",
+    "PROJECT_SLOT_RULE",
+    "PROJECT_SLOT_SCHEMA",
+    "PROMOTED_FIELD",
+    "REFUSED_OWN_GROWN",
+    "apply_propose_and_project",
+    "offer_verdict",
+    "open_project_pages",
+    "overlapping",
+    "own_ground",
+    "project_offers",
+    "project_slot_lines",
+    "promotable",
+    "promote",
+    "take_project",
     "AFTER",
     "CAME_TO_FIELD",
     "EVENT_CLOSED",

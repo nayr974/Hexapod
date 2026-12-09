@@ -224,6 +224,10 @@ def own_grown(goal: Mapping[str, Any]) -> bool:
     origin, or a citation that is not one of his turns. Pure."""
     if str(goal.get("origin") or "") == "self" or goals.is_enrichment(goal):
         return True
+    if isinstance(goal.get(goals.PROMOTED_FIELD), Mapping):
+        #: BRIEF 916 (c): taken up as its own project on an offer of its own
+        #: grounds (`goals.offer_verdict` held it to this test first).
+        return True
     kinds = {str(f.get("kind") or "") for f in (goal.get(goals.FROM_FIELD) or ())
              if isinstance(f, Mapping)}
     return bool(kinds - {goals.CITE_TURN, ""})
@@ -607,8 +611,8 @@ def _same_subject(goal: Mapping[str, Any], subject: str) -> bool:
 
 
 @interests.one_writer
-def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
-                   ) -> tuple[str, str]:
+def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float,
+                   standing: str = pages.TOLD) -> tuple[str, str]:
     """The interest entry the subject's page is, found or minted (heard from
     him: `pages.TOLD`): `(id, "")`, or `("", why)` when refused."""
     state = interests.load(store)
@@ -616,9 +620,9 @@ def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
     if entry is not None:
         return str(entry.get(interests.ID_FIELD) or ""), ""
     why = pages.mint_refusal(store, subject, kind=interests.KIND_SUBJECT,
-                             standing=pages.TOLD)
+                             standing=standing)
     made = None if why else pages.mint(store, state, subject, kind=interests.KIND_SUBJECT,
-                                       ref=ref, now=now, standing=pages.TOLD)
+                                       ref=ref, now=now, standing=standing)
     if made is None:
         return "", why or "no page could be made for it"
     interests.save(store, state, now=now)
@@ -626,8 +630,8 @@ def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
 
 
 @interests.one_writer
-def subject_page(store: StoreLike, subject: str, *, ref: str, now: float
-                 ) -> tuple[dict[str, Any] | None, str]:
+def subject_page(store: StoreLike, subject: str, *, ref: str, now: float,
+                 standing: str = pages.TOLD) -> tuple[dict[str, Any] | None, str]:
     """BRIEF 915: the subject's page, made or found: `(page, "")`, or
     `(None, why)`. BRIEF 551: it saves the interests row (`_subject_entry`)
     and the page row (`save_page`), so both are `interests.one_writer`s: a
@@ -636,7 +640,9 @@ def subject_page(store: StoreLike, subject: str, *, ref: str, now: float
     found = pages.lookup(store, subject)
     if found is not None and not found.get("forgotten") and not found.get("merged_into"):
         return found, ""
-    pid, why = _subject_entry(store, subject, ref=ref, now=now)
+    #: BRIEF 916: a project of its own mints its page as a subject it set out
+    #: to find out about or make (`pages.FOUND`), never as his word.
+    pid, why = _subject_entry(store, subject, ref=ref, now=now, standing=standing)
     if not pid:
         return None, why
     page = pages.lookup(store, subject)

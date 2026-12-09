@@ -130,13 +130,18 @@ async def research_goal(store: Any, *, reply: str | None = None,
     reader = Reader(store, now, reply=page(key) if reply is None else reply)
     task, tools, sent = build(
         store, now,
-        answer("research", topic=QUESTION, plan=PLAN,
-               why="I keep hearing it and do not know why"),
         answer("make"), step("I want to know what makes the tick."),
         answer("make"),
         answer("make"), step(conclusion),
         reading=reader.wire())
-    minted = await relief_pass(task, store, now)
+    #: BRIEF 916 (b): a research CHOICE now mints a project; the enrichment
+    #: research goal this arm works (an open one, as live rows still hold) is
+    #: minted by its own writer with the topic the choice matched.
+    found = topics.match(store, [QUESTION], now=now)
+    minted = goals.create_enrichment(
+        store, choice="research", title=QUESTION, plan=PLAN, now=now,
+        why="I keep hearing it and do not know why", topic_key=found[0] if found else "")
+    assert minted is not None
     work_at: list[int] = [work(store, key)]
     outs = []
     for i in (1, 2, 3):
@@ -188,11 +193,13 @@ async def test_A_MAKE_GOAL_MAKES_NO_READING_CALL(store):
     reader = Reader(store, now, reply=page("curiosity.none"))
     task, _tools, sent = build(
         store, now,
-        answer("make", topic="a poem about the skylight",
-               plan=[f"{READ_MARK} the feeling", "a draft", "a revision"]),
         answer("make"), step("a held calm at dusk"),
         reading=reader.wire())
-    await relief_pass(task, store, now)
+    #: BRIEF 916 (b): a make CHOICE now mints a project; the open make goal
+    #: is minted by its own writer, which drops the mark.
+    assert goals.create_enrichment(
+        store, choice="make", title="a poem about the skylight", why="",
+        plan=[f"{READ_MARK} the feeling", "a draft", "a revision"], now=now) is not None
     (goal,), _ = goal_rows(store)
     assert goal["plan"] == ["the feeling", "a draft", "a revision"]
     assert goal[READS_FIELD] == []

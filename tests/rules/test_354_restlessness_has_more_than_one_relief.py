@@ -284,7 +284,10 @@ async def test_RESEARCH_SETS_OUT_A_GOAL_ON_ITS_TOPIC(store):
     out = await tick(task, store, now + TICK_S)
     assert out["relief"]["choice"] == "research" and out["relief"]["declined"] is None
     (goal,) = goals.load(store)["goals"]
-    assert goal["title"] == topic and goal["plan"] == PLAN
+    #: BRIEF 916 (b): research mints a PROJECT of its own (its stages come
+    #: from the plan call), no longer an enrichment goal with this plan.
+    assert goal["title"] == topic and goal["kind"] == "project"
+    assert not goals.is_enrichment(goal) and not goal.get("plan")
     assert reader.gateway.requests == [] and pass_rows(store) == []
     assert roon_calls(tools) == [] and len(sent) == 1
     note = rows(store, act.EVENT_RELIEF)[-1]

@@ -1006,7 +1006,7 @@ class ReflectiveJobs:
             goals_engine.PROPOSE_NAME,
             lambda store, now: goals_engine.prepare_propose(
                 store, now, want=want, session=session, tz=zone, by=by),
-            goals_engine.apply_propose,
+            goals_engine.apply_propose_and_project,
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.PROPOSE_TIMEOUT_S))
 

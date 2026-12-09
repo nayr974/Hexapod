@@ -2137,6 +2137,8 @@ class Activities:
         if chosen == relief_engine.CURIOSITY:
             named = got.get("curiosity") if isinstance(got.get("curiosity"), Mapping) else {}
             title = str(named.get("question") or title)
+        if chosen in goals_engine.PROJECT_CHOICES:
+            return self._project(chosen, got, title, now, topic_key=topic_key)
         try:
             made = goals_engine.create_enrichment(
                 self.store, choice=chosen, title=title, why=str(got.get("why") or ""),
@@ -2153,6 +2155,39 @@ class Activities:
             return f"{chosen} declined: {err}", f"{chosen} declined: {err}"
         return (f"set out to {chosen}: {made['title']} "
                 f"(a goal of {len(made['plan'])} steps)"), None
+
+    def _project(self, chosen: str, got: Mapping[str, Any], title: str,
+                 now: float, *, topic_key: str = "") -> tuple[str, str | None]:
+        """BRIEF 916 (b): make, research or go deeper MINTS A PROJECT, so
+        restlessness leads to work with stages: ONE offer of its own
+        (`goals.take_project`, origin self): minted with its page, or an
+        ordinary goal of its own on the subject taken up; 386's friction
+        decides when its plan call runs. Reflect stays 370's goal."""
+        from mind import goals as goals_engine
+
+        plan = [str(p) for p in (got.get("plan") or ()) if str(p).strip()]
+        #: The first step, the read mark off it (`relief.split_reads`).
+        first = (relief_engine.split_reads(plan, chosen)[0] or [""])[0] if plan else ""
+        #: Research names its topic; go deeper's title is the question itself.
+        subject = str(got.get("topic") or "") if chosen == relief_engine.RESEARCH else ""
+        try:
+            offer = goals_engine.take_project(
+                self.store, [{"title": title, "subject": subject or title,
+                              "motivation": str(got.get("why") or ""),
+                              "next_step": first,
+                              "topic_key": topic_key}],
+                {}, now=now, by=f"enrichment:{chosen}")
+        except Exception as exc:  # noqa: BLE001 - a project never costs the tick
+            log.warning("activities: the project was not offered", exc_info=True)
+            offer = {"status": goals_engine.OFFER_REFUSED,
+                     "why": f"{type(exc).__name__}: {exc}"}
+        status = str(offer.get("status") or "")
+        if status not in (goals_engine.OFFER_MINTED, goals_engine.OFFER_PROMOTED):
+            why_not = f"{chosen} declined: {offer.get('why') or 'no project was written'}"
+            return why_not, why_not
+        starts = "its plan next" if offer.get("plan") else "held by the friction"
+        took = "took up" if status == goals_engine.OFFER_PROMOTED else "set out to"
+        return f"{took} {chosen}: {title} (a project; {starts})", None
 
     def _step(self, goal: Mapping[str, Any], now: float) -> tuple[str, str | None]:
         """ONE step of the open goal, beside the tick, inside its refractory."""
