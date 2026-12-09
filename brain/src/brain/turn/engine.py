@@ -196,7 +196,7 @@ from .turn_route import (
     is_empty_final,
     route_final,
 )
-from .turns import Run, Turn, new_run_id
+from .turns import SILENCE_NOT_FOR_ME, Run, Turn, new_run_id
 
 log = logging.getLogger(__name__)
 
@@ -4038,6 +4038,10 @@ class RunEngine:
                 )
                 self._record_tool_call(run, call, result)
             self._tell_it_was_said(run, assistant)
+            if getattr(run.turn, "silence_ruled", None) == SILENCE_NOT_FOR_ME:
+                #: BRIEF 904 (a): the reply read the line as not for it --
+                #: nothing more is said, no further pass is asked for.
+                return state, reason
             #: BRIEF 670: the pass after a tool opens its own head (515's
             #: classification), so planning after a spoken placeholder ("One
             #: sec." then "He wants it gone. I should ...") is not spoken.
@@ -7523,6 +7527,7 @@ class RunEngine:
         is returned as it was."""
         if (state in (RunState.ERROR, RunState.ABORTED)
                 or run.finalized or self._closed or reason == "structural-silence"
+                or getattr(run.turn, "silence_ruled", None) == SILENCE_NOT_FOR_ME
                 or run.heard_onset or run.tools_free_cause == TOOLS_FREE_LAST_STEP
                 or self._remark_held(run) or not self._late_serves(run)):
             return state, reason

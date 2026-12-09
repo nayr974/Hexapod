@@ -70,6 +70,7 @@ from brain.tools import deep_think as deep_think_tool
 from brain.tools import enrolment as enrolment_tool
 from brain.tools import memory as memory_tool
 from brain.tools import mute as mute_tool
+from brain.tools import not_for_me as not_for_me_tool
 from brain.tools import quiet as quiet_tool
 from brain.tools import rest as rest_tool
 from brain.tools import web as web_tool
@@ -343,6 +344,10 @@ class StubGate:
         self._seams.wrote("gate.note_quiet_tool", run_id)
         return "closed"
 
+    def note_not_for_me(self, run_id, **cause):
+        self._seams.wrote("gate.note_not_for_me", run_id)
+        return "closed"
+
 
 # ==========================================================================
 # the world: every family this brain can register
@@ -393,6 +398,7 @@ def world(tmp_path):
     registry.register_family("rest", rest_tool.build(StubRest(seams)))
     registry.register_family("mute", mute_tool.build(StubGate(seams)))
     registry.register_family("quiet", quiet_tool.build(StubGate(seams)))
+    registry.register_family("not_for_me", not_for_me_tool.build(StubGate(seams)))
 
     client = ha.HomeAssistantClient(
         "https://ha.invalid", "llat_stub", transport=ha_transport(seams))
@@ -680,6 +686,13 @@ PROMISES: dict[str, Promise] = {
                "sweep's context is no reply to his turn (`his_text` empty), so "
                "the schema's own payload is refused and nothing is closed.",
         ok=False, refusal="his own turn",
+    ),
+    # ----------------------------------------------------------- not_for_me
+    "not_for_me": Promise(
+        clause="BRIEF 904: 'offered on a reply to a voice turn only' -- the "
+               "sweep's context is no reply to his turn (`his_text` empty), so "
+               "the schema's own payload is refused and nothing is closed.",
+        ok=False, refusal="microphone",
     ),
     # --------------------------------------------------------- home assistant
     "ha_list_areas": Promise(

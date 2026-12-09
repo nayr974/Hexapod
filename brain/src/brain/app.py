@@ -3199,6 +3199,15 @@ class Brain:
 
         self.tools.register_family(QUIET_FAMILY, build_quiet_tools(lambda: self.gates))
         self.tool_families = list(self.tool_families) + [QUIET_FAMILY]
+        #: BRIEF 904 (a): `not_for_me`, over the same gate stack, so the
+        #: reply's own reading that a line was not said to it closes the
+        #: conversation `doubt` and marks his turn overheard, saying nothing.
+        from .tools.not_for_me import FAMILY as NOT_FOR_ME_FAMILY
+        from .tools.not_for_me import build as build_not_for_me_tools
+
+        self.tools.register_family(NOT_FOR_ME_FAMILY,
+                                   build_not_for_me_tools(lambda: self.gates))
+        self.tool_families = list(self.tool_families) + [NOT_FOR_ME_FAMILY]
         #: TASK 218 STEP 1b: **THE `briefing` FAMILY IS APPLIED AT BOOT, AND
         #: THE POSITION IS THE POINT.** Before this line nothing applied it at
         #: a boot at all: the family is keyed on the SUMMARY ROW and not on the

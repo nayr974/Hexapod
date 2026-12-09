@@ -1849,6 +1849,11 @@ class ReadAhead:
         self._mine(("set", "turns"))
         return self._store.mark_superseded(*args, **kwargs)
 
+    def mark_overheard(self, *args: Any, **kwargs: Any) -> Any:
+        """BRIEF 904 (a): as `mark_superseded`, for the `turns` row it marks."""
+        self._mine(("set", "turns"))
+        return self._store.mark_overheard(*args, **kwargs)
+
     def set_turn_marks_became(self, *args: Any, **kwargs: Any) -> Any:
         """BRIEF 884: as `set_speech_outcome`, for the `turn_marks` row it
         annotates."""

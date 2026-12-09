@@ -21,6 +21,9 @@ RUN_ID_HEX = 12
 #: BRIEF 676: `Turn.silence_ruled` when his turn was a dismissal the
 #: addressing gate acted on ("be quiet"): the gates ruled the silence.
 SILENCE_BE_QUIET = "be_quiet"
+#: BRIEF 904 (a): the reply's own `not_for_me` read his line as not said to
+#: it: nothing is spoken, and the engine ends the turn at the call.
+SILENCE_NOT_FOR_ME = "not_for_me"
 
 
 def new_run_id() -> str:

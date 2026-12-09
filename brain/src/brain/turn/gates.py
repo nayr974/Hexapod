@@ -281,6 +281,19 @@ QUIET_TOOL_NO_RUN = "no_run"
 #: never by a clock, as `MUTE_PENDING_MAX` is: an edge that never comes is
 #: simply evicted.
 NOT_A_REPLY_MAX = 16
+#: BRIEF 904 (a): `GateStack.note_not_for_me`'s answers. `closed`: the
+#: reply's `not_for_me` closed the conversation `doubt` and marked his turn
+#: overheard (or had already, on this run); `no_run`: nothing to act on.
+NOT_FOR_ME_CLOSED = "closed"
+NOT_FOR_ME_NO_RUN = "no_run"
+#: BRIEF 904 (b): the abort causes (`why.abort_why`) that are talk going on
+#: over the reply: his next fragment merged over it, the Pi's barge, the
+#: body's unlabelled abort, a voice pre-empt. The engine's own aborts (a
+#: stall, a cap, a shutdown, a console cancel) are nobody talking.
+ABORTED_OVER_TALK_WHYS: frozenset[str] = frozenset(
+    {"superseded", "barge_in", "body_abort", "voice_preempt"})
+#: BRIEF 904 (b): how many runs whose audio began are held, by count.
+AUDIO_RUNS_MAX = 32
 #: **BRIEF 459: THE DEPTH AT WHICH THE ROBOT IS QUIET.** The eyes' heavy-blink
 #: stage starts here (`body/shell/eyes.py:HEAVY_BLINK_DEPTH`, the body's own
 #: constant), and from the first heavy blink the robot bids for nothing
@@ -2653,6 +2666,14 @@ class GateStack:
         #: canned fault line, a silent or failed run, 842's notice), held for
         #: the audio's falling edge so that edge renews nothing.
         self._not_replies: dict[str, str] = {}
+        #: BRIEF 904 (b): runs whose audio began (the rising edge), newest
+        #: last, so an abort can tell "before any audio" (not held here).
+        self._audio_runs: dict[str, None] = {}
+        #: BRIEF 904: the doubt level as `_doubt_lines` last read it, for the
+        #: run's terminal (no store read on the loop); None: doubt off.
+        self._doubt_level_last: float | None = None
+        #: BRIEF 904 (a): runs whose `not_for_me` already closed.
+        self._not_for_me_runs: dict[str, None] = {}
         #: BRIEF 511: set by `Brain` through `bind` -- write the row for a
         #: request his barging words took back (`Brain._voice_mute_taken_back`,
         #: over `MuteSwitch.mute_taken_back`). None: nothing is written.
@@ -3918,7 +3939,9 @@ class GateStack:
         try:
             if self.config.addressing_mode == MODE_OFF or self.store is None:
                 return None
-            return await asyncio.to_thread(_doubt_mod().level, self.store)
+            level = await asyncio.to_thread(_doubt_mod().level, self.store)
+            self._doubt_level_last = level
+            return level
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the doubt level was not read", exc_info=True)
             if self._swallowed is not None:
@@ -4501,6 +4524,12 @@ class GateStack:
         if self.config.addressing_mode == MODE_OFF:
             return None
         try:
+            if run_id:
+                #: 904 (b): this run's audio began.
+                self._audio_runs.pop(str(run_id), None)
+                self._audio_runs[str(run_id)] = None
+                while len(self._audio_runs) > AUDIO_RUNS_MAX:
+                    self._audio_runs.pop(next(iter(self._audio_runs)))
             step = _addressing_mod().step_speech_started(
                 self.addressing, now=self.clock.now(), run_id=run_id)
             self._addressing_apply(step)
@@ -4527,6 +4556,9 @@ class GateStack:
         try:
             if getattr(run.turn, "trigger", None) != "voice":
                 return
+            if state is RunState.ABORTED:
+                self._aborted_over_talk(run)
+                return
             if (state is RunState.FINAL
                     and _addressing_mod().not_a_reply_line(getattr(run, "text", None))):
                 why = "canned"
@@ -4540,6 +4572,59 @@ class GateStack:
                       exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+
+    def _aborted_over_talk(self, run: Run) -> None:
+        """BRIEF 904 (b): his turn's run ABORTED before any of its audio
+        (no rising edge held for it) because talk went on over it
+        (`ABORTED_OVER_TALK_WHYS`): evidence against, by weight, on the
+        open conversation's doubt (`addressing.step_aborted_over_talk`).
+        The level is the one the gate last read (`_doubt_level_last`);
+        None (doubt off, or never read) moves nothing."""
+        if self.config.addressing_mode == MODE_OFF or self._doubt_level_last is None:
+            return
+        if str(run.run_id) in self._audio_runs:
+            return
+        from .why import abort_why
+
+        cause = abort_why(getattr(run, "reason", None),
+                          origin=getattr(run, "abort_origin", "engine"))
+        if cause not in ABORTED_OVER_TALK_WHYS:
+            return
+        self._addressing_apply(_addressing_mod().step_aborted_over_talk(
+            self.addressing, now=self.clock.now(), doubt_lines=self._doubt_level_last))
+
+    def note_not_for_me(self, run_id: str | None, *, who: str | None = None) -> str:
+        """BRIEF 904 (a): the reply's `not_for_me` read the line it was handed
+        as not addressed to it. The conversation closes `doubt`
+        (`addressing.step_not_for_me`, taken by `_addressing_apply`, which
+        writes the transition), and his turn's row is marked overheard
+        (`Store.mark_overheard`), so nothing is built on it. Returns
+        `NOT_FOR_ME_CLOSED` (done, or already done on this run) or
+        `NOT_FOR_ME_NO_RUN`. Never raises."""
+        try:
+            key = str(run_id or "")
+            if not key:
+                return NOT_FOR_ME_NO_RUN
+            if key in self._not_for_me_runs:
+                return NOT_FOR_ME_CLOSED
+            self._not_for_me_runs[key] = None
+            while len(self._not_for_me_runs) > NOT_A_REPLY_MAX:
+                self._not_for_me_runs.pop(next(iter(self._not_for_me_runs)))
+            who = (who or "").strip() or None
+            if self.config.addressing_mode != MODE_OFF:
+                self._addressing_apply(_addressing_mod().step_not_for_me(
+                    self.addressing, now=self.clock.now(), who=who, run_id=key,
+                    doubt_lines=self._doubt_level_last))
+            if self.store is not None:
+                self.store.mark_overheard(run_id=key, writer=self.writer)
+            log.info("not for me: run %s's line was not addressed to it (the reply's "
+                     "own reading); closed and overheard", key)
+            return NOT_FOR_ME_CLOSED
+        except Exception as exc:  # noqa: BLE001 - a reading never costs a turn
+            log.warning("not for me: the reply's reading did not take", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return NOT_FOR_ME_NO_RUN
 
     def note_not_a_reply(self, run_id: str | None, why: str) -> str | None:
         """BRIEF 843 (a): this run's line, if it has one, is NOT a reply to

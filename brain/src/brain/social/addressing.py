@@ -66,7 +66,9 @@ __all__ = [
     "arrival_in_conversation",
     "closed",
     "dismissal_candidate_in",
+    "step_aborted_over_talk",
     "step_dismissed",
+    "step_not_for_me",
     "MUTE_REQUEST_PHRASES",
     "MUTE_REQUEST_ACK_LINE",
     "mute_request_in",
@@ -384,6 +386,10 @@ class Addressing:
     #: moved. On CLOSED, the doubt it closed on (only a direct opener opens).
     doubt: float = 0.0
     doubt_at: float | None = None
+    #: **BRIEF 904 (c): THE RUN WHOSE RISING EDGE SET `speaking_since`**, so
+    #: the Pi's drain report for that run can end a mark whose gateway
+    #: falling edge was lost (`step_speaker_drained`). None with no mark.
+    speaking_run: str | None = None
 
     def as_row(self) -> dict[str, Any]:
         """The `state` row's payload. Keys are `row_keys`', never typed here."""
@@ -402,6 +408,7 @@ class Addressing:
             rows.ADDRESSING_RENEWAL: self.renewal,
             rows.ADDRESSING_DOUBT: self.doubt,
             rows.ADDRESSING_DOUBT_AT: self.doubt_at,
+            rows.ADDRESSING_SPEAKING_RUN: self.speaking_run,
         }
 
     @property
@@ -1248,7 +1255,8 @@ def step_voice(
                         unmuted=unmuted, gaze=gaze, n_present=n_present, now=now,
                         fits=fits, doubt_lines=doubt_lines, chars=chars, roster=word,
                         run_id=run_id,
-                        near_miss=other_call(text, robot) is not None)
+                        near_miss=other_call(text, robot) is not None,
+                        unmatched=_doubt.unmatched(who, n_present))
 
     if state.opening:
         left = state.window_left(now)
@@ -1343,7 +1351,7 @@ def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: b
              now: float = 0.0, fits: bool | None = None,
              doubt_lines: float | None = None, chars: int = 0,
              roster: str | None = None, run_id: str | None = None,
-             near_miss: bool = False) -> Step:
+             near_miss: bool = False, unmatched: bool = False) -> Step:
     """843b: a line of his inside OPEN, the name, a dismissal and a known
     person called read above. Admitted unless a second voice: evidence of
     its own admits it `renewed` (`renewal` `his`), any other line `open`.
@@ -1359,6 +1367,11 @@ def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: b
     floor could not judge (`fits` None) leaves it to ease. At the level
     (`doubt_lines`; None: doubt off, 843b as it was) the conversation
     closes `doubt` and this line is overheard.
+
+    **BRIEF 904 (b): A VOICE MATCHED TO NOBODY IN VIEW** (`unmatched`,
+    `doubt.unmatched`) adds `doubt.UNMATCHED` to the eased doubt, with or
+    without the floor's reading of it, and its merely following the robot's
+    line (`spoke`, `fits`) clears nothing; direct evidence still clears it.
     """
     if second_voice(state.who, speaker, n_present):
         return Step(
@@ -1377,7 +1390,8 @@ def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: b
               else _doubt.MOVED_GAZE if gaze
               else _doubt.MOVED_NEAR_MISS if near_miss else None)
     doubt, moved = state.doubt, None
-    if direct is not None or spoke or fits is True:
+    against = unmatched and doubt_lines is not None and _doubt.UNMATCHED > 0.0
+    if direct is not None or ((spoke or fits is True) and not against):
         if doubt > 0.0:
             moved = direct or _doubt.MOVED_FITS
         doubt = 0.0
@@ -1387,6 +1401,10 @@ def _in_open(state: Addressing, *, speaker: str | None, question: bool, spoke: b
             doubt, moved = eased + _doubt.LINE, _doubt.MOVED_UNFITTING
         elif eased != doubt:
             doubt, moved = eased, _doubt.MOVED_EASED
+        if against:
+            #: 904 (b): the voice is nobody's in view.
+            doubt = (eased if moved is None else doubt) + _doubt.UNMATCHED
+            moved = moved if moved == _doubt.MOVED_UNFITTING else _doubt.MOVED_UNMATCHED
     if doubt_lines is not None and _doubt.at_level(doubt, doubt_lines):
         shut = _close(state, now=now, reason=rows.ADDRESSING_BY_DOUBT, chars=chars,
                       roster=roster, admit=False, run_id=run_id)
@@ -1586,7 +1604,8 @@ def step_speech_started(
         #: kind" pair `spoke_base` exists to prevent.
         return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
     return Step(
-        state=dataclasses.replace(state, speaking_since=now),
+        state=dataclasses.replace(state, speaking_since=now,
+                                  speaking_run=(str(run_id) if run_id else None)),
         admit=True,
         why=state.state,
     )
@@ -1653,12 +1672,25 @@ def step_speech_ended(
         return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
     if state.open and line == rows.ADDRESSING_LINE_NOT_A_REPLY:
         return Step(state=_close_clock(dataclasses.replace(
-            state, speaking_since=None, renewal=rows.ADDRESSING_RENEWAL_SPENT),
+            state, speaking_since=None, speaking_run=None,
+            renewal=rows.ADDRESSING_RENEWAL_SPENT),
             now=now), admit=True, why=state.state)
+    if state.open and line == rows.ADDRESSING_LINE_CUT:
+        #: **BRIEF 904 (b): A REPLY CUT OFF NO LONGER RENEWS.** Only a reply
+        #: heard to its end keeps the window: in the 12-08 20:00 call every
+        #: reply the room talked over re-stamped the window the next room
+        #: line fell into. The mark is cleared (the audio did stop), the base
+        #: stays where the last whole reply put it, and a conversation with
+        #: no base gets one, so `unanswered` can close it. His barge-in is
+        #: still his line: it is admitted, and its own reply renews.
+        return Step(state=_close_clock(dataclasses.replace(
+            state, speaking_since=None, speaking_run=None), now=now),
+            admit=True, why=state.state)
     if line == rows.ADDRESSING_LINE_NOT_A_REPLY:
         #: 843: an OPENING's base is the robot's own opening line; a line
         #: that was not a reply does not move it.
-        return Step(state=dataclasses.replace(state, speaking_since=None),
+        return Step(state=dataclasses.replace(state, speaking_since=None,
+                                              speaking_run=None),
                     admit=True, why=state.state)
     #: `absent_since` IS NOT TOUCHED. The absence clock is about the room and
     #: this edge is about the robot; a conversation 20 s into a departure
@@ -1679,6 +1711,7 @@ def step_speech_ended(
         state=dataclasses.replace(
             state, spoke_at=now, spoke_run=(str(run_id) if run_id else None),
             spoke_base=rows.ADDRESSING_BASE_GATEWAY, speaking_since=None,
+            speaking_run=None,
             #: 843b: a record of who spoke last (the robot answered), which
             #: refuses nothing; a cut reply is a reply.
             renewal=(state.renewal if not state.open
@@ -1722,6 +1755,45 @@ def ended_without_reply(state: Addressing, *, now: float) -> Step:
     return Step(state=_close_clock(dataclasses.replace(
         state, renewal=rows.ADDRESSING_RENEWAL_SPENT), now=now),
         admit=True, why=state.state)
+
+
+def step_aborted_over_talk(state: Addressing, *, now: float,
+                           doubt_lines: float | None) -> Step:
+    """BRIEF 904 (b): a reply to his line died before any of its audio
+    because talk went on over it. Evidence against: inside OPEN it adds
+    `doubt.ABORTED` to the eased doubt and, at the level, closes the
+    conversation `doubt` (no line to overhear: the close is the clock's
+    kind, `admit` True). Any other state, or doubt off, is handed back."""
+    if not state.open or doubt_lines is None:
+        return Step(state=state, admit=True, why=state.state)
+    doubt = _doubt.added(state.doubt, state.doubt_at, now, REPLY_WINDOW_S, _doubt.ABORTED)
+    if _doubt.at_level(doubt, doubt_lines):
+        shut = _close(state, now=now, reason=rows.ADDRESSING_BY_DOUBT)
+        return dataclasses.replace(
+            shut, state=dataclasses.replace(shut.state, doubt=doubt, doubt_at=now),
+            doubt_moved=_doubt.MOVED_ABORTED)
+    return Step(state=dataclasses.replace(state, doubt=doubt, doubt_at=now),
+                admit=True, why=state.state, doubt_moved=_doubt.MOVED_ABORTED)
+
+
+def step_not_for_me(state: Addressing, *, now: float, who: str | None = None,
+                    run_id: str | None = None, doubt_lines: float | None = None) -> Step:
+    """BRIEF 904 (a): the reply's own reading (`not_for_me`): the line it was
+    handed was not addressed to it. The conversation closes `doubt`, so it
+    is overhearing again and only something direct opens it (its name, an
+    arrival, his answer to its question, the unmute; the CLOSED clause of
+    `step_voice`), and the doubt it closed on is at least the level. The
+    line itself was the turn; the caller marks its row overheard. A CLOSED
+    state is handed back. Pure."""
+    if state.state == rows.ADDRESSING_CLOSED:
+        return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
+    level = float(_doubt.DOUBT_LINES if doubt_lines is None else doubt_lines)
+    shut = _close(state, now=now, reason=rows.ADDRESSING_BY_DOUBT,
+                  who=who or state.who, admit=False, run_id=run_id)
+    return dataclasses.replace(
+        shut, state=dataclasses.replace(shut.state, doubt=max(state.doubt, level),
+                                        doubt_at=now),
+        overhear=True, doubt_moved=_doubt.MOVED_NOT_FOR_ME)
 
 
 def step_speaker_drained(
@@ -1781,6 +1853,24 @@ def step_speaker_drained(
     gateway = rows.ADDRESSING_BASE_GATEWAY
     speaker = rows.ADDRESSING_BASE_SPEAKER
     key = str(run_id) if run_id else None
+    #: **BRIEF 904 (c): THE ROOM'S END OF A RUN WHOSE GATEWAY EDGE WAS LOST.**
+    #: The mark still names this run, so its falling edge never reached
+    #: this machine (`speaking_state`'s refused foreign edge, a socket that
+    #: never wrote one), and `inside_window` would believe the robot is
+    #: talking for `SPEAKING_HOLD_S` (180 s) after it went quiet: the 12-08
+    #: 20:08:00-20:11:33Z gap of 213 s that did not close a 94.344 s window.
+    #: The device has drained, so the mark ends here; whether the reply was
+    #: heard to its end is not known, so it renews nothing (904 (b)).
+    if (key is not None and state.state != rows.ADDRESSING_CLOSED
+            and state.speaking_since is not None and state.speaking_run == key):
+        ended = step_speech_ended(state, now=now, run_id=key,
+                                  line=rows.ADDRESSING_LINE_CUT)
+        ended_state = dataclasses.replace(ended.state, speaking_since=None,
+                                          speaking_run=None)
+        if not state.open and ended_state.spoke_at is not None:
+            ended_state = dataclasses.replace(ended_state, spoke_at=now, spoke_run=key,
+                                              spoke_base=speaker)
+        return Step(state=ended_state, admit=True, why=state.state, base=speaker)
     if (state.state == rows.ADDRESSING_CLOSED or state.spoke_at is None
             or key is None or state.spoke_run != key):
         return Step(state=state, admit=True, why=state.state, base=gateway)

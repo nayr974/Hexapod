@@ -64,6 +64,34 @@ MOVED_NEAR_MISS = "near-miss"
 MOVED_GAZE = "gaze"
 MOVED_UNMUTE = "unmute"
 MOVED_QUESTION = "question"
+#: BRIEF 904 (b): evidence against, by weight (below), and (a) its own word.
+MOVED_ABORTED = "aborted"
+MOVED_UNMATCHED = "unmatched"
+MOVED_NOT_FOR_ME = "not_for_me"
+
+#: BRIEF 904 (b): EVIDENCE AGAINST ADDS TO THE DOUBT, AS WEIGHTS AND NOT A
+#: COUNT (planning rejected "six aborts in a row"). In lines, like `LINE`,
+#: eased by the same quiet (`eased`), closed at the same level (`at_level`).
+#:
+#: `ABORTED` -- a reply to his line was aborted before any of its audio
+#: because talk went on over it (his next fragment merged over it, a barge,
+#: the body's abort, a voice pre-empt). 0.35, so that with nothing else a
+#: run of NINE such aborts (3.15) stays under the default close (3.5): his
+#: one-voice talk of 12-06 03:01 holds a run of at least five (a plain count
+#: of 5 would have closed it) and the 12-03 22:12 two-voice talk one of four.
+#: In the 12-08 20:00 call 62 runs died so, about one every 14 s.
+ABORTED = 0.35
+#: `UNMATCHED` -- his line came from a voice matched to nobody the camera has
+#: in view (`unmatched`): nobody in view, or one person in view and a voice
+#: the diarizer did not bind to a person. 0.5, half an unfitting line: the
+#: call's 158 lines were every one of them unmatched (143 `speaker_1`, 15
+#: unlabelled, the room 1 or 0), one about every 5 s, so with its aborts the
+#: doubt reaches 3.5 inside its first minute; a voice bound to him (`id:Ryan`)
+#: weighs nothing, and with two or more in view (12-03 22:12, `n_present` 2)
+#: an unbound voice can be the other person's and weighs nothing either.
+#: An unmatched line that merely follows the robot's line (`spoke`, or the
+#: floor's fit) does not clear the doubt; only direct evidence does.
+UNMATCHED = 0.5
 
 
 def level(store: Any) -> float:
@@ -100,6 +128,29 @@ def at_level(doubt: float, lines: float) -> bool:
     return doubt >= max(float(DOUBT_LINES_MIN), float(lines)) - HALF_LINE
 
 
+def unmatched(speaker: str | None, n_present: int | None) -> bool:
+    """BRIEF 904 (b): is this line's voice matched to nobody the camera has
+    in view? Nobody in view (`n_present` 0), or one in view and a voice not
+    bound to a person (a diarizer tag `speaker_N`, or none). A room count
+    unknown cannot tell, and two or more in view may be the other's. Pure."""
+    if n_present is None:
+        return False
+    if n_present <= 0:
+        return True
+    who = (speaker or "").strip().lower()
+    return n_present == 1 and not who.startswith(PERSON_PREFIX)
+
+
+#: A voice bound to a person (`id:Ryan`), as the binder keys it.
+PERSON_PREFIX = "id:"
+
+
+def added(doubt: float, since: float | None, now: float, window_s: float,
+          weight: float) -> float:
+    """`doubt` eased by the quiet since it last moved, plus `weight`. Pure."""
+    return eased(doubt, since, now, window_s) + float(weight)
+
+
 def fit_of(floor_open: bool, floor_why: str | None) -> bool | None:
     """The question floor's reading of a line, as fit: True for a line that
     fits the robot's line before it (`spoke`, `question`: on its subject,
@@ -116,6 +167,8 @@ def fit_of(floor_open: bool, floor_why: str | None) -> bool | None:
 
 
 __all__ = [
+    "ABORTED", "MOVED_ABORTED", "MOVED_NOT_FOR_ME", "MOVED_UNMATCHED", "PERSON_PREFIX",
+    "UNMATCHED", "added", "unmatched",
     "DOUBT_LINES", "DOUBT_LINES_DESCRIPTION", "DOUBT_LINES_KNOB", "DOUBT_LINES_MAX",
     "DOUBT_LINES_MIN", "HALF_LINE", "LINE", "MOVED_EASED", "MOVED_FITS", "MOVED_GAZE",
     "MOVED_NAME", "MOVED_NEAR_MISS", "MOVED_QUESTION", "MOVED_UNFITTING", "MOVED_UNMUTE",

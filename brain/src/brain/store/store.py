@@ -996,6 +996,28 @@ class Store:
             self._fire_view_hooks("turns", str(turn_id))
         return found
 
+    def mark_overheard(self, *, run_id: str, writer: str) -> list[int]:
+        """BRIEF 904 (a): his line of `run_id` was not addressed to the robot
+        (the reply's own `not_for_me`): its `role='user'` row is re-marked
+        `source='overheard'`, the value the gate's own drop writes, so every
+        reader that builds on his words (`row_keys.is_his_words`, the
+        history, the thread note) leaves it as overheard. Only a `voice` row
+        is marked; the text is never touched and the row never deleted, on
+        `mark_superseded`'s ground. `writer` is not written. Returns the ids
+        marked."""
+        with self._lock:
+            found = [int(r[0]) for r in self._conn.execute(
+                "SELECT id FROM turns WHERE run_id = ? AND role = 'user' "
+                "AND source = 'voice' ORDER BY id", (str(run_id),)).fetchall()]
+            if found:
+                self._conn.execute(
+                    f"UPDATE turns SET source = 'overheard' WHERE id IN "
+                    f"({', '.join('?' for _ in found)})", tuple(found))
+        for turn_id in found:
+            log.debug("store: turn %s marked overheard (by %s)", turn_id, writer)
+            self._fire_view_hooks("turns", str(turn_id))
+        return found
+
     def query(
         self,
         table: str,

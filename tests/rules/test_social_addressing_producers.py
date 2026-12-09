@@ -95,7 +95,11 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
                      "step_tick",
                      #: 886: the reply's `go_quiet`, wired through
                      #: `turn/gates.py`'s `note_quiet_tool`.
-                     "step_dismissed"}, sorted(steps)
+                     "step_dismissed",
+                     #: 904 (a): the reply's `not_for_me`, through
+                     #: `note_not_for_me`; (b) an abort over talk, through
+                     #: `_aborted_over_talk` at the run's terminal.
+                     "step_not_for_me", "step_aborted_over_talk"}, sorted(steps)
 
     called: set[str] = set()
     for path in sorted(src.rglob("*.py")):

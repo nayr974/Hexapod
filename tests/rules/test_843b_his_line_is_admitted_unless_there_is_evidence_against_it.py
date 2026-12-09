@@ -151,17 +151,19 @@ def test_a_canned_line_renews_nothing_and_refuses_nothing():
                T0 + 4.0 + addr.REPLY_WINDOW_S + 2.0).admit is False
 
 
-def test_his_line_after_his_own_barge_in_is_admitted_and_the_window_runs_from_the_cut():
-    """His barge-in IS him talking to it: a reply he cut off re-stamps the
-    window at the cut, and his line after it is admitted."""
+def test_his_line_after_his_own_barge_in_is_admitted_and_the_cut_does_not_renew():
+    """His barge-in IS him talking to it: his line after a reply he cut off
+    is admitted. BRIEF 904 (b) amends 843b: the cut reply no longer renews
+    the window (only a reply heard to its end does), so its base stays at
+    the last whole reply's end."""
     state = reply(named(), T0 + 1.0, T0 + 4.0)
     state = say(state, "Go on.", T0 + 6.0).state
     state = reply(state, T0 + 7.0, T0 + 10.0, LINE_CUT)
-    assert state.spoke_at == T0 + 10.0
+    assert state.spoke_at == T0 + 4.0
     step = say(state, "No, the other one.", T0 + 11.0)
     assert step.admit is True, step.why
     late = T0 + 4.0 + addr.REPLY_WINDOW_S + 1.0
-    assert addr.step_tick(step.state, now=late).state.state == srows.ADDRESSING_OPEN
+    assert addr.step_tick(step.state, now=late).state.state == srows.ADDRESSING_CLOSED
 
 
 def test_a_second_voice_is_refused_only_in_a_room_of_more_than_one():
