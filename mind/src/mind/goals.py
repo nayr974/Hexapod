@@ -1874,6 +1874,11 @@ def project_slot_lines(sources: Mapping[str, Mapping[str, Any]] | None,
     ]
 
 
+#: BRIEF 920 (b): which kind of step fits which sort of question.
+KIND_FITS = ("WHICH KIND FITS: the web answers what the world knows (a fact, a "
+             "thing, a place, a work); what he thinks, prefers or plans, and what he "
+             "said, is a recall or one question for him; his room and his desk are a "
+             "watch; your own workings are a recall, never the web.")
 NEXT_STEP_RULE = (
     "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
     f"what you have ({CAN_DO}) and the occasion that "
@@ -1885,7 +1890,7 @@ NEXT_STEP_RULE = (
     "when the goal turns on something only he knows (his own taste, plan or "
     "memory): then say so (`only_he_knows` true) and give `own_step` too, one "
     "thing you can do yourself meanwhile. Never ask him what one of your goals "
-    "already asks him.")
+    "already asks him. " + KIND_FITS)
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any,
@@ -3619,14 +3624,19 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str,
     for entry in [*_nightly_notes(goal), *_spoken_entries(goal)]:
         lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
     stuck = hands_step(goal)
+    #: BRIEF 920 (b): its web step searched nothing; asked once for another kind.
+    not_web = not_web_step(goal)
     if own:
         #: BRIEF 497 (1): its step is a question that waits for him; the pass
         #: names one thing to do itself meanwhile.
         lines.append(f"Its step is a question for him, which waits for him: "
                      f"{goal.get('next_step')}")
+        if not_web:
+            lines.append(NOT_WEB_ASK.format(step=not_web))
         lines.append(f"Name ONE thing you can do yourself meanwhile that moves this "
                      f"goal ({OWN_CAN_DO}), with the occasion that makes it timely, "
-                     f"as `own_step`. Never a step with hands: {CANNOT_DO}.")
+                     f"as `own_step`. Never a step with hands: {CANNOT_DO}. "
+                     f"{KIND_FITS}")
         return StepPass(system=WRITE_STEP_SYSTEM, user="\n".join(lines),
                         goal_id=str(goal["id"]), by=by, schema=dict(OWN_STEP_SCHEMA),
                         writes_step=True, writes_own=True)
@@ -3635,6 +3645,8 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str,
         lines.append(f"Its step was: {stuck}")
         lines.append(f"You cannot take that step: {CANNOT_DO}. Name one you can "
                      f"take ({CAN_DO}).")
+    elif not_web:
+        lines.append(NOT_WEB_ASK.format(step=not_web))
     else:
         lines.append("It has no next step yet. Name the one next step.")
     return StepPass(system=WRITE_STEP_SYSTEM, user="\n".join(lines),
@@ -3668,6 +3680,12 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     #: BRIEF 498 (2): each answer of the right kind for its object.
     words, words_was = _rekind(words)
     mine, mine_was = _rekind(mine)
+    #: BRIEF 920 (b): asked once, after a web step that searched nothing: a
+    #: web answer is not kept, and the mark is spent either way.
+    not_web = bool(goal.pop(NOT_WEB_FIELD, None))
+    if not_web:
+        words = "" if own_kind(words) == OWN_WEB else words
+        mine = "" if own_kind(mine) == OWN_WEB else mine
     #: BRIEF 497 (1), (2): do before ask, and never a question already waiting.
     step, held_own, deferred_why = do_before_ask(
         words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])),
@@ -3688,6 +3706,7 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
         goal["next_step"] = ""
     save(store, state, now=now)
     refused = "" if step else (deferred_why or ("the step needs hands" if needs_hands(words)
+                                                else NOT_WEB_REFUSED if not_web
                                                 else "the step names nothing to do"))
     _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
                                      "day": day, "by": str(by or ""), "step": step,
@@ -3725,6 +3744,10 @@ def _record_own_step(store: StoreLike, state: dict[str, Any], goal: dict[str, An
     #: BRIEF 498 (2): of the right kind for its object, before it is stored.
     words, was = _rekind(words)
     kind = own_kind(words)
+    #: BRIEF 920 (b): asked once after a web step that searched nothing.
+    not_web = bool(goal.pop(NOT_WEB_FIELD, None))
+    if not_web and kind == OWN_WEB:
+        kind = ""
     mine = _activate_next_step(words) if kind else ""
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
@@ -3733,6 +3756,7 @@ def _record_own_step(store: StoreLike, state: dict[str, Any], goal: dict[str, An
     _set_own(goal, mine)
     save(store, state, now=now)
     refused = "" if mine else ("the step needs hands" if needs_hands(words) else
+                               NOT_WEB_REFUSED if not_web else
                                "the step is not one you can carry out yourself")
     _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
                                      "day": day, "by": str(by or ""), "slot": SLOT_OWN,
@@ -4102,6 +4126,24 @@ def tagged_to(goal: Mapping[str, Any] | None, found: Mapping[str, Any]) -> bool:
         len(shared) / min(len(title), len(named)) >= topics.similarity_bar()
 
 
+#: BRIEF 920 (a): the member of a reading pass's result that names the goal
+#: the pass was run for ("" for a pass run for none).
+RUN_GOAL_FIELD = "goal"
+
+
+def own_run(got: Mapping[str, Any] | None,
+            goal: Mapping[str, Any] | None) -> bool | None:
+    """BRIEF 920 (a): was this reading pass run for `goal`? True when the pass
+    carries the goal's id, False when it carries another goal's, None when it
+    names none (or no goal is given): then its lines go by their tags. Pure."""
+    if not isinstance(got, Mapping) or not isinstance(goal, Mapping):
+        return None
+    ran_for = str(got.get(RUN_GOAL_FIELD) or "")
+    if not ran_for:
+        return None
+    return ran_for == str(goal.get("id") or "")
+
+
 def findings_of(got: Mapping[str, Any] | None,
                 goal: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     """What one reading pass found: its sourced DETAIL and RESOLVE lines (the
@@ -4111,9 +4153,19 @@ def findings_of(got: Mapping[str, Any] | None,
     on that goal (`tagged_to`)."""
     if not isinstance(got, Mapping):
         return []
+    #: BRIEF 920 (a): A GOAL STEP KEEPS ITS OWN FINDINGS. The reading pass run
+    #: for a goal carries that goal's id (`RUN_GOAL_FIELD`, `InnerLife.mull`'s
+    #: `goal`), and every sourced line of that run is the goal's finding,
+    #: whatever curiosity its tag filed it on (12-02..08: 6 of 46 lookups wrote
+    #: a sourced DETAIL tagged to another curiosity and `tagged_to` threw it
+    #: away). A run carried for ANOTHER goal is none of this goal's. Only a
+    #: result that names no goal (a caller's own) is still sorted by its tags.
+    run_goal = own_run(got, goal)
+    if run_goal is False:
+        return []
     out = []
     for f in (got.get("found") or ()):
-        if not isinstance(f, Mapping) or not tagged_to(goal, f):
+        if not isinstance(f, Mapping) or not (run_goal or tagged_to(goal, f)):
             continue
         source = str(f.get("source") or "").strip()
         text = str(f.get("text") or "").strip() or str(got.get("gist") or "").strip()
@@ -4338,6 +4390,38 @@ def _searched(got: Mapping[str, Any]) -> bool:
     """BRIEF 621: did the reading pass run and go looking (a run, no refusal)?"""
     return bool(got.get("run_id")) and not (got.get("admission") or got.get("skipped")
                                             or got.get("declined"))
+
+
+#: BRIEF 920 (b): the member of a reading pass's result that counts its web
+#: reads made (`inner_life.web_reads_of`: a search or a fetch that went out).
+WEB_READS_FIELD = "web_reads"
+#: BRIEF 920 (b): the goal's mark that its web step searched nothing and it is
+#: asked once for a step of another kind; and the words on the result and row.
+NOT_WEB_FIELD = "not_web"
+NOT_AN_ATTEMPT = "not_an_attempt"
+NOT_WEB_WHY = ("a web step whose reading made no search: not of a kind the web "
+               "answers; the goal is asked for a recall, a watch or one question")
+#: What the step pass is told, once, for such a goal.
+NOT_WEB_REFUSED = "a web step again, after one that made no search"
+NOT_WEB_ASK = ("Its step was a web lookup that made no search: {step}. The web "
+               "cannot answer what is about him, his room, his plans or you "
+               "yourself. Name ONE step of another kind: recall what he said "
+               "(recall_memory), watch the desk through your camera, or one "
+               "question for him.")
+
+
+def searched_nothing(got: Mapping[str, Any]) -> bool:
+    """BRIEF 920 (b): did this reading pass run and make NO web read? Only a
+    pass that says how many it made (`WEB_READS_FIELD`) can say so. Pure."""
+    reads = got.get(WEB_READS_FIELD)
+    return (bool(got.get("run_id")) and isinstance(reads, int)
+            and not isinstance(reads, bool) and reads == 0)
+
+
+def not_web_step(goal: Mapping[str, Any]) -> str:
+    """BRIEF 920 (b): the web step this goal is to be asked to replace, or ""."""
+    held = goal.get(NOT_WEB_FIELD)
+    return str(held.get("step") or "") if isinstance(held, Mapping) else ""
 
 
 def _note_searched_empty(goal: dict[str, Any], got: Mapping[str, Any], *,
@@ -4817,11 +4901,17 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     _summarise_yield(store, find(load(store), goal_id))
     if not found:
         why = done["why"]
+        #: BRIEF 920 (a): the failed row names its pass and the goal it ran for.
         _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
                                    "by": str(by or ""), "found": 0, "why": why,
-                                   "state": held.get("state")})
-        return {"advanced": False, "goal": goal_id, "read": [],
-                "refused": f"the lookup reached nothing ({why})"}
+                                   "state": held.get("state"),
+                                   "run_id": held.get("run_id"),
+                                   "run_goal": str(held.get(RUN_GOAL_FIELD) or ""),
+                                   "lines": len(held.get("found") or ()),
+                                   NOT_AN_ATTEMPT: bool(done.get(NOT_AN_ATTEMPT))})
+        out = {"advanced": False, "goal": goal_id, "read": [],
+               "refused": f"the lookup reached nothing ({why})"}
+        return {**out, NOT_AN_ATTEMPT: True} if done.get(NOT_AN_ATTEMPT) else out
     goal, finding, n = done["goal"], done["finding"], done["n"]
     text, sources, slot, step, kind = (finding["text"], finding[SOURCES_FIELD], done["slot"],
                                        done["step"], done["kind"])
@@ -4860,6 +4950,22 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
         slot, step, kind = SLOT_NEXT, " ".join(str(goal.get("next_step") or "").split()), ""
     #: BRIEF 621 (3): its dead searches kept, found or not.
     _note_searched_empty(goal, held, now=now)
+    if not found and kind == OWN_WEB and searched_nothing(held):
+        #: BRIEF 920 (b): A WEB STEP THAT MADE NO SEARCH IS NOT AN ATTEMPT. The
+        #: step is not of a kind the web answers; it is taken off the goal and
+        #: the goal is asked ONCE for a step of another kind (`NOT_WEB_FIELD`:
+        #: the step faculty's ask is due now, `_write_step_pass` says why, and
+        #: a web answer is refused). No yield, no rest, nothing counted.
+        goal[NOT_WEB_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
+                               "slot": slot, "run_id": held.get("run_id")}
+        if slot == SLOT_OWN:
+            _set_own(goal, "")
+            goal.pop(OWN_ASKED_AT_FIELD, None)
+        else:
+            goal["next_step"] = ""
+            goal.pop(STEP_ASKED_AT_FIELD, None)
+        save(store, state, now=now)
+        return {"why": NOT_WEB_WHY, NOT_AN_ATTEMPT: True}
     if not found:
         why = str(held.get("admission") or held.get("skipped") or held.get("declined")
                   or held.get("refused") or _lost_why(held)
@@ -5589,6 +5695,22 @@ _RECORD_OBJECT_RE = re.compile(
 _DESK_OBJECT_RE = re.compile(
     r"\b(?:on|at|across|over) (?:the|his) desk\b|\bin front of (?:him|the camera)\b|"
     r"\bon the table\b", re.I)
+#: **BRIEF 920 (b): A STEP IS OF A KIND THAT CAN ANSWER IT.** 12-02..08: 20 of
+#: 46 lookups were web steps about him, his room, his plans or the robot itself
+#: ("battery specs he considers enough"), which no search holds. What he thinks,
+#: wants or plans, and the robot's own workings, are `recall` (or one question
+#: for him); his room is `watch`. Held in code by `right_kind`, which every
+#: step writer passes its answer through.
+_HIS_OBJECT_RE = re.compile(
+    r"\b(?:what\s+)?(?:he|ryan)\s+(?:thinks?|likes?|prefers?|considers?|plans?|feels?|"
+    r"means|expects?|cares?\s+about)\b|"
+    r"\b(?:his|ryan's)\s+(?:own\s+)?(?:plans?|preferences?|opinions?|views?|tastes?|"
+    r"thoughts?|feelings?|schedule|routine|intentions?|reasons?|mood|habits?|"
+    r"expectations?|standards?)\b|"
+    r"\b(?:my|your)\s+own\s+(?:workings|body|hardware|battery|code|runtime|"
+    r"motors?|parts?|design|software)\b|\b(?:the robot|reachy)\s+itself\b", re.I)
+_HIS_ROOM_RE = re.compile(r"\b(?:his|ryan's)\s+(?:room|office|study|desk|setup|space)\b",
+                          re.I)
 _OCCASION_RE = re.compile(
     r"\b(?:when|whenever|before|after|once|while|until|next time|as soon as)\b[^,.;:]*", re.I)
 #: The words that say HOW a step is done, taken out before it is said again
@@ -5620,13 +5742,25 @@ def object_kind(step: object) -> str:
     return ""
 
 
+def not_the_web(step: object) -> str:
+    """BRIEF 920 (b): the kind a step about him, his room, his plans or the
+    robot itself needs instead of the web (`watch` for his room, `recall` for
+    the rest), or "" for a step about the world. Only a web step is moved by
+    it: watching him or recalling his words are already of a kind that can
+    answer. Pure."""
+    text = _OCCASION_RE.sub(" ", " ".join(str(step or "").split()))
+    if _HIS_ROOM_RE.search(text):
+        return OWN_WATCH
+    return OWN_RECALL if _HIS_OBJECT_RE.search(text) else ""
+
+
 def right_kind(step: object) -> tuple[str, str, str]:
     """BRIEF 498 (2): `(step, kind, rekinded_from)`: an own-hand step whose kind
     its object contradicts, said again in the right kind's words; any other
     step as it is, with its own kind (`own_kind`, "" for none) and "". Pure."""
     text = " ".join(str(step or "").split())
     kind = own_kind(text)
-    want = object_kind(text)
+    want = object_kind(text) or (not_the_web(text) if kind == OWN_WEB else "")
     if not kind or not want or want == kind:
         return text, kind, ""
     rest = _HOW_PHRASE_RE.sub(" ", text)
@@ -6294,6 +6428,10 @@ __all__ = [
     "apply_step",
     "fenced_reading",
     "findings_of",
+    "own_run",
+    "not_the_web",
+    "searched_nothing",
+    "not_web_step",
     "lost_sources",
     "reading_step",
     "record_reading",

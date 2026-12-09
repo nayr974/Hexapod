@@ -1937,6 +1937,57 @@ def searched_empty_of(store: Any, run_id: object) -> list[str]:
     return out
 
 
+def web_reads_of(store: Any, run_id: object) -> int | None:
+    """BRIEF 920 (b): how many web reads (a search or a fetch) the run made
+    that went out: not one a resting route, a reply or the goal's own dead
+    searches stopped. None when the run's tool calls cannot be read (then no
+    step is judged to have searched nothing). Never raises."""
+    from ..tools.web import REPEATED
+
+    if not run_id:
+        return None
+    try:
+        rows = store.query("tool_calls", where={"run_id": str(run_id)}, order="id asc")
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.debug("inner_life: the run's tool calls were not readable", exc_info=True)
+        return None
+    made = 0
+    for row in rows or ():
+        if row.get("name") not in WEB_READS:
+            continue
+        result = row.get("result")
+        if isinstance(result, Mapping) and (result.get("resting") or result.get("aborted")
+                                            or result.get(REPEATED)):
+            continue
+        made += 1
+    return made
+
+
+def cut_written(engine: Any, run_id: object, text: str) -> str:
+    """BRIEF 920 (c): A PASS CUT AT ITS BUDGET KEEPS WHAT IT WROTE. A run that
+    reached no terminal inside its deadline has no assistant turn yet; what the
+    model wrote so far is the engine's (`RunEngine.written_so_far`), and the
+    line it was writing when the deadline fell is taken off, so only whole
+    lines are parsed. `text` as it was when the run did end, or when nothing
+    can be read. Never raises."""
+    if text.strip() or not run_id:
+        return text
+    try:
+        said = str(engine.written_so_far(str(run_id)) or "")
+    except Exception:  # noqa: BLE001 - a double, or a run already gone
+        return text
+    if not said.strip():
+        return text
+    return said if said.endswith("\n") else deliver.without_cut_line(said)
+
+
+def kept_when_cut(effects: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """BRIEF 920 (c): of a cut pass's lines, the sourced DETAIL and RESOLVE
+    lines it already has. Pure."""
+    return [e for e in effects
+            if e.get("kind") in ("DETAIL", "RESOLVE") and e.get("source")]
+
+
 def step_found_nothing(got: Mapping[str, Any]) -> bool:
     """BRIEF 492 (2): did the step faculty find nothing to work on? Pure."""
     from .reflective import NOTHING_TO_DO
@@ -4710,7 +4761,8 @@ class InnerLife:
     async def _pass(self, trigger: Trigger, *, now: float,
                     research: bool = False,
                     readings: Readings | None = None,
-                    offer: dict[str, Any] | None = None) -> dict[str, Any]:
+                    offer: dict[str, Any] | None = None,
+                    goal: str = "") -> dict[str, Any]:
         import asyncio
 
         max_calls, timeout_s = self._budget(research)
@@ -4802,6 +4854,10 @@ class InnerLife:
         #: ends inside a line. The token count is no longer the test: a pass
         #: has its own bound and a closed one ends inside it.
         text = str(outcome.text or "")
+        #: BRIEF 920 (c): a pass its deadline cut writes the lines it has.
+        cut_at_budget = str(outcome.state) not in deliver.TERMINALS
+        if cut_at_budget:
+            text = cut_written(self.mind.engine, run_id, text)
         #: BRIEF 859c (c): A PASS WHOSE REPLY CAME BACK EMPTY OR ERRORED DID NOT
         #: RUN. The engine wrote no turn pair for it (`RunEngine._finalize`);
         #: here it discharges nothing and is no pass on what it worked. 12-06
@@ -4826,6 +4882,9 @@ class InnerLife:
         if slipped:
             effects = []
             self._count_spoke_instead(now)
+        elif cut_at_budget:
+            #: BRIEF 920 (c): only its sourced lines; the rest was unfinished.
+            effects = kept_when_cut(effects)
         #: BRIEF 482 (2): A MULL DOES NOT WRITE A THOUGHT TWICE. A line that
         #: says again what a recent mull left is not applied, nor its THOUGHT
         #: noted; counted on the row's drops by name.
@@ -4926,6 +4985,12 @@ class InnerLife:
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 #: BRIEF 859b: the return only; the row carries it already.
                 "spoke_instead": slipped,
+                #: BRIEF 920 (a): the goal this pass was run for ("" for none),
+                #: so its sourced lines are that goal's (`goals.findings_of`);
+                #: (c) and whether its deadline cut it. The return only.
+                "goal": str(goal or ""), "cut": cut_at_budget,
+                #: BRIEF 920 (b): its web reads made (`goals.searched_nothing`).
+                "web_reads": await asyncio.to_thread(web_reads_of, self.store, run_id),
                 #: BRIEF 859c: the return only. `not_run` (`empty`, `error`)
                 #: is a pass that did not run; `opening` is a slip's own first
                 #: line, shown to the next pass on the same ask.
@@ -5126,7 +5191,7 @@ class InnerLife:
             return False
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = "", wants: Any = ()) -> dict[str, Any]:
+                   topic: str = "", wants: Any = (), goal: str = "") -> dict[str, Any]:
         """BRIEF 481: `_mull`, and the mull's own row (4) and its spending (1).
 
         `wants` are the keys of what raised the want (`moment._mull_candidates`'
@@ -5138,7 +5203,7 @@ class InnerLife:
         outer = not getattr(self, "_mulling", False)
         if not outer:
             got, _goal = await self._mull_attempt(why, now=now, topic=topic, wants=wants,
-                                                  outer=False)
+                                                  outer=False, goal=goal)
             return got
         spell = engine_spell(self.mind)
         if spell is not None:
@@ -5165,7 +5230,8 @@ class InnerLife:
             #: again after the reply by the same wait.
             with deferrable.deferrable("mull") as scope:
                 got, goal = await self._mull_attempt(why, now=now, topic=topic,
-                                                      wants=wants, outer=True)
+                                                      wants=wants, outer=True,
+                                                      goal=goal)
             if not scope.lost:
                 break
             log.info("inner_life: a mull lost its Tier B call(s) (%s) to a reply coming; "
@@ -5209,7 +5275,8 @@ class InnerLife:
         return got
 
     async def _mull_attempt(self, why: str, *, now: float | None, topic: str,
-                            wants: Any, outer: bool) -> tuple[dict[str, Any], str]:
+                            wants: Any, outer: bool,
+                            goal: str = "") -> tuple[dict[str, Any], str]:
         """One try of `mull`'s work: `(got, goal)`. BRIEF 598: the outer mull
         runs it again when a reply coming aborted its Tier B call."""
         at = self.now() if now is None else float(now)
@@ -5228,7 +5295,8 @@ class InnerLife:
                 #: of his that raised it is the work (`_mull`).
                 self._mull_wants = wants
             got: dict[str, Any] | None = None
-            goal = ""
+            #: BRIEF 920 (a): the goal a reading pass is run for.
+            run_for, goal = str(goal or ""), ""
             if outer and not str(topic or "").strip():
                 got, goal = await self._held_goal_step(at, wants)
                 if got is None:
@@ -5241,7 +5309,9 @@ class InnerLife:
 
                     got, goal = await held_position(self, at, wants)
             if got is None:
-                got = await self._mull(why, now=at, topic=topic)
+                #: BRIEF 920 (a): the goal named only when there is one.
+                got = await self._mull(why, now=at, topic=topic,
+                                       **({"goal": run_for} if run_for else {}))
         finally:
             if outer:
                 self._mulling = False
@@ -5354,7 +5424,7 @@ class InnerLife:
                 "run_id": None}, str(got.get("minted") or "")
 
     async def _mull(self, why: str = "", *, now: float | None = None,
-                    topic: str = "") -> dict[str, Any]:
+                    topic: str = "", goal: str = "") -> dict[str, Any]:
         """**THE SOCIAL GATE'S ENTRY POINT (202).** One pass, because it was
         AFFORDED -- not because a trigger fired behind five doors.
 
@@ -5411,9 +5481,13 @@ class InnerLife:
             from mind import page_cards
 
             card = await asyncio.to_thread(page_cards.card_for, store, str(topic).strip())
+            #: BRIEF 920 (c): A GOAL STEP'S READING PASS HAS ITS READING BUDGET
+            #: (4.2: sixteen lookups and ten minutes), whatever the room: 6 of
+            #: 46 were cut at the plain 120 s. It still yields to his voice
+            #: (the pass's deferrable scope, 600).
             return await self._pass(topic_trigger(str(topic).strip(), why, card), now=at,
-                                    research=research_budget(readings),
-                                    readings=readings)
+                                    research=bool(goal) or research_budget(readings),
+                                    readings=readings, goal=str(goal or ""))
         trigger = choose_trigger(readings, cursor, now=at)
         #: **BRIEF 369 (4): THE ROBOT IS PUSHED TO REFINE.** With no fresh
         #: material from a conversation, the pass works the live topic with

@@ -390,10 +390,12 @@ class _Muller:
         self.calls: list = []
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = "", wants=()):
+                   topic: str = "", wants=(), goal: str = ""):
         #: 354: `topic` mirrors the real method's (the subject a relief
         #: deliberation chose); `perform` never passes it. BRIEF 481: `wants`,
         #: the keys of what raised the mull, passed when the candidate has any.
+        #: BRIEF 920 (a): `goal`, the goal a step's reading pass is run for;
+        #: `perform` never passes it.
         self.calls.append({"why": why, "now": now, **({"topic": topic} if topic else {}),
                            **({"wants": list(wants)} if wants else {})})
         if self.raises:

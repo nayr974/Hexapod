@@ -9713,6 +9713,16 @@ class RunEngine:
                 return True
         return False
 
+    def written_so_far(self, run_id: str) -> str:
+        """BRIEF 920 (c): what the model has written on this run so far, while
+        it is still some session's active run (`_written`), else "". The inner
+        life's pass that its deadline cut keeps the whole lines in it."""
+        for session in self._sessions.values():
+            run = session.active
+            if run is not None and run.run_id == run_id:
+                return self._written(run)
+        return ""
+
     def active_run_id(self, session_id: str) -> str | None:
         session = self._sessions.get(session_id)
         if session is None or session.active is None or session.active.finalized:
