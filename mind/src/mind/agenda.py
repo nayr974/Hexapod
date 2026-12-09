@@ -3340,14 +3340,35 @@ def _about_of(store: Any, row: Mapping[str, Any], note: str) -> str:
     return str(note or subject)
 
 
+def heard_turns(store: Any) -> list[dict[str, Any]]:
+    """BRIEF 921 (rider 2): the live session's turns as `subject.session_turns`
+    reads them (its robot lines and his words, newest first, `SCAN`), each
+    with its `speech_outcome`, so a line of its own that was never heard is
+    not counted as told or talked (`telling.HEARD_OUTCOMES`). ONE query.
+    Raises on a store fault."""
+    from . import common as _common
+    from . import subject as subj
+    from . import telling
+
+    marks = ",".join("?" for _ in subj.HIS_SOURCES)
+    sup = _common.TURN_SUPERSEDED_BY
+    rows = [dict(r) for r in store.read_sql(
+        f"SELECT id, ts, role, source, text, {sup}, speech_outcome FROM turns "
+        f"WHERE session_id = ? AND (role = ? OR (role = ? AND source IN ({marks}))) "
+        "ORDER BY id DESC LIMIT ?",
+        (telling.PHRASE_SESSION, subj.ROLE_ROBOT, subj.ROLE_HIS, *subj.HIS_SOURCES,
+         subj.SCAN))]
+    return [r for r in rows if r["role"] == subj.ROLE_ROBOT or _common.is_his_words(r)]
+
+
 def stamp_he_knows(store: Any, state: dict[str, Any], *, now: float,
                    cache: dict[str, Any] | None = None) -> int:
     """BRIEF 921: WHAT HE KNOWS OF EACH ITEM, on its row (`he_knows`):
     told him before, talked about with him (with the day of the last), or
     never raised with him (`telling.he_knows_of`). Run by `collect` off the
-    voice path, in ONE batched pass: the live session's turns once (the
-    look's read, shared), the pages once (shared), the rode row once, and
-    every item's note and record through `talk_items.OnePass` (906 (b)), so
+    voice path, in ONE batched pass: the live session's turns once with
+    their speech outcomes (`heard_turns`), the pages once (shared), the rode
+    row once, and every item's note and record through `talk_items.OnePass` (906 (b)), so
     the reads do not grow with the items. Returns how many it stamped.
     Never raises."""
     from . import pages, position, residents, talk_items, telling
@@ -3358,9 +3379,7 @@ def stamp_he_knows(store: Any, state: dict[str, Any], *, now: float,
     if not rows:
         return 0
     try:
-        if "turns" not in cache:
-            cache["turns"] = subj.session_turns(store, telling.PHRASE_SESSION)
-        turns = cache["turns"]
+        turns = heard_turns(store)
         if "pages" not in cache:
             cache["pages"] = pages.pages_one_read(store)
         rode = position.read_rode(store)

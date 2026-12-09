@@ -11,8 +11,7 @@ verbatim. Reads no store, writes nothing, touches no live session.
 Run on gx10-1 from a checkout of review/921 (Tier A's port and served name
 from the live argv):
 
-  PYTHONPATH=brain/src:mind/src:body/src:perception/src \
-    /home/ryan/repos/Hexapod/.venv/bin/python bench/921/telling_bench.py \
+  /home/ryan/repos/Hexapod/.venv/bin/python -I bench/921/telling_bench.py \
     --base-url http://127.0.0.1:<port>/v1 --model <served name>
 
 Add --frames to print each frame before its line.
@@ -22,13 +21,21 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import pathlib
+import sys
 import time
 
-from brain.gateway.gateway import ModelGateway
-from brain.gateway.types import CompletionRequest, GatewayConfig, TierConfig
-from brain.social import l4, submit
+#: The checkout's own src dirs first, so the run reads this tree's code even
+#: under `python -I` (which drops PYTHONPATH) and never an installed package.
+_REPO = pathlib.Path(__file__).resolve().parents[2]
+for _src in ("perception/src", "body/src", "mind/src", "brain/src"):
+    sys.path.insert(0, str(_REPO / _src))
 
-from mind import telling
+from brain.gateway.gateway import ModelGateway  # noqa: E402
+from brain.gateway.types import CompletionRequest, GatewayConfig, TierConfig  # noqa: E402
+from brain.social import l4, submit  # noqa: E402
+
+from mind import telling  # noqa: E402
 
 SESSION = "bench-921"
 assert SESSION != "reachy"

@@ -1306,6 +1306,11 @@ HE_KNOWS_WORDS: dict[str, str] = {
     f"{FROM_PREFIX}position": "my own thinking",
     f"{FROM_PREFIX}": "my own thinking",
 }
+#: BRIEF 921 (rider 2): "TOLD" MEANS HEARD. A line of its own counts only
+#: when its audio reached the room: the turns row's `speech_outcome`
+#: (`mind_loop.speech_outcome`, migration 0009) spoken, or cut after some of
+#: it was heard; withheld, silent or cancelled lines never count.
+HEARD_OUTCOMES: tuple[str, ...] = ("spoken", "cut")
 #: A spoken line of its own carried the finding when this share of the
 #: note's words (less the subject's) is in it.
 TOLD_SHARE = 0.6
@@ -1322,7 +1327,8 @@ def he_knows_of(row: Mapping[str, Any], *, turns: Sequence[Mapping[str, Any]],
                 page: Mapping[str, Any] | None = None,
                 rode: Mapping[str, float] | None = None) -> dict[str, Any]:
     """BRIEF 921: what he knows of one item, from rows already read (the live
-    session's turns, newest first; the page that files it; the rode row).
+    session's turns, newest first, each with its `speech_outcome` (rider 2);
+    the page that files it; the rode row).
     `{kind, at, own_prior, revised}`. Pure."""
     from . import subject as subj
 
@@ -1338,6 +1344,8 @@ def he_knows_of(row: Mapping[str, Any], *, turns: Sequence[Mapping[str, Any]],
             continue
         robot = str(t.get("role") or "") == "assistant"
         if not robot and not is_his_words(t):
+            continue
+        if robot and str(t.get("speech_outcome") or "") not in HEARD_OUTCOMES:
             continue
         at = _turn_at(t)
         if robot and rest and len(rest & subj.words(text)) / len(rest) >= TOLD_SHARE:
@@ -1410,7 +1418,7 @@ def he_knows_lines(stamp: Mapping[str, Any] | None, *, origin: str = "",
 
 
 __all__ = [
-    "FROM_PREFIX", "HE_KNOWS", "HE_KNOWS_FIELD", "HE_KNOWS_WORDS", "IN_FULL",
+    "FROM_PREFIX", "HEARD_OUTCOMES", "HE_KNOWS", "HE_KNOWS_FIELD", "HE_KNOWS_WORDS", "IN_FULL",
     "NEVER_RAISED", "NO_OWN_PRIOR", "REVISED_UNHEARD", "TALKED", "TOLD_HIM",
     "he_knows_lines", "he_knows_of", "source_of",
     "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
