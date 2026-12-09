@@ -105,11 +105,11 @@ flowchart TD
     room(["Ryan and the room"])
     hear["Voice gateway<br/>VAD, speech to text, was it said to the robot"]
     see["Perception<br/>faces, objects, scene events"]
+    body(["Body: voice, head, antennas"])
     room --> hear
     room --> see
 
     subgraph own["Acting on its own"]
-        direction TB
         think["Inner life<br/>subconscious thoughts, thinking passes, research"]
         want["Wants, listed on the agenda<br/>goals, curiosities, topics, things it owes"]
         scene["Social scene<br/>who is here, is this an opening"]
@@ -134,7 +134,6 @@ flowchart TD
     feel -.->|"mood line, tone of voice"| turn
     decider -->|"a glance, a gesture, a sound"| body
     turn -->|"speech with expression tags"| body
-    body(["Body: voice, head, antennas"])
 ```
 
 | Stage | What it does | Section |
