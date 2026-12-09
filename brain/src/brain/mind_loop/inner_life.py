@@ -1830,6 +1830,28 @@ def renewal_due(store: Any, ident: str) -> bool:
         return False
 
 
+def carried(store: Any, ident: str) -> bool:
+    """BRIEF 913: is goal `ident` a project whose last step moved its work
+    (`goals.carries_momentum`)? Then the mull's pass-over rule (483) is not
+    applied to it. Never raises: an unread goal carries nothing."""
+    from mind import goals as goals_engine
+
+    try:
+        return goals_engine.carries_momentum(goals_engine.find(goals_engine.load(store), ident))
+    except Exception:  # noqa: BLE001 - an unreadable row is passed over as before
+        log.warning("inner_life: the goal's momentum could not be read", exc_info=True)
+        return False
+
+
+def his_ask_raised(wants: Any) -> bool:
+    """BRIEF 913: did an ask of his raise this mull? It goes before any goal's
+    step (design section 9 row 5: his asks still come first), so a project's
+    momentum never takes his ask's place. Pure."""
+    from mind import asked as mind_asked
+
+    return any(str(w).startswith(mind_asked.WANT_PREFIX) for w in (wants or ()))
+
+
 def stamp_nothing(store: Any, ident: str, *, now: float) -> None:
     """BRIEF 492 (2): a goal step that found nothing to work on weighs on the
     goal's held want (both its keys, as `spend_held` spends them). Never
@@ -5254,10 +5276,15 @@ class InnerLife:
         jobs = getattr(self.mind, "reflective", None)
         if not ident or jobs is None or not hasattr(jobs, "run_goal_daily_step"):
             return None, ""
-        if ident == getattr(self, "_mull_last_step", "") and not renewal_due(self.store, ident):
+        if his_ask_raised(wants):
+            #: BRIEF 913: an ask of his raised this mull too; it is the work.
+            return None, ""
+        if ident == getattr(self, "_mull_last_step", "") and not renewal_due(self.store, ident) \
+                and not await asyncio.to_thread(carried, self.store, ident):
             #: BRIEF 483: stepped by the last mull that ran; the next want.
             #: BRIEF 498 (3): except a step that mull's finding spent, whose
-            #: next is given at the following mull.
+            #: next is given at the following mull. BRIEF 913: and a project
+            #: whose last step moved its work, which keeps its momentum.
             return None, ""
         try:
             due, why_not, _left = jobs.goal_step_due(now)
@@ -5564,9 +5591,15 @@ class InnerLife:
 
         if not hasattr(jobs, "run_goal_daily_step"):
             return None
+        if his_ask_raised(getattr(self, "_mull_wants", ())):
+            #: BRIEF 913: an ask of his raised this mull; it is the work, not
+            #: a goal's step (`_held_goal_step` yields to it the same way).
+            return None
         goal = goals_engine.daily_step_goal(state, now)
-        if goal is None or str(goal.get("id") or "") == getattr(
-                self, "_mull_last_step", ""):
+        if goal is None or (str(goal.get("id") or "") == getattr(
+                self, "_mull_last_step", "") and not goals_engine.carries_momentum(goal)):
+            #: BRIEF 913: the pass-over is not applied to a project whose
+            #: last step moved its work.
             return None
         due, _why, _left = jobs.goal_step_due(now)
         if not due:

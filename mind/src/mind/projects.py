@@ -32,8 +32,16 @@ still to do (`prepare_plan` with the reason), the done ones kept ahead.
 Progress is the count of stages done (`progress`), never a number the model
 sets.
 
-Not here (P2-P4): momentum, finishing and the telling, his handing it one. A
-project closes only by the existing ladder.
+(d) MOMENTUM (BRIEF 913, P2): each step leaves its verdict on the goal
+(`goals.MOMENTUM_FIELD`): MOVED when the judgement found the work it wrote
+moved the stage (`moved`) or ticked it (`done`); DRY when it wrote nothing,
+a reading went looking and found nothing (which also rests it by 621's
+`FRUITLESS_AT_FIELD`), or it was judged no further on (`not yet` without
+`moved`, or `replan`). `goals.drive` prices it; the weights sit there. A step a
+voice turn cancelled, or a judgement that never answered, leaves it as it was.
+
+Not here (P3-P4): finishing and the telling, his handing it one. A project
+closes only by the existing ladder.
 """
 
 from __future__ import annotations
@@ -689,14 +697,17 @@ def _touch(store: StoreLike, goal_id: str, *, now: float, what: str = "") -> Non
 
 def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                pass_: StepPass) -> dict[str, Any]:
-    """The act's answer, written to the work. Nothing added is not a step."""
+    """The act's answer, written to the work. Nothing added is not a step,
+    and (913) it is a dry one: the project's momentum is lowered."""
     if not isinstance(reply, Mapping):
+        _dry(store, pass_.goal_id, now=now, why="no answer")
         return {"advanced": False, "refused": "no answer", "goal": pass_.goal_id}
     entry = write_work(store, pass_.page, goal_id=pass_.goal_id, stage=pass_.stage,
                        what=pass_.what, added=str(reply.get("added") or ""),
                        sources=list(reply.get("sources") or ()),
                        revises=bool(reply.get("revises")), now=now, by=pass_.by)
     if entry is None:
+        _dry(store, pass_.goal_id, now=now, why="nothing added")
         return {"advanced": False, "refused": "nothing added", "goal": pass_.goal_id}
     _touch(store, pass_.goal_id, now=now, what=f"stage {pass_.stage + 1}: {pass_.what}")
     return {"advanced": True, "goal": pass_.goal_id, "page": pass_.page,
@@ -722,6 +733,11 @@ def record_reading(store: StoreLike, read: Mapping[str, Any], got: Mapping[str, 
     """What the reading pass found, as the stage's work entry with its sources."""
     found = goals.findings_of(got)
     if not found:
+        if goals._searched(got if isinstance(got, Mapping) else {}):
+            #: BRIEF 913: it went looking and found nothing: dry, and 621's
+            #: dead-end rest. A pass that never ran (a reply took it, 216)
+            #: leaves the momentum as it was; the step resumes.
+            _dry(store, str(read["goal_id"]), now=now, why="nothing read", fruitless=True)
         return {"advanced": False, "refused": "nothing read", "goal": read["goal_id"]}
     added = " ".join(f"{f['text']}" for f in found)
     sources = [s for f in found for s in (f.get(goals.SOURCES_FIELD) or [f["source"]])]
@@ -741,14 +757,17 @@ JUDGE_SYSTEM = (
     "shown the stage, the sentence that says when it is done, and the work "
     "written for it, the newest marked. Answer `done` ONLY when that work "
     "meets the sentence as written; `not yet` when it does not meet it yet; "
-    "`replan` when the stage turned out wrong or a new stage is needed. Say "
+    "`replan` when the stage turned out wrong or a new stage is needed. "
+    "`moved`: true only when what the newest step wrote brought the stage "
+    "closer to its end, false when it added nothing the stage needed. Say "
     "why in one sentence. Return bare JSON."
 )
 JUDGE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["verdict", "why"],
+    "required": ["verdict", "moved", "why"],
     "properties": {"verdict": {"type": "string", "enum": list(VERDICTS)},
+                   "moved": {"type": "boolean"},
                    "why": {"type": "string"}},
 }
 
@@ -776,14 +795,47 @@ def prepare_judge(store: StoreLike, now: float, *, goal_id: str, work_n: int,
                     max_tokens=JUDGE_MAX_TOKENS)
 
 
+def moved_by(verdict: str, moved: object) -> bool:
+    """BRIEF 913: did the judged step move its work? `done` ticked the stage;
+    `not yet` with `moved` true moved it; `not yet` without it, and `replan`,
+    are no further on. Pure."""
+    return verdict == J_DONE or (verdict == J_NOT_YET and moved is True)
+
+
+def _mark(goal: dict[str, Any], *, moved: bool, why: str, now: float) -> None:
+    """BRIEF 913: the step's verdict on the goal, replacing the last one (no
+    count of steps in a row). Mutates `goal`; the caller saves."""
+    goal[goals.MOMENTUM_FIELD] = {"moved": bool(moved), "why": truncate(why, REASON_CHARS),
+                                  "at": iso(now)}
+    if moved:
+        goal.pop(goals.FRUITLESS_AT_FIELD, None)
+
+
+@row_writer
+def _dry(store: StoreLike, goal_id: str, *, now: float, why: str,
+         fruitless: bool = False) -> None:
+    """BRIEF 913: a step that wrote or found nothing lowers the project's
+    momentum; one that went looking and found nothing rests it too (621)."""
+    state = goals.load(store)
+    goal = goals.find(state, goal_id)
+    if goal is None or not is_project(goal):
+        return
+    _mark(goal, moved=False, why=why, now=now)
+    if fruitless:
+        goal[goals.FRUITLESS_AT_FIELD] = iso(now)
+    goals.save(store, state, now=now)
+
+
 @row_writer
 def _judged(store: StoreLike, pass_: StepPass, verdict: str, why: str, *,
-            now: float) -> dict[str, Any] | None:
+            now: float, moved: bool = False) -> dict[str, Any] | None:
     state = goals.load(store)
     goal = goals.find(state, pass_.goal_id)
     cur = current(goal)
     if goal is None or cur is None or cur[0] != pass_.stage:
         return None
+    #: BRIEF 913: the step's momentum, from this judgement.
+    _mark(goal, moved=moved, why=f"{verdict}: {why}", now=now)
     if verdict == J_DONE:
         stages = stages_of(goal)
         stages[pass_.stage].update(state=DONE, done_at=iso(now), done_by=pass_.work_n)
@@ -798,21 +850,23 @@ def _judged(store: StoreLike, pass_: StepPass, verdict: str, why: str, *,
 def apply_judge(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                 pass_: StepPass) -> dict[str, Any]:
     """`done` ticks the stage, `replan` asks the next step for a new plan
-    (the old kept), `not yet` leaves it; one `goals.project.judged` row."""
+    (the old kept), `not yet` leaves it; one `goals.project.judged` row.
+    BRIEF 913: and the project's momentum (`moved_by`)."""
     verdict = str((reply or {}).get("verdict") or "") if isinstance(reply, Mapping) else ""
     if verdict not in VERDICTS:
         return {"judged": False, "refused": "no verdict", "goal": pass_.goal_id}
     why = truncate(" ".join(str(reply.get("why") or "").split()), REASON_CHARS)  # type: ignore[union-attr]
     if verdict == J_REPLAN and not why:
         verdict = J_NOT_YET
-    goal = _judged(store, pass_, verdict, why, now=now)
+    moved = moved_by(verdict, reply.get("moved"))  # type: ignore[union-attr]
+    goal = _judged(store, pass_, verdict, why, now=now, moved=moved)
     if goal is None:
         return {"judged": False, "refused": "the stage moved", "goal": pass_.goal_id}
     goals._row(store, EVENT_JUDGED, {
         "at": round(float(now), 3), "ts": iso(now), "goal": pass_.goal_id,
         "stage": pass_.stage, "work": pass_.work_n, "verdict": verdict, "why": why,
-        "done": progress(goal), "of": len(stages_of(goal))})
-    return {"judged": True, "verdict": verdict, "goal": pass_.goal_id,
+        "moved": moved, "done": progress(goal), "of": len(stages_of(goal))})
+    return {"judged": True, "verdict": verdict, "moved": moved, "goal": pass_.goal_id,
             "stage": pass_.stage, "done": progress(goal)}
 
 
@@ -835,7 +889,9 @@ def goal_view(goal: Mapping[str, Any], *, now: float | None = None) -> dict[str,
         "page": goals.goal_subject(goal) or str(goal.get(goals.INTEREST_FIELD) or ""),
         "replans": len(goal.get(PLAN_LOG_FIELD) or ()),
         "replan": goal.get(REPLAN_FIELD),
-        "plan_tried": goal.get(PLAN_TRIED_FIELD)}}
+        "plan_tried": goal.get(PLAN_TRIED_FIELD),
+        #: BRIEF 913: the last step's verdict on its momentum.
+        "momentum": goal.get(goals.MOMENTUM_FIELD)}}
 
 
 def work_view(page: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -846,7 +902,7 @@ def work_view(page: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 __all__ = [
     "EV_WORK", "KIND", "PLAN_MAX", "PLAN_MAX_TOKENS", "PLAN_MIN", "PLAN_NAME",
     "JUDGE_NAME", "STEP_NAME", "active_projects", "apply_judge", "apply_plan",
-    "apply_step", "current", "friction", "goal_view", "is_project", "may_start",
+    "apply_step", "current", "friction", "moved_by", "goal_view", "is_project", "may_start",
     "needs_plan", "needs_replan", "prepare_judge", "prepare_plan", "prepare_step",
     "progress", "reading", "record_reading", "route", "start_bar", "start_check",
     "start_want", "work_of", "work_page", "work_view", "write_work",
