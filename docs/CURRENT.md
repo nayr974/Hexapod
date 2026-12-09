@@ -5294,6 +5294,19 @@ must occur in his turn; `projects.hand` makes or finds the page, mints a project
 whatever the number held and then counts toward the friction; the plan's stages become one finding told once.
 Row: `goals.project.handed`. 32 tools in 12 families. ALL FOUR PIECES OF PROJECTS ARE LIVE AND UNPROVEN: no
 project has been started yet. Recorded 2026-12-09 12:50Z.
+WHY NO PROJECT HAD STARTED (a read, 12-09): 132 goals, all kind `practice` (91 active, 41 paused); the nightly
+pass of 08:52:43Z offered one project ("Investigate Slay the Spire Defect synergy") citing only his turns and
+overlapping an existing goal, refused `step_of_goal`; the nightly schema asked for no `subject`, so a project
+with no interest cite could get no page; the idle mind had not run since 08:10Z (empty room, the asleep gate).
+LANDED 12-09, 916 8b87e9f2f (GREEN), LIVE 13:24:04Z (0/0): THE MINTING PASSES CAN OFFER A PROJECT. (a) a
+`project` slot apart from `new` in the nightly schema and `PROPOSE_SCHEMA`, `subject` required, its ground its
+own interests, tastes, open questions and findings (`own_ground`, `project_slot_lines`; turn tokens left out of
+its cites); empty is a real answer; `take_project`: page first, then mint or promote, then route. (b) an
+enrichment choice to make, research or go deeper mints a project (reflect stays 370's goal). (c) an offer on a
+subject where it holds an ordinary goal of its own PROMOTES that goal (`promote`, its log kept); one grounded
+only in his turns is refused `own_grown`. NOTED: every restless make or research now offers a project; the
+duplicate check and 386's friction hold them. OWED: the first live offer and what became of it.
+Recorded 2026-12-09 13:25Z.
 Next: the first live project (its plan verbatim; a held start; a handed one) -> his thirty turns after 910 -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
