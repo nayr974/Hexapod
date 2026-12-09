@@ -118,6 +118,12 @@ ANSWERS = ("His turn below answers that line unless he has moved on. A short rep
            "from my line{finding}, and do not change the subject.")
 FINDING_WITH = ", with what I found"
 FINDING_LINE = "What I found, which my line was about ({title}): {text}"
+#: BRIEF 914 (c): a finished project's piece, offered by the line; his yes is
+#: answered with these words, the real text from the work (decision 144).
+FINISHED_WITH = ", with the piece itself"
+FINISHED_LINE = ("What I finished, which my line offered him ({title}), exactly as I "
+                 "wrote it; if he wants to hear it, these are its words and I make up "
+                 "no others: {text}")
 SOURCES_LINE = "Where I read it: {sources}"
 MEANT_LINE = "What I meant to say with it: {want}"
 #: BRIEF 790 (2): the key of its own question the line came from, so "remove
@@ -317,8 +323,14 @@ def render(row: Mapping[str, Any], *, now: float | None = None, key: str = "") -
 
         #: In bands (`when_words`), so the pause's and the commit's read agree.
         lines.append(WHEN_LINE.format(ago=when_words(at, float(now), his_zone())))
-    lines.append(ANSWERS.format(finding=FINDING_WITH if finding else ""))
-    if finding:
+    finished = bool(finding and finding.get("finished"))
+    lines.append(ANSWERS.format(finding=(FINISHED_WITH if finished else FINDING_WITH)
+                                if finding else ""))
+    if finished:
+        lines.append(FINISHED_LINE.format(
+            title=_one(finding.get("title")) or "a project",  # type: ignore[union-attr]
+            text=" ".join(_one(t) for t in finding.get("texts") or () if t)))  # type: ignore[union-attr]
+    elif finding:
         texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)
         lines.append(FINDING_LINE.format(title=_one(finding.get("title")) or "a goal",
                                          text=texts))

@@ -3407,6 +3407,17 @@ def build(config: ToolsConfig) -> list[Tool]:
         held = mind_position.recall_lines(page)
         if held:
             out["position"] = held
+        #: BRIEF 914 (d): the projects worked on this page, each plan with
+        #: its stages' states, and a finished one's piece whole.
+        try:
+            from mind import projects as mind_projects
+
+            worked = await asyncio.to_thread(mind_projects.recall_lines, ctx.store, page)
+        except Exception:  # noqa: BLE001 - the page's answer stands without it
+            log.warning("recall_memory: the page's projects were not read", exc_info=True)
+            worked = []
+        if worked:
+            out["project"] = worked
         notes = [note] if note else []
         if cut:
             notes.append(f"{cut} more not shown (over the {budget}-token budget); "

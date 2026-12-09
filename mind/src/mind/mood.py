@@ -1812,19 +1812,24 @@ def satisfaction_now(held: Mapping[str, Any] | None, now: float) -> float:
 @row_writer
 def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
             made_ref: Any = None, tag: str = "excited", intensity: float = 0.6,
-            sources: Sequence[str] = ()) -> bool:
+            sources: Sequence[str] = (), to: float = SATISFACTION_AT,
+            nuance: str = "", effort: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 370: finishing something it set out to do. ONE emotion episode
     (rule 31's `raise_episode`, the goals faculty's own done emote) and the
     satisfaction raised beside it. False when the mood has no row (the
-    `discharge_engagement` rule: this never invents the mood's row)."""
+    `discharge_engagement` rule: this never invents the mood's row).
+
+    BRIEF 914 (b): a project's close builds it `to` its effort's weight
+    (`mind.projects.effort`, never above `SATISFACTION_AT`), with the
+    effort beside it; every other caller builds to 370's full 1.0."""
     state = read_state(store, STATE)
     if not state:
         return False
-    raise_episode(state, tag, intensity, now=now, nuance=f"finished {what}",
+    raise_episode(state, tag, intensity, now=now, nuance=nuance or f"finished {what}",
                   source=SATISFACTION_SOURCE)
     cur = satisfaction_now(state.get(SATISFACTION_FIELD), now)
     state[SATISFACTION_FIELD] = {
-        "intensity": build_intensity(cur, SATISFACTION_AT),
+        "intensity": build_intensity(cur, min(float(to), SATISFACTION_AT)),
         "at": now,
         "source": SATISFACTION_SOURCE,
         "finished_at": now,
@@ -1837,6 +1842,8 @@ def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
         #: BRIEF 372: where a research goal learned it -- names/URLs only,
         #: already bounded by `goals.self_sources`; never the page.
         state[SATISFACTION_FIELD]["sources"] = [str(s) for s in sources]
+    if effort:
+        state[SATISFACTION_FIELD]["effort"] = dict(effort)
     mark_engaged(state, now)
     state["updated_at"] = now
     save_with_moves(store, state, now)  # BRIEF 552, 847
