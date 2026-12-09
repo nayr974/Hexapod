@@ -4681,8 +4681,14 @@ class MomentTask:
             return ahead.prefetch()
 
         await asyncio.to_thread(ahead_of_tick)
-        with ahead.serving():
-            decided = self.tick()
+        try:
+            with ahead.serving():
+                decided = self.tick()
+        finally:
+            #: BRIEF 911s: the lines matched ahead are this tick's only.
+            done = getattr(gate, "after_tick", None)
+            if callable(done):
+                done()
         if getattr(self, "_agenda_ahead", None) is not None:
             #: BRIEF 809: the agenda loaded ahead is this tick's only.
             self._agenda_ahead = None
@@ -7121,6 +7127,11 @@ class Gate:
         #: BRIEF 730 (3): whether a private follow-up's subject is in the talk
         #: in hand, by offer key, decided ahead of the tick (`_private_term`).
         self._in_talk: dict[str, bool] = {}
+        #: BRIEF 911s: the lines `ahead_of_tick` matched on the worker, which
+        #: the tick after it weighs (`_conversation_lines`) instead of
+        #: re-reading the newest turn id at its own instant. None outside a
+        #: served tick (a plain store, every test double, the ahead raised).
+        self._lines_ahead: list[dict[str, Any]] | None = None
         #: Set by the first `ahead_of_tick`: until then (a plain store, every
         #: test double) nothing is noted for it, so nothing is kept between ticks.
         self._matching_ahead = False
@@ -7833,9 +7844,19 @@ class Gate:
         return found
 
     def _conversation_lines(self, wall: float) -> list[dict[str, Any]]:
-        """The live session's lines, cached on its newest turn id. Raises."""
+        """The live session's lines, cached on its newest turn id. Raises.
+
+        BRIEF 911s: in the tick after `ahead_of_tick`, the lines it matched
+        on the worker (`_lines_ahead`), weighed at the tick's own instant as
+        910's overheard reading is: the tick's newest-id read was the
+        prefetch's, and a turn landing while the worker matched made it newer
+        than the matched lines, so every offer was re-matched ON THE LOOP
+        (588 ms at 2026-12-09 07:21:58Z, 891 ms on 12-08)."""
         from mind import interests, subject
 
+        ahead = self._lines_ahead
+        if ahead is not None:
+            return ahead
         session = interests.live_session()
         cached = self._subject_newest
         if cached is not None and cached[0] == wall:
@@ -7932,6 +7953,8 @@ class Gate:
         from mind.interests import live_session
 
         overheard_talk.hold_ahead(self._store, live_session())
+        #: BRIEF 911s: the lines are read and matched afresh here.
+        self._lines_ahead = None
         #: BRIEF 910: and the reading made HERE, off the loop: its parse of
         #: up to 1,800 stamps held the loop 210 ms inside the tick (gx10-1
         #: 12-09 06:21:28Z, `epoch` <- `read_spans`).
@@ -7973,9 +7996,17 @@ class Gate:
             from mind.common import read_state
 
             self._meaning_row = read_state(self._store, subject.MEANING_STATE)
+            #: BRIEF 911s: the tick weighs THESE lines and what was matched
+            #: against them (`_conversation_lines`), never a newer read.
+            self._lines_ahead = lines
         except Exception:  # noqa: BLE001 - the tick matches what is not ready
             log.warning("gate: the subject matching could not be done ahead of the tick",
                         exc_info=True)
+
+    def after_tick(self) -> None:
+        """BRIEF 911s: the tick `ahead_of_tick` went ahead of is over: what it
+        matched is not held past it (`_lines_ahead`). Never raises."""
+        self._lines_ahead = None
 
     def _upcoming_offers(self, wall: float) -> dict[str, Any]:
         """BRIEF 650: the wants a tick drains or flushes before it weighs
