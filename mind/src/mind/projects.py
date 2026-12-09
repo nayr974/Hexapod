@@ -606,7 +606,7 @@ def _same_subject(goal: Mapping[str, Any], subject: str) -> bool:
     return interests.slug(goals.goal_subject(goal)) == interests.slug(subject)
 
 
-@row_writer
+@interests.one_writer
 def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
                    ) -> tuple[str, str]:
     """The interest entry the subject's page is, found or minted (heard from
@@ -625,10 +625,14 @@ def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
     return str(made.get(interests.ID_FIELD) or ""), ""
 
 
+@interests.one_writer
 def subject_page(store: StoreLike, subject: str, *, ref: str, now: float
                  ) -> tuple[dict[str, Any] | None, str]:
     """BRIEF 915: the subject's page, made or found: `(page, "")`, or
-    `(None, why)`."""
+    `(None, why)`. BRIEF 551: it saves the interests row (`_subject_entry`)
+    and the page row (`save_page`), so both are `interests.one_writer`s: a
+    compare-and-set in a guarded run, re-run from its read when either row
+    moved (the re-run finds what the first run made)."""
     found = pages.lookup(store, subject)
     if found is not None and not found.get("forgotten") and not found.get("merged_into"):
         return found, ""
