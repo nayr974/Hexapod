@@ -23,7 +23,9 @@ one only where the doubt or the renewal logic under test does:
   843c's own `doubt_moved` where the row has it), and -- after only -- a
   voice run aborted before any audio over talk to `step_aborted_over_talk`.
   A close at the level is the replayed close, why `doubt`.
-* CUT (after only): a reply cut off no longer renews. The replay keeps two
+* CUT (after, and only with `cut_renews` false -- a sweep dimension; the
+  tree renews on a cut, as 843b, since this replay closed the 12-03 22:12
+  talk by it): a reply cut off no longer renews. The replay keeps two
   bases, every reply's end (what live renewed on) and only the ends of
   replies heard through; while the second lags, the window would have run
   out at `heard + REPLY_WINDOW_S` -- but only where live's own base was
@@ -275,7 +277,8 @@ def _voice(s: A.Addressing, p: dict, at: float, level: float) -> A.Step:
         fits=fits, doubt_lines=level)
 
 
-def replay(week: Week, conv: dict, *, level: float, after: bool) -> tuple:
+def replay(week: Week, conv: dict, *, level: float, after: bool,
+           cut_renews: bool = True) -> tuple:
     """(second from the open, why, doubt) of the replayed close, or
     (None, None, peak doubt) when it stays open to the live close."""
     t0 = conv["open"]
@@ -284,11 +287,12 @@ def replay(week: Week, conv: dict, *, level: float, after: bool) -> tuple:
     base_all = base_heard = week.last_end_before(t0)
     speaking = False
     peak = 0.0
+    cuts = after and not cut_renews
     i = bisect.bisect_left(week.ev_at, t0)
     while i < len(week.events) and week.events[i][0] < t1:
         at, _o, kind, p = week.events[i]
         i += 1
-        if (after and not speaking and base_heard is not None and base_all is not None
+        if (cuts and not speaking and base_heard is not None and base_all is not None
                 and base_all > base_heard):
             due = base_heard + W
             if due < at and due < base_all + W and due >= t0:
@@ -309,7 +313,7 @@ def replay(week: Week, conv: dict, *, level: float, after: bool) -> tuple:
         elif kind == "end_cut":
             speaking = False
             base_all = at
-            if not after:
+            if not cuts:
                 base_heard = at
             continue
         else:
@@ -320,7 +324,7 @@ def replay(week: Week, conv: dict, *, level: float, after: bool) -> tuple:
         peak = max(peak, s.doubt)
         if not s.open:
             return at - t0, "doubt", s.doubt
-    if (after and not speaking and base_heard is not None and base_all is not None
+    if (cuts and not speaking and base_heard is not None and base_all is not None
             and base_all > base_heard):
         due = base_heard + W
         if t0 <= due < t1 and due < base_all + W:
@@ -366,13 +370,13 @@ def features(week: Week, conv: dict) -> str:
 
 
 def run_all(week: Week, convs: list[dict], level: float, a: float, u: float,
-            mode: str) -> list[tuple]:
+            mode: str, cut_renews: bool = True) -> list[tuple]:
     out = []
     for c in convs:
         weighted(0.0, 0.0, "unbound")
         before = replay(week, c, level=level, after=False)
         weighted(a, u, mode)
-        after = replay(week, c, level=level, after=True)
+        after = replay(week, c, level=level, after=True, cut_renews=cut_renews)
         out.append((c, before, after, named_of(c)))
     return out
 
@@ -435,25 +439,39 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n# closed earlier by 904 than by 843c alone: {len(earlier)}")
     for c, after, before in earlier:
         actual = None if c["close"] is None else c["close"] - c["open"]
-        print(f"{iso(c['open'])}\tat {fmt(after[0])}s by {after[1]}\t(before "
-              f"{fmt(before[0])}, actual {fmt(actual)})")
+        print(f"{iso(c['open'])}\tat {fmt(after[0])}s by {after[1]} (doubt "
+              f"{after[2]:.2f})\t(before {fmt(before[0])}, actual {fmt(actual)} "
+              f"{c.get('why')})")
     print("\n# the named three: counts")
     for label, _a, _t in NAMED:
         hit = named.get(label)
         print(f"{label}\t{'-' if hit is None else features(week, hit[2])}")
-    print("\n# sweep: mode aborted:unmatched -> the named three (replayed close s, why), "
-          "others closed earlier than 843c alone, PASS = call <= "
+    print("\n# sweep: cut_renews mode aborted:unmatched -> the named three "
+          "(replayed close s, why), others closed earlier than 843c alone, PASS = call <= "
           f"{CALL_BY_S:.0f}s and both talks open to their end")
-    for mode in ("unbound", "nobody"):
-        for a in (0.0, 0.2, 0.25, 0.35, 0.5, 0.75):
-            for u in (0.0, 0.1, 0.15, 0.25, 0.35, 0.5, 0.75):
-                named, earlier = verdict(run_all(week, convs, level, a, u, mode))
-                cells = "  ".join(
-                    f"{lab}={fmt(named[lab][0]) if lab in named else '?'}"
-                    f"{'/' + named[lab][1] if lab in named and named[lab][1] else ''}"
-                    for lab, _x, _y in NAMED)
-                print(f"{mode} {a}:{u}\t{cells}\tothers_earlier={len(earlier)}\t"
-                      f"{'PASS' if passes(named) else 'fail'}")
+    passing = []
+    for cut_renews in (True, False):
+        for mode in ("unbound", "nobody"):
+            for a in (0.0, 0.2, 0.25, 0.35, 0.5, 0.75):
+                for u in (0.0, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5):
+                    named, earlier = verdict(
+                        run_all(week, convs, level, a, u, mode, cut_renews))
+                    cells = "  ".join(
+                        f"{lab}={fmt(named[lab][0]) if lab in named else '?'}"
+                        f"{'/' + named[lab][1] if lab in named and named[lab][1] else ''}"
+                        for lab, _x, _y in NAMED)
+                    ok = passes(named)
+                    print(f"{str(cut_renews).lower()} {mode} {a}:{u}\t{cells}\t"
+                          f"others_earlier={len(earlier)}\t{'PASS' if ok else 'fail'}")
+                    if ok:
+                        passing.append((len(earlier), named[CALL][0], cut_renews, mode,
+                                        a, u, earlier))
+    passing.sort(key=lambda p: (p[0], p[1]))
+    print(f"\n# passing sets, fewest others closed earlier first: {len(passing)}")
+    for n, call_s, cut_renews, mode, a, u, earlier in passing[:8]:
+        names = ", ".join(f"{iso(c['open'])}@{fmt(af[0])}/{af[1]}" for c, af, _b in earlier)
+        print(f"cut_renews={str(cut_renews).lower()} {mode} {a}:{u}\tcall={fmt(call_s)}\t"
+              f"others={n}\t{names}")
     weighted(w_abort, w_unm, "unbound")
     return 0
 

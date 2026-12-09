@@ -73,25 +73,32 @@ MOVED_NOT_FOR_ME = "not_for_me"
 #: COUNT (planning rejected "six aborts in a row"). In lines, like `LINE`,
 #: eased by the same quiet (`eased`), closed at the same level (`at_level`).
 #:
+#: SIZED BY `bench/904/replay_openness.py` over the 140 open conversations
+#: of 12-01 20:15Z to 12-08 20:20Z on the live store, anchored on the live
+#: gate (fidelity: 0 mismatches), with a cut reply still renewing (843b;
+#: 904's "a cut no longer renews" closed the 12-03 22:12 two-voice talk at
+#: 223 s, where he talked over 36 of its 42 replies, and was dropped).
+#:
 #: `ABORTED` -- a reply to his line was aborted before any of its audio
 #: because talk went on over it (his next fragment merged over it, a barge,
-#: the body's abort, a voice pre-empt). 0.35, so that with nothing else a
-#: run of NINE such aborts (3.15) stays under the default close (3.5): his
-#: one-voice talk of 12-06 03:01 holds a run of at least five (a plain count
-#: of 5 would have closed it) and the 12-03 22:12 two-voice talk one of four.
-#: In the 12-08 20:00 call 62 runs died so, about one every 14 s.
+#: the body's abort, a voice pre-empt). 0.35: with nothing else a run of
+#: NINE (3.15) stays under the default close (3.5); his one-voice talk of
+#: 12-06 03:01 holds a run of at least five (a count of 5 would have closed
+#: it). In the 12-08 20:00 call 43 runs died so in its first 20 minutes.
 ABORTED = 0.35
 #: `UNMATCHED` -- his line came from a voice matched to nobody the camera has
 #: in view (`unmatched`): nobody in view, or one person in view and a voice
-#: the diarizer did not bind to a person. 0.5, half an unfitting line: the
-#: call's 158 lines were every one of them unmatched (143 `speaker_1`, 15
-#: unlabelled, the room 1 or 0), one about every 5 s, so with its aborts the
-#: doubt reaches 3.5 inside its first minute; a voice bound to him (`id:Ryan`)
-#: weighs nothing, and with two or more in view (12-03 22:12, `n_present` 2)
-#: an unbound voice can be the other person's and weighs nothing either.
-#: An unmatched line that merely follows the robot's line (`spoke`, or the
-#: floor's fit) does not clear the doubt; only direct evidence does.
-UNMATCHED = 0.5
+#: the diarizer did not bind to a person. 0.10, a tenth of an unfitting line,
+#: and small ON PURPOSE: his own one-voice talk of 12-06 03:01 is unbound too
+#: (177 of its 217 lines a `speaker_N` tag with one or none in view), so the
+#: weight can only tip a talk the aborts already weigh on. Replayed, 0.35
+#: aborted with 0.10 unmatched closed the call at 81 s by doubt and left
+#: 12-06 03:01 open; 0.25 unmatched closed 12-06 at 782 s, 0.5 at 37 s.
+#: With two or more in view an unbound voice can be the other person's and
+#: weighs nothing. An unmatched line that merely follows the robot's line
+#: (`spoke`, or the floor's fit) does not clear the doubt; direct evidence
+#: does.
+UNMATCHED = 0.10
 
 
 def level(store: Any) -> float:

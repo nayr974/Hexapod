@@ -1675,17 +1675,6 @@ def step_speech_ended(
             state, speaking_since=None, speaking_run=None,
             renewal=rows.ADDRESSING_RENEWAL_SPENT),
             now=now), admit=True, why=state.state)
-    if state.open and line == rows.ADDRESSING_LINE_CUT:
-        #: **BRIEF 904 (b): A REPLY CUT OFF NO LONGER RENEWS.** Only a reply
-        #: heard to its end keeps the window: in the 12-08 20:00 call every
-        #: reply the room talked over re-stamped the window the next room
-        #: line fell into. The mark is cleared (the audio did stop), the base
-        #: stays where the last whole reply put it, and a conversation with
-        #: no base gets one, so `unanswered` can close it. His barge-in is
-        #: still his line: it is admitted, and its own reply renews.
-        return Step(state=_close_clock(dataclasses.replace(
-            state, speaking_since=None, speaking_run=None), now=now),
-            admit=True, why=state.state)
     if line == rows.ADDRESSING_LINE_NOT_A_REPLY:
         #: 843: an OPENING's base is the robot's own opening line; a line
         #: that was not a reply does not move it.
@@ -1859,17 +1848,14 @@ def step_speaker_drained(
     #: never wrote one), and `inside_window` would believe the robot is
     #: talking for `SPEAKING_HOLD_S` (180 s) after it went quiet: the 12-08
     #: 20:08:00-20:11:33Z gap of 213 s that did not close a 94.344 s window.
-    #: The device has drained, so the mark ends here; whether the reply was
-    #: heard to its end is not known, so it renews nothing (904 (b)).
+    #: The device has drained, so the mark ends here, as the lost edge would
+    #: have ended it (a cut reply renews too, 843b), at the room's end.
     if (key is not None and state.state != rows.ADDRESSING_CLOSED
             and state.speaking_since is not None and state.speaking_run == key):
         ended = step_speech_ended(state, now=now, run_id=key,
-                                  line=rows.ADDRESSING_LINE_CUT)
+                                  line=rows.ADDRESSING_LINE_REPLY)
         ended_state = dataclasses.replace(ended.state, speaking_since=None,
-                                          speaking_run=None)
-        if not state.open and ended_state.spoke_at is not None:
-            ended_state = dataclasses.replace(ended_state, spoke_at=now, spoke_run=key,
-                                              spoke_base=speaker)
+                                          speaking_run=None, spoke_base=speaker)
         return Step(state=ended_state, admit=True, why=state.state, base=speaker)
     if (state.state == rows.ADDRESSING_CLOSED or state.spoke_at is None
             or key is None or state.spoke_run != key):
