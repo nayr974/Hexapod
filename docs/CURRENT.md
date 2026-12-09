@@ -5182,7 +5182,23 @@ read on the loop, so his next turn could not resume until it handed the loop bac
 `ahead_wait_ms`, one per read, `ahead_return_ms` (the loop busy after the reads). THE WARNING recurs and is
 not 905's: "position: the pages.position.test call reached no answer", 18 times since 12-08 03:31Z; no
 `mind.position.tagged` or `tell` yet; a read is asked. Recorded 2026-12-09 02:55Z.
-Next: 906 (the agenda's grounds read once and off the loop) -> why the position test call reaches no answer -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-09, 906 6df852d42 (GREEN), LIVE 03:14:29Z (3 WARNING, 1 ERROR, see below): THE AGENDA'S GROUNDS ARE
+READ ONCE AND OFF THE LOOP. The freeze in one line: the subconscious pass re-read his turns for every cite of
+every goal item on each load, on the loop; 53 goals citing 131 grounds at about 26 ms a read held it 2.4 min
+(the agenda now: 207 items: goal 53, topic 62, position 50, interest 24, followup 9, others 8). (a) the mark
+and filing (`subconscious._filed_off_loop`), `apply` (`attention.connect`, `read_curiosities`, pursuit's load)
+and the inner life's turn build run on `asyncio.to_thread`; (b) `talk_items.OnePass` and `stamp`: turns by id
+and keyed rows learned in passes, one IN query per table, stamped items skipped: 500 items by 20 grounds go
+from about 11,000 store reads to 2; (c) a slow mark does not hold a ticker beside it. Census test over every
+async def. NOT FIXED, its own brief (908): `Activities._relief` -> `_converse` -> `_bid` -> `agenda.offer` ->
+`agenda.load` and `topics.match` -> `read_curiosities` are still on the loop (cheap now, 2 reads). THE ERROR:
+the OLD (905) brain's stop overran its 3.0 s at `stop.warm_memory` and abandoned the rest, the first overrun
+since 892; 905's worker-thread warm in flight is the likely holder; watched at the next stop. POSITION TESTS
+(a read): 16 of 18 failures are answers cut at `TEST_MAX_TOKENS` 900 (`finish_reason: length`), 13 on the Bambu
+Lab page's re-weigh of eight new hosts, retried after each restart because the backoff is in memory; 21 tests
+succeeded in the span; 50 views held; a view is re-weighed only on a new host or an unweighed argument (10 of
+the first 21 have been; the earlier "each due one" was wrong). Brief 907. Recorded 2026-12-09 03:16Z.
+Next: 907 (a re-weigh in batches that fit; a cut answer is "too long"; the failure recorded) -> 908 (the last agenda loads on the loop; the stop at `stop.warm_memory`) -> the first hour's holds after 906 -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

@@ -1871,7 +1871,7 @@ withdrawn and not argued. What it brings up does not repeat the talk it is in (8
 378): an item whose only grounds are turns of the talk in progress is not told in that
 talk, an item bound to a turn of his closes at the robot's next spoken reply, an offer it
 voiced is booked as asked so his answer closes it, and an item that points at something it
-does not carry is not told. What the robot has worked out for itself closes the
+does not carry is not told. What each item rests on is read once for the whole agenda and off the event loop (906): as first built, 887 read his turns once per ground per item on the loop, and on 2026-12-08 an agenda of 53 goals citing 131 grounds held the brain for 143 s. What the robot has worked out for itself closes the
 same way: the judgement is shown the realisations and reveries (4.3) near the exchange
 as the robot's own conclusions, and one that his words settle or contradict closes as
 "settled by what he told me", his turn the source, and only when his turn shares a
