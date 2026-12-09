@@ -8200,6 +8200,14 @@ function mindDomainPage(name, root, back) {
         P.page ? el("span", null, " ", el("a", { href: "#/pages", title: "the work is on this page, under its card" }, "its page: " + P.page)) : null));
       if (P.plan_tried) slot.appendChild(el("p", { class: "note dim2" }, "no plan: " + P.plan_tried.why));
       if (P.replan) slot.appendChild(el("p", { class: "note warn" }, "replan asked: " + P.replan.why));
+      //: BRIEF 914 (d): done, with its piece (and whether it was told him).
+      if (P.finished) {
+        slot.appendChild(el("p", { class: "note" }, badge("done", "ok"),
+          " finished " + (P.finished.at || "") + " (" + ((P.finished.effort || {}).stages || 0) + " stages, "
+          + ((P.finished.effort || {}).moved || 0) + " steps that moved it, " + ((P.finished.effort || {}).days || 0) + " days)",
+          " ", badge(P.finished.told ? "told him" : "not told yet", P.finished.told ? "ok" : "warn")));
+        if (P.finished.piece) slot.appendChild(el("p", { class: "note wrap" }, P.finished.piece));
+      }
       slot.appendChild(table(["stage", "what", "done when", "state"], (P.stages || []).map((s, i) => Object.assign({ n: i + 1 }, s)),
         (s, c) => el("td", { class: c === "what" || c === "done when" ? "wrap" : "mono" },
           c === "stage" ? String(s.n) : c === "what" ? s.what : c === "done when" ? s.done_when

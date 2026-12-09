@@ -896,7 +896,22 @@ def apply_update(state: dict[str, Any], goal: dict[str, Any], item: Mapping[str,
         #: NOTE -- "a note without one keeps the goal active with the note
         #: kept", which is the whole shape of the rule: the robot's account of
         #: what it did is worth keeping even when it does not finish anything.
-        if want == DONE and str(goal.get("kind") or KIND_DEFAULT) == "project" \
+        staged = str(goal.get("kind") or "") == "project" and bool(goal.get("stages"))
+        if want == DONE and staged:
+            #: **BRIEF 914 (a): A STAGED PROJECT CLOSES ONLY ON ITS WORK**, by
+            #: the judgement that ticks its last stage (`mind.projects._close`,
+            #: checked on the page's `work`), never on a note or a model's
+            #: `done`: refused, with why, and one row by the caller.
+            open_stage = next((i for i, st in enumerate(goal.get("stages") or ())
+                               if isinstance(st, Mapping) and st.get("state") != DONE), None)
+            out["artefact_refused"] = True
+            out["project_refused"] = (
+                f"stage {open_stage + 1} of {len(goal.get('stages') or ())} is not done"
+                if open_stage is not None else
+                "a project closes on the final section its last stage wrote, not on a note")
+            goal["status"] = ACTIVE
+            goal["artefact_refused_at"] = iso(now)
+        elif want == DONE and str(goal.get("kind") or KIND_DEFAULT) == "project" \
                 and not names_artefact(goal.get("progress_note")):
             out["artefact_refused"] = True
             goal["status"] = ACTIVE
@@ -1993,6 +2008,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     #: the uncited ones back, and (on a night that minted nothing) the model's
     #: own answers, so an empty night shows what was said.
     refused: list[dict[str, Any]] = []
+    #: BRIEF 914 (a): a `done` the model claimed on a staged project.
+    project_refused: list[tuple[str, str]] = []
     resent = False
     resend_answer: Mapping[str, Any] | None = None
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
@@ -2075,6 +2092,9 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
                 dropped.append(_dropped(item, DROPPED_ARCHIVED))
                 continue
             applied = apply_update(state, goal, item or {}, now=now)
+            if applied.get("project_refused"):
+                project_refused.append((str(goal.get("id") or ""),
+                                        str(applied["project_refused"])))
             counts["updated"] += 1
             counts["steps_replaced"] += int(bool(applied["step_replaced"]))
             counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
@@ -2115,7 +2135,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     save(store, state, now=now)
     return {"state": state, "out": out, "counts": counts, "refused": refused,
             "resent": resent, "answers": answers, "gap": gap, "retried": retried,
-            "decayed": decayed, "before_ids": before_ids}
+            "decayed": decayed, "before_ids": before_ids,
+            "project_refused": project_refused}
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
@@ -2142,6 +2163,13 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     if "result" in got:
         return got["result"]
     state, out, counts, refused = got["state"], got["out"], got["counts"], got["refused"]
+    if got.get("project_refused"):
+        #: BRIEF 914 (a): one row per `done` refused on a staged project,
+        #: after the pass's save (outside its guarded run).
+        from . import projects
+
+        for gid, why in got["project_refused"]:
+            projects.refuse_close(store, gid, why, now=now, by="nightly")
     resent, answers, gap, retried = got["resent"], got["answers"], got["gap"], got["retried"]
     decayed, before_ids = got["decayed"], got["before_ids"]
     #: **BRIEF 481 (3): THE STEP HAS A SECOND DOOR.** A goal this pass minted
@@ -4219,6 +4247,15 @@ def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
 #: is made and read by `finding_item` as the item's subject. The finding's
 #: TEXT is untouched and is still what is said (`finding_note`).
 FINDING_NAME_FIELD = "name"
+#: **BRIEF 914 (c): A FINISHED PROJECT'S TELLING IS A FINDING** on its goal
+#: (`mind.projects._close`): its `text` the finished piece, `FINISHED_FINDING_FIELD`
+#: where it is on the page (`{page, work}`), and `FELT_FIELD` the
+#: satisfaction finishing raised (`{intensity, at, source}`, the mood's own
+#: shape). Kept until told and told once by the findings' own path; its note
+#: is the offer (`finished_note`), its substance the piece itself, and its
+#: want is weighted by that feeling while it stands (`finding_want`).
+FINISHED_FINDING_FIELD = "finished"
+FELT_FIELD = "felt"
 FOUND_NAME_KEY = "found_name"
 FINDING_NAME_WORDS = 10
 FINDING_NAME_FALLBACK = "what I found"
@@ -4265,6 +4302,12 @@ def finding_note(store: StoreLike, key: object) -> str:
             if isinstance(g, Mapping) and str(g.get("id") or "").strip() == ident.strip()]
     for goal in rows:
         for f in (goal.get(FINDINGS_FIELD) or ()):
+            if isinstance(f, Mapping) and f.get("n") == n and f.get(FINISHED_FINDING_FIELD):
+                #: BRIEF 914 (c): the offer, never the piece: the piece is
+                #: the substance the turns after his yes carry.
+                return truncate(f"I finished {goal.get('title')}, a project of "
+                                f"{len(goal.get('stages') or ())} stages, and I am "
+                                "proud of it; want to hear it?", NOTE_CHARS)
             if isinstance(f, Mapping) and f.get("n") == n:
                 #: BRIEF 494: a pre-494 row's joined pages read as a list.
                 text = _unjoined(f.get("text"))
@@ -4310,6 +4353,10 @@ def finding_substance(store: StoreLike, key: object) -> dict[str, Any] | None:
             pages = split_sources([o.get(SOURCES_FIELD) or o.get("source") for o in found])
             if not texts:
                 return None
+            if f.get(FINISHED_FINDING_FIELD):
+                #: BRIEF 914 (c): the finished piece alone, whole.
+                return {"title": str(goal.get("title") or ""), "texts": texts[:1],
+                        "sources": [], "goal": ident, "n": n, "finished": True}
             return {"title": str(goal.get("title") or ""), "texts": texts,
                     "sources": pages, "goal": ident, "n": n}
     return None
@@ -4337,12 +4384,27 @@ def finding_want(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
     his = from_his_turn(goal)
     base = FINDING_HIS_VALUE if his else agenda.VALUE_BY_ORIGIN.get(ORIGIN,
                                                                     agenda.DEFAULT_VALUE)
+    #: BRIEF 914 (c): a finished piece's want is weighted by the feeling
+    #: finishing raised, at the mood's own decay, while it stands; no quota.
+    felt = finished_felt(finding, now) if finding.get(FINISHED_FINDING_FIELD) else 0.0
     at = epoch(finding.get("at")) if now is not None else None
     shelf = agenda.SHELF_LIFE_S.get(ORIGIN, agenda.DEFAULT_SHELF_LIFE_S)
     past = 0.0 if at is None else max(0.0, float(now) - float(at) - shelf)
     if past <= 0.0:
-        return base if his else None
-    return round(base * 0.5 ** (past / FINDING_WANT_HL_S), 4)
+        return round(base * (1.0 + felt), 4) if his or felt else None
+    return round(base * (1.0 + felt) * 0.5 ** (past / FINDING_WANT_HL_S), 4)
+
+
+def finished_felt(finding: Mapping[str, Any], now: float | None) -> float:
+    """BRIEF 914 (c): the satisfaction a finished piece carries, at `now` by
+    `mood.satisfaction_now`; 0.0 once below the mood's floor. Pure."""
+    from . import mood
+
+    held = finding.get(FELT_FIELD)
+    if now is None or not isinstance(held, Mapping):
+        return 0.0
+    left = mood.satisfaction_now(held, float(now))
+    return round(left, 4) if left >= mood.EPISODE_FLOOR else 0.0
 
 
 def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
@@ -4733,7 +4795,9 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
                 "refused": "no active goal answers"}
     came_to = truncate(" ".join(str(reply.get("came_to") or "").split()), NOTE_CHARS)
     goal[STEP_ASKED_AT_FIELD] = iso(now)
-    if reply.get("done") is True and came_to:
+    #: BRIEF 914 (a): a staged project closes only on its work (`projects`).
+    staged = str(goal.get("kind") or "") == "project" and bool(goal.get("stages"))
+    if reply.get("done") is True and came_to and not staged:
         #: Every step done: closed, with what it came to. The finding on the
         #: goal is its artefact (a row), so a project closes too (324).
         goal["status"] = DONE
@@ -5655,7 +5719,9 @@ __all__ = [
     "EVENT_CLOSED",
     "EVENT_LOOKUP",
     "FINDINGS_FIELD",
+    "FELT_FIELD",
     "FINDING_KEY_PREFIX",
+    "FINISHED_FINDING_FIELD",
     "LOOKUP_FAILED_FIELD",
     "UNREAD_FIELD",
     "STEPS_DONE_FIELD",

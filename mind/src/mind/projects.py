@@ -40,8 +40,21 @@ a reading went looking and found nothing (which also rests it by 621's
 `moved`, or `replan`). `goals.drive` prices it; the weights sit there. A step a
 voice turn cancelled, or a judgement that never answered, leaves it as it was.
 
-Not here (P3-P4): finishing and the telling, his handing it one. A project
-closes only by the existing ladder.
+(e) FINISHING (BRIEF 914, P3; decisions 143, 144, 385). A project is done
+only when every stage is done AND its page's work holds the finished piece: a
+final section (a live `page.work` entry) written by a step of the LAST stage
+(`close_refusal`, `final_piece`), checked here on the work, never on a note.
+The judgement that ticks the last stage closes it (`_judged`); a `done` the
+model claims on a staged project is refused with one row
+(`goals.apply_update`, `goals.project.close_refused`). Finishing raises 370's
+satisfaction (`mood.satisfy`) sized by the effort the work took (`effort`:
+stages worked, steps that moved it, days it spanned; one weight,
+`EFFORT_HALF`), writes the piece to `mind.made` once, and leaves ONE finding
+on the goal that is the telling: kept until told, its want weighted by that
+feeling while it stands (`goals.finding_want`), its note the offer and its
+substance the piece itself, told once (`goals.told`).
+
+Not here (P4): his handing it one.
 """
 
 from __future__ import annotations
@@ -91,6 +104,13 @@ EVENT_PLANNED = "goals.project.planned"
 EVENT_PLAN_REFUSED = "goals.project.plan_refused"
 EVENT_START_HELD = "goals.project.start_held"
 EVENT_JUDGED = "goals.project.judged"
+#: BRIEF 914: the close, naming the piece; a close refused on the work.
+EVENT_DONE = "goals.project.done"
+EVENT_CLOSE_REFUSED = "goals.project.close_refused"
+#: BRIEF 914: the close on the goal: `{page, n, at, chars, effort}`.
+FINISHED_FIELD = "finished"
+#: BRIEF 914: how many judged steps moved its work (`moved_by`), all told.
+MOVED_STEPS_FIELD = "moved_steps"
 
 #: The three passes, each under its own name in the reflective harness.
 PLAN_NAME = "project_plan"
@@ -809,6 +829,8 @@ def _mark(goal: dict[str, Any], *, moved: bool, why: str, now: float) -> None:
                                   "at": iso(now)}
     if moved:
         goal.pop(goals.FRUITLESS_AT_FIELD, None)
+        #: BRIEF 914: the effort's count of steps that moved it.
+        goal[MOVED_STEPS_FIELD] = int(goal.get(MOVED_STEPS_FIELD) or 0) + 1
 
 
 @row_writer
@@ -843,8 +865,12 @@ def _judged(store: StoreLike, pass_: StepPass, verdict: str, why: str, *,
     elif verdict == J_REPLAN:
         goal[REPLAN_FIELD] = {"at": iso(now), "why": why, "stage": pass_.stage}
     _sync_progress(goal)
+    closed = None
+    if verdict == J_DONE and current(goal) is None:
+        #: BRIEF 914 (a): the last stage ticked; it closes only on the work.
+        closed = _close(state, goal, work_page(store, goal), now=now)
     goals.save(store, state, now=now)
-    return dict(goal)
+    return {**goal, "_closed": closed}
 
 
 def apply_judge(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
@@ -862,12 +888,190 @@ def apply_judge(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
     goal = _judged(store, pass_, verdict, why, now=now, moved=moved)
     if goal is None:
         return {"judged": False, "refused": "the stage moved", "goal": pass_.goal_id}
+    closed = goal.pop("_closed", None)
     goals._row(store, EVENT_JUDGED, {
         "at": round(float(now), 3), "ts": iso(now), "goal": pass_.goal_id,
         "stage": pass_.stage, "work": pass_.work_n, "verdict": verdict, "why": why,
         "moved": moved, "done": progress(goal), "of": len(stages_of(goal))})
-    return {"judged": True, "verdict": verdict, "moved": moved, "goal": pass_.goal_id,
-            "stage": pass_.stage, "done": progress(goal)}
+    out = {"judged": True, "verdict": verdict, "moved": moved, "goal": pass_.goal_id,
+           "stage": pass_.stage, "done": progress(goal)}
+    if isinstance(closed, Mapping) and closed.get("refused"):
+        refuse_close(store, pass_.goal_id, str(closed["refused"]), now=now, by="judge")
+        out["close_refused"] = closed["refused"]
+    elif isinstance(closed, Mapping):
+        out["finished"] = _finish(store, goal, closed, now=now)
+    return out
+
+
+# ------------------------------------------------------ (e) finishing (914)
+
+#: **BRIEF 914 (b): THE ONE EFFORT WEIGHT.** Effort is counted in units of
+#: work: each stage worked, each step judged to have moved it, each day the
+#: project spanned. The satisfaction (and the episode beside it) is 370's,
+#: raised to `1 - (1 - EFFORT_FLOOR) * 0.5 ** (units / EFFORT_HALF)`: the
+#: smallest project the plan allows (three stages, each moved once, inside a
+#: day: six units) is felt at three quarters of 370's full satisfaction, and
+#: every further EFFORT_HALF units halves what is left below 1.0, so a long
+#: project is felt more, and fades later by the affect's own decay, than a
+#: short one. REASON: decision 385, "accomplishments that have taken time and
+#: effort"; the ceiling is 370's own (`mood.SATISFACTION_AT`), so a project
+#: is never felt more than anything can be.
+EFFORT_HALF = 6.0
+EFFORT_FLOOR = 0.5
+#: The mood's word: the affect's own tag (370's `goals.DONE_EMOTE`), its
+#: nuance the pride.
+FINISHED_TAG = goals.DONE_EMOTE[0]
+
+
+def final_piece(goal: Mapping[str, Any] | None, page: Mapping[str, Any] | None
+                ) -> dict[str, Any] | None:
+    """BRIEF 914 (a): the finished piece, the newest LIVE work entry a step of
+    the LAST stage wrote, with words in it; None when there is none. Pure."""
+    stages = stages_of(goal)
+    if not stages or not isinstance(goal, Mapping):
+        return None
+    last = [w for w in live_work(page, str(goal.get("id") or ""), len(stages) - 1)
+            if " ".join(str(w.get("added") or "").split())]
+    return last[-1] if last else None
+
+
+def close_refusal(goal: Mapping[str, Any] | None, page: Mapping[str, Any] | None) -> str:
+    """BRIEF 914 (a): why this project may not close, or "" when it may: every
+    stage done AND the final piece on its page's work. Never a note. Pure."""
+    if not is_project(goal):
+        return "not a project with a plan"
+    cur = current(goal)
+    if cur is not None:
+        return f"stage {cur[0] + 1} of {len(stages_of(goal))} is not done"
+    if page is None:
+        return "its page is gone"
+    if final_piece(goal, page) is None:
+        return "its page's work holds no final section from the last stage"
+    return ""
+
+
+def effort(goal: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """BRIEF 914 (b): the effort the work took and its weight. Pure."""
+    n_stages = len(stages_of(goal))
+    moved = int(goal.get(MOVED_STEPS_FIELD) or 0)
+    began = epoch(goal.get("created"))
+    days = 0.0 if began is None else max(0.0, (float(now) - began) / 86400.0)
+    units = n_stages + moved + days
+    weight = 1.0 - (1.0 - EFFORT_FLOOR) * 0.5 ** (units / EFFORT_HALF)
+    return {"stages": n_stages, "moved": moved, "days": round(days, 2),
+            "units": round(units, 2), "weight": round(weight, 4)}
+
+
+def _close(state: dict[str, Any], goal: dict[str, Any], page: Mapping[str, Any] | None,
+           *, now: float) -> dict[str, Any]:
+    """BRIEF 914 (a), on the row in hand: the close when the work holds the
+    piece (status `done`, `FINISHED_FIELD`, the telling's finding, archived),
+    else `{refused}`. Mutates; the caller saves. Writes nothing else."""
+    why = close_refusal(goal, page)
+    if why:
+        return {"refused": why}
+    piece = final_piece(goal, page) or {}
+    felt = effort(goal, now)
+    pid = str((page or {}).get("id") or "")
+    goal["status"] = goals.DONE
+    goal["progress"] = 1.0
+    goal["completed_ts"] = round(float(now), 3)
+    goal["progress_note"] = truncate(
+        f"finished: section {piece.get('n')} of the work on page {pid}", goals.NOTE_CHARS)
+    goal[FINISHED_FIELD] = {"page": pid, "n": piece.get("n"), "at": iso(now),
+                            "chars": len(str(piece.get("added") or "")), "effort": felt}
+    #: (c) THE TELLING: one finding, the piece itself, kept until told.
+    n = int(goal.get("findings_n") or 0) + 1
+    goal["findings_n"] = n
+    goal[goals.FINDINGS_FIELD] = goals.kept_findings([
+        *(goal.get(goals.FINDINGS_FIELD) or []),
+        {"n": n, "at": iso(now), "text": str(piece.get("added") or ""),
+         goals.FINDING_NAME_FIELD: truncate(f"I finished {goal.get('title')}", 120),
+         goals.FINISHED_FINDING_FIELD: {"page": pid, "work": piece.get("n")},
+         goals.FELT_FIELD: {"intensity": felt["weight"], "at": round(float(now), 3),
+                            "source": "goals"},
+         goals.SOURCES_FIELD: [], "by": WRITER}])
+    goals.archive_closed(state, now=now)
+    return {"page": pid, "work": piece.get("n"), "finding": n, "effort": felt,
+            "text": str(piece.get("added") or "")}
+
+
+def refuse_close(store: StoreLike, goal_id: str, why: str, *, now: float,
+                 by: str = "") -> None:
+    """BRIEF 914 (a): ONE `goals.project.close_refused` row. Never raises."""
+    goals._row(store, EVENT_CLOSE_REFUSED, {
+        "at": round(float(now), 3), "ts": iso(now), "goal": str(goal_id),
+        "why": truncate(why, REASON_CHARS), "by": str(by or "")})
+
+
+def _finish(store: StoreLike, goal: Mapping[str, Any], closed: Mapping[str, Any], *,
+            now: float) -> dict[str, Any]:
+    """BRIEF 914 (b), after the save: the piece to `mind.made` once, 370's
+    satisfaction sized by the effort, and ONE `goals.project.done` row naming
+    the piece. Neither the feeling nor the made row can cost the close."""
+    from . import mood
+
+    title = str(goal.get("title") or "")
+    text = str(closed.get("text") or "")
+    felt = dict(closed.get("effort") or {})
+    made_ref = None
+    try:
+        made_ref = append_ledger(store, goals.MADE_SOURCE, {
+            "event": goals.MADE_EVENT, "at": round(float(now), 3), "text": text,
+            "topic": title, "why": str(goal.get("motivation") or ""),
+            "goal_id": str(goal.get("id") or ""), "choice": KIND,
+            "page": closed.get("page"), "work": closed.get("work"),
+            "steps": felt.get("moved")}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the close stands without the made row
+        log.warning("projects: the made row was not written", exc_info=True)
+    satisfied = False
+    weight = float(felt.get("weight") or EFFORT_FLOOR)
+    try:
+        satisfied = mood.satisfy(
+            store, now, what=title, goal_id=str(goal.get("id") or ""), text=text,
+            made_ref=made_ref, tag=FINISHED_TAG, intensity=weight, to=weight,
+            nuance=f"proud to have finished {title}", effort=felt)
+    except Exception:  # noqa: BLE001 - the feeling never costs the piece
+        log.warning("projects: the satisfaction was not raised", exc_info=True)
+    row = {"at": round(float(now), 3), "ts": iso(now), "goal": str(goal.get("id") or ""),
+           "status": goals.DONE, "page": closed.get("page"),
+           "piece": {"work": closed.get("work"), "chars": len(text),
+                     "opens": truncate(" ".join(text.split()), 120)},
+           "effort": felt, "made": made_ref, "satisfied": satisfied,
+           "telling": goals.finding_key(str(goal.get("id") or ""),
+                                        int(closed.get("finding") or 0))}
+    goals._row(store, EVENT_DONE, row)
+    return row
+
+
+def recall_lines(store: StoreLike, page: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 914 (d): `recall_memory(about=)`'s project lines for this page:
+    each project worked here, its plan with each stage's state, and for a
+    finished one the finished piece whole. Never raises."""
+    if not isinstance(page, Mapping):
+        return []
+    ids = {str(w.get("goal") or "") for w in work_of(page)}
+    if not ids:
+        return []
+    try:
+        state = goals.load(store)
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[str] = []
+    for goal in [*(state.get("goals") or ()), *(state.get("archived") or ())]:
+        if not isinstance(goal, Mapping) or str(goal.get("id") or "") not in ids \
+                or not stages_of(goal):
+            continue
+        done = str(goal.get("status") or "") == goals.DONE
+        plan = "; ".join(f"{i + 1}. {s.get('what')} [{s.get('state') or OPEN}]"
+                         for i, s in enumerate(stages_of(goal)))
+        where = ("finished" if done
+                 else f"{progress(goal)} of {len(stages_of(goal))} stages done")
+        out.append(f"My project {goal.get('title')} ({where}): the plan: {plan}")
+        piece = final_piece(goal, page) if done else None
+        if piece is not None:
+            out.append(f"What I finished, exactly as I wrote it: {piece.get('added')}")
+    return out
 
 
 # ------------------------------------------------------------- (d) the views
@@ -891,7 +1095,18 @@ def goal_view(goal: Mapping[str, Any], *, now: float | None = None) -> dict[str,
         "replan": goal.get(REPLAN_FIELD),
         "plan_tried": goal.get(PLAN_TRIED_FIELD),
         #: BRIEF 913: the last step's verdict on its momentum.
-        "momentum": goal.get(goals.MOMENTUM_FIELD)}}
+        "momentum": goal.get(goals.MOMENTUM_FIELD),
+        #: BRIEF 914 (d): done, with its piece (the telling's finding).
+        "finished": _finished_view(goal)}}
+
+
+def _finished_view(goal: Mapping[str, Any]) -> dict[str, Any] | None:
+    held = goal.get(FINISHED_FIELD)
+    if not isinstance(held, Mapping):
+        return None
+    told = next((f for f in (goal.get(goals.FINDINGS_FIELD) or ())
+                 if isinstance(f, Mapping) and f.get(goals.FINISHED_FINDING_FIELD)), {})
+    return {**held, "piece": told.get("text") or "", "told": bool(told.get(goals.TOLD_FIELD))}
 
 
 def work_view(page: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -900,10 +1115,11 @@ def work_view(page: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 
 
 __all__ = [
-    "EV_WORK", "KIND", "PLAN_MAX", "PLAN_MAX_TOKENS", "PLAN_MIN", "PLAN_NAME",
-    "JUDGE_NAME", "STEP_NAME", "active_projects", "apply_judge", "apply_plan",
-    "apply_step", "current", "friction", "moved_by", "goal_view", "is_project", "may_start",
-    "needs_plan", "needs_replan", "prepare_judge", "prepare_plan", "prepare_step",
-    "progress", "reading", "record_reading", "route", "start_bar", "start_check",
-    "start_want", "work_of", "work_page", "work_view", "write_work",
+    "EFFORT_HALF", "EVENT_CLOSE_REFUSED", "EVENT_DONE", "EV_WORK", "FINISHED_FIELD", "JUDGE_NAME",
+    "KIND", "PLAN_MAX", "PLAN_MAX_TOKENS", "PLAN_MIN", "PLAN_NAME", "STEP_NAME", "active_projects",
+    "apply_judge", "apply_plan", "apply_step", "close_refusal", "current", "effort", "final_piece",
+    "friction", "goal_view", "is_project", "may_start", "moved_by", "needs_plan", "needs_replan",
+    "prepare_judge", "prepare_plan", "prepare_step", "progress", "reading", "recall_lines",
+    "record_reading", "refuse_close", "route", "start_bar", "start_check", "start_want", "work_of",
+    "work_page", "work_view", "write_work",
 ]
