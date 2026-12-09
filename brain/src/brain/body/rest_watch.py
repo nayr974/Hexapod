@@ -64,6 +64,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..row_keys import BODY_REST_EVENT, EVENT
+from ..store.read_ahead import write_off_the_loop
 from ..turn.gates import FRAME_DEPTH_STEP
 from . import frames
 
@@ -208,8 +209,14 @@ class RestWatcher:
 
         # THE ROW BEFORE THE FRAME. `save` swallows its own store errors
         # (`gates.py:726-733`) and is the sole writer of `state.rest`.
+        #: BRIEF 917 (1): the row is taken here, on the loop, and written on
+        #: the store's writer in its order (798b): `store.set` waited on the
+        #: store's lock behind the writer's own writes (12-09 13:19:11Z
+        #: 285 ms, 13:39:11Z, 16:14:15Z; `set` x4 since 11:56Z). Off the loop
+        #: (a script, a test's sync tick) it is made here, now, as before.
         try:
-            self.rest.save(self.store)
+            if self.store is not None:
+                write_off_the_loop(self.rest.save, self.store, row=self.rest.snapshot())
         except Exception:  # noqa: BLE001 - belt and braces; `save` never raises
             self._fault("save")
 

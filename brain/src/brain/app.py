@@ -2959,6 +2959,11 @@ class Brain:
 
         self.store_server = await self._start_store_socket(StoreServer)
 
+        #: BRIEF 917 (3): the recall embedder's load (`embed.load`, onnxruntime
+        #: building its session: 201-203 ms of CPU at 06:20:44Z, 11:56:26Z,
+        #: 13:24:04Z 12-09) is still made here at boot, on a worker thread:
+        #: the body's socket and the console are served while it builds.
+        embedder = await asyncio.to_thread(self._build_embedder)
         self.gateway = ModelGateway(
             GatewayConfig(
                 a=TierConfig(base_url=cfg.tier_a_url, served_model_name=cfg.tier_a_model),
@@ -2976,7 +2981,7 @@ class Brain:
             # Task 11 Part C: the recall embedder, in this process and behind
             # the same ledger. Built (and loaded) here so no turn pays the
             # 187 ms, and so `/health` can say which one this box got.
-            embedder=self._build_embedder(),
+            embedder=embedder,
             # BRIEF 426: each Tier A request's transport outcome, so the first
             # success after a connection failure checks the engine's key.
             reachability=self.engine_reverify.note_transport,
@@ -3028,7 +3033,9 @@ class Brain:
         # tool's description and TOOLS.md's `{{camera_look}}` for this boot;
         # nothing re-reads it, so a look taken now cannot move the prefix.
         from .tools.camera import look_median_ms, look_phrase
-        self.camera_look_ms = look_median_ms(self.store)
+        #: BRIEF 917 (1): read on a worker (12-09 12:13:57Z, 205 ms in
+        #: `_query` here, on the loop).
+        self.camera_look_ms = await asyncio.to_thread(look_median_ms, self.store)
         log.info("tools: camera look median %s over the recent looks; the "
                  "prompt says %r for this boot",
                  "none" if self.camera_look_ms is None
@@ -3774,7 +3781,12 @@ class Brain:
         # `gate.rest` mode is untouched by this and stays at its default; the
         # watcher turns the scalar, it does not enforce it.
         def rest_ledger(row: dict[str, Any]) -> Any:
-            return self.store.append(
+            #: BRIEF 917 (1): on the store's writer (12-09 05:02:35Z, 200 ms
+            #: in `append` under `rest_watch.tick`); nobody reads its id.
+            from .store.read_ahead import write_off_the_loop
+
+            return write_off_the_loop(
+                self.store.append,
                 "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
                 writer=REST_WATCH_WRITER,
             )
