@@ -1784,7 +1784,7 @@ question are settled by that one answer (441, 444, 500). When a goal closes, the
 closing pass may name a further question, which is a want for a follow-on goal that
 cites the finding it grew from; a closed goal is never reopened (495). The focus goal rides
 the self block of a turn on its subject and of an inner-life pass; raising a goal
-with Ryan is an agenda item that needs a good moment and a bright mood.
+with Ryan is an agenda item that needs a good moment and a bright mood. A PROJECT is a goal that is real work of its own (911; decisions 385, 386; design `docs/research/projects-design-2026-12-09.md`): grown from its own interests and not only from his turns, it carries a plan of three to seven stages, each with a checkable end, and a work document on its subject's page that every step adds to; a step works the current stage and the stage is done only when what the step wrote meets its end; a plan may be redone with its reason, the old one kept. Starting one is harder the more it already carries, steeply enough that it settles at one to five, and no count forbids. Momentum among them, finishing and the pride of it, and his handing it one are not built (P2 to P4).
 
 <a id="s6-2"></a>
 **6.2 Curiosity.** The intake queue of real open questions in four kinds

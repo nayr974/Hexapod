@@ -5256,7 +5256,23 @@ asked how goals are acted on and whether there is a place for long multi-step on
 questions are answered (it starts its own; one focus; self-fulfilment: creative pieces, learning, research it is
 personally interested in; no sharing rule, but a finished project is something it is proud to share and has
 taken time and effort; it competes with its other thinking). P1 is brief 911. Recorded 2026-12-09 07:29Z.
-Next: 911 (projects P1: the plan and the work on the page; a step works the current stage) -> his thirty turns after 910 -> the watchers -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-09, 911 cfd1cdac (GREEN after a red on test_528: the new row 6.1 had dropped three landed hashes,
+restored), LIVE 08:25:42Z (0/0): PROJECTS P1 (decisions 385, 386). `mind/projects.py`: a goal of kind `project`
+whose subject has a page gets a PLAN by one Tier A JSON call (`prepare_plan`, `apply_plan`; 3 to 7 stages each
+`{what, done_when}`; the prompt shows ITS interests, tastes and open questions first; a hands-on stage refused;
+fewer than three stages, or a project citing only his turns, or one with no page, stays an ordinary goal). THE
+WORK: `write_work` appends to the page's `work` and writes one `page.work` row a step. THE STEP
+(`reflective._project_step`): one act, then one judgement on what it wrote against the stage's `done_when`
+(`apply_judge`: done, not yet, replan); progress is the stages done (`apply_update` ignores the model's number
+for a project). THE FRICTION ON STARTING (386, `start_check`): bar = 11 x (1 + (n/2)^3) against a want of 12 x
+(1 + days waited): by projects held 0/1/2/3/4/5 the bar is 11 / 12.4 / 22 / 48.1 / 99 / 182.9 and a start
+clears after 0 / 0.03 / 0.8 / 3.0 / 7.3 / 14.2 days; no count refuses. Console: the goals view shows stages,
+the page view the work. NOTE: the 14 tests were red only at import (no module), so no assertion was seen to
+fail by itself; P2's must. OWED: the first live plan verbatim (`goals.project.planned`); a held start writes
+`goals.project.start_held`. 911s BUILT (1706b4cb8), landing next: the 588 ms hold was a RE-MATCH on the loop
+when a turn landed while the worker matched; the tick now serves the lines the worker matched. THE 910 BOOT at
+1 h: RSS 1,131 MiB (the lowest 1 h read of two days), 14 holds. Recorded 2026-12-09 08:27Z.
+Next: 911s (the tick does not re-match on the loop) -> projects P2 (momentum among the projects it carries) -> the first live plan -> his thirty turns after 910 -> the watchers -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
