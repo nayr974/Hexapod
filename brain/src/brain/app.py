@@ -5234,9 +5234,8 @@ class Brain:
             # added, rather than leaving the next person's turn to.
             #: BRIEF 905: and its live reads too (`read_ambient`): they were
             #: read on the loop, and his next turn's reads waited behind them.
-            from .context.assembly import read_ambient
-
-            ahead = await read_ambient(self.assembler, WARM_TEXT, session_id=session)
+            #: BRIEF 908: on the warm's holder (`_warm_reads`).
+            ahead = await self._warm_reads(session)
             if self.voice_admission.busy():
                 raise AmbientHeld("speech onset during the warm's reads", tier="a",
                                   priority=1, consumer="warm")
@@ -5346,6 +5345,12 @@ class Brain:
                 confirm(session)
         except asyncio.CancelledError:
             raise
+        except _holders.HolderStopped as exc:
+            #: BRIEF 908: the stop has begun; its reads were refused, never
+            #: attempted, and nothing was built or sent.
+            result.update({"ran": False, "refused": True, "reason": str(exc)})
+            log.info("context: the prefix warm for session %s was refused at the "
+                     "stop (%s)", session, exc)
         except AmbientHeld as exc:
             # Task 18's 2026-09-07 ruling, the structural half: a reply started
             # between `_defer_warm` and the request leaving, and the gateway --
@@ -10252,6 +10257,11 @@ class Brain:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+        #: BRIEF 908: the warms' reads (`_warm_reads`) in flight return here,
+        #: inside the budget, and a new one is refused (as 892 holds the
+        #: mind's threads at `stop.mind`).
+        with contextlib.suppress(Exception):
+            await self._hold("warm").stop()
         self._shutdown_step = "gaze_relay"
         if self.gaze_relay is not None:
             # Task 38 Part E.4, and it is here for task 36 Part A.2's reason:
@@ -10395,6 +10405,18 @@ class Brain:
             return
         store.append("ledger", {"source": LOOP_REPLY_HOLD_SOURCE, "json": row},
                      writer="brain.loop_watch")
+
+    async def _warm_reads(self, session: str) -> dict[str, Any]:
+        """BRIEF 908: the warm's live reads (905's `read_ambient`, on a worker),
+        as the work of the holder `warm`. A warm cancelled at the stop leaves
+        its thread running (12-09 03:14:27Z: the stop overran its 3.0 s at
+        `stop.warm_memory`, the first since 892); the `warm` step awaits it
+        inside the budget, and once that stop has begun the read is refused
+        (`HolderStopped`, raised) so none starts late."""
+        from .context.assembly import read_ambient
+
+        with _holders.bound(self._hold("warm")):
+            return await read_ambient(self.assembler, WARM_TEXT, session_id=session)
 
     def _hold(self, name: str) -> Any:
         """BRIEF 878: the holder `stop.<name>` awaits; work started inside

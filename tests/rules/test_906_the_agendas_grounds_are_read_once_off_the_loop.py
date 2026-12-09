@@ -245,12 +245,9 @@ ALLOWED = {
     #: 618: `_land` awaits `_file` on a worker thread for every item;
     #: `_landed` calls it itself only for `filed is None`, i.e. no item.
     ("say", "SayTask._land"),
-    #: NOT YET OFF THE LOOP, named for its own brief: a relief deliberation's
-    #: landing (one per deliberation) offers its converse bid
-    #: (`_converse` -> `_bid` -> `agenda.offer`) on the loop; the same landing
-    #: starts the goal step's task on the loop (`_step`), so it cannot move
-    #: whole. Its bid is a new item: its load stamps that one item only.
-    ("activities", "Activities._relief"),
+    #: 908: `Activities._relief`'s landing (its converse bid, `_converse` ->
+    #: `_bid` -> `agenda.offer`) left the loop: it is awaited on a worker and
+    #: the goal step's task is started on the loop from its result.
 }
 
 

@@ -182,4 +182,6 @@ async def test_the_warm_reads_ahead_and_builds_what_it_built(tmp_path, monkeypat
                 == json.dumps(on_loop.messages, sort_keys=True, default=str))
     finally:
         store.close()
-    assert "read_ambient(" in inspect.getsource(Brain.warm_prefix)
+    #: 908: through `Brain._warm_reads`, which holds the read to the stop.
+    assert "_warm_reads(" in inspect.getsource(Brain.warm_prefix)
+    assert "read_ambient(" in inspect.getsource(Brain._warm_reads)

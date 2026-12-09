@@ -1186,11 +1186,34 @@ for on all 108.
     frame's `agenda.raised_block`). The stamp resolves all unstamped items
     against `talk_items.OnePass`: turns by id and keyed rows are learned in
     passes and read in one `IN` per table, so 500 items of 20 grounds cost 2
-    reads, not 11,000. Still on the loop, named: a relief landing's converse
-    bid (`Activities._relief` -> `_bid` -> `agenda.offer`). **The check:**
+    reads, not 11,000. A relief landing's converse bid, named here as still
+    on the loop, left it in 908. **The check:**
     `tests/rules/test_906_the_agendas_grounds_are_read_once_off_the_loop.py`
     (the read count, 798's `on_the_loop`, a ticker beside a 0.5 s mark, and
     the census of loop-run code reaching `agenda.load` or `telling._grounds`).
+
+    **2026-12-09 (908): THE LAST AGENDA LOADS LEAVE THE LOOP; THE WARM'S
+    READS ARE HELD TO THE STOP.** (a) A relief deliberation's landing
+    (`Activities._relief` -> `_relief_landed`) offered its converse bid
+    (`_converse` -> `_bid` -> `agenda.offer` -> `agenda.load`), matched a
+    research title (`_enrich` -> `topics.match` -> `read_curiosities`) and
+    read the goals on the loop. 618's split: the landing is awaited on
+    `asyncio.to_thread`, and the goal step it chose (`_step` sets
+    `_step_owed`) is started on the loop from its result
+    (`_start_owed_step`). 906's census allows two routes now, and names why
+    each reads nothing on the loop: `MomentTask._tick_read_ahead`,
+    `SayTask._land`. (b) gx10-1 12-09 03:14:27Z: the stop overran its 3.0 s
+    at `stop.warm_memory`, the first since 892. 905's warm reads
+    (`read_ambient`'s worker) were no holder's: a warm cancelled at the stop
+    left its thread running. They are the holder `warm`'s now
+    (`Brain._warm_reads`), awaited at the end of the `warm` step inside the
+    budget, and refused (`HolderStopped`, never read on the loop instead)
+    once that stop has begun. **The check:**
+    `tests/rules/test_908_the_last_agenda_loads_and_the_warms_reads_stop.py`
+    (798's `on_the_loop` on the bid, the match and the goals; the step's
+    task started on the loop; a warm read in flight at shutdown made before
+    `stop.store`; one after the stop refused); the proof is the next
+    restart's stop inside its budget.
 
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89

@@ -62,6 +62,7 @@ from zoneinfo import ZoneInfo
 from mind.engagement import TALK_LIVELY
 
 from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT, ROOM_GIST
+from ..store.holders import HolderStopped
 from . import bootstrap as _bootstrap
 from . import invited as _invited
 from .align import (
@@ -243,6 +244,9 @@ async def read_ambient(assembler: Any, text: str, *, session_id: str) -> dict[st
         return {}
     try:
         ahead = await asyncio.to_thread(take, session_id, user_text=text)
+    except HolderStopped:
+        #: BRIEF 908: refused at the stop; never read on the loop instead.
+        raise
     except Exception:  # noqa: BLE001 - unread is read where it is asked for
         _LOG.debug("assembly: the ambient build's reads were not taken ahead",
                    exc_info=True)

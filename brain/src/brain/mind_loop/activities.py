@@ -161,6 +161,16 @@ from ..body.gaze_policy import (
 from ..integrations.roon import MUSIC_ZONE_KEY, REASON_PLAY_UNCONFIRMED, ZONE_DEFAULT
 from ..social import rows as social_rows
 
+
+def _on_a_loop() -> bool:
+    """BRIEF 908: is this thread running an event loop?"""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 log = logging.getLogger(__name__)
 
 #: The four. The ORDER IS THE TIE-BREAK -- `choose` keeps the earlier one on
@@ -991,6 +1001,9 @@ class Activities:
         }
         #: BRIEF 370: one step of the open goal in flight, HELD the same way.
         self._stepping: Any = None
+        #: BRIEF 908: the goal the landing's worker chose to step; its task is
+        #: started on the loop (`_start_owed_step`), never on the worker.
+        self._step_owed: str | None = None
 
     # ------------------------------------------------------------- helpers
 
@@ -1785,7 +1798,13 @@ class Activities:
                 return {"act": "wait", "status": {
                     "status": "deliberating", "asked_at": iso(self._relief_asked_at)}}
             self._relief_task = None
-            return self._relief_landed(task, r, now)
+            #: BRIEF 908 (618's split): the landing's reads and writes (the
+            #: goals, `topics.match` -> `read_curiosities`, the converse bid's
+            #: `agenda.offer` -> `agenda.load`) on a worker; the goal step's
+            #: task started here, on the loop, from what it chose.
+            landed = await asyncio.to_thread(self._relief_landed, task, r, now)
+            self._start_owed_step()
+            return landed
         jobs = self._reflective()
         if jobs is None:
             return {"act": "fall", "relief": {"declined": "no reflective faculties"}}
@@ -1925,7 +1944,20 @@ class Activities:
         })
         self._bump(f"relief:{outcome}")
         log.info("activities: mind_relief %s -> %s (%s)", outcome, chosen or "-", acted)
+        if _on_a_loop():
+            #: Called on the loop itself: the step starts now, as before 908.
+            self._start_owed_step()
         return {**act, "relief": note}
+
+    def _start_owed_step(self) -> None:
+        """BRIEF 908: start, on the loop, the goal step `_step` chose (it may
+        have run on the landing's worker, which has no loop to start it on)."""
+        goal_id, self._step_owed = self._step_owed, None
+        jobs = self._reflective()
+        if goal_id is None or jobs is None:
+            return
+        self._stepping = asyncio.ensure_future(jobs.run_goal_step(goal_id, by="relief"))
+        self._stepping.add_done_callback(self._reading_done)
 
     def _relief_context(self, r: Readings, now: float) -> dict[str, Any]:
         """What the robot deliberates over: this tick's readings, and its rows."""
@@ -2130,7 +2162,8 @@ class Activities:
         if jobs is None:
             why_not = "the goal's step declined: no reflective faculties"
             return why_not, why_not
-        if self._stepping is not None and not self._stepping.done():
+        if self._step_owed is not None or (
+                self._stepping is not None and not self._stepping.done()):
             why_not = "the goal's step declined: a step is already in flight"
             return why_not, why_not
         due, why_not, left = jobs.goal_step_due(now)
@@ -2138,9 +2171,8 @@ class Activities:
             why = f"the goal's step declined: {why_not}" + (
                 f" ({left:.0f} s)" if left else "")
             return why, why
-        self._stepping = asyncio.ensure_future(
-            jobs.run_goal_step(str(goal.get("id") or ""), by="relief"))
-        self._stepping.add_done_callback(self._reading_done)
+        #: BRIEF 908: owed, and started on the loop (`_start_owed_step`).
+        self._step_owed = str(goal.get("id") or "")
         done = len(goal.get("steps") or ())
         reads = done in {int(i) for i in (goal.get(goals_engine.READS_FIELD) or ())}
         return (f"working on {goal.get('title')} (step {done + 1} of "
