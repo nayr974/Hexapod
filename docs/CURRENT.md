@@ -5165,7 +5165,24 @@ REPLAY (`bench/904/replay_openness.py`, 140 conversations, baseline equal to liv
 81 s; 12-03 22:12 and 12-06 03:01 stay open; 0 of 137 others close earlier. RIDER: an "outgrew" seal is not a
 landed warm (`per_turn_seal(landed=)`). UNPROVEN until a live `not_for_me` or a close by the new weights.
 Recorded 2026-12-09 02:27Z.
-Next: the first live `not_for_me` and the first close by the new weights -> his twenty turns after 900b and 901's thirty -> the first submit carrying the overheard damper -> smaps on this boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+896's TALLY: 20 of 497 turns took a second or more from admission to request (4.0%); `ahead_ms` was the
+largest leg on 15 (on 9 of the 10 voice turns: 878-1,869 ms), `recall_wait_ms` on 4 inner-life turns,
+`writer_queue_ms` on none; 7 of the 10 voice turns fell in his 21:54-22:02Z burst.
+FOUND 12-08 21:55:32Z: THE LOOP FROZE FOR 143.6 s ("the event loop was held 143575 ms"), no voice turn served
+21:55:25-22:01Z. Stack: `subconscious.filed_by_met` -> `want_mark` -> `agenda.load` -> `talk_items.stamp` ->
+`ground_of` -> `telling.all_grounds` -> `_finding_grounds` -> `telling.his_turn` -> `store.query` ON THE LOOP:
+one store read per ground per item, thousands of times (5,548 of 5,568 samples in `_query`). 887's
+`talk_items` is in it: a fault of that landing. The only hold of 3 s or more since the log begins; a 1,031 ms
+hold at 21:54:27Z was the same pass by `attention.connect` -> `curiosity.open_rows`. Brief 906.
+LANDED 12-09, 905 c80a405bf (GREEN), LIVE 02:53:59Z (1 WARNING, 0 ERROR): THE WARM'S BUILD LEAVES THE LOOP.
+Since 900 a warm started at every landed reply and `_issue` ran `assembler.build(WARM_TEXT)`, every live block
+read on the loop, so his next turn could not resume until it handed the loop back (a 1 s read gave `ahead_ms`
+2,003.9 against 13.2). Now `assembly.read_ambient` runs those reads on a worker and the warm re-checks
+`voice_admission.busy()` after them. Laps inside `ahead_ms` (`context/ahead_laps.py`, summing to it):
+`ahead_wait_ms`, one per read, `ahead_return_ms` (the loop busy after the reads). THE WARNING recurs and is
+not 905's: "position: the pages.position.test call reached no answer", 18 times since 12-08 03:31Z; no
+`mind.position.tagged` or `tell` yet; a read is asked. Recorded 2026-12-09 02:55Z.
+Next: 906 (the agenda's grounds read once and off the loop) -> why the position test call reaches no answer -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
