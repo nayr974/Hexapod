@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 386. Projects: not one at a time; friction that rises with the number carried (amends 385's second answer; his own session; recorded 2026-12-09 07:30Z)
+**His words.** "Sorry, I actually change my mind about 2. Not one at a time, but there should be a increasing friction the more projects it has so effectively it only ever carries 1-5"
+**Effect.** No single focus project and no count cap. Starting a project takes more want the more projects it already holds, rising steeply enough that it settles at one to five; finishing or abandoning one lowers it. Momentum (a step that moved the work makes that project likelier to be taken again) stays, among however many it carries. The design's section 9 row 2 is rewritten; brief 911 carries the friction on starting, P2 the momentum.
+
 ### 385. Projects: long work of its own that it carries to a finished thing it is proud of (his own session; recorded 2026-12-09 07:29Z)
 **His words.** "how are the robot's goals acted on right now?"; "is the a place for long-tail multi-step goals or 'projects'?"; offered a written proposal: "Yes". To its five questions: "1. Yes, absolutely. 2. Yes. 3. Self-fulfillment. Creative pieces, learning, researching something it's personally interested in. 4. No rule, but finishing a project should be something it is excited or proud to share. Projects should be accomplishments that have taken time and effort. 5. Compete with other thinking I think, what's the trade?"
 **Effect.** `docs/research/projects-design-2026-12-09.md` (section 9 holds his answers): a project is a goal with a staged plan and a work document on its subject's page; it starts them itself, from its own interests; one holds the focus and takes steps in a row while it yields; it closes only when the document holds the finished piece; finishing moves its mood by the effort it took and that feeling weights the telling. No sharing rule, no quota, no fixed share of its thinking. Landings P1 to P4, the first briefed as 911.
