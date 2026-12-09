@@ -100,6 +100,33 @@ ARGUMENTS_MAX = 8
 LINE_CHARS = 300
 FORM_MAX_TOKENS = 900
 TEST_MAX_TOKENS = 900
+#: BRIEF 907 (a): HOW MANY ARGUMENTS ONE TEST CALL WEIGHS, sized from what a
+#: verdict takes. One `TEST_SCHEMA` verdict is a skeleton of about 85
+#: characters (`{"n": 1, "verdict": "outweighed", "defeats": 0, "stands": 2,
+#: "evidence": [], "why": ""},`) plus its `why`, which the code keeps up to
+#: `LINE_CHARS` (300); at this model's measured 3.2 characters a token (572)
+#: that is 27 + 94, about 120 tokens a verdict. The rest of the reply is the
+#: claim (`LINE_CHARS`, 94 tokens), the brief (`BRIEF_CHARS`, 75) and the
+#: wrapper, about 185. Checked against the live calls (12-08/09): eight
+#: arguments ran past 900 every time (8 x 120 + 185 = 1,145), and the
+#: longest answer that fitted was 876 tokens. So (900 - 185) // 120 = 5.
+VERDICT_TOKENS = 120
+TEST_FIXED_TOKENS = 185
+TEST_BATCH = (TEST_MAX_TOKENS - TEST_FIXED_TOKENS) // VERDICT_TOKENS
+#: BRIEF 907 (b): the position's own cap after a reply cut at the cap: the
+#: next try takes half the arguments the cut one did (never fewer than one).
+BATCH_FIELD = "batch"
+#: BRIEF 907 (c): WHAT A FAILED CALL WAS, written on the page with the try
+#: (`FAILED_FIELD`), so a restart does not retry it at once (`want` reads it
+#: beside the in-memory `_BACKOFF`), and named in the warning.
+TOO_LONG = "too long"
+HELD_BACK = "held behind its speech"
+NOT_JSON = "not JSON"
+NO_ANSWER = "no answer"
+FAILED_FIELD = "position_failed"
+#: BRIEF 907 (a): a re-weigh that left newer source rows unweighed keeps its
+#: weighing stamp and lists the rows it weighed, so none is weighed twice.
+ROWS_WEIGHED = "rows_weighed"
 #: BRIEF 864 (rider): a reason, the case against and what would change it are
 #: STORED WHOLE: the most the form call can write (`FORM_MAX_TOKENS`, at a
 #: generous six characters a token); past that, cut at a sentence's end.
@@ -911,6 +938,10 @@ def record(store: StoreLike, pid: str, *, now: float, what: str,
         page[FIELD] = dict(position)
     if tried is not None:
         page[TRIED_FIELD] = dict(tried)
+    if isinstance(page.get(FAILED_FIELD), Mapping):
+        #: BRIEF 907 (c): a call that answered ends the run of failures (None,
+        #: so a merge cannot bring it back).
+        page[FAILED_FIELD] = None
     if not pages.save_page(store, page, now=now):
         return False
     _view_moved(pid, held, page.get(FIELD))
@@ -1108,6 +1139,11 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
                 continue
             if now - _BACKOFF.get(pid, -BACKOFF_S) < BACKOFF_S:
                 continue
+            #: BRIEF 907 (c): a failure written on the page holds across a
+            #: restart, by the same `BACKOFF_S`.
+            failed = failed_at(page)
+            if failed is not None and 0.0 <= now - failed < BACKOFF_S:
+                continue
             held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
             rank = None
             if held is not None:
@@ -1191,15 +1227,110 @@ def wait_refresh(timeout: float = 10.0) -> None:
 # ---------------------------------------------------------------- the pass
 
 
+def failure_of(exc: BaseException) -> str:
+    """BRIEF 907 (c): what a failed call was, from the gateway's own error
+    (read by its class names and `finish_reason`, the mind importing no brain
+    module): `TOO_LONG` for a reply cut at its cap (`BadJson` with
+    `finish_reason` "length"), `HELD_BACK` for a call held while the robot
+    speaks (`AmbientHeld`, nothing sent), `NOT_JSON` for any other `BadJson`,
+    else `NO_ANSWER`. Pure."""
+    names = {c.__name__ for c in type(exc).__mro__}
+    if "AmbientHeld" in names:
+        return HELD_BACK
+    if str(getattr(exc, "finish_reason", "") or "") == "length":
+        return TOO_LONG
+    return NOT_JSON if "BadJson" in names else NO_ANSWER
+
+
 async def _asked(ask: Ask, messages: list[dict[str, str]], schema: Mapping[str, Any], *,
-                 name: str, consumer: str, max_tokens: int) -> Mapping[str, Any] | None:
+                 name: str, consumer: str, max_tokens: int, args: int = 0
+                 ) -> tuple[Mapping[str, Any] | None, str]:
+    """One call: `(reply, "")`, or `(None, why)` with what it was
+    (`failure_of`). BRIEF 907 (c): the cause is returned and the line names
+    it; a call held behind its speech is no failure and says so at INFO."""
     try:
         got = await ask(messages, schema, schema_name=name, consumer=consumer,
                         max_tokens=max_tokens)
-    except Exception:  # noqa: BLE001 - no answer is no position; a cancel propagates
-        log.warning("position: the %s call reached no answer", consumer, exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - the cause is returned; a cancel propagates
+        why = failure_of(exc)
+        if why == HELD_BACK:
+            log.info("position: the %s call was %s; not sent", consumer, why)
+        else:
+            log.warning("position: the %s call failed: %s (%d argument(s), %s: %s)",
+                        consumer, why, args, type(exc).__name__, exc)
+        return None, why
+    if not isinstance(got, Mapping):
+        log.warning("position: the %s call failed: %s (a reply of %s)", consumer, NOT_JSON,
+                    type(got).__name__)
+        return None, NOT_JSON
+    return got, ""
+
+
+def _batch(position: Mapping[str, Any] | None) -> int:
+    """BRIEF 907 (a, b): the most arguments one test call on this position
+    takes: `TEST_BATCH`, or less after a reply cut at the cap. Pure."""
+    cap = (position or {}).get(BATCH_FIELD) if isinstance(position, Mapping) else None
+    try:
+        return max(1, min(TEST_BATCH, int(cap))) if cap is not None else TEST_BATCH
+    except (TypeError, ValueError):
+        return TEST_BATCH
+
+
+def failed_at(page: Mapping[str, Any]) -> float | None:
+    """BRIEF 907 (c): when the page's last call failed, from its row, or
+    None. Pure."""
+    mark = page.get(FAILED_FIELD)
+    if not isinstance(mark, Mapping):
         return None
-    return got if isinstance(got, Mapping) else None
+    try:
+        return float(mark.get("at"))
+    except (TypeError, ValueError):
+        return None
+
+
+@interests.one_writer
+def note_failed(store: StoreLike, pid: str, *, now: float, why: str, step: str,
+                args: int = 0, expect_call: str = "") -> bool:
+    """BRIEF 907 (c): a failed call written ON THE PAGE with the try
+    (`FAILED_FIELD`: why, step, try, the arguments it carried) and ONE
+    `page.position` row (`what: "failed"`), so a restart does not retry it at
+    once. A reply cut at its cap (`TOO_LONG`) also halves the position's own
+    batch (`BATCH_FIELD`), so the next try takes fewer arguments and is
+    never the same call. A call held behind its speech is not written."""
+    if why == HELD_BACK:
+        return False
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten"):
+        return False
+    before = page.get(FAILED_FIELD) if isinstance(page.get(FAILED_FIELD), Mapping) else {}
+    tries = int(before.get("try") or 0) + 1
+    mark = {"why": why, "step": step, "try": tries, "args": int(args),
+            "at": round(float(now), 3), "ts": iso(now)}
+    page[FAILED_FIELD] = mark
+    held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+    if why == TOO_LONG and args and held is not None and (
+            not expect_call or str(held.get("call") or "") == expect_call):
+        page[FIELD] = {**dict(held), BATCH_FIELD: max(1, int(args) // 2)}
+        mark["next_batch"] = page[FIELD][BATCH_FIELD]
+    if not pages.save_page(store, page, now=now):
+        return False
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": EVENT, "page": pid, "what": "failed", **mark}, writer=WRITER)
+    return True
+
+
+def _failed(store: StoreLike, pid: str, at: float, why: str, step: str, args: int = 0,
+            call: str = "") -> dict[str, Any]:
+    """The outcome of a call that failed: written (`note_failed`) and backed
+    off in memory unless it was held behind its speech (BRIEF 907 (c))."""
+    if why != HELD_BACK:
+        _BACKOFF[pid] = at
+        try:
+            note_failed(store, pid, now=at, why=why, step=step, args=args, expect_call=call)
+        except Exception:  # noqa: BLE001 - the in-memory backoff still holds
+            log.warning("position: the failure on %s could not be written", pid,
+                        exc_info=True)
+    return {"outcome": "unreachable", "page": pid, "step": step, "why": why}
 
 
 async def _search(search: Search | None, query: str) -> list[dict[str, Any]]:
@@ -1311,13 +1442,12 @@ async def _form(store: StoreLike, page: Mapping[str, Any], *, ask: Ask,
     own = await asyncio.to_thread(own_rows, store, page, day=day, legacy=legacy)
     care = await asyncio.to_thread(care_lines, store, page, day=day)
     mood_word = await asyncio.to_thread(formed_mood, store)
-    reply = await _asked(ask, form_messages(page, rows, hits, query, self_block=soul,
-                                            care=care, state=state, own=own), FORM_SCHEMA,
-                         name="position_form", consumer=CONSUMER_FORM,
-                         max_tokens=FORM_MAX_TOKENS)
+    reply, failure = await _asked(ask, form_messages(page, rows, hits, query, self_block=soul,
+                                                     care=care, state=state, own=own),
+                                  FORM_SCHEMA, name="position_form", consumer=CONSUMER_FORM,
+                                  max_tokens=FORM_MAX_TOKENS)
     if reply is None:
-        _BACKOFF[pid] = at
-        return {"outcome": "unreachable", "page": pid, "step": "form"}
+        return await asyncio.to_thread(_failed, store, pid, at, failure, "form")
     position, why = read_form(reply, rows, hits, own)
     if position is None:
         await asyncio.to_thread(record, store, pid, now=at, what="none",
@@ -1351,15 +1481,21 @@ async def _test(store: StoreLike, page: Mapping[str, Any], position: Mapping[str
         row["token"] = f"n{n}"
     out = dict(position)
     reply: Mapping[str, Any] | None = None
+    #: BRIEF 907 (a): the first few that fit; the rest are kept on the
+    #: position as not yet weighed, so the re-weigh takes them next.
+    args, left = args[:_batch(position)], args[_batch(position):]
     if args:
-        reply = await _asked(ask, test_messages(page, position, args, newer,
-                                                self_block=soul, state=state), TEST_SCHEMA,
-                             name="position_test", consumer=CONSUMER_TEST,
-                             max_tokens=TEST_MAX_TOKENS)
+        reply, failure = await _asked(ask, test_messages(page, position, args, newer,
+                                                         self_block=soul, state=state),
+                                      TEST_SCHEMA, name="position_test",
+                                      consumer=CONSUMER_TEST, max_tokens=TEST_MAX_TOKENS,
+                                      args=len(args))
         if reply is None:
-            _BACKOFF[pid] = at
-            return {"outcome": "untested", "page": pid, "position": position}
+            got = await asyncio.to_thread(_failed, store, pid, at, failure, "test", len(args),
+                                          str(position.get("call") or ""))
+            return {**got, "outcome": "untested", "position": position}
         offered, state, claim = read_test(reply, position, args, newer)
+        offered += [{"turn": a["ref"], "verdict": UNWEIGHED, "quote": a["text"]} for a in left]
     else:
         #: Nothing of his on the page to weigh: held as formed, no call.
         offered, state, claim = [], HELD, str(position.get("claim") or "")
@@ -1474,11 +1610,20 @@ async def _revise(store: StoreLike, page: Mapping[str, Any], position: Mapping[s
     #: weighed as an argument (its row's words).
     legacy = await asyncio.to_thread(legacy_hosts, store)
     fresh_hosts = set(new_hosts(page, position, legacy))
+    #: BRIEF 907 (a): a row an earlier batch of this re-weigh weighed is not
+    #: weighed again.
+    done_rows = {str(x) for x in position.get(ROWS_WEIGHED) or ()}
     pending += [(f"row:{r.get('ref')}", str(r.get("text") or "")) for r in newer
-                if fresh_hosts & set(r.get("hosts") or ())]
+                if fresh_hosts & set(r.get("hosts") or ())
+                and f"row:{r.get('ref')}" not in done_rows]
+    #: BRIEF 907 (a): THE FIRST FEW THAT FIT (`_batch`); the rest stay
+    #: unweighed and keep the want armed, taken by the next call.
+    size = _batch(position)
     args = [{"token": f"a{n}", "ref": ref,
              "text": truncate(" ".join(text.split()), ROW_CHARS)}
-            for n, (ref, text) in enumerate(pending[:ARGUMENTS_MAX], 1)]
+            for n, (ref, text) in enumerate(pending[:size], 1)]
+    batch_refs = {a["ref"] for a in args}
+    rows_left = [ref for ref, _text in pending[size:] if ref.startswith("row:")]
     looked: list[dict[str, Any]] = []
     if args:
         #: The one search of this run: the subject and his first argument,
@@ -1489,13 +1634,14 @@ async def _revise(store: StoreLike, page: Mapping[str, Any], position: Mapping[s
             row["token"] = f"w{n}"
     reply: Mapping[str, Any] | None = None
     if args:
-        reply = await _asked(ask, test_messages(page, position, args, newer, looked,
-                                                self_block=soul, state=state), TEST_SCHEMA,
-                             name="position_test", consumer=CONSUMER_TEST,
-                             max_tokens=TEST_MAX_TOKENS)
+        reply, failure = await _asked(ask, test_messages(page, position, args, newer, looked,
+                                                         self_block=soul, state=state),
+                                      TEST_SCHEMA, name="position_test",
+                                      consumer=CONSUMER_TEST, max_tokens=TEST_MAX_TOKENS,
+                                      args=len(args))
         if reply is None:
-            _BACKOFF[pid] = at
-            return {"outcome": "unreachable", "page": pid, "step": "revise"}
+            return await asyncio.to_thread(_failed, store, pid, at, failure, "revise",
+                                           len(args), call)
         offered, verdict, claim = read_test(reply, position, args, newer, looked)
     else:
         offered, verdict, claim = [], HELD, str(position.get("claim") or "")
@@ -1515,18 +1661,29 @@ async def _revise(store: StoreLike, page: Mapping[str, Any], position: Mapping[s
             {**dict(g), "verdict": "weighed", "by": call,
              "outcome": REVISED if verdict == REVISED else HELD,
              "why": str(weighed.get(f"{CONCEDED_KEY}:{g.get('turn')}", {}).get("why") or "")}
-            if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED else dict(g)
+            #: BRIEF 907 (a): only a concession this call was shown.
+            if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED
+            and (not args or f"{CONCEDED_KEY}:{g.get('turn')}" in batch_refs) else dict(g)
             for g in (position.get(CONCEDED_FIELD) or ())]
-    #: BRIEF 867 (d): the hosts it has now weighed on: every source's and
-    #: this run's own search's, so neither arms the next re-weigh.
-    out["seen_hosts"] = sorted({*(str(h) for h in position.get("seen_hosts") or ()),
-                                *source_hosts(page, legacy),
-                                *(h for x in looked for h in x.get("hosts") or ())})
+    if rows_left:
+        #: BRIEF 907 (a): newer rows are still to be weighed: the weighing
+        #: stamp and the hosts seen stay as they were (so the rows left keep
+        #: the want armed), and the rows this call weighed are listed.
+        out[ROWS_WEIGHED] = sorted(done_rows | {r for r in batch_refs if r.startswith("row:")})
+    else:
+        #: BRIEF 867 (d): the hosts it has now weighed on: every source's and
+        #: this run's own search's, so neither arms the next re-weigh.
+        out["seen_hosts"] = sorted({*(str(h) for h in position.get("seen_hosts") or ()),
+                                    *source_hosts(page, legacy),
+                                    *(h for x in looked for h in x.get("hosts") or ())})
+        out.pop(ROWS_WEIGHED, None)
     if args and not weighed:
         #: The call answered and weighed none of them: kept as weighed with
         #: no verdict, so the want is spent and not re-armed by the same words.
+        #: BRIEF 907 (a): only those this call was shown.
         out["offered"] = [{**dict(g), "verdict": NOT_AN_ARGUMENT, "why": "", "by": call}
                           if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED
+                          and str(g.get("turn") or "") in batch_refs
                           else dict(g) for g in out["offered"]]
     if verdict == REVISED:
         new_call = f"pos-{uuid.uuid4().hex[:12]}"
@@ -1539,7 +1696,8 @@ async def _revise(store: StoreLike, page: Mapping[str, Any], position: Mapping[s
             out[BRIEF_FIELD] = brief
         else:
             out.pop(BRIEF_FIELD, None)
-    out["tested_at"] = iso(when)
+    if not rows_left or not position.get("tested_at"):
+        out["tested_at"] = iso(when)
     if not await asyncio.to_thread(record, store, pid, now=when,
                                    what="revised" if verdict == REVISED else "reweighed",
                                    position=out, expect_call=call):
@@ -1849,9 +2007,9 @@ async def tag_talk(store: StoreLike, talk: Sequence[Mapping[str, Any]], *, ask: 
                 :TALK_POSITIONS_MAX]:
             page = by_id[pid]
             position = page[FIELD]
-            reply = await _asked(ask, tag_messages(page, position, parts[pid]), TAG_SCHEMA,
-                                 name="position_tag", consumer=CONSUMER_TAG,
-                                 max_tokens=TAG_MAX_TOKENS)
+            reply, _failure = await _asked(ask, tag_messages(page, position, parts[pid]),
+                                           TAG_SCHEMA, name="position_tag",
+                                           consumer=CONSUMER_TAG, max_tokens=TAG_MAX_TOKENS)
             if reply is None:
                 #: No answer: the talk is not marked, so the next ended pass
                 #: on it may tag it.
