@@ -8202,8 +8202,13 @@ class RunEngine:
             #: (read beside recall, as the commit reads them), never a wait for
             #: a leg still out. The commit compares the bytes (`KEY_FIELDS`).
             riding = self._pause_riding(shadow)
+            #: BRIEF 910: and the lookup his commit would make on his final
+            #: words is made now on these, beside recall; the request leaves
+            #: when it lands, its result in the tail, and the commit reuses it.
+            looked = self._pause_lookup(shadow, spec)
             try:
                 shadow.recall_block = await self._speculative_recall(turn, spec)
+                await self._pause_lookup_landed(spec, looked)
                 shadow.late_tail = await self._pause_tail(shadow, spec, riding)
             finally:
                 if riding is not None and not riding.done():
@@ -8232,6 +8237,7 @@ class RunEngine:
             spec.base = base
             spec.request = request
             spec.sent_at = self.clock.now()
+            spec.sent_wall = time.time()
             await spec.pump(self.gateway.stream_turn(request), self.clock)
             if spec.error is not None and spec.live:
                 self._end_speculation(spec, _spec.CAUSE_ERROR)
@@ -8346,6 +8352,33 @@ class RunEngine:
             log.debug("speculate: no kept-results read at the pause", exc_info=True)
             return None
 
+    def _pause_lookup(self, shadow: Run, spec: _spec.Speculation) -> Any:
+        """BRIEF 910: the commit's warm lookup, made at the pause on his words
+        so far (`LateContext.pause_lookup`); None when his commit would read
+        no tail or there are no warm legs. Never raises."""
+        late = self._late_reads_at_pause(shadow)
+        if late is None or not callable(getattr(late, "pause_lookup", None)):
+            return None
+        with contextlib.suppress(Exception):
+            looked = late.pause_lookup(shadow.session_id,
+                                       getattr(shadow.turn, "text", "") or "")
+            if looked is not None:
+                spec.pause_lookup = str(getattr(looked, "ident", "") or "") or None
+            return looked
+        return None
+
+    async def _pause_lookup_landed(self, spec: _spec.Speculation, looked: Any) -> None:
+        """BRIEF 910: wait for the pause's lookup to land; what the wait added
+        to the speculation's start (after recall) is `pause_lookup_ms`. The
+        lookup is never cancelled by a speculation that ends: it is his
+        commit's. His speech resuming or his commit ends the speculation as
+        before (`_end_speculation`, `CAUSE_NOT_READY`)."""
+        task = getattr(looked, "task", None) if looked is not None else None
+        t0 = self.clock.now()
+        if task is not None and not task.done():
+            await asyncio.wait({task})
+        spec.pause_lookup_ms = max(0, int(round((self.clock.now() - t0) * 1000)))
+
     async def _pause_tail(self, shadow: Run, spec: _spec.Speculation,
                           riding: asyncio.Future[Any] | None) -> str:
         """BRIEF 901: the speculation's late tail, read as his commit's would
@@ -8459,7 +8492,13 @@ class RunEngine:
             cause = _spec.CAUSE_PROMPT if differs is not None else None
         #: BRIEF 901: whether the pause rode a late tail, and the claim's
         #: column (`_speculation_split`), on every outcome.
-        rode = {"pause_tail": bool(getattr(spec.shadow, "late_tail", "") or "")}
+        rode = {"pause_tail": bool(getattr(spec.shadow, "late_tail", "") or ""),
+                #: BRIEF 910: when the speculation's request left (ISO UTC,
+                #: wall clock; None when it never left), the pause's lookup's
+                #: id, and the ms its wait added to that start after recall.
+                "started_at": _spec.iso_utc(spec.sent_wall),
+                "pause_lookup": spec.pause_lookup,
+                "pause_lookup_ms": spec.pause_lookup_ms}
         if cause is not None:
             detail: dict[str, Any] = {}
             if cause == _spec.CAUSE_PROMPT:

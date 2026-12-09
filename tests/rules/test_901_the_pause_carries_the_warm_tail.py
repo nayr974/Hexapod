@@ -148,15 +148,20 @@ async def test_a_kept_result_riding_on_both_sides_is_kept(store):
 
 
 async def test_memory_arriving_between_pause_and_admission_discards_and_reaches_the_reply(store):
+    """BRIEF 910: the pause now waits for its own lookup on his words (here
+    it finds nothing), so the memory that lands after it is an earlier
+    partial's leg, on fewer of his words, still out at the pause."""
     go = asyncio.Event()
 
     async def legs(session_id, words):
+        if words == WORDS:
+            return []
         await go.wait()
         return [LATER]
 
     gateway = Gateway(tail_s=1.0)
     engine, _sink = engine_for(store, gateway, legs)
-    leg = stable_partial(engine)
+    leg = stable_partial(engine, "What is the tallest mountain")
     assert await engine.speculate(his(WORDS))
     spec = await sent(engine)
     assert lc.TAIL_HEADER not in tail_of(gateway.requests[0])

@@ -591,6 +591,10 @@ class LateContext:
         #: BRIEF 799: `await memory_legs(session_id, words)` -> the warm lines
         #: (`context.warm_memory.MemoryLegs`); None: no warm legs.
         self.memory_legs: Callable[[str, str], Awaitable[Sequence[str]]] | None = None
+        #: BRIEF 910: per session, the pause's lookup (`pause_lookup`): his
+        #: words at the pause and the warm leg made on them, for his commit.
+        self._pause_looks: dict[str, tuple[str, Lookup]] = {}
+        self.counters.update({"pause_looked": 0, "pause_reused": 0, "pause_fresh": 0})
 
     # -- the commit ---------------------------------------------------------
 
@@ -607,6 +611,10 @@ class LateContext:
                 return False
             late = _RunLate(run_id=run.run_id, session_id=run.session_id, heard=heard)
             self._runs[run.run_id] = late
+            #: BRIEF 910: the pause's lookup is this commit's own when his
+            #: words are the pause's and the second listen read nothing else;
+            #: otherwise it is dropped here and the commit looks up afresh.
+            reused = self._pause_reused(run, heard)
             #: BRIEF 751: the partial's lookups whose words survived are this
             #: run's; the rest are dropped.
             late.adopted = self.adopt(run.session_id, run.run_id, heard)
@@ -614,8 +622,8 @@ class LateContext:
             #: leg already searched every content word of them.
             searched = set().union(*(content_words(x.query) for x in late.adopted
                                      if x.origin == WARM)) if late.adopted else set()
-            if not content_words(heard) <= searched or not any(
-                    x.origin == WARM for x in late.adopted):
+            if reused is None and (not content_words(heard) <= searched or not any(
+                    x.origin == WARM for x in late.adopted)):
                 self._legs_look(run.session_id, heard, run_id=run.run_id)
             loop = asyncio.get_running_loop()
             late.judgement = loop.create_task(self._judge(
@@ -681,6 +689,9 @@ class LateContext:
         if self.memory_legs is None or words == early.legs_text:
             return None
         early.legs_text = words
+        #: BRIEF 910: the same leg the pause already made is not made again.
+        if self._live_leg(early.session_id, words) is not None:
+            return None
         for old in self.holding.of_session(early.session_id):
             if old.origin == WARM and not old.run_id:
                 self._drop_partial(old, "superseded")
@@ -1326,6 +1337,72 @@ class LateContext:
             if take:
                 late.in_flight_line = True
         return carrying("\n".join(out), carried)
+
+    # -- BRIEF 910: the pause makes the commit's lookup ---------------------
+
+    def _live_leg(self, session_id: str, words: str) -> Lookup | None:
+        """An unadopted warm leg on exactly `words`' query, not cut short: one
+        out, one in hand, or one that found nothing. Landed first."""
+        query = _query(words)
+        found = [x for x in self.holding.of_session(str(session_id or ""))
+                 if x.origin == WARM and not x.run_id and x.query == query
+                 and (x.state != DROPPED or (x.landed_at is not None
+                                             and x.reason == "nothing found"))]
+        found.sort(key=lambda x: x.landed_at is None)
+        return found[0] if found else None
+
+    def pause_lookup(self, session_id: str, heard: str) -> Lookup | None:
+        """BRIEF 910: at his pause, the lookup his commit would make on his
+        final words (`start`'s `_legs_look`, the same query), made on his
+        words so far; the stable partial's own leg on exactly these words is
+        that lookup already. The speculation starts when it lands. A pause on
+        other words supersedes this session's earlier pause lookup. Never
+        raises; None with no warm legs."""
+        try:
+            sid, heard = str(session_id or ""), str(heard or "").strip()
+            if self.memory_legs is None or not heard:
+                return None
+            held = self._pause_looks.get(sid)
+            if held is not None and held[0] == heard and held[1].state != DROPPED:
+                return held[1]
+            lookup = self._live_leg(sid, heard)
+            if held is not None and held[1] is not lookup and not held[1].run_id:
+                self._drop_partial(held[1], "superseded")
+            if lookup is None:
+                lookup = self._legs_look(sid, heard, run_id="")
+                if lookup is None:
+                    return None
+                self.counters["pause_looked"] += 1
+            self._pause_looks[sid] = (heard, lookup)
+            return lookup
+        except Exception:  # noqa: BLE001 - a lookup never costs his turn
+            log.exception("late context: no lookup at the pause")
+            return None
+
+    def _pause_reused(self, run: Any, heard: str) -> Lookup | None:
+        """BRIEF 910: at his commit, the pause's lookup when it is this
+        commit's own (his words are the pause's, the second listen gave no
+        other reading, and it was not cut short); else it is dropped and
+        None (the commit looks up afresh)."""
+        held = self._pause_looks.pop(str(getattr(run, "session_id", "") or ""), None)
+        if held is None:
+            return None
+        words, lookup = held
+        turn = getattr(run, "turn", None)
+        #: 779's own test (`engine._other_reading_of`).
+        other = (bool(getattr(turn, "other_reading", None))
+                 and getattr(turn, "trigger", None) == "voice"
+                 and not (getattr(turn, "text_joined", False)
+                          or getattr(turn, "merged_fragments", 0)))
+        usable = lookup.state != DROPPED or (lookup.landed_at is not None
+                                             and lookup.reason == "nothing found")
+        if words == heard and not other and usable and not lookup.run_id:
+            self.counters["pause_reused"] += 1
+            return lookup
+        if not lookup.run_id:
+            self._drop_partial(lookup, "other reading" if other else "words changed")
+        self.counters["pause_fresh"] += 1
+        return None
 
     # -- BRIEF 901: the pause reads the tail its commit would -----------------
 

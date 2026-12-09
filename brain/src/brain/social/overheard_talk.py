@@ -300,7 +300,14 @@ def reading(store: Any, *, now: float, session: str | None = None) -> dict[str, 
 
 def damper_now(store: Any, *, now: float, session: str | None = None) -> float:
     """(a) at `now`: the gate's weight. Never raises."""
-    got = reading(store, now=now, session=session)
+    return damper_of(reading(store, now=now, session=session), now=now)
+
+
+def damper_of(got: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 910: (a) at `now` from a `reading` made earlier (the moment's
+    worker, `Gate.ahead_of_tick`): the same weight, since a reading made at
+    an earlier instant holds every span `weighted_seconds` counts at `now`
+    (its floor is lower) and the count itself is re-floored at `now`. Pure."""
     return damper(weighted_seconds(got["spans"], now=now, half_life=got["half_life"],
                                    since=got["since"]))
 
@@ -315,6 +322,7 @@ __all__ = [
     "DAMPER_WHY", "GROUND_HALF_LIVES", "LOOKBACK_HALF_LIVES", "OVERHEARD_HALF_LIFE_DESCRIPTION",
     "OVERHEARD_HALF_LIFE_KNOB", "OVERHEARD_HALF_LIFE_MAX_S", "OVERHEARD_HALF_LIFE_MIN_S",
     "OVERHEARD_HALF_LIFE_S", "OVERHEARD_SCALE_S", "UTTERANCE_S", "W_OVERHEARD",
-    "arrival_at", "damper", "damper_now", "ground", "ground_now", "half_life_s", "hold_ahead",
+    "arrival_at", "damper", "damper_now", "damper_of", "ground", "ground_now", "half_life_s",
+    "hold_ahead",
     "read_spans", "reading", "spans_of", "utterance_seconds", "weighted_seconds",
 ]

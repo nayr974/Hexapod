@@ -7083,6 +7083,10 @@ class Gate:
         self._his_since_cache: tuple[float, float | None] | None = None
         #: BRIEF 898: the overheard-talk damper, memoised per tick likewise.
         self._overheard_cache: tuple[float, float] | None = None
+        #: BRIEF 910: the overheard reading itself (`overheard_talk.reading`),
+        #: made on the moment's worker thread (`ahead_of_tick`); the tick only
+        #: weighs it at its own instant. None: no read-ahead (a plain store).
+        self._overheard_ahead: dict[str, Any] | None = None
         #: BRIEF 477: the said pressure, memoised per tick the same way.
         self._said_cache: tuple[float, float] | None = None
         #: BRIEF 698: the affect terms (`_affect`), memoised per tick the same way.
@@ -7928,6 +7932,16 @@ class Gate:
         from mind.interests import live_session
 
         overheard_talk.hold_ahead(self._store, live_session())
+        #: BRIEF 910: and the reading made HERE, off the loop: its parse of
+        #: up to 1,800 stamps held the loop 210 ms inside the tick (gx10-1
+        #: 12-09 06:21:28Z, `epoch` <- `read_spans`).
+        self._overheard_ahead = None
+        try:
+            self._overheard_ahead = overheard_talk.reading(
+                self._store, now=self._wall(), session=live_session())
+        except Exception:  # noqa: BLE001 - the tick reads it itself
+            log.warning("gate: the overheard talk could not be read ahead of the tick",
+                        exc_info=True)
         try:
             from mind import subject
 
@@ -8093,10 +8107,15 @@ class Gate:
             return cached[1]
         value = 0.0
         try:
-            from mind.interests import live_session
+            ahead = self._overheard_ahead
+            if ahead is not None:
+                #: BRIEF 910: read on the worker; weighed at the tick's instant.
+                value = overheard_talk.damper_of(ahead, now=self._wall())
+            else:
+                from mind.interests import live_session
 
-            value = overheard_talk.damper_now(self._store, now=self._wall(),
-                                              session=live_session())
+                value = overheard_talk.damper_now(self._store, now=self._wall(),
+                                                  session=live_session())
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("moment: the overheard talk could not be read", exc_info=True)
             value = 0.0

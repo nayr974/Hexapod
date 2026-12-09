@@ -107,6 +107,7 @@ __all__ = [
     "SpeculationStats",
     "block_difference",
     "blocks_of",
+    "iso_utc",
     "key_difference",
     "ledger_mark",
     "steady",
@@ -273,6 +274,17 @@ def ledger_mark(spec: Speculation) -> Any:
     return mark
 
 
+def iso_utc(at: float | None) -> str | None:
+    """BRIEF 910: an epoch as the store spells its stamps (ms, `Z`); None
+    for None."""
+    if at is None:
+        return None
+    import datetime as _dt
+
+    return _dt.datetime.fromtimestamp(float(at), _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+
+
 class Speculation:
     """One speculative first request on one session, and its buffer."""
 
@@ -298,6 +310,11 @@ class Speculation:
         #: Why the commit did not take the pause's base (a `KEY_FIELDS` name).
         self.differs: str | None = None
         self.sent_at: float | None = None
+        #: BRIEF 910: the wall instant the request left (`time.time`), the
+        #: pause's lookup's id, and the ms waiting for it added to the start.
+        self.sent_wall: float | None = None
+        self.pause_lookup: str | None = None
+        self.pause_lookup_ms: int | None = None
         self.first_delta_at: float | None = None
         self.items: list[Any] = []
         self.done = False

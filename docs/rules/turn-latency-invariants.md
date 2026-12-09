@@ -1215,6 +1215,32 @@ for on all 108.
     `stop.store`; one after the stop refused); the proof is the next
     restart's stop inside its budget.
 
+    **2026-12-09 (910): THE PAUSE MAKES THE COMMIT'S LOOKUP, AND THE COMMIT
+    REUSES IT.** 901's tally: a kept speculation reaches first token in
+    358-781 ms against about 1,300, but 2 of 19 were kept; the tail that
+    differed held the COMMIT's own warm lookup on his final words
+    (`LateContext.start`'s `_legs_look`), started after the commit and
+    landing 34-374 ms later. At the pause the same lookup (the same function
+    and query) is made on his words so far (`LateContext.pause_lookup`;
+    the stable partial's leg on exactly those words is it already), and the
+    speculation's request leaves when it lands (`_pause_lookup_landed`,
+    after recall), its result in the pause's tail. At the commit, his words
+    the pause's and no 779 other reading, that lookup is the turn's and no
+    second is made (`_pause_reused`); otherwise it is dropped and the commit
+    looks up afresh. His speech resuming or the commit arriving first ends
+    the speculation as before. `commit_to_submit.speculation` carries
+    `started_at` (ISO UTC, wall clock, when the request left), `pause_lookup`
+    (the lookup's id) and `pause_lookup_ms` (what its wait added to the
+    start). **The check:**
+    `tests/rules/test_910_the_pause_makes_the_commits_lookup.py` (one lookup
+    and kept; changed words and another reading look up afresh; a 200 ms
+    lookup delays the start by no more than its own time). Rider: 898's
+    overheard reading (`read_spans`, an `epoch` parse that held the loop
+    210 ms at 06:21:28Z) is made on the moment's worker
+    (`Gate.ahead_of_tick`), weighed at the tick's instant
+    (`overheard_talk.damper_of`);
+    `tests/rules/test_910_the_overheard_reading_leaves_the_loop.py`.
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in
