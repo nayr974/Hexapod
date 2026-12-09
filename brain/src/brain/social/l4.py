@@ -836,7 +836,8 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
                 raised_today: int = 0, unanswered: int = 0,
                 cause: str = "", topic_turn: bool = False,
                 grounds: Sequence[str] = (), knows: Sequence[str] = (),
-                form: str = TELL_FORM, busy: str = "") -> str:
+                form: str = TELL_FORM, busy: str = "",
+                he_knows: Sequence[str] = ()) -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -898,6 +899,9 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         if str(cause or "").strip() else ""
     turn = TOPIC_TURN_FRAME if topic_turn else ""
     told = _listed(GROUNDS_FRAME, grounds) + _listed(KNOWS_FRAME, knows)
+    #: BRIEF 921: what he knows of it (`mind.telling.he_knows_lines`).
+    told += "".join(f"\n{' '.join(str(x).split())}" for x in he_knows or ()
+                    if str(x or "").strip())
     if str(origin or "") == FOLLOWUP_ORIGIN:
         told += FOLLOWUP_ONLY_FRAME
     if str(origin or "") == NEWS_ORIGIN:
@@ -2617,6 +2621,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: ground's own stamp in the robot's zone): on any origin a
                 #: day word in the line is held to them (`wrong_day`).
                 ground_days: Sequence[str] = (),
+                #: BRIEF 921: what he knows of the item (`perform._he_knows_of`).
+                he_knows: Sequence[str] = (),
                 #: BRIEF 774 (step 3): the camera's account that he looks busy
                 #: (`perform.busy_ground`), on a line it starts; "" otherwise.
                 busy: str = "",
@@ -2673,7 +2679,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                         note=note, store_key=store_key,
                         raised_today=raised_today, unanswered=unanswered,
                         cause=cause, topic_turn=topic_turn,
-                        grounds=grounds, knows=knows, form=form, busy=busy)
+                        grounds=grounds, knows=knows, form=form, busy=busy,
+                        he_knows=he_knows)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.
