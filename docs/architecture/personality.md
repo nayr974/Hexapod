@@ -1691,7 +1691,7 @@ a considered view; and the want that works positions takes first a subject that 
 talk with him, so forming follows what he talks about and the telling brings him the
 outcome. A point it granted aloud is re-weighed ahead of the rest, and where it had stated
 its view the outcome is told, whichever way it went. A source from a site the view was not
-formed or last weighed on raises a re-weigh; the rows of its own passes raise nothing (867).
+formed or last weighed on raises a re-weigh; the rows of its own passes raise nothing (867). A re-weigh with many new sources takes them a few to a call, the rest left unweighed and still wanting a pass, so its answer is never cut by its own length; a cut answer is known as too long and tried smaller, and a failed try is written on the page with its reason (907).
 An untested position is never spoken. A subject started by day gets its card that day: the
 write that gives a cardless page a member kicks the night's own card call for that one page,
 as a call that yields to a reply, so the page can be drawn into a turn the same day and not

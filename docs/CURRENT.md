@@ -5198,7 +5198,17 @@ since 892; 905's worker-thread warm in flight is the likely holder; watched at t
 Lab page's re-weigh of eight new hosts, retried after each restart because the backoff is in memory; 21 tests
 succeeded in the span; 50 views held; a view is re-weighed only on a new host or an unweighed argument (10 of
 the first 21 have been; the earlier "each due one" was wrong). Brief 907. Recorded 2026-12-09 03:16Z.
-Next: 907 (a re-weigh in batches that fit; a cut answer is "too long"; the failure recorded) -> 908 (the last agenda loads on the loop; the stop at `stop.warm_memory`) -> the first hour's holds after 906 -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-09, 907 63902edd3 (GREEN), LIVE 03:25:13Z (0/0; the 906 brain stopped in 0.027 s, so the overrun did
+not repeat): A RE-WEIGH IS NEVER CUT BY ITS OWN LENGTH. (a) `TEST_BATCH` 5 (one verdict about 120 tokens, the
+wrapper about 185, (900-185)//120; estimated from the caps, not measured live): `_test` and `_revise` weigh the
+first batch, the rest stay unweighed and keep the want armed, `rows_weighed` listed. (b) `note_failed` halves
+the page's batch after a cut reply. (c) `failure_of` reads `finish_reason` and the error class (too long, held
+behind its speech, not JSON, no answer); the warning names it; a failure is written on the page
+(`position_failed` and a `page.position` row `what: failed`), read by `want` after a restart; a held try writes
+nothing and does not back off. OWED: the Bambu Lab page clearing live. 906's boot lasted 10.7 min: 3 holds,
+max 482 ms, none in the agenda or the subconscious; the full hour is read on this boot (about 04:25Z).
+Recorded 2026-12-09 03:26Z.
+Next: 908 (the last agenda loads on the loop; the stop at `stop.warm_memory`) -> the first hour's holds after 906 -> the Bambu page clearing -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
