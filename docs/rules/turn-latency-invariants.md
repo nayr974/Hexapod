@@ -1241,6 +1241,34 @@ for on all 108.
     (`overheard_talk.damper_of`);
     `tests/rules/test_910_the_overheard_reading_leaves_the_loop.py`.
 
+    **2026-12-09 (917): THE LAST NAMED HOLDERS, AND WHAT IS NOT THE CODE'S.**
+    The hold lines of 12-09 after the 11:56Z landings (25 in 4.7 h, about
+    5 an hour) named `state.rest`'s write under `RestWatcher.tick` (x4: a
+    `store.set` waiting on the store's lock behind the writer), the
+    subconscious's `read_curiosities` under `_standing` (x2), its warm guard
+    and cursor write, the STT stream's read writing the diarization row
+    inline, and at boot `embed.load` (x2) and the camera median. Each moved:
+    the rest row and its ledger row, the diarization and `mic_ingest` rows
+    on the store's writer (`write_off_the_loop`); `Subconscious.run`'s
+    `check_warm`, `settle_attention`, `read_rows`, `pass_once`'s
+    `_pass_reads` and `_standing`, the mull's two opening reads, and
+    `Brain.start`'s embedder and camera median on `asyncio.to_thread`. The
+    body socket (`/robot`) builds its checkers on a worker at connect
+    (`frames._validators`' first use imported jsonschema on the loop,
+    219-1,170 ms after three boots), checks inbound frames there, and decodes
+    a frame of 64 KiB or more there. **THE REST IS NOT WORK ON THE LOOP.**
+    Every other socket hold (`_read_ready__data_received`, `_read_from_self`,
+    selector `register`/`unregister`, `stt.push`'s and `server._serve`'s
+    socket `write`) shows the loop's thread running 3-16 ms of CPU across a
+    200-310 ms hold: it was waiting to run (the GIL behind the brain's worker
+    threads, or the box's scheduler), not reading. Only a separate process
+    for the voice path removes that wait from his audio. **The check:**
+    `tests/rules/test_917_the_last_store_calls_leave_the_loop.py` (798's
+    `on_the_loop` on each moved path; a 256 KiB frame decoded and checked
+    off the loop; the census `tests/rules/store_call_census.py` over every
+    coroutine and loop callback, its 96 allowed roots named BOOT, TURN,
+    OWED or a route's reason, red with the rest watcher's write restored).
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in

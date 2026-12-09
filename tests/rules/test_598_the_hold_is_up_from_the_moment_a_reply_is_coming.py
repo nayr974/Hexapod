@@ -296,6 +296,13 @@ async def test_a_mull_in_flight_when_a_greeting_starts_is_aborted_due_again_and_
 
     mull = asyncio.ensure_future(faculty.mull("act", now=wall, wants=[want]))
     await _spin()
+    #: BRIEF 917: the mull's two opening reads are awaited on a worker now;
+    #: the step goes out once they land, which no count of loop turns can
+    #: promise. Wait for the call itself (bounded: 2 s of 10 ms turns).
+    for _ in range(200):
+        if jobs.calls:
+            break
+        await asyncio.sleep(0.01)
     assert len(jobs.calls) == 1 and not jobs.calls[0].future.done(), "the step is not out"
     run_id, _ = await engine.submit(Turn(text="Ryan is at the desk.", trigger=PRESENCE_TRIGGER))
     await _spin()
