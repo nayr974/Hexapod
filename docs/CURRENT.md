@@ -5272,7 +5272,29 @@ fail by itself; P2's must. OWED: the first live plan verbatim (`goals.project.pl
 `goals.project.start_held`. 911s BUILT (1706b4cb8), landing next: the 588 ms hold was a RE-MATCH on the loop
 when a turn landed while the worker matched; the tick now serves the lines the worker matched. THE 910 BOOT at
 1 h: RSS 1,131 MiB (the lowest 1 h read of two days), 14 holds. Recorded 2026-12-09 08:27Z.
-Next: 911s (the tick does not re-match on the loop) -> projects P2 (momentum among the projects it carries) -> the first live plan -> his thirty turns after 910 -> the watchers -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+NIGHTLY-VERDICT 12-09 GREEN (lint, test, test-overlay, test-orders, test-clock 0; head b38ca17a9).
+LANDED 12-09, all (0/0) at their restarts: 911s 1e487a290, LIVE 11:56:26Z: the initiate gate's subject pressure
+is weighed from the lines the worker matched (`_lines_ahead`, `_conversation_lines`, `Gate.after_tick`); the
+hold was a re-match on the loop when a turn landed mid-match.
+913 e5955b22e, LIVE 12:13:57Z: PROJECTS P2, MOMENTUM. `goals.drive` = a goal's base want plus its momentum;
+the judge's JSON gains `moved`; `MOMENTUM_MOVED` +1.5 (want 2.5: above the 2.0 its own step leaves and an
+ordinary goal's 1.0, below the 3.0 of a goal holding his answer), `MOMENTUM_DRY` -0.5 (resting about a day);
+the pass-over rule is skipped for a project whose last step moved its work; the shared step pressure (219)
+untouched. FIXED with it: a due goal's step took the mull ahead of his ask raised in the same mull.
+914 22c124544, LIVE 12:29:28Z: PROJECTS P3, FINISHING. `projects.close_refusal`: every stage done AND a live
+final section written by the last stage on the page's work; a model `done` before that is refused
+(`goals.project.close_refused`). `_finish` writes `mind.made` and `mood.satisfy` to the effort weight: units =
+stages + moved steps + days, weight = 1 - 0.5 x 0.5^(units/6) (the smallest project felt at about 0.75, the
+ceiling 370's 1.0). One finding kept until told, its want times (1 + felt satisfaction), the offer "I finished
+...; want to hear it?", the piece itself on his yes; `recall_lines` answers `recall_memory(about=)`; the
+console marks it done. Row on a finish: `goals.project.done`.
+915 997d4b03e + 8c5bf4afb (after a refusal at test_551: two page writers unguarded, now `interests.one_writer`),
+LIVE 12:49:04Z: PROJECTS P4. The reply tool `start_project(his_words, subject)` (`tools/memory.py`): his words
+must occur in his turn; `projects.hand` makes or finds the page, mints a project with origin `ryan`, starts
+whatever the number held and then counts toward the friction; the plan's stages become one finding told once.
+Row: `goals.project.handed`. 32 tools in 12 families. ALL FOUR PIECES OF PROJECTS ARE LIVE AND UNPROVEN: no
+project has been started yet. Recorded 2026-12-09 12:50Z.
+Next: the first live project (its plan verbatim; a held start; a handed one) -> his thirty turns after 910 -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
