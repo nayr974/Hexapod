@@ -122,9 +122,7 @@ flowchart TD
         feel -.->|"scales readiness"| decider
     end
 
-    subgraph answer["Answering"]
-        turn["The reply<br/>prompt, Tier A, tools"]
-    end
+    turn["Answering: the reply<br/>prompt, Tier A, tools"]
 
     see --> think
     see --> scene
