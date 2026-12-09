@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 383. A conversation closes when the talk is plainly not for the robot, on its own judgement and on the evidence (his own session; recorded 2026-12-09 02:27Z)
+**His words.** Told that from about 13:00 to 13:15 local on 12-08 the robot had taken a work call for talk to itself (158 lines admitted, 15 replies sent to the speaker) and asked whether it had spoken during the call: "I had the volume at 0% so I'm not sure, it probbly would have." Shown 904's replay (the call closes after 81 s; the two real long talks stay open; none of 137 others closes early; the plan to stop a cut-off reply renewing the conversation dropped because it ended a real two-person talk): "yes go live".
+**Effect.** Brief 904, live 2026-12-09 02:25:40Z: the reply may rule a line not for it (nothing spoken, back to overhearing, the turn marked overheard); a reply talked over before any audio and a voice matched to nobody in view add to the doubt that closes a conversation. Left as it is, and named to him: a question the robot asked still holds the floor with no clock (decision 194), which is what let the call in.
+
 ### 382. The old telemetry leftovers are deleted (his own session; recorded 2026-12-08 21:52Z)
 **His words.** Asked what was in progress and shown the list waiting on him, which included "delete or keep the old telemetry leftovers on the boxes": "delete old telemtry leftovers".
 **Effect.** The onnxruntime / 1DS event stores, `deviceid` files and `/tmp/mat-debug-*` logs removed from both boxes on 2026-12-08, each by its own name after a dry run (623 paths on gx10-2, 39 on gx10-1), no content or device id printed. The telemetry switch stays set on every unit that loads the library. One 51-byte session file per box (`/tmp/.ses`) was outside the set named when the hold was made and is left until he says.

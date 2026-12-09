@@ -5142,7 +5142,30 @@ audio-start hold stays for other ambient work (it protects GPU sharing on one bo
 recorder and audio marks, red on 900. OWED: his next twenty (finished-warm turns, uncached history, request to
 first token, the reply's audio marks); 901's thirty with the lookup's timing against pause and commit.
 Recorded 2026-12-08 22:22Z.
-Next: his next twenty turns after 900b and 901's thirty -> the first submit carrying the overheard damper -> smaps at 1 h, 3 h, 6 h -> the judge read on short turns (about 12-09 01:11Z; words only) -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+THE JUDGE READ (12-08 01:11Z to 12-09 01:22Z): of 244 voice turns, 156 with the two listens differing, 14
+short ones where 782 would have let the first stand: the second was right or no worse in all, never plainly
+wrong; `hearing.first_stands_under_s` STAYS 0. Seen beside it: the second came back empty on 30-odd long
+clips (7-15 s) and the first stood. SMAPS on the 900b boot: 2,223 MiB at 1 h, 2,259 at 3 h, 2,281 at 4 h:
+about +15 MiB an hour after the first; the level sits about 500 MiB above earlier boots (native; 11 inner turns
+against 2 in that hour). The 91 warms of its first hour: 66 periodic, 11 inner-turn reseals, 9 landed (6 from
+an "outgrew" seal no reply caused: fixed below).
+A WORK CALL TAKEN AS TALK TO IT (12-08 20:00:22Z to the 20:14:23Z restart; decision 383): the question floor
+opened the conversation from closed on a question the robot had asked 433 s earlier; 152 of 158 lines were
+admitted only for being inside the window; each heard or cut reply renewed it (15 heard, 12 cut); 0 of 158
+were his matched voice; doubt peaked at 3.09 against its close; the robot said "Sounds like a meeting
+starting. I'll hold off." and nothing changed at the gate. His volume was at 0%.
+LANDED 12-09, 904 936382093 (GREEN), LIVE 02:25:40Z (0/0), on his "yes go live": (a) the reply's `not_for_me`
+tool (`tools/not_for_me.py`): voice-turn replies only; `GateStack.note_not_for_me` ->
+`addressing.step_not_for_me` closes `doubt`, `Store.mark_overheard` marks the row, nothing is spoken; it is
+told to call it and not say aloud that it will hold off. (b) Doubt weights (`social/doubt.py`): a run aborted
+before any audio over talk 0.35; a voice bound to nobody in view 0.10 (0 with two or more in view). DROPPED by
+the replay: "a cut reply no longer renews" (it closed the 12-03 two-voice talk at 223 s). (c) the speaking
+mark records its run and the Pi's drain report ends a mark whose edge was lost (the 213 s gap, not proven).
+REPLAY (`bench/904/replay_openness.py`, 140 conversations, baseline equal to live on all): the call closes at
+81 s; 12-03 22:12 and 12-06 03:01 stay open; 0 of 137 others close earlier. RIDER: an "outgrew" seal is not a
+landed warm (`per_turn_seal(landed=)`). UNPROVEN until a live `not_for_me` or a close by the new weights.
+Recorded 2026-12-09 02:27Z.
+Next: the first live `not_for_me` and the first close by the new weights -> his twenty turns after 900b and 901's thirty -> the first submit carrying the overheard damper -> smaps on this boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
