@@ -6911,10 +6911,13 @@ class Brain:
             # checks the ceiling on the way out.
             # TASK 96 B lever (b): ENTRY POINT TWO OF TWO. See
             # `_schedule_per_turn_seal`; both gates or neither.
-            if self._defer_per_turn_seal(session):
+            #: BRIEF 904 RIDER: this seal is a prompt build's "outgrew", not a
+            #: reply landing, so it does not take the landed warm (900/900b);
+            #: it warms as a reseal did before 900.
+            if self._defer_per_turn_seal(session, landed=False):
                 return
             self._history_task = loop.create_task(
-                self.per_turn_seal(session), name="history-per-turn")
+                self.per_turn_seal(session, landed=False), name="history-per-turn")
             return
         self._history_task = loop.create_task(
             self.reseal_history(session), name="history-reseal")
@@ -7057,7 +7060,7 @@ class Brain:
         self._history_task = self._history_loop.create_task(
             self.per_turn_seal(session_id), name="history-per-turn")
 
-    def _start_per_turn_seal(self, session_id: str) -> None:
+    def _start_per_turn_seal(self, session_id: str, *, landed: bool = True) -> None:
         """Create the seal task, with no deferral question asked.
 
         The release and the backstop both land here: by the time either runs
@@ -7071,7 +7074,7 @@ class Brain:
             return
         self._history_owed = None
         self._history_task = self._history_loop.create_task(
-            self.per_turn_seal(session_id), name="history-per-turn")
+            self.per_turn_seal(session_id, landed=landed), name="history-per-turn")
 
     def _history_busy(self) -> bool:
         """Is a seal task running that a new reply must be owed to?
@@ -7192,7 +7195,7 @@ class Brain:
             held = None
         return held_of(held)
 
-    async def per_turn_seal(self, session_id: str) -> dict[str, Any]:
+    async def per_turn_seal(self, session_id: str, *, landed: bool = True) -> dict[str, Any]:
         """Seal the region to the next boundary, warm it, summarise at the top.
 
         The whole of the `per_turn` layout's runtime, in order: re-pad (never
@@ -7204,6 +7207,11 @@ class Brain:
         Bounded at three passes: a turn that lands while this is running is
         picked up by the loop rather than by another task, and a region that
         somehow never settles gives up rather than spinning.
+
+        BRIEF 904 RIDER: `landed` False is a seal no reply caused (a prompt
+        build's "outgrew", `_on_history_reseed`): it never takes the landed
+        warm (`warm_landed`) and warms as a reseal did before 900. Live, 6 of
+        9 landed-path warms in an hour came from such seals.
         """
         result: dict[str, Any] = {"ran": False, "session": session_id, "passes": 0}
         #: BRIEF 900: was this the seal task when it began? A newer reply's
@@ -7227,7 +7235,7 @@ class Brain:
                     with await self._tail_ahead(session):
                         self.assembler.refresh_history(session)
             sealed = await self.reseal_history(
-                session, throttle=False, landed=self._lands_at_once(session))
+                session, throttle=False, landed=landed and self._lands_at_once(session))
             result["passes"] += 1
             result.setdefault("seals", []).append(sealed)
             warm = sealed.get("warm") if isinstance(sealed, Mapping) else None
@@ -7293,7 +7301,7 @@ class Brain:
             #: BRIEF 900: started at once (`warm_landed`), not at the reply's
             #: last audio chunk; one per head in flight.
             result["warm"] = (await self.warm_landed(session_id)
-                              if self._lands_at_once(session_id)
+                              if landed and self._lands_at_once(session_id)
                               else await self.warm_prefix(session_id, repeat=True))
             if result["warm"].get("superseded"):
                 result["superseded"] = True
@@ -8244,7 +8252,7 @@ class Brain:
                  "audio chunk", session)
         return True
 
-    def _defer_per_turn_seal(self, session: str) -> bool:
+    def _defer_per_turn_seal(self, session: str, *, landed: bool = True) -> bool:
         """Hold the per-turn `grew` seal until the speech valve releases.
 
         TASK 96 B lever (b). Returns True when the seal is now owed to the
@@ -8280,7 +8288,11 @@ class Brain:
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
             return False
         already = session in self._seal_pending and self._seal_hold is hold
-        self._seal_pending[session] = {"session": session, "at": time.monotonic()}
+        #: BRIEF 904 RIDER: a reply's seal owed beside an "outgrew" one keeps
+        #: its landed warm; an "outgrew" alone does not take it.
+        was = self._seal_pending.get(session) or {}
+        self._seal_pending[session] = {"session": session, "at": time.monotonic(),
+                                       "landed": bool(landed or was.get("landed"))}
         self._seal_deferred += 1
         with contextlib.suppress(RuntimeError):
             self._seal_loop = asyncio.get_running_loop()
@@ -8331,17 +8343,19 @@ class Brain:
         if self._stopped or not self._seal_pending:
             return
         owed = list(self._seal_pending)
+        lands = {k: bool((v or {}).get("landed", True)) for k, v in self._seal_pending.items()}
         self._seal_pending.clear()
         self._seal_backstop_fired += len(owed)
         log.warning("history: no audio release after %.1fs; the BACKSTOP is "
                     "taking the deferred seal for %s (task 96 B)",
                     self._history_defer_backstop_s, ", ".join(owed))
         for session in owed:
-            self._start_per_turn_seal(session)
+            self._start_per_turn_seal(session, landed=lands.get(session, True))
 
     def _on_seal_release(self, reason: str = "") -> None:
         """The valve let go: take the seals it was holding, once each."""
         owed = list(self._seal_pending)
+        lands = {k: bool((v or {}).get("landed", True)) for k, v in self._seal_pending.items()}
         if not owed:
             return
         self._seal_pending.clear()
@@ -8349,7 +8363,7 @@ class Brain:
         log.info("history: audio released (%s); taking the deferred seal for %s",
                  reason or "release", ", ".join(owed))
         for session in owed:
-            self._start_per_turn_seal(session)
+            self._start_per_turn_seal(session, landed=lands.get(session, True))
 
     def seal_deferrals(self) -> dict[str, Any]:
         """What `/health` and the tests read: pending, and the three counts."""
