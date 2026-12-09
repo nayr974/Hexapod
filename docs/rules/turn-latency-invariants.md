@@ -1175,6 +1175,23 @@ for on all 108.
     seal's warm read held 1 s: `ahead_ms` stays at its usual figure; the
     laps sum; the prompt is byte-equal).
 
+    **2026-12-08 (906): THE AGENDA'S GROUNDS ARE READ ONCE, OFF THE LOOP.**
+    At 21:55:32Z the subconscious pass held the loop 143.6 s: `filed_by_met`
+    -> `want_mark` -> `agenda.load` -> 887's `talk_items.stamp` read every
+    cited turn of every finding item one `store.query` at a time (`_query`
+    x5,548). `pass_once` now awaits the mark and filing
+    (`_filed_off_loop`) and the thought's effects (`apply`: attention's
+    connect, its curiosity read, 1,031 ms at 21:54:27Z) on
+    `asyncio.to_thread`, and `InnerLife._pass` builds its turn there (its
+    frame's `agenda.raised_block`). The stamp resolves all unstamped items
+    against `talk_items.OnePass`: turns by id and keyed rows are learned in
+    passes and read in one `IN` per table, so 500 items of 20 grounds cost 2
+    reads, not 11,000. Still on the loop, named: a relief landing's converse
+    bid (`Activities._relief` -> `_bid` -> `agenda.offer`). **The check:**
+    `tests/rules/test_906_the_agendas_grounds_are_read_once_off_the_loop.py`
+    (the read count, 798's `on_the_loop`, a ticker beside a 0.5 s mark, and
+    the census of loop-run code reaching `agenda.load` or `telling._grounds`).
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in

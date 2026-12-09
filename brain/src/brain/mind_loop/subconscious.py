@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import math
@@ -2131,16 +2132,24 @@ class Subconscious:
         #: own face under changed light.
         thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
                                  only_strangers=not named and not names and unknowns > 0)
-        thought = self.filed_by_met(state, thought, now=now)
-        thought = self.filed_by_not_his(thought, events)
+        #: BRIEF 906 (a): the met want's mark loads the agenda (and, at its
+        #: first touch, every item's grounds), and the declined raise reads
+        #: his turn and the agenda: both on a worker thread. On the loop the
+        #: mark held it 143.6 s at 12-08 21:55:32Z.
+        thought = await asyncio.to_thread(self._filed_off_loop, state, thought, events, now)
         self.habituate(state, events, thought)
         self._no_look.difference_update((e.table, e.row_id) for e in events)
         #: BRIEF 707 (2): a connect's thought is embedded before it is filed,
         #: so its taste is read at its making, before the gate it opens.
         vector = await self._connect_vector(thought)
         meet = await self._meet_cosine(state, thought, vector)
-        out = self.apply(state, thought, events, now=now, frame=bool(frame),
-                         latency_ms=latency_ms, eye=eye, meet_cosine=meet)
+        #: BRIEF 906 (a): the thought's effects -- attention's connect (its
+        #: curiosity read, 1,031 ms on the loop at 12-08 21:54:27Z, and its
+        #: pursuit's agenda load) and the met want's mark -- on a worker
+        #: thread, the route 618 gave the turn's reads.
+        out = await asyncio.to_thread(
+            functools.partial(self.apply, state, thought, events, now=now, frame=bool(frame),
+                              latency_ms=latency_ms, eye=eye, meet_cosine=meet))
         if meaning is not None and thought.kind != KIND_NOTHING and not thought.filed:
             state[KEPT_KEY] = [*held, kept_entry(out.get("ledger_id"), thought.thought,
                                                  meaning, now=now)]
@@ -2464,6 +2473,12 @@ class Subconscious:
         except Exception:  # noqa: BLE001 - an unread mark is the row alone
             log.debug("subconscious: the want's mark is partly unread", exc_info=True)
         return json.dumps(mark, sort_keys=True, default=str)
+
+    def _filed_off_loop(self, state: Mapping[str, Any], t: Thought,
+                        events: Sequence[Event], now: float) -> Thought:
+        """BRIEF 906 (a): `filed_by_met` then `filed_by_not_his`, run by
+        `pass_once` on a worker thread (each reads the agenda)."""
+        return self.filed_by_not_his(self.filed_by_met(state, t, now=now), events)
 
     def filed_by_met(self, state: Mapping[str, Any], t: Thought, *, now: float) -> Thought:
         """BRIEF 460 (2): a `connect` on a want already met today, its row

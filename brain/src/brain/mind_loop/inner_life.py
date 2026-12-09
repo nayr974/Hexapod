@@ -38,6 +38,7 @@ and the reason is in `choose_trigger`'s docstring.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json as _json
 import logging
 import math
@@ -4701,8 +4702,11 @@ class InnerLife:
         #: per tick and threaded, never re-read here: a second read would be
         #: a frame describing a deviation that arrived after the trigger fired
         #: -- the two-spellings fault on the one surface the model acts on.
-        turn = self.turn(trigger, research=research, max_tool_calls=max_calls,
-                         readings=readings, eyes=eyes_block)
+        #: BRIEF 906 (a): the frame's blocks read the store (the raised block
+        #: loads the agenda, `agenda.raised_block`): built on a worker thread.
+        turn = await asyncio.to_thread(functools.partial(
+            self.turn, trigger, research=research, max_tool_calls=max_calls,
+            readings=readings, eyes=eyes_block))
         started = time.monotonic()
         from ..gateway import deferrable
 

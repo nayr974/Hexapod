@@ -141,17 +141,147 @@ def ground_of(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
     return {TURNS_KEY: turns, HELD_KEY: held}
 
 
+#: BRIEF 906 (b): how many ids one batched read names (SQLite's bound on a
+#: statement's variables is far above it on every build this runs on).
+BATCH_IDS = 500
+#: How many passes `OnePass` takes to learn what the items' grounds read
+#: (the rows that name the turns, then the turns): past it a read is live.
+LEARN_PASSES = 4
+
+
+class OnePass:
+    """BRIEF 906 (b): THE GROUNDS OF A LOAD ARE READ IN ONE PASS.
+
+    Live 12-08 21:55:32Z the first touch of 887's stamp read `telling.his_turn`
+    once per cited turn per item -- `_query` x5,548 in one load, 143.6 s -- and
+    a goal's `goals.load` once per finding. This store stands in front of the
+    real one for one `stamp`: every item's grounds are resolved against it in
+    LEARNING passes, in which a turn by its id (`query("turns", where={"id":
+    n}, limit=1)`, the shape every ground reader takes) and a keyed row
+    (`get(table, key)`) not yet held answer empty and are noted; each pass
+    reads what was noted in one batched read per table (`IN`); when a pass
+    notes nothing, every answer is held and the last pass is the real one.
+    Any other read is made once and kept for the load. So a load costs a few
+    reads whatever its items times their grounds. Rows are shared between
+    items: the ground readers only read them."""
+
+    def __init__(self, store: Any) -> None:
+        self._store = store
+        self.learning = True
+        self.reads = 0
+        self._turns: dict[int, Mapping[str, Any] | None] = {}
+        self._keyed: dict[tuple[str, str], Mapping[str, Any] | None] = {}
+        self._other: dict[str, Any] = {}
+        self._want_turns: set[int] = set()
+        self._want_keyed: dict[str, set[str]] = {}
+        #: Asked for and not in the batch: read live, one by one, in the last
+        #: pass (a store whose batch answered nothing is still answered right).
+        self._missed_turns: set[int] = set()
+        self._missed_keyed: set[tuple[str, str]] = set()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._store, name)
+
+    @staticmethod
+    def _turn_id(table: str, where: Any, order: Any, limit: Any) -> int | None:
+        if table != "turns" or limit != 1 or order is not None \
+                or not isinstance(where, Mapping) or set(where) != {"id"}:
+            return None
+        ident = where["id"]
+        return ident if isinstance(ident, int) and not isinstance(ident, bool) else None
+
+    def query(self, table: str, where: dict | None = None, order: str | None = None,
+              limit: int | None = None) -> list[Any]:
+        ident = self._turn_id(table, where, order, limit)
+        if ident is not None:
+            if ident in self._turns:
+                row = self._turns[ident]
+                return [row] if row is not None else []
+            if self.learning:
+                if ident not in self._missed_turns:
+                    self._want_turns.add(ident)
+                return []
+            self.reads += 1
+            got = list(self._store.query(table, where, limit=limit) or ())
+            self._turns[ident] = got[0] if got else None
+            return got
+        memo = repr((table, where, order, limit))
+        if memo not in self._other:
+            self.reads += 1
+            given = {k: v for k, v in (("order", order), ("limit", limit)) if v is not None}
+            self._other[memo] = list(self._store.query(table, where, **given) or ())
+        return list(self._other[memo])
+
+    def get(self, table: str, key: str) -> Any:
+        held = (str(table), str(key))
+        if held in self._keyed:
+            return self._keyed[held]
+        if self.learning:
+            if held not in self._missed_keyed:
+                self._want_keyed.setdefault(held[0], set()).add(held[1])
+            return None
+        self.reads += 1
+        self._keyed[held] = self._store.get(table, key)
+        return self._keyed[held]
+
+    def learn(self) -> bool:
+        """Read what the last pass noted, batched. False when it noted
+        nothing (every answer is held)."""
+        turns = sorted(self._want_turns - set(self._turns) - self._missed_turns)
+        keyed = {t: sorted(k for k in keys if (t, k) not in self._keyed
+                           and (t, k) not in self._missed_keyed)
+                 for t, keys in self._want_keyed.items()}
+        self._want_turns, self._want_keyed = set(), {}
+        if not turns and not any(keyed.values()):
+            return False
+        for i in range(0, len(turns), BATCH_IDS):
+            chunk = turns[i:i + BATCH_IDS]
+            self.reads += 1
+            got = {int(r["id"]): r for r in self._store.query("turns", {"id": chunk}) or ()
+                   if isinstance(r, Mapping) and r.get("id") is not None}
+            for ident in chunk:
+                if ident in got:
+                    self._turns[ident] = got[ident]
+                else:
+                    self._missed_turns.add(ident)
+        for table, keys in keyed.items():
+            for i in range(0, len(keys), BATCH_IDS):
+                chunk = keys[i:i + BATCH_IDS]
+                self.reads += 1
+                got = {str(r["key"]): r for r in self._store.query(table, {"key": chunk}) or ()
+                       if isinstance(r, Mapping) and r.get("key") is not None}
+                for key in chunk:
+                    if key in got:
+                        self._keyed[(table, key)] = got[key]
+                    else:
+                        self._missed_keyed.add((table, key))
+        return True
+
+
 def stamp(store: Any, state: dict[str, Any]) -> int:
     """FIRST TOUCH: every item row not stamped yet gets its grounds (`ground_of`)
-    and what its line points at. Returns how many it stamped. Never raises:
-    an unread ground leaves the row unstamped, read again next load."""
+    and what its line points at. Returns how many it stamped. BRIEF 906 (b):
+    the unstamped items' grounds are read together (`OnePass`), never one
+    store read per ground per item; a stamped item is never read again. Never
+    raises: an unread ground leaves the row unstamped, read again next load."""
     rows = [dict(r) for r in (state.get("items") or ()) if isinstance(r, Mapping)]
+    todo = [row for row in rows if GROUNDED_FIELD not in row]
+    if not todo:
+        return 0
+    reader = OnePass(store)
+    try:
+        for _ in range(LEARN_PASSES):
+            for row in todo:
+                ground_of(reader, row)
+            if not reader.learn():
+                break
+    except Exception:  # noqa: BLE001 - what is not learned is read live below
+        log.warning("talk_items: the grounds could not be read together", exc_info=True)
+    reader.learning = False
     stamped = 0
-    for row in rows:
-        if GROUNDED_FIELD in row:
-            continue
+    for row in todo:
         try:
-            row[GROUNDED_FIELD] = ground_of(store, row)
+            row[GROUNDED_FIELD] = ground_of(reader, row)
         except Exception:  # noqa: BLE001 - an unread ground is read next load
             log.warning("talk_items: the grounds of an item were not read", exc_info=True)
             continue
