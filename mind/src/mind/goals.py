@@ -3344,8 +3344,29 @@ def set_step_held(state: Mapping[str, Any], want: float, now: float) -> float | 
 def step_want(goal: Mapping[str, Any]) -> float:
     """BRIEF 484 (3): the goal's want for a step: more while his answer waits.
     BRIEF 913: this is the want that clears the SHARED step pressure (219),
-    momentum never; `drive` is what orders the goals and clears a goal's own."""
-    return STEP_ANSWER_WANT if unused_answer(goal) is not None else STEP_WANT
+    momentum never; `drive` is what orders the goals and clears a goal's own.
+    BRIEF 915: a project he handed it wants its plan as his answer does."""
+    if unused_answer(goal) is not None or plan_owed_him(goal):
+        return STEP_ANSWER_WANT
+    return STEP_WANT
+
+
+#: **BRIEF 915 (projects P4; decision 385): A PROJECT HE HANDED IT.** Set by
+#: `mind.projects.hand` on a goal of kind `project` minted from his turn
+#: (`{turn, his_words, at, run_id}`): `projects.own_grown`'s test does not
+#: apply to it, and 386's friction does not hold its start. Spelled here,
+#: not in `projects`, because `step_want` reads it.
+HANDED_FIELD = "handed"
+
+
+def plan_owed_him(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 915: is this a project he handed it whose plan is not yet
+    written (nor tried)? Its plan call is queued: the goal's step want is his
+    answer's (`STEP_ANSWER_WANT`), so the next goal step is its plan. Pure."""
+    return (isinstance(goal, Mapping) and str(goal.get("kind") or "") == "project"
+            and isinstance(goal.get(HANDED_FIELD), Mapping)
+            and str(goal.get("status") or ACTIVE) == ACTIVE
+            and not goal.get("stages") and not goal.get("plan_tried"))
 
 
 #: **BRIEF 913 (projects P2; design section 3, section 9 row 2; decision 386):
@@ -4256,6 +4277,12 @@ FINDING_NAME_FIELD = "name"
 #: want is weighted by that feeling while it stands (`finding_want`).
 FINISHED_FINDING_FIELD = "finished"
 FELT_FIELD = "felt"
+#: **BRIEF 915: A HANDED PROJECT'S PLAN IS TOLD ONCE.** The finding
+#: `mind.projects` leaves on the goal when the plan for a project he handed
+#: it is written: its `text` the stages in order, this field the count. Its
+#: note says it has planned his project and names the stages
+#: (`finding_note`); told once by the findings' own path.
+PLANNED_FINDING_FIELD = "planned"
 FOUND_NAME_KEY = "found_name"
 FINDING_NAME_WORDS = 10
 FINDING_NAME_FALLBACK = "what I found"
@@ -4308,6 +4335,12 @@ def finding_note(store: StoreLike, key: object) -> str:
                 return truncate(f"I finished {goal.get('title')}, a project of "
                                 f"{len(goal.get('stages') or ())} stages, and I am "
                                 "proud of it; want to hear it?", NOTE_CHARS)
+            if isinstance(f, Mapping) and f.get("n") == n and f.get(PLANNED_FINDING_FIELD):
+                #: BRIEF 915: the plan of the project he handed it, its stages.
+                return truncate(f"I have planned the project you handed me, "
+                                f"{goal.get('title')}, in {f.get(PLANNED_FINDING_FIELD)} "
+                                f"stages: {_unjoined(f.get('text'))}",
+                                NOTE_CHARS + FINDING_CHARS)
             if isinstance(f, Mapping) and f.get("n") == n:
                 #: BRIEF 494: a pre-494 row's joined pages read as a list.
                 text = _unjoined(f.get("text"))
@@ -4425,8 +4458,11 @@ def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
                        best_moment=FINDING_MOMENT,
                        value_asked=finding_want(goal, finding, now=now),
                        until_told=f"{FINDING_GOAL_PREFIX}{goal.get('id')}",
-                       why=truncate(f"you looked something up for {title} and "
-                                    f"want to tell him what you found", NOTE_CHARS),
+                       why=truncate(
+                           f"you planned {title}, the project he handed you, and "
+                           "want to tell him its stages" if finding.get(PLANNED_FINDING_FIELD)
+                           else f"you looked something up for {title} and "
+                           f"want to tell him what you found", NOTE_CHARS),
                        store_key=finding_key(str(goal["id"]), int(finding["n"])),
                        topic_key=cooling.topic_key(title))
 
@@ -5722,6 +5758,8 @@ __all__ = [
     "FELT_FIELD",
     "FINDING_KEY_PREFIX",
     "FINISHED_FINDING_FIELD",
+    "HANDED_FIELD",
+    "PLANNED_FINDING_FIELD",
     "LOOKUP_FAILED_FIELD",
     "UNREAD_FIELD",
     "STEPS_DONE_FIELD",
@@ -5787,6 +5825,7 @@ __all__ = [
     "stamp_pressure",
     "step_askable",
     "step_held",
+    "plan_owed_him",
     "step_want",
     "MOMENTUM_DRY",
     "MOMENTUM_FIELD",
