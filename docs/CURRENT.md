@@ -5307,7 +5307,27 @@ subject where it holds an ordinary goal of its own PROMOTES that goal (`promote`
 only in his turns is refused `own_grown`. NOTED: every restless make or research now offers a project; the
 duplicate check and 386's friction hold them. OWED: the first live offer and what became of it.
 Recorded 2026-12-09 13:25Z.
-Next: the first live project (its plan verbatim; a held start; a handed one) -> his thirty turns after 910 -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+THE 916 BOOT (13:24Z on): holds per hour 3, 4, 8 (max 306 ms); RSS 987 MiB at 1 h, 1,082 at 3 h (about 48 MiB
+an hour). README revised (d2bad048c: a feature list at the top, the week's changes; aacd401b3: the OAK 4 and the
+Teensy 4.1 as hardware not yet in use); the second push crossed 917's gate and cost it one land (the planner's
+miss). 917 BUILT (ca8a7b8d2; the last on-loop store calls and socket-read work), refused once at
+test_playback_gates (the `mic_ingest` row moved to the writer is not there at socket close), back with its
+builder.
+GOAL STEPS, A READ (12-02 to 12-08): 125 steps in 94 of 168 hours, about 13 a day against the 24 the pressure
+allows; the 74 empty hours: room empty and no mull 32, no goal due or the shared pressure held 14, his talk 11,
+resting 9, other 8. 41 of 91 active goals got a step. 38 of 46 lookups found nothing; 8 findings made, 5 told;
+71 untold (median age 17.3 days, 57 on paused, done or abandoned goals). `SET_STEP_HL_S` 3,600 is a constant.
+THE PACE IS LEFT. WHY LOOKUPS FIND NOTHING: the search route works (804 of 976 searches with results, 540 of
+656 fetches 200); of the 38: 20 were steps about him, his room or the robot that no search answers; 16 fetched
+pages and kept nothing (6 wrote a sourced line filed on ANOTHER curiosity, discarded by `goals.tagged_to`; 6
+cut at a 120 s pass timeout); 2 never ran. Brief 920 (ahead of 919): the goal's own run keeps its lines; a
+step is of a kind that can answer it; the reading budget.
+HIS WORD (decision 387): alone and bored it should amuse itself and ease its loneliness with its own work,
+tied to pressures those acts relieve. Brief 919: a read first (what stops the mull in an empty room; whether
+the connection need is live; what each solo act relieves), then needs price solo work with no person present,
+relief by a share sized by what the act yielded, loneliness cleared only by company, rest outranking all.
+Recorded 2026-12-09 17:15Z.
+Next: 917 (the remaining holds) -> 920 (a goal's lookup keeps what it found) -> 919 (alone and bored, it works, and the work relieves it) -> the first live project -> his thirty turns after 910 -> the watchers -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
