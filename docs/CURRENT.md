@@ -5327,7 +5327,29 @@ tied to pressures those acts relieve. Brief 919: a read first (what stops the mu
 the connection need is live; what each solo act relieves), then needs price solo work with no person present,
 relief by a share sized by what the act yielded, loneliness cleared only by company, rest outranking all.
 Recorded 2026-12-09 17:15Z.
-Next: 917 (the remaining holds) -> 920 (a goal's lookup keeps what it found) -> 919 (alone and bored, it works, and the work relieves it) -> the first live project -> his thirty turns after 910 -> the watchers -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+PAUSED 12-09 on his word ("let's pause any work now, we're out of usage for today"). LIVE: origin/main and
+gx10-1 at f77d73fd2. LANDED last, 920 (GREEN 18:41:41Z, LIVE 18:41:49Z, first minute not read): a goal's own
+run keeps its sourced lines; a step is of a kind that can answer it; the reading budget. Its DONE and tally are
+owed. Nothing is armed on either box; every builder, read and watcher is stopped.
+PARKED, nothing lost, in the order to resume:
+1. 923 (uncommitted in wt-923: app.py, assembly.py, blocks.py; never pushed): A REGRESSION. Since 876 only 2 of
+   239 turns of his drew a page section (868 measured one in three), and 9 turns naming a viewed page drew
+   none; also the view's telling price (values 1.26-7.39, median 3.61, against floors of 6 to 11).
+2. The Runa trace (stopped, nothing returned): 18:37:08Z it raised the name again an hour after they had talked
+   about it (his report).
+3. 921 (review/921 7ade34065; the emphasis rider uncommitted in wt-921): the telling frame says what he knows
+   of the item (talked, told, never raised) and claims no past view of its own without one stored; bench 4 of
+   4 with `SAY:`.
+4. 922 (brief saved, unbuilt): one stray read does not start a subject (3 of 42 read-born pages were strays).
+5. 919 (brief saved, unbuilt; decision 387): the reset bug on `last_engaged_at`, relief by share, connection
+   eased by solo work.
+6. 917 (review/917b 511277e45; uncommitted edits in wt-917): refused three times, last at
+   `test_the_whole_chain_over_the_real_socket` in the +180 and night arms.
+READS OF 12-09 not yet recorded elsewhere: the views read (`mind.position.tagged` holds 34 talks, `tell` 1;
+tagging works; 41 of 50 views are on subjects he has never named); 897's unchosen: 4 of 24 answers, one a
+real line. README cleaned of code references with `docs/code-map.md` (fe4157a98); the first diagram simplified
+(he reports it fails to load on GitHub until a refresh: to be checked by him). Recorded 2026-12-09 18:42Z.
+Next (on his word to resume): 923 -> the Runa trace -> 921 -> 922 -> 919 -> 917 -> the first live project; his thirty turns after 910; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
