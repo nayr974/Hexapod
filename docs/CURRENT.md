@@ -5251,7 +5251,12 @@ start is later by the lookup's own time (measured +200.4 ms for a 200 ms lookup)
 left the loop (`Gate.ahead_of_tick` on the worker, weighed at the tick by `overheard_talk.damper_of`). OWED: his
 next thirty answered turns: the split, request to first token (kept and all), the pause lookup's delay.
 UNPROVEN until then. Recorded 2026-12-09 06:46Z.
-Next: his thirty turns after 910 -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+PROJECTS (decision 385; design `docs/research/projects-design-2026-12-09.md`, bae2054d1 and this commit): he
+asked how goals are acted on and whether there is a place for long multi-step ones; the design's five
+questions are answered (it starts its own; one focus; self-fulfilment: creative pieces, learning, research it is
+personally interested in; no sharing rule, but a finished project is something it is proud to share and has
+taken time and effort; it competes with its other thinking). P1 is brief 911. Recorded 2026-12-09 07:29Z.
+Next: 911 (projects P1: the plan and the work on the page; a step works the current stage) -> his thirty turns after 910 -> the watchers -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

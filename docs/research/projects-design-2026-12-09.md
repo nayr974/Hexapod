@@ -116,3 +116,14 @@ steps, not how many there are. Asks of his, positions and the mull keep their ow
 4. A finished piece: told once and on the console (proposed), or also offered to be read aloud?
 5. How much of its idle thinking may a focused project take before the mull, its opinions and his asks are
    crowded (proposed: no fixed share; its want competes with theirs)?
+
+## 9. Answered by him (2026-12-09; decision 385)
+
+| # | Question | His answer | Effect |
+|---|---|---|---|
+| 1 | May it start projects by itself? | "Yes, absolutely." | It starts its own; no approval step |
+| 2 | One focus project at a time? | "Yes." | One focus; the rest wait as goals do |
+| 3 | Which kinds? | "Self-fulfillment. Creative pieces, learning, researching something it's personally interested in." | A project grows from ITS interests, tastes and open questions first, not from his errands; section 5's "a plan for him" and "research for his decisions" are not what a self-started project is for (he may still hand it one, P4) |
+| 4 | How is a finished piece shared? | "No rule, but finishing a project should be something it is excited or proud to share. Projects should be accomplishments that have taken time and effort." | No sharing rule. Finishing moves its mood (pride, excitement) in proportion to the effort the work took (stages worked, steps, days), and that feeling is what weights the telling; a project is sized at its start to be real work (a plan of several stages each with a checkable end), never a one-step errand |
+| 5 | Compete with its other thinking, or a limit? | "Compete with other thinking I think, what's the trade?" | It competes. The trade, told to him: the day's thinking is fixed (about 24 steps, decision 219), so a run on the focus project is taken from the other goals, its reveries and the re-weighing of its views; his asks and his turns still come first; nothing is slower for him |
+

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 385. Projects: long work of its own that it carries to a finished thing it is proud of (his own session; recorded 2026-12-09 07:29Z)
+**His words.** "how are the robot's goals acted on right now?"; "is the a place for long-tail multi-step goals or 'projects'?"; offered a written proposal: "Yes". To its five questions: "1. Yes, absolutely. 2. Yes. 3. Self-fulfillment. Creative pieces, learning, researching something it's personally interested in. 4. No rule, but finishing a project should be something it is excited or proud to share. Projects should be accomplishments that have taken time and effort. 5. Compete with other thinking I think, what's the trade?"
+**Effect.** `docs/research/projects-design-2026-12-09.md` (section 9 holds his answers): a project is a goal with a staged plan and a work document on its subject's page; it starts them itself, from its own interests; one holds the focus and takes steps in a row while it yields; it closes only when the document holds the finished piece; finishing moves its mood by the effort it took and that feeling weights the telling. No sharing rule, no quota, no fixed share of its thinking. Landings P1 to P4, the first briefed as 911.
+
 ### 384. A reply that adds a sentence does not say its first one again (his own session; recorded 2026-12-09 06:22Z)
 **His words.** "the robot often repeats itself when it adds a sentance, why ?" with the reply of 05:58:11Z ("Right, my mistake — that's Vice City, Leonida. Vice City, in Leonida — that fictional Florida. Los Santos is the last one. [EMOTION:thinking] You're playing the older one, then."); told the likely cause (a second pass not told what was said aloud): "I agree, it does this every so often can it be mitigated with something simple?"
 **Effect.** Brief 909, live 2026-12-09 06:20:45Z: when a lookup lands mid-reply and a second pass continues it, that pass is shown the exact words already spoken and goes on from their last word; it may still correct them in a new sentence. About one such reply in four had restated its opening in the week before.
