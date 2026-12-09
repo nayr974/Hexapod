@@ -966,6 +966,8 @@ async def test_the_counters_name_the_outcome_the_row_names(store):
         "model unreachable", "gate closed", "raised",
         #: BRIEF 608: a reading step that lost its source, not an attempt.
         "source lost",
+        #: BRIEF 920 (b): a web step that made no search, not an attempt.
+        "not a web step",
     }
 
 

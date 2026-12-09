@@ -364,10 +364,28 @@ RAISED = "raised"
 #: attempt is stamped, so the step is still due and is taken again by its own
 #: pressure, with the lost page named on the goal (`LOOKUP_FAILED_FIELD`).
 SOURCE_LOST = "source lost"
+#: BRIEF 920 (b): a web step whose reading pass made no search. NOT AN
+#: ATTEMPT: nothing is stamped, and the goal is asked once for a step of
+#: another kind (`goals.NOT_WEB_FIELD`).
+NOT_WEB = "not a web step"
 OUTCOMES: tuple[str, ...] = (
     RAN, KNOB_OFF, REFRACTORY, NOTHING_TO_DO, HELD, UNREACHABLE, GATE_CLOSED, RAISED,
-    SOURCE_LOST,
+    SOURCE_LOST, NOT_WEB,
 )
+
+
+def _takes(fn: Any, name: str) -> bool:
+    """BRIEF 920 (a): does `fn` accept the keyword `name`? False when it cannot
+    be read (a double that predates it is called as before)."""
+    import inspect
+
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD
+                                 for p in params.values())
+
 
 #: **How soon a faculty comes back after a fire that reached the tier and got
 #: nothing. TASK 100 E.3, and the number Ryan may move: this line, and only
@@ -1117,15 +1135,24 @@ class ReflectiveJobs:
         try:
             #: BRIEF 621 (3): the pass does not re-issue a search its goal
             #: already made for nothing (`web.searched_empty`).
+            #: BRIEF 920 (a): the pass is run FOR this goal and carries its id,
+            #: so what it finds is the goal's (`goals.findings_of`).
+            kw: dict[str, Any] = {"goal": goal_id} if _takes(read, "goal") else {}
             with web.searched_empty(reading.get(goals_engine.SEARCHED_EMPTY_FIELD) or ()):
                 got = await read(why=str(reading.get("why") or ""),
-                                 topic=str(reading.get("topic") or ""), now=now)
+                                 topic=str(reading.get("topic") or ""), now=now, **kw)
         except Exception as exc:  # noqa: BLE001 - a failed reading is not a step
             log.info("%s: the reading pass failed (%s: %s)", name,
                      type(exc).__name__, exc)
             got = {"skipped": f"{type(exc).__name__}: {exc}"}
         out = await asyncio.to_thread(record or goals_engine.record_reading, self.store,
                                       goal_id, got, now=now, by=by)
+        if not out.get("advanced") and out.get(goals_engine.NOT_AN_ATTEMPT):
+            #: BRIEF 920 (b): a web step that searched nothing is not an
+            #: attempt: nothing stamped; the goal is asked for another kind.
+            log.info("%s: the web step made no search; not an attempt, and the goal "
+                     "is asked for a recall, a watch or one question", name)
+            return NOT_WEB, out
         if not out.get("advanced") and goals_engine.lost_sources(got):
             #: BRIEF 608: the pass LOST ITS SOURCE (a page or a search it read
             #: could not be read) and found nothing else. That is not an attempt
