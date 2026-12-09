@@ -5217,7 +5217,31 @@ binds `read_ambient` to the holder `warm`, awaited by the warm's teardown step, 
 has begun (`HolderStopped` re-raised, the warm ended `refused`, never a fall back to the loop). Why the 03:14Z
 stop overran at `stop.warm_memory` is not established; proof is the next stop inside its budget. The audit row
 the builder edited is 783 chars. Recorded 2026-12-09 03:44Z.
-Next: the first hour's holds and smaps on this boot (about 04:43Z) -> the Bambu page clearing -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+THE 908 BOOT'S FIRST HOUR (03:42Z on): 15 holds, p50 224 ms, max 643, none in the agenda, telling or the
+subconscious: 906 PROVEN to that extent. 908 (b) PROVEN at its first stop: 0.049 s.
+907 PROVEN: the Bambu Lab page cleared 06:10:02Z after 9 rows (2 "too long": 5 arguments, and a 2-argument
+runaway; 7 re-weighs of 2 then 1, completions 67-241 tokens); the estimate of 5 a call was wrong (a verdict is
+86-120 tokens at 2 a call and far more at 5): `TEST_BATCH` is 3 from 909.
+900b's TALLY (20 turns): a finished warm before 14 of 20 turns against 16 of 20 before; the earlier "4 of 20"
+counted only the last warm row. Cold heads 3 -> 1. Request to first token 1,044/2,559 ms (899: 859/1,676); no
+audio harm from warming during playback. THE CEILING: `cached_tokens` always ends on a 1,600-token block.
+THE CACHE-BLOCK READ (vLLM 0.1.dev20073 from the live image, `docker create`/`cp`/`rm`): the block cannot be
+set smaller (the engine raises it until a KV page holds one mamba state; one 1,600 block);
+`--prefix-match-unit` would gain about 0 on his turns; the re-read tail is per-turn context (the last user
+message p50 593 tokens: looked-up 206, recall 124, self 119, room 56, his words 11). CLOSED, nothing to try.
+901's TALLY (30 turns): kept 2, tail_memory 7, other_listen 9, rest 1, no speculation 11; kept reaches first
+token in 358 and 781 ms against 1,319 discarded. The lookup that changes the tail is the COMMIT's own on his
+final words, started after the commit and landing in 34-374 ms: brief 910 moves it to the pause.
+HIS REPORT 12-09 (decision 384): "the robot often repeats itself when it adds a sentance". TRACE: 645's
+late-context FOLD: request 1 is cut at its first sentence when a lookup lands, request 2 was told "(you have
+already said the above aloud ...)" AFTER the search results, so "the above" read as the results; about 4 of 17
+folds in 7 days restated; tool laps do not. LANDED 12-09, 909 d72e71814 (GREEN), LIVE 06:20:45Z (1 WARNING, 0
+ERROR): on a fold lap the trailing line quotes the words already spoken (`echo.py:102`; `_tell_it_was_said(
+fold=True)`), after the results, and allows a correction in a new sentence. Bench on the four real cases: none
+restates by reading; the Analogue case corrects, as allowed. UNPROVEN until a live fold. THE WARNING: a 210 ms
+hold in the social moment, 898's `overheard_talk.read_s` ON THE LOOP (a rider for 910).
+Recorded 2026-12-09 06:22Z.
+Next: 910 (the memory lookup on his words runs at his pause; the commit reuses it) -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

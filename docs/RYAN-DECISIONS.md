@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 384. A reply that adds a sentence does not say its first one again (his own session; recorded 2026-12-09 06:22Z)
+**His words.** "the robot often repeats itself when it adds a sentance, why ?" with the reply of 05:58:11Z ("Right, my mistake — that's Vice City, Leonida. Vice City, in Leonida — that fictional Florida. Los Santos is the last one. [EMOTION:thinking] You're playing the older one, then."); told the likely cause (a second pass not told what was said aloud): "I agree, it does this every so often can it be mitigated with something simple?"
+**Effect.** Brief 909, live 2026-12-09 06:20:45Z: when a lookup lands mid-reply and a second pass continues it, that pass is shown the exact words already spoken and goes on from their last word; it may still correct them in a new sentence. About one such reply in four had restated its opening in the week before.
+
 ### 383. A conversation closes when the talk is plainly not for the robot, on its own judgement and on the evidence (his own session; recorded 2026-12-09 02:27Z)
 **His words.** Told that from about 13:00 to 13:15 local on 12-08 the robot had taken a work call for talk to itself (158 lines admitted, 15 replies sent to the speaker) and asked whether it had spoken during the call: "I had the volume at 0% so I'm not sure, it probbly would have." Shown 904's replay (the call closes after 81 s; the two real long talks stay open; none of 137 others closes early; the plan to stop a cut-off reply renewing the conversation dropped because it ended a real two-person talk): "yes go live".
 **Effect.** Brief 904, live 2026-12-09 02:25:40Z: the reply may rule a line not for it (nothing spoken, back to overhearing, the turn marked overheard); a reply talked over before any audio and a voice matched to nobody in view add to the doubt that closes a conversation. Left as it is, and named to him: a question the robot asked still holds the floor with no clock (decision 194), which is what let the call in.
