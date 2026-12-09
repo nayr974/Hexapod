@@ -1826,15 +1826,20 @@ class Subconscious:
         """The job: read the rows, offer them, start a pass if one may."""
         now = self.now()
         #: BRIEF 476 (4): the first warm after a Tier A look, against the one
-        #: before it.
-        self.check_warm()
+        #: before it. BRIEF 917 (1): on a worker, as `fetch_rows` (its guard's
+        #: `read_state` held the loop 214 ms at 13:17:10Z 12-09).
+        await asyncio.to_thread(self.check_warm)
         #: BRIEF 458 (5): the let-pass checks whose window has closed, judged
-        #: by the agenda cooling's own watcher over the attention row.
-        self.settle_attention(now)
+        #: by the agenda cooling's own watcher over the attention row. BRIEF
+        #: 917 (1): on a worker (`attention.load`'s `read_state`, 03:52:53Z
+        #: and 04:28:04Z 12-09).
+        await asyncio.to_thread(self.settle_attention, now)
         #: BRIEF 490 (1): the two scans past the cursor, every `WATCH_S`, off
-        #: the loop; classifying and moving the cursor stay on it.
+        #: the loop. BRIEF 917 (1): and the cursor's write with them
+        #: (`_events`' `write_state`, 276 ms at 16:24:18Z 12-09): classifying
+        #: is arithmetic, and nothing else runs this faculty meanwhile.
         fetched = await asyncio.to_thread(self.fetch_rows)
-        events = self.read_rows(now, fetched)
+        events = await asyncio.to_thread(self.read_rows, now, fetched)
         #: BRIEF 885 (3): and `offer`'s reads, after the cursor's write.
         waiting = (self.offer(events, now, await asyncio.to_thread(self.offer_reads))
                    if events else len(self.waiting))
@@ -1868,6 +1873,11 @@ class Subconscious:
         except Exception:  # noqa: BLE001
             log.debug("subconscious: room unreadable", exc_info=True)
             return ""
+
+    def _pass_reads(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        """BRIEF 917 (1): `pass_once`'s opening reads, for a worker thread:
+        this faculty's row and the cursor row."""
+        return self._state(), dict(read_state(self.store, CURSOR_STATE) or {})
 
     def _standing(self, now: float) -> tuple[list[str], list[str]]:
         """`(EXPECTED BUT NOT, ME)` from brief.py's emitters: the ripe
@@ -1998,8 +2008,9 @@ class Subconscious:
             events = self.take()
         if not events:
             return {"ok": False, "why": "nothing waiting"}
-        state = self._state()
-        cursor = dict(read_state(self.store, CURSOR_STATE) or {})
+        #: BRIEF 917 (1): this faculty's row and the cursor, read on a worker
+        #: (`_state`'s `read_state` held the loop 239 ms at 05:05:20Z 12-09).
+        state, cursor = await asyncio.to_thread(self._pass_reads)
         if cursor.pop("reset_due", False):
             self.reset_stream(state, now)
             self.clear_recent()
@@ -2017,7 +2028,9 @@ class Subconscious:
         #: gx10-1 inside a reply (2026-11-23 02:19:57Z, `loop_watch`).
         talk = await asyncio.to_thread(exchange, self.store, now, session=self._session())
         self.hear_own(state, talk)
-        expected, me = self._standing(now)
+        #: BRIEF 917 (1): `brief.read_inputs` (`read_curiosities`' 1.6 MB of
+        #: rows) on a worker: 297 ms at 15:56:45Z, 287 ms at 16:27:52Z 12-09.
+        expected, me = await asyncio.to_thread(self._standing, now)
         #: BRIEF 466 (3): a named person the roster holds in view but the
         #: committed count missed (his face minting an anon id) is HERE.
         #: BRIEF 468 (3): and while one is, no unnamed face is HERE, in the

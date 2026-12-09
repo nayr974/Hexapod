@@ -5217,9 +5217,11 @@ class InnerLife:
             self._mull_at = at
             #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
             #: shows it and the pass drops a line that says it again.
-            self._mull_recent = recent_mull_lefts(self.store, at)
+            #: BRIEF 917 (1): both read on a worker; on the loop they held it
+            #: 235-1,286 ms (12-09 04:12:35Z, 05:12:40Z, 05:52:48Z).
+            self._mull_recent = await asyncio.to_thread(recent_mull_lefts, self.store, at)
             #: BRIEF 483: the goal the last mull that ran stepped; not this one.
-            self._mull_last_step = last_step_goal(self.store)
+            self._mull_last_step = await asyncio.to_thread(last_step_goal, self.store)
         self._mulling = True
         try:
             wants = [str(w) for w in (wants or ())]

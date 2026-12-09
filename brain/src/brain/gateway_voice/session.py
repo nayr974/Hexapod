@@ -100,6 +100,7 @@ from ..row_keys import (
     SPEAKING_REASON_DRAINED,
     SPEAKING_REASON_ENQUEUE,
 )
+from ..store.read_ahead import write_off_the_loop
 from ..store.store import utcnow
 from ..turn import rows as turn_rows
 from ..turn import speculation as spec_causes
@@ -1134,7 +1135,10 @@ class VoiceSession:
         """
         try:
             if self.ledger is not None:
-                self.ledger(build_mic_ingest_row(self.ingest, reason=reason))
+                #: BRIEF 917 (2): on the store's writer, behind the socket's
+                #: diarization row (written there too), in their old order.
+                write_off_the_loop(self.ledger,
+                                   build_mic_ingest_row(self.ingest, reason=reason))
         except Exception:  # noqa: BLE001 - the ledger never breaks a socket
             log.exception("voice: writing the mic_ingest row failed")
         finally:
@@ -1808,7 +1812,11 @@ class VoiceSession:
         if self.ledger is None:
             return
         try:
-            self.ledger(
+            #: BRIEF 917 (2): on the store's writer. This runs INSIDE the STT
+            #: stream's read (`stt._read` -> `_on_message` -> ... -> here):
+            #: its append held the loop 204 ms at 14:54:11Z 12-09.
+            write_off_the_loop(
+                self.ledger,
                 build_diarization_row(
                     state=state,
                     reason=reason,

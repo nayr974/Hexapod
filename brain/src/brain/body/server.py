@@ -62,6 +62,7 @@ import asyncio
 import contextlib
 import hmac
 import inspect
+import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -140,6 +141,29 @@ def _validate_out(frame: dict[str, Any]) -> None:
         v2.validate_out(frame)
     else:
         frames.validate_out(frame)
+
+
+#: BRIEF 917 (2): an inbound frame's text at or above this many characters is
+#: decoded on a worker thread; a smaller one (a `status`, a `vad` edge) is
+#: decoded on the loop, where a thread's hop would cost more than the decode.
+LARGE_FRAME_CHARS = 64 * 1024
+
+
+async def _receive_frame(websocket: Any) -> Any:
+    """BRIEF 917 (2): `websocket.receive_json()`, its decode off the loop
+    for a large frame. Same frames, same errors (`receive_json` is
+    `json.loads` of the text message)."""
+    text = await websocket.receive_text()
+    if len(text) >= LARGE_FRAME_CHARS:
+        return await asyncio.to_thread(json.loads, text)
+    return json.loads(text)
+
+
+def _warm_validators() -> None:
+    """BRIEF 917 (2): build both documents' checkers once (each is cached),
+    so no frame on the loop pays their first use."""
+    frames.schema_available()
+    frames.schema_available(v2.SCHEMA_PATH)
 
 
 def _number(value: Any) -> float:
@@ -448,6 +472,12 @@ def build_app(
             queued.append(converge.sfx_levels_frame())
             # 2.1 step 7, v2 only (brief 894): whether the antennas are fitted.
             queued.append(converge.antennas_frame())
+        if debug_frames:
+            #: BRIEF 917 (2): the checkers' first use (`frames._validators`:
+            #: `import jsonschema` and the schema's compile) on a worker; on
+            #: the loop it held it 219-1,170 ms at the first frame after a
+            #: boot (12-09 06:20:51Z, 06:44:50Z, 08:25:49Z).
+            await asyncio.to_thread(_warm_validators)
         for frame in queued:
             if debug_frames:
                 _validate_out(frame)
@@ -458,7 +488,7 @@ def build_app(
         close_code: int | None = None
         try:
             while True:
-                frame = await websocket.receive_json()
+                frame = await _receive_frame(websocket)
                 if debug_frames and isinstance(frame, dict):
                     # An inbound frame that fails the schema is the *body's*
                     # bug, and the contract's rule for it is "ignore, no
@@ -467,7 +497,9 @@ def build_app(
                     # logs it and the dispatcher still runs; only an outbound
                     # frame that fails raises, because that one is ours.
                     try:
-                        frames.validate_in(frame)
+                        #: BRIEF 917 (2): the check walks the whole frame;
+                        #: on a worker, so a large one costs the loop nothing.
+                        await asyncio.to_thread(frames.validate_in, frame)
                     except frames.FrameSchemaError as exc:
                         log.warning("inbound frame failed the protocol schema: %s", exc)
                 await dispatch(engine, session_id, frame, telemetry=telemetry,
