@@ -5208,7 +5208,16 @@ behind its speech, not JSON, no answer); the warning names it; a failure is writ
 nothing and does not back off. OWED: the Bambu Lab page clearing live. 906's boot lasted 10.7 min: 3 holds,
 max 482 ms, none in the agenda or the subconscious; the full hour is read on this boot (about 04:25Z).
 Recorded 2026-12-09 03:26Z.
-Next: 908 (the last agenda loads on the loop; the stop at `stop.warm_memory`) -> the first hour's holds after 906 -> the Bambu page clearing -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-09, 908 ed6bf5392 (GREEN), LIVE 03:42:27Z (0/0; the 907 brain stopped in 0.034 s): (a) THE LAST
+AGENDA LOADS LEAVE THE LOOP: `activities` awaits `_relief_landed` on `asyncio.to_thread` (the converse bid's
+`agenda.offer` -> `agenda.load`, `_enrich`'s `topics.match` -> `read_curiosities`, the goal reads) and the loop
+starts the owed step from the result (`_start_owed_step`); 906's census now allows only
+`MomentTask._tick_read_ahead` and `SayTask._land`. (b) THE WARM'S READS HAVE A HOLDER: `Brain._warm_reads`
+binds `read_ambient` to the holder `warm`, awaited by the warm's teardown step, new reads refused once the stop
+has begun (`HolderStopped` re-raised, the warm ended `refused`, never a fall back to the loop). Why the 03:14Z
+stop overran at `stop.warm_memory` is not established; proof is the next stop inside its budget. The audit row
+the builder edited is 783 chars. Recorded 2026-12-09 03:44Z.
+Next: the first hour's holds and smaps on this boot (about 04:43Z) -> the Bambu page clearing -> the first live `not_for_me` and close by the new weights -> his twenty after 900b, 901's thirty, `ahead_ms` after 905 -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
