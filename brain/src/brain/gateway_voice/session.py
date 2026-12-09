@@ -1118,9 +1118,9 @@ class VoiceSession:
             self._close_diarization_record(self.stt)
             await self.stt.aclose()
             self.stt = None
-        self._close_ingest("closed")
+        await self._close_ingest("closed")
 
-    def _close_ingest(self, reason: str) -> None:
+    async def _close_ingest(self, reason: str) -> None:
         """TASK 39 PART E: one `mic_ingest` row, then the counter is closed.
 
         **A socket that received nothing still writes a row.** That row IS the
@@ -1136,9 +1136,16 @@ class VoiceSession:
         try:
             if self.ledger is not None:
                 #: BRIEF 917 (2): on the store's writer, behind the socket's
-                #: diarization row (written there too), in their old order.
-                write_off_the_loop(self.ledger,
-                                   build_mic_ingest_row(self.ingest, reason=reason))
+                #: diarization row (written there too), in their old order,
+                #: and AWAITED: the close returns with both rows made, as it
+                #: did when they were written inline, and the loop is free
+                #: while they are. Shielded: a close cancelled while the row
+                #: waits in the writer's queue still has it made (an awaited
+                #: future cancelled before it starts would be dropped).
+                made = write_off_the_loop(
+                    self.ledger, build_mic_ingest_row(self.ingest, reason=reason))
+                if made is not None:
+                    await asyncio.shield(asyncio.wrap_future(made))
         except Exception:  # noqa: BLE001 - the ledger never breaks a socket
             log.exception("voice: writing the mic_ingest row failed")
         finally:

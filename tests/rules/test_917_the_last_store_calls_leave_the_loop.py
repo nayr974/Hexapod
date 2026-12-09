@@ -30,6 +30,7 @@ from brain.store.read_ahead import drain_store_writer, on_the_loop
 
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.store_call_census import REPO, census
+from tests.rules.test_playback_gates import clean_registries  # noqa: F401
 
 
 class Where:
@@ -156,6 +157,41 @@ async def test_the_diarization_row_inside_the_stt_read_is_written_off_the_loop()
     assert [r["event"] for r in rows] == [DIARIZATION_EVENT]
 
 
+@pytest.mark.asyncio
+async def test_the_closing_sockets_rows_are_made_off_the_loop_before_the_close_returns(
+        clean_registries):  # noqa: F811
+    """917's land: the `mic_ingest` row (the measured zero) on the writer
+    must still be in the ledger when `aclose` returns, as it was inline.
+    RED on b1ee07934 (written on the loop) and on 917's first head
+    (queued, not awaited: absent at the close)."""
+    from brain.store.read_ahead import store_writer_opened
+
+    from tests.rules.test_playback_gates import PCM_100MS, mic_socket
+
+    #: The writer as a new store finds it: a test before this one that ran a
+    #: brain's stop (`stop.store_writer`, 878) leaves it refusing, process-wide.
+    store_writer_opened()
+    rows: list[dict] = []
+    ours = ("mic_ingest", "stt_diarization")
+    on_loop: list[str] = []
+
+    def sink(row: dict) -> None:
+        if row.get("event") in ours and on_the_loop():
+            on_loop.append(str(row.get("event")))
+        rows.append(row)
+
+    session = mic_socket(rows)
+    session.ledger = sink
+    for _ in range(2):
+        await session.on_binary(PCM_100MS)
+    await session.aclose()
+    ingest = [r for r in rows if r.get("event") == "mic_ingest"]
+    assert len(ingest) == 1 and ingest[0]["frames"] == 2, ingest
+    assert [r["event"] for r in rows if r.get("event") in ours] == [
+        "stt_diarization", "mic_ingest"]
+    assert on_loop == [], on_loop
+
+
 # ---- (2) a large frame on the body's socket ----------------------------------------
 
 
@@ -165,8 +201,12 @@ def test_a_large_frame_on_the_body_socket_holds_the_loop_for_nothing(tmp_path, m
     first use importing jsonschema: 219-1,170 ms after three boots on 12-09).
     A 256 KiB frame is decoded and checked on a worker; the frame still
     reaches the dispatcher."""
-    from brain.body import ConvergeState, Hub, build_app, frames
+    from brain.body import ConvergeState, Hub, build_app
     from brain.body import server as body_server
+
+    #: The module the server calls through (a test that re-imported
+    #: `brain.body.frames` would leave a second one).
+    frames = body_server.frames
     from fastapi.testclient import TestClient
 
     big = {"type": "chat.telepathy", "pad": "x" * (256 * 1024)}
