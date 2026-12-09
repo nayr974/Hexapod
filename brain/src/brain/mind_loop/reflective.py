@@ -100,6 +100,7 @@ from mind import belief as belief_engine
 from mind import goals as goals_engine
 from mind import loom as loom_engine
 from mind import preoccupation as preoccupation_engine
+from mind import projects as projects_engine
 from mind import relief as relief_engine
 from mind import replay as replay_engine
 from mind import residents as mind_residents
@@ -877,6 +878,9 @@ class ReflectiveJobs:
         BRIEF 372: a step the plan marked as READING is not a Tier B call: it
         is the inner life's existing reading pass (`read`, else the loop's
         `inner_life.mull`) on the goal's question -- `_reading_step`."""
+        routed = await self._project_route(goal_id, by=by, read=read)
+        if routed is not None:
+            return routed
         reading = await asyncio.to_thread(goals_engine.reading_step, self.store, goal_id)
         if reading is not None:
             return await self._reading_step(reading, by=by, read=read)
@@ -903,6 +907,9 @@ class ReflectiveJobs:
         on it, `_reading_step`'s route, recorded by `goals.record_lookup`;
         then ONE Tier B pass writes the next step from the finding, or closes
         the goal with what it came to (`_next_from_finding`)."""
+        routed = await self._project_route(goal_id, by=by, read=read)
+        if routed is not None:
+            return routed
         lookup = await asyncio.to_thread(goals_engine.lookup_step, self.store, goal_id)
         if lookup is not None:
             out = await self._reading_step(lookup, by=by, read=read,
@@ -917,6 +924,75 @@ class ReflectiveJobs:
             goals_engine.apply_daily_step,
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
+
+    async def _project_route(self, goal_id: str, *, by: str,
+                             read: Callable[..., Any] | None) -> dict[str, Any] | None:
+        """BRIEF 911 (P1): a goal step on a PROJECT, or None (the ordinary
+        step). `projects.route` (off the loop, 618) says which: a start the
+        friction lets through, or a replan, is the ONE Tier A plan call
+        (`projects.prepare_plan`/`apply_plan`); a project's step works its
+        current stage (`_project_step`). A start the friction holds wrote its
+        row there and is the ordinary step."""
+        which = await asyncio.to_thread(projects_engine.route, self.store, goal_id,
+                                        self.now())
+        if which == projects_engine.PLAN_NAME:
+            return await self.run_asked(
+                projects_engine.PLAN_NAME,
+                lambda store, now: projects_engine.prepare_plan(store, now,
+                                                                goal_id=goal_id, by=by),
+                projects_engine.apply_plan,
+                phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+                budget_s=float(projects_engine.PLAN_TIMEOUT_S))
+        if which == projects_engine.STEP_NAME:
+            return await self._project_step(goal_id, by=by, read=read)
+        return None
+
+    async def _project_step(self, goal_id: str, *, by: str,
+                            read: Callable[..., Any] | None) -> dict[str, Any]:
+        """BRIEF 911 (c): ONE act on the current stage -- the inner life's
+        reading pass when the stage looks something up, else one Tier B pass
+        that writes the work -- its result written to the page's work
+        (`page.work`); then ONE judgement against the stage's `done_when` on
+        what was written (`projects.apply_judge`: done, not yet, or replan)."""
+        found = await asyncio.to_thread(projects_engine.reading, self.store, goal_id)
+        if found is not None:
+            if self.held():
+                self.note_held(f"mind.{projects_engine.STEP_NAME}")
+                return {"outcome": HELD, "goal": goal_id, HELD_BY: self.holder()}
+            if read is None:
+                read = getattr(getattr(self.mind, "inner_life", None), "mull", None)
+            if read is None:
+                return {"outcome": UNREACHABLE, "goal": goal_id,
+                        "refused": "no reading pass is wired"}
+            try:
+                got = await read(why=str(found["why"]), topic=str(found["topic"]),
+                                 now=self.now())
+            except Exception as exc:  # noqa: BLE001 - a failed reading adds nothing
+                log.info("project %s: the reading pass failed (%s: %s)", goal_id,
+                         type(exc).__name__, exc)
+                got = {"skipped": f"{type(exc).__name__}: {exc}"}
+            out = await asyncio.to_thread(projects_engine.record_reading, self.store,
+                                          found, got, now=self.now(), by=by)
+            out = {"outcome": RAN if out.get("advanced") else UNREACHABLE, **out}
+        else:
+            out = await self.run_asked(
+                projects_engine.STEP_NAME,
+                lambda store, now: projects_engine.prepare_step(store, now,
+                                                                goal_id=goal_id, by=by),
+                projects_engine.apply_step,
+                phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+                budget_s=float(projects_engine.STEP_TIMEOUT_S))
+        work_n = out.get("work_n")
+        if not out.get("advanced") or not work_n:
+            return out
+        out["judged"] = await self.run_asked(
+            projects_engine.JUDGE_NAME,
+            lambda store, now: projects_engine.prepare_judge(
+                store, now, goal_id=goal_id, work_n=int(work_n), by=by),
+            projects_engine.apply_judge,
+            phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+            budget_s=float(projects_engine.STEP_TIMEOUT_S))
+        return out
 
     async def run_goal_propose(self, want: str, *, by: str = "", session: str = "",
                                tz: str = "") -> dict[str, Any]:

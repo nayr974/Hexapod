@@ -82,11 +82,15 @@ EV_LINK_WITHDRAWN = "page.link_withdrawn"
 #: untested on a page (`mind.position`). Its own event, never a member event:
 #: it files nothing and the card never reads it.
 EV_POSITION = "page.position"
+#: BRIEF 911 (projects, P1): one step's entry in a project's work on its
+#: subject's page (`mind.projects`). Its own event, as a position's is: it
+#: files nothing and the card never reads it.
+EV_WORK = "page.work"
 MEMBER_EVENTS: tuple[str, ...] = (EV_FILED, EV_KEPT, EV_UNFILED)
 #: Every event of the series, for the console's review page.
 REVIEW_EVENTS: tuple[str, ...] = (*MEMBER_EVENTS, EV_APART, EV_REVISED, EV_LINK_PROPOSED,
                                   EV_LINK_KEPT, EV_LINK_REFUSED, EV_LINK_RETRACTED,
-                                  EV_LINK_WITHDRAWN, EV_POSITION)
+                                  EV_LINK_WITHDRAWN, EV_POSITION, EV_WORK)
 
 VIA_KEY = "key"
 VIA_WRITER = "writer"
@@ -509,7 +513,9 @@ def _by_ref(page: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
 
 
 #: BRIEF 546: the page fields `merge_page` merges item by item, not whole.
-LIST_MERGED = ("jumps", "closed_goals")
+#: BRIEF 911: a project's work (`mind.projects.WORK_FIELD`) is merged by its
+#: entries too, so two writers' steps both stand.
+LIST_MERGED = ("jumps", "closed_goals", "work")
 
 
 def merge_page(base: Mapping[str, Any] | None, mine: Mapping[str, Any],

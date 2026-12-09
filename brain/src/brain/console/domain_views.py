@@ -63,6 +63,7 @@ from mind.intentions import task_view as _intentions_task_view
 from mind.loom import LOOM as _LOOM_SPEC
 from mind.loom import NIGHTLY_STATE as LOOM_STATE
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
+from mind.projects import goal_view as project_goal_view
 from mind.residents import KIND_FROM_FIELD as CURIOSITY_KIND_FROM_FIELD
 from mind.residents import KIND_QUESTION as CURIOSITY_KIND_QUESTION
 from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
@@ -235,8 +236,10 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: `status`, which `_text_shape` already promotes -- so a reader tells an
     #: active goal from a paused one and from a `done` one off the item, not off
     #: which list it came from.
+    #: BRIEF 911 (d): a project's stages with their state, the count done
+    #: and the page it links (`mind.projects.goal_view`).
     "goals": {"key": GOALS_STATE, "items": GOALS_ITEMS, "also": GOALS_ARCHIVE,
-              "says": (GOAL_SENTENCE_FIELD,),
+              "says": (GOAL_SENTENCE_FIELD,), "view": project_goal_view,
               "what": "what it is working toward, and what it finished or let go"},
     #: BRIEF 859 (4): WHAT HE ASKED IT TO THINK OVER, beside its goals: each
     #: ask with when, the passes made, what it has and its state (open, has

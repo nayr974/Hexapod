@@ -21,6 +21,7 @@ from mind import page_cards as mind_cards
 from mind import page_links as mind_links
 from mind import pages as mind_pages
 from mind import position as mind_position
+from mind import projects as mind_projects
 
 log = logging.getLogger("brain.console.pages")
 
@@ -366,6 +367,8 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         #: BRIEF 762 (O1): the position, its reasons with their rows' lines,
         #: and the last formation that wrote nothing.
         "position": mind_position.view(row, by_ref) if not row.get("forgotten") else None,
+        #: BRIEF 911 (d): the projects' work on this page, under the card.
+        "work": [] if row.get("forgotten") else mind_projects.work_view(row),
         "members": members,
         "unfiled": [{"ref": ref, "why": why}
                     for ref, why in sorted((row.get("unfiled") or {}).items())],

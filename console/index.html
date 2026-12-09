@@ -8191,6 +8191,20 @@ function mindDomainPage(name, root, back) {
         return el("td", { class: "mono" },
           it.chars === undefined ? "—" : String(it.chars));
       }));
+    //: BRIEF 911 (d): a project's stages with their state, the count done,
+    //: and a link to its page (where the work is).
+    (d.items || []).filter(it => it.project).forEach(it => {
+      const P = it.project;
+      slot.appendChild(el("h3", null, "project: " + (it.text || it.label || ""),
+        " ", badge(P.done + " of " + P.of + " stages done"),
+        P.page ? el("span", null, " ", el("a", { href: "#/pages", title: "the work is on this page, under its card" }, "its page: " + P.page)) : null));
+      if (P.plan_tried) slot.appendChild(el("p", { class: "note dim2" }, "no plan: " + P.plan_tried.why));
+      if (P.replan) slot.appendChild(el("p", { class: "note warn" }, "replan asked: " + P.replan.why));
+      slot.appendChild(table(["stage", "what", "done when", "state"], (P.stages || []).map((s, i) => Object.assign({ n: i + 1 }, s)),
+        (s, c) => el("td", { class: c === "what" || c === "done when" ? "wrap" : "mono" },
+          c === "stage" ? String(s.n) : c === "what" ? s.what : c === "done when" ? s.done_when
+          : badge(s.state, s.state === "done" ? "ok" : s.state === "current" ? "warn" : ""))));
+    });
     //: BRIEF 513 (6): a task carries what, schedule, next due, due since and
     //: origin (`mind.intentions.task_view`); its own table, when there are any.
     const tasks = (d.items || []).filter(it => it.schedule !== undefined);
@@ -8668,6 +8682,20 @@ PAGE_PARTS.push(r => { const P = (r.position || {}).position, T = (r.position ||
   box.appendChild(el("p", { class: "dim" }, "Against: " + ((P.against || {}).text || "")));
   box.appendChild(el("p", { class: "dim" }, "Would change it: " + (P.would_change || "")));
   box.appendChild(el("pre", { class: "scroll" }, j({ offered: P.offered, history: P.history, formed_at: P.formed_at, tested_at: P.tested_at })));
+  return box; });
+
+//: BRIEF 911 (d): the projects' work on this page, under the card: each
+//: step's entry (its stage, what was added, its sources); a superseded entry
+//: is kept and marked. "none" while no project works here.
+PAGE_PARTS.push(r => { const W = r.work || [];
+  const box = el("div", null, el("h3", null, "work (" + W.length + ")"));
+  if (!W.length) { box.appendChild(el("p", { class: "note dim2" }, "none")); return box; }
+  box.appendChild(table(["n", "goal", "stage", "added", "sources", "ts"], W,
+    (w, col) => el("td", { class: col === "added" ? "wrap" + (w.superseded_by ? " dim2" : "") : "mono" },
+      col === "stage" ? String(Number(w.stage) + 1) + ": " + (w.what || "")
+      : col === "sources" ? (w.sources || []).join(" ")
+      : col === "added" ? (w.added || "") + (w.superseded_by ? " (superseded by " + w.superseded_by + ")" : "")
+      : num(w[col]))));
   return box; });
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {

@@ -858,6 +858,10 @@ def apply_update(state: dict[str, Any], goal: dict[str, Any], item: Mapping[str,
                            "artefact_refused": False}
 
     raw = item.get("progress_delta")
+    #: BRIEF 911 (c): a PROJECT's progress is the count of its stages done
+    #: (`projects.progress`), never a number the model sets.
+    if raw is not None and goal.get("stages") and str(goal.get("kind") or "") == "project":
+        raw = None
     if raw is not None:
         #: s12: "delta clamped +-0.3 in the model path; only a positive delta
         #: refreshes `last_progressed`". The clamp is on the DELTA and the
@@ -1735,6 +1739,17 @@ def _page_note(store: StoreLike, entry: Mapping[str, Any]) -> str:
 
 #: BRIEF 480 (1): the first step, said once and used by the nightly pass and
 #: the step faculty's step-writing pass alike.
+#: BRIEF 911 (a), decision 385 ("Self-fulfillment. Creative pieces, learning,
+#: researching something it's personally interested in"): told to the minting
+#: calls for this kind. The code holds the rule: a `project` citing only his
+#: turns is never started (`projects.own_grown`) and stays an ordinary goal.
+PROJECT_RULE = (
+    "A goal of kind `project` is real work of YOUR OWN over many sittings -- a "
+    "creative piece, something to learn, research into a thing YOU are "
+    "interested in -- and grows from your own interests, tastes and open "
+    "questions (an `i`, `p` or `c` token) first, never from an errand of his; "
+    "a project citing only what he said stays an ordinary goal."
+)
 NEXT_STEP_RULE = (
     "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
     f"what you have ({CAN_DO}) and the occasion that "
@@ -1790,6 +1805,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         "A `project` goal may be marked `done` ONLY if its `progress_note` "
         "NAMES THE ARTEFACT it produced -- a file, a row, a thing you said or "
         "made. A note that names nothing keeps the goal active.",
+        #: BRIEF 911 (a), decision 385: what a project is and what it grows from.
+        PROJECT_RULE,
         f"`new`: at most {new_max(sources)}, and only if a real new intention is "
         "evident IN RYAN'S LIFE: something he said today, an interest, a topic "
         "you have worked on, or something you found out.",
@@ -5034,6 +5051,8 @@ def _propose_system() -> str:
         "memory, search, tools, prompts or how you work.",
         "Never a goal you already have (listed below): the same goal again is "
         "REFUSED.",
+        #: BRIEF 911 (a), decision 385.
+        PROJECT_RULE,
     ])
 
 

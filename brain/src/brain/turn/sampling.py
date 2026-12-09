@@ -436,8 +436,10 @@ CALLERS: tuple[Caller, ...] = (
     Caller("exchange appraisal", "b", JUDGING, "brain.mind_loop.exchange_appraisal", "_call"),
     Caller("look", "a", DESCRIBING, "brain.mind_loop.look", "look"),
     Caller("reflective faculties (loom, reverie, preoccupation, predict, goal_propose, "
-           "goal_step, relief, replay, say)", "b", THINKING,
-           "brain.mind_loop.reflective", "_complete"),
+           "goal_step, relief, replay, say, project_step, project_judge, project_plan)",
+           "b", THINKING, "brain.mind_loop.reflective", "_complete",
+           why="the pass's own tier: BRIEF 911's project_plan asks Tier A "
+               "(`projects.PLAN_TIER`), every other faculty Tier B"),
     Caller("preoccupation's resolved check", "b", JUDGING,
            "brain.mind_loop.reflective", "_recheck_call"),
     Caller("intent extraction", "b", JUDGING, "brain.mind_loop.residents", "extract_intents"),
