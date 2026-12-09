@@ -47,6 +47,7 @@ what was and was not carried from RRRobot's compaction.
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import contextlib
 import dataclasses
@@ -224,6 +225,37 @@ def provisional_names(payload: Any, now: float) -> dict[str, str]:
         if isinstance(key, str) and isinstance(name, str) and key and name:
             out[key] = name
     return out
+
+
+async def read_ambient(assembler: Any, text: str, *, session_id: str) -> dict[str, Any]:
+    """BRIEF 905: an ambient build's (the warm's) live reads, taken ahead on a
+    worker thread (`take_ahead`) as a turn's are (618), as the `build`
+    keyword that serves them (`{"ahead": reads}`), or `{}`: reads that raise,
+    or an assembler without `take_ahead`, and the build reads as before.
+
+    Live 12-08 21:54-22:02Z: since 900 a warm starts at every reply landing,
+    while the reply plays, and its `assembler.build` read every live block
+    ON THE LOOP. His next turn's reads, on their worker, could not resume
+    the turn until that build gave the loop back: 878-1,869 ms in
+    `ahead_ms`. The same reads and the same render, off the loop."""
+    take = getattr(assembler, "take_ahead", None)
+    if not callable(take) or not session_id:
+        return {}
+    try:
+        ahead = await asyncio.to_thread(take, session_id, user_text=text)
+    except Exception:  # noqa: BLE001 - unread is read where it is asked for
+        _LOG.debug("assembly: the ambient build's reads were not taken ahead",
+                   exc_info=True)
+        return {}
+    return {} if ahead is None else {"ahead": ahead}
+
+
+async def build_ambient(assembler: Any, text: str, *, session_id: str,
+                        **kwargs: Any) -> Any:
+    """BRIEF 905: `assembler.build` for ambient work, its reads taken ahead
+    (`read_ambient`) and the build on the loop from them."""
+    ahead = await read_ambient(assembler, text, session_id=session_id)
+    return assembler.build(text, session_id=session_id, **kwargs, **ahead)
 
 
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
@@ -716,18 +748,25 @@ class LiveBlockSource:
         BRIEF 733 (B): `pending` is his turn's words when the build is HIS
         (a voice turn), whose row may not be written yet (`own_line.block`);
         "" for any other build."""
+        #: BRIEF 905: each read stamps its end (`ahead_laps.lap`), so a slow
+        #: turn's `ahead_ms` names the read that carried it.
+        from . import ahead_laps as _laps
+
         states = {key: self._read_state(key) for key in LIVE_STATE_KEYS}
+        _laps.lap("states")
         try:
             entities = tuple(scan_entities(self.store, persons=self.person_limit,
                                            objects=self.entity_limit))
         except Exception:  # noqa: BLE001
             self.log.debug("live blocks: entities unreadable", exc_info=True)
             entities = ()
+        _laps.lap("entities")
         try:
             events = tuple(scan_scene_events(self.store))
         except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
             self.log.debug("live blocks: scene events unreadable", exc_info=True)
             events = ()
+        _laps.lap("events")
         from mind import asked as _asked
         from mind import subject
 
@@ -739,22 +778,32 @@ class LiveBlockSource:
 
         session = str(session_id or "")
         lexicon = subject.lexicon(self.store)
+        _laps.lap("lexicon")
+        #: BRIEF 733 (B): his words, for a build read ahead of his row.
+        own_line = _own_line.block(self.store, session_id=session,
+                                   pending=str(pending or ""))
+        _laps.lap("own_line")
+        bid = _last_bid.block_reads(self.store)
+        _laps.lap("bid")
+        log_check = _log_check.block(self.store, session_id=session,
+                                     user_text=str(user_text or ""))
+        _laps.lap("log_check")
+        sight_closed = _sight_close.reads(self.store, session_id=session,
+                                          user_text=str(user_text or ""))
+        _laps.lap("sight")
+        thread = _thread_note.block(self.store, session)
+        _laps.lap("thread")
+        ask_which = _asked.ask_which_block(self.store)
+        _laps.lap("ask_which")
+        ask_working = _asked.working_block(
+            self.store, session=session, pending=str(pending or user_text or ""),
+            lexicon=lexicon)
+        _laps.lap("ask_working")
         return LiveReads(
             session_id=session, states=states, entities=entities, events=events,
-            lexicon=lexicon,
-            #: BRIEF 733 (B): his words, for a build read ahead of his row.
-            own_line=_own_line.block(self.store, session_id=session,
-                                     pending=str(pending or "")),
-            bid=_last_bid.block_reads(self.store),
-            log_check=_log_check.block(self.store, session_id=session,
-                                       user_text=str(user_text or "")),
-            sight_closed=_sight_close.reads(self.store, session_id=session,
-                                            user_text=str(user_text or "")),
-            thread=_thread_note.block(self.store, session),
-            ask_which=_asked.ask_which_block(self.store),
-            ask_working=_asked.working_block(
-                self.store, session=session, pending=str(pending or user_text or ""),
-                lexicon=lexicon))
+            lexicon=lexicon, own_line=own_line, bid=bid, log_check=log_check,
+            sight_closed=sight_closed, thread=thread, ask_which=ask_which,
+            ask_working=ask_working)
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -1821,6 +1870,9 @@ class ContextAssembler:
         #: BRIEF 793 (1): and the tail's hold, read here with the rest.
         if isinstance(reads, LiveReads):
             reads = dataclasses.replace(reads, tail=self.read_tail(session_id))
+            from .ahead_laps import lap
+
+            lap("tail")  # BRIEF 905
         return reads
 
     @contextlib.contextmanager

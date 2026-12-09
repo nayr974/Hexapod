@@ -94,6 +94,7 @@ from mind.words import words_for_him
 
 from .. import speech_onset
 from ..body import frames
+from ..context import ahead_laps as _ahead_laps
 from ..context import canned as _canned
 from ..context.assembly import ROOM_SLOT, apply_system_context
 from ..context.blocks import carrying, scene_line, views_of
@@ -6559,7 +6560,24 @@ class RunEngine:
         #: whose row the speculation's read runs ahead of (`own_line.block`).
         his = getattr(getattr(run, "turn", None), "trigger", None) in speech_onset.VOICE_TRIGGERS
 
+        #: BRIEF 905: the laps inside `ahead_ms`, stamped on the worker on
+        #: the stopwatch's own clock (`ahead_laps`); only while it is open.
+        watch = getattr(run, "submit_legs", None)
+        entered = _enter_leg(run, "ahead_ms")
+        laps = (_ahead_laps.Laps(watch.now)
+                if entered is not None and watch is not None else None)
+
         def _take() -> Any:
+            with _ahead_laps.recording(laps):
+                if laps is not None:
+                    laps.lap(_ahead_laps.START)
+                try:
+                    return _read()
+                finally:
+                    if laps is not None:
+                        laps.lap(_ahead_laps.DONE)
+
+        def _read() -> Any:
             if his and words:
                 try:
                     return take(run.session_id, user_text=words, pending=words)
@@ -6570,7 +6588,6 @@ class RunEngine:
             except TypeError:  # an assembler (or double) before 715
                 return take(run.session_id)
 
-        _enter_leg(run, "ahead_ms")
         reading = asyncio.ensure_future(asyncio.to_thread(_take))
         self._reading_ahead.add(reading)
         reading.add_done_callback(self._reading_ahead.discard)
@@ -6581,7 +6598,10 @@ class RunEngine:
                         exc_info=True)
             return None
         finally:
-            _enter_leg(run, "assemble_ms")
+            resumed = _enter_leg(run, "assemble_ms")
+            if laps is not None and resumed is not None:
+                with contextlib.suppress(Exception):
+                    watch.add_laps(_ahead_laps.split(entered, list(laps.marks), resumed))
 
     def _messages_for(self, run: Run, ahead: Any = None) -> list[dict[str, Any]]:
         """The turn's messages, the prefix the paced path reuses every burst.
@@ -9776,12 +9796,26 @@ class _SubmitLegs:
         self._leg: str | None = first
         self.legs = dict.fromkeys(turn_rows.COMMIT_TO_SUBMIT_SPAN_LEGS, 0.0)
 
-    def enter(self, leg: str | None) -> None:
+    def enter(self, leg: str | None) -> float | None:
+        """Charge the leg so far and enter `leg`; the boundary's time, or None
+        once closed."""
         if self._leg is None:
-            return
+            return None
         t = float(self._now())
         self.legs[self._leg] = self.legs.get(self._leg, 0.0) + (t - self._at) * 1e3
         self._at, self._leg = t, leg
+        return t
+
+    @property
+    def now(self) -> Callable[[], float]:
+        """BRIEF 905: the clock the boundaries are read on (for the laps)."""
+        return self._now
+
+    def add_laps(self, laps: Mapping[str, float]) -> None:
+        """BRIEF 905: laps INSIDE a leg (`ahead_laps.split`), beside the span
+        legs in the same dict; they overlap the leg, never the span's sum."""
+        for key, ms in laps.items():
+            self.legs[key] = self.legs.get(key, 0.0) + float(ms)
 
     def close(self) -> tuple[dict[str, float | None], float, float] | None:
         """The legs (ms) so far, the span's start and the close, both on the
@@ -9792,14 +9826,18 @@ class _SubmitLegs:
         return dict(self.legs), self._t0, self._at
 
 
-def _enter_leg(run: Any, leg: str) -> None:
+def _enter_leg(run: Any, leg: str) -> float | None:
     """BRIEF 896: the run enters `leg` of its admission-to-request span. A
     module function, not a method, so an engine double that drives
-    `_messages_for` through the class needs nothing; never raises."""
+    `_messages_for` through the class needs nothing; never raises. BRIEF
+    905: the boundary's time on the stopwatch's clock, or None (no
+    stopwatch, or one already closed)."""
     legs = getattr(run, "submit_legs", None)
     if legs is not None:
         with contextlib.suppress(Exception):
-            legs.enter(leg)
+            t = legs.enter(leg)
+            return t if isinstance(t, float) else None
+    return None
 
 
 def _ms_from(start: float | None, end: float | None) -> int | None:

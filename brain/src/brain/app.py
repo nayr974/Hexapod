@@ -5232,10 +5232,18 @@ class Brain:
             # `tools` field (`cached 0`, TTFT 7,366 ms). This is also what
             # makes a reseal's re-warm pay for the block the reseal just
             # added, rather than leaving the next person's turn to.
+            #: BRIEF 905: and its live reads too (`read_ambient`): they were
+            #: read on the loop, and his next turn's reads waited behind them.
+            from .context.assembly import read_ambient
+
+            ahead = await read_ambient(self.assembler, WARM_TEXT, session_id=session)
+            if self.voice_admission.busy():
+                raise AmbientHeld("speech onset during the warm's reads", tier="a",
+                                  priority=1, consumer="warm")
             #: BRIEF 798 (4): the tail's hold read ahead, off the loop.
             with await self._tail_ahead(session):
                 built = self.assembler.build(WARM_TEXT, session_id=session,
-                                             sealed_only=sealed)
+                                             sealed_only=sealed, **ahead)
             fingerprint = hashlib.sha256(json.dumps(
                 [built.messages, specs, self.config.thinking], sort_keys=True,
                 default=str).encode()).hexdigest()

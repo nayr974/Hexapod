@@ -1155,6 +1155,26 @@ for on all 108.
     (a 200 ms fake on each wait lands under its leg; the sum equals the span
     within 5 ms).
 
+    **2026-12-08 (905): THE WARM'S BUILD READ ON THE LOOP, AND HIS READS
+    WAITED BEHIND IT.** 9 of 10 slow voice turns carried 878-1,869 ms in
+    `ahead_ms`, 7 inside 21:54-22:02Z, after 900 started a seal and a warm at
+    every reply landing, while the reply plays. The turn's reads take no
+    seal's lock (`_take_ahead` never takes `Brain._prefix_lock`) and no store
+    writer's lock (491's WAL read connections); the seal's `_prefix_lock` is
+    NOT what they wait behind. Its store work is: `warm_prefix`'s
+    `assembler.build(WARM_TEXT)` read every live block on the loop (no reads
+    taken ahead), so his reads, done on their worker, could not resume the
+    turn until the warm's build gave the loop back (up to three passes a
+    warm). The warm now takes its reads on a worker
+    (`assembly.read_ambient`, the same `take_ahead` a turn uses) and builds
+    from them; same reads, same render. `commit_to_submit.legs` carries laps
+    inside `ahead_ms` that sum to it (`context/ahead_laps.py`):
+    `ahead_wait_ms` (the executor's queue), `ahead_<read>_ms` per read,
+    `ahead_other_ms`, `ahead_return_ms` (the loop busy). **The check:**
+    `tests/rules/test_905_his_reads_do_not_queue_behind_the_seal.py` (a fake
+    seal's warm read held 1 s: `ahead_ms` stays at its usual figure; the
+    laps sum; the prompt is byte-equal).
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in
