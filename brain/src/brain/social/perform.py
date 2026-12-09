@@ -519,6 +519,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: BRIEF 803 (3): the days its grounds were had, for 730's day check on
     #: every line (not only a follow-up's).
     ground_days = await asyncio.to_thread(_ground_days, store, decision, at=float(row_at))
+    #: BRIEF 921: what he knows of the item, off its row's stamp.
+    he_knows = await asyncio.to_thread(_he_knows_of, store, decision, at=float(row_at))
     #: BRIEF 774 (step 3): ON A LINE IT STARTS (not an afterthought, not inside
     #: an open conversation with it), the camera's account that he looks busy,
     #: from the two newest gists (`moment.interruptible_reading`).
@@ -738,6 +740,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               #: BRIEF 728: the telling frame's grounds and form.
                               grounds=grounds, form=form, busy=busy,
                               ground_days=ground_days,
+                              #: BRIEF 921: what he knows of it.
+                              he_knows=he_knows,
                               now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -1175,6 +1179,24 @@ def _telling_of(store: Any, decision: Mapping[str, Any], *,
     except Exception:  # noqa: BLE001 - a frame with no grounds is still a frame
         log.warning("perform: the telling's grounds could not be read", exc_info=True)
         return [], "tell"
+
+
+def _he_knows_of(store: Any, decision: Mapping[str, Any], *, at: float) -> list[str]:
+    """BRIEF 921: the frame's lines on what he knows of the item
+    (`mind.telling.he_knows_lines`), from the stamp the agenda's collect put
+    on its row and the item's grounds. `[]` on any failure. Never raises."""
+    try:
+        from mind import telling
+
+        row = telling.item_row(store, decision)
+        if row is None:
+            return []
+        return telling.he_knows_lines(row.get(telling.HE_KNOWS_FIELD),
+                                      origin=str(decision.get("origin") or ""),
+                                      grounds=telling.all_grounds(store, decision, now=at))
+    except Exception:  # noqa: BLE001 - a frame without it is the frame as it was
+        log.warning("perform: what he knows could not be read", exc_info=True)
+        return []
 
 
 def _inferred_mark(store: Any, store_key: str) -> str:

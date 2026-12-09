@@ -1245,7 +1245,174 @@ def look(store: StoreLike, row: Mapping[str, Any] | None, *, key: str = "",
     return found[:KNOWS_MAX]
 
 
+#: BRIEF 921: WHAT HE KNOWS OF IT (decision 331; his words 12-09 on the
+#: 17:29:04Z line "Oh, and I was wrong about Against the Day ...": "we may want
+#: to explcitily have the robot say or reason on if this is something we had an
+#: actual conversation on or just from news or its own other research"). Worked
+#: out in code from the store at the agenda's collect (`agenda.stamp_he_knows`,
+#: off the loop, one batched pass) and carried on the item's row; never left to
+#: the model to guess. One of three, the strongest that holds:
+#: (ii) `TOLD_HIM`, it said this finding or view aloud to him before;
+#: (i) `TALKED`, a turn of his or a spoken line of its own is on the subject;
+#: (iii) `NEVER_RAISED`, neither: it comes from its own reading, the news feed,
+#: its research, its thinking or a project, named from origin and grounds.
+TALKED = "talked"
+TOLD_HIM = "told_him"
+NEVER_RAISED = "never_raised"
+HE_KNOWS: tuple[str, ...] = (TOLD_HIM, TALKED, NEVER_RAISED)
+#: The row field: `{kind, at, own_prior, revised}`.
+HE_KNOWS_FIELD = "he_knows"
+#: The frame's further clauses: a revised view he never heard (its view
+#: first), a line with no view of its own behind it (the planning session's
+#: part iv), and a cut finding given whole.
+REVISED_UNHEARD = "revised_unheard"
+NO_OWN_PRIOR = "no_own_prior"
+IN_FULL = "in_full"
+#: Where a never-raised item comes from, by origin (`from:<origin>`).
+FROM_PREFIX = "from:"
+#: THE ONE TABLE FOR THE WORDING, beside `STANDING_WORDS`. No example
+#: openers (723: the model copies them).
+HE_KNOWS_WORDS: dict[str, str] = {
+    TOLD_HIM: ("What he knows of it: I have already told him this, on {day}. I may "
+               "pick it up again and say that I told him then; I do not tell it as "
+               "news."),
+    TALKED: ("What he knows of it: he and I have talked about this subject, last on "
+             "{day}. I may pick that thread up, and if I do I say when we talked "
+             "about it."),
+    NEVER_RAISED: ("What he knows of it: nothing. He and I have never talked about "
+                   "this, and I have never told him any of it; it comes from "
+                   "{source}, on my own. I bring the subject in as new to him and say "
+                   "where it comes from. I never open as if this were the next remark "
+                   "of a talk we had, and never correct something he never heard me "
+                   "say."),
+    REVISED_UNHEARD: ("He never heard my earlier view on this. If I say my mind "
+                      "changed, I give my view as it is now first, then that my own "
+                      "thinking moved from what I thought before; never as taking back "
+                      "something I told him."),
+    NO_OWN_PRIOR: ("I hold no earlier view, liking or mistake of my own on this: none "
+                   "is stored and I never said one aloud. I do not say I was wrong "
+                   "about it, or that I admired, liked or believed anything about it "
+                   "before. If the finding corrects something, what was wrong is "
+                   "whose the finding says it was (a source's error, a blurb, someone "
+                   "else's claim), and I tell it as what they got wrong."),
+    IN_FULL: "The finding, in its own words: {text}",
+    f"{FROM_PREFIX}feed": "the news feed",
+    f"{FROM_PREFIX}found": "my own research",
+    f"{FROM_PREFIX}goal": "a project of mine",
+    f"{FROM_PREFIX}finding": "a project of mine",
+    f"{FROM_PREFIX}interest": "my own reading",
+    f"{FROM_PREFIX}topic": "my own reading",
+    f"{FROM_PREFIX}curiosity": "my own reading",
+    f"{FROM_PREFIX}position": "my own thinking",
+    f"{FROM_PREFIX}": "my own thinking",
+}
+#: A spoken line of its own carried the finding when this share of the
+#: note's words (less the subject's) is in it.
+TOLD_SHARE = 0.6
+#: How much of a finding the frame gives whole when its ground was cut.
+IN_FULL_CHARS = 700
+
+
+def _turn_at(row: Mapping[str, Any]) -> float | None:
+    return epoch(row.get("ts"))
+
+
+def he_knows_of(row: Mapping[str, Any], *, turns: Sequence[Mapping[str, Any]],
+                about: str, note: str = "", lexicon: Any = None,
+                page: Mapping[str, Any] | None = None,
+                rode: Mapping[str, float] | None = None) -> dict[str, Any]:
+    """BRIEF 921: what he knows of one item, from rows already read (the live
+    session's turns, newest first; the page that files it; the rode row).
+    `{kind, at, own_prior, revised}`. Pure."""
+    from . import subject as subj
+
+    key = str(row.get("store_key") or "")
+    talked_at: float | None = None
+    told_at: float | None = None
+    own_line = False
+    topic = " ".join(str(about or "").split())
+    rest = frozenset(subj.words(note)) - frozenset(subj.words(topic))
+    for t in turns:
+        text = " ".join(str(t.get("text") or "").split())
+        if not text or t.get("superseded_by"):
+            continue
+        robot = str(t.get("role") or "") == "assistant"
+        if not robot and not is_his_words(t):
+            continue
+        at = _turn_at(t)
+        if robot and rest and len(rest & subj.words(text)) / len(rest) >= TOLD_SHARE:
+            told_at = max(told_at or 0.0, at or 0.0) or at
+        if topic and subj.turn_on(text, topic, lexicon=lexicon):
+            talked_at = max(talked_at or 0.0, at or 0.0) or at
+            own_line = own_line or robot
+    #: A view: told when an earlier form was told, rode into a voiced reply,
+    #: or was stated in a talk.
+    held = (page or {}).get("position") if isinstance(page, Mapping) else None
+    held = held if isinstance(held, Mapping) and held.get("state") in ("held", "revised") \
+        else None
+    revised = False
+    if held is not None and key.startswith("position."):
+        current = f"{held.get('call')}:{held.get('state')}"
+        revised = held.get("state") == "revised"
+        earlier = [k for k in (held.get("told") or ()) if str(k) != current]
+        stated = any(isinstance(g, Mapping) and (g.get("stated") or g.get("rode"))
+                     for g in held.get("conceded") or ())
+        pid = str((page or {}).get("id") or "")
+        when = (rode or {}).get(pid)
+        if earlier or stated or when is not None:
+            told_at = max(told_at or 0.0, float(when or 0.0)) or None
+            if told_at is None:
+                told_at = epoch(held.get("at")) or 0.0
+    if told_at is not None:
+        kind, at = TOLD_HIM, (told_at or None)
+    elif talked_at is not None:
+        kind, at = TALKED, talked_at
+    else:
+        kind, at = NEVER_RAISED, None
+    return {"kind": kind, "at": at, "own_prior": bool(held is not None or own_line
+                                                       or kind == TOLD_HIM),
+            "revised": revised}
+
+
+def source_of(origin: str, grounds: Sequence[Ground] = ()) -> str:
+    """Where a never-raised item comes from: its origin's words
+    (`HE_KNOWS_WORDS`), with the source of a ground it read. Pure."""
+    words = HE_KNOWS_WORDS.get(f"{FROM_PREFIX}{origin}") or HE_KNOWS_WORDS[FROM_PREFIX]
+    read = next((source_label(g.source) for g in grounds
+                 if g.standing == FOUND and source_label(g.source)), "")
+    if read and origin in ("", "topic", "curiosity", "position", "reflection"):
+        words = HE_KNOWS_WORDS[f"{FROM_PREFIX}topic"]
+    return f"{words} ({read})" if read else words
+
+
+def he_knows_lines(stamp: Mapping[str, Any] | None, *, origin: str = "",
+                   grounds: Sequence[Ground] = (), tz: str = DEFAULT_TZ) -> list[str]:
+    """BRIEF 921: the frame's lines on what he knows of the item it words,
+    from its row's stamp (`he_knows_of`) and its grounds. [] with no stamp.
+    Pure."""
+    if not isinstance(stamp, Mapping) or stamp.get("kind") not in HE_KNOWS:
+        return []
+    kind = str(stamp["kind"])
+    day = day_words(epoch(stamp.get("at")), tz) or "a day I do not have"
+    out = [HE_KNOWS_WORDS[kind].format(day=day, source=source_of(origin, grounds))]
+    if kind == NEVER_RAISED and stamp.get("revised"):
+        out.append(HE_KNOWS_WORDS[REVISED_UNHEARD])
+    if not stamp.get("own_prior"):
+        out.append(HE_KNOWS_WORDS[NO_OWN_PRIOR])
+    #: Part iv: what a finding corrects is in its own words, so a finding
+    #: cut in its ground line is given whole.
+    for g in grounds:
+        text = " ".join(str(g.text or "").split())
+        if g.standing == FOUND and len(text) > GROUND_CHARS:
+            out.append(HE_KNOWS_WORDS[IN_FULL].format(text=truncate(text, IN_FULL_CHARS)))
+            break
+    return out
+
+
 __all__ = [
+    "FROM_PREFIX", "HE_KNOWS", "HE_KNOWS_FIELD", "HE_KNOWS_WORDS", "IN_FULL",
+    "NEVER_RAISED", "NO_OWN_PRIOR", "REVISED_UNHEARD", "TALKED", "TOLD_HIM",
+    "he_knows_lines", "he_knows_of", "source_of",
     "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
     "Ground", "KEPT", "KNOWS_MAX", "OVERHEARD", "PLACING", "SAID", "SEEN", "TELL",
     "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS", "all_grounds", "day_words",

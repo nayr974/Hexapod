@@ -3242,6 +3242,9 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
     #: BRIEF 742: LOOK BEFORE ASKING, here on the collect's worker thread.
     with stage("look"):
         look_before_asking(store, state, now=now, cache=cache)
+    #: BRIEF 921: what he knows of each item, in the same batched way.
+    with stage("he_knows"):
+        stamp_he_knows(store, state, now=now, cache=cache)
     #: BRIEF 764 (4a, 4b): the door a camera-only item passed, and a cold
     #: ask's price terms, written on its row.
     with stage("door_price"):
@@ -3312,6 +3315,93 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float,
         row[FORM_FIELD] = telling.form_after(found, telling.ASK)
         row[NEW_FIELD] = round(reach.new_of(reach.Context(now=now), note,
                                             [g.text for g in found], subject=named), 4)
+    return n
+
+
+#: BRIEF 921: what he knows of each item (`telling.HE_KNOWS_FIELD`).
+HE_KNOWS_FIELD = "he_knows"
+
+
+def _about_of(store: Any, row: Mapping[str, Any], note: str) -> str:
+    """What an item is about, short: a curiosity's topic, else its subject
+    (less a producer's slot word), else its note. Reads through the pass's
+    reader."""
+    from . import telling
+
+    key = str(row.get("store_key") or "")
+    if key.startswith("curiosity."):
+        record = telling._state(store, key)
+        topic = str((record or {}).get("topic") or "").strip()
+        if topic:
+            return topic
+    subject = str(row.get("subject") or "").strip()
+    if subject and subject != "feed story" and not subject.endswith(" view"):
+        return subject
+    return str(note or subject)
+
+
+def stamp_he_knows(store: Any, state: dict[str, Any], *, now: float,
+                   cache: dict[str, Any] | None = None) -> int:
+    """BRIEF 921: WHAT HE KNOWS OF EACH ITEM, on its row (`he_knows`):
+    told him before, talked about with him (with the day of the last), or
+    never raised with him (`telling.he_knows_of`). Run by `collect` off the
+    voice path, in ONE batched pass: the live session's turns once (the
+    look's read, shared), the pages once (shared), the rode row once, and
+    every item's note and record through `talk_items.OnePass` (906 (b)), so
+    the reads do not grow with the items. Returns how many it stamped.
+    Never raises."""
+    from . import pages, position, residents, talk_items, telling
+    from . import subject as subj
+
+    cache = cache if cache is not None else {}
+    rows = [r for r in state.get("items") or () if isinstance(r, dict)]
+    if not rows:
+        return 0
+    try:
+        if "turns" not in cache:
+            cache["turns"] = subj.session_turns(store, telling.PHRASE_SESSION)
+        turns = cache["turns"]
+        if "pages" not in cache:
+            cache["pages"] = pages.pages_one_read(store)
+        rode = position.read_rode(store)
+        lexicon = subj.lexicon(store)
+    except Exception:  # noqa: BLE001 - nothing read stamps nothing
+        log.warning("agenda: what he knows could not be read", exc_info=True)
+        return 0
+    by_id = {str(p.get("id") or ""): p for p in cache["pages"] if isinstance(p, Mapping)}
+
+    def page_of(key: str) -> Mapping[str, Any] | None:
+        if key.startswith(position.TELL_PREFIX):
+            return by_id.get(key.removeprefix(position.TELL_PREFIX))
+        return next((p for p in by_id.values() if key and pages.member(p, key) is not None),
+                    None)
+
+    reader = talk_items.OnePass(store)
+
+    def read(row: Mapping[str, Any]) -> tuple[str, str]:
+        key = str(row.get("store_key") or "")
+        note = residents.note_for_key(reader, key) if key else ""
+        return _about_of(reader, row, note), note
+
+    try:
+        for _ in range(talk_items.LEARN_PASSES):
+            for row in rows:
+                read(row)
+            if not reader.learn():
+                break
+    except Exception:  # noqa: BLE001 - what is not learned is read live below
+        log.warning("agenda: the notes could not be read together", exc_info=True)
+    reader.learning = False
+    n = 0
+    for row in rows:
+        try:
+            about, note = read(row)
+            row[HE_KNOWS_FIELD] = telling.he_knows_of(
+                row, turns=turns, about=about, note=note, lexicon=lexicon,
+                page=page_of(str(row.get("store_key") or "")), rode=rode)
+            n += 1
+        except Exception:  # noqa: BLE001 - one item never costs the collect
+            log.warning("agenda: what he knows of %s failed", row.get("id"), exc_info=True)
     return n
 
 
