@@ -152,6 +152,8 @@ from .echo import (
     TOOL_RESULT_ALREADY_SAID,
     EchoGuard,
     ReadBackGuard,
+    fold_already_said,
+    strip_already_said,
 )
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .gates import RemarkHold, contains_sentinel
@@ -6880,7 +6882,8 @@ class RunEngine:
             ],
         }
 
-    def _tell_it_was_said(self, run: Run, assistant: dict[str, Any]) -> None:
+    def _tell_it_was_said(self, run: Run, assistant: dict[str, Any], *,
+                          fold: bool = False) -> None:
         """TASK 360 item 3: the model is TOLD the pre-tool answer was spoken.
 
         The assistant message already SHOWS it (above), and on turn 13306 the
@@ -6908,21 +6911,33 @@ class RunEngine:
         (`docs/rules/turn-latency-invariants.md`, invariant 1), so at most one
         block of the tail is prefilled again, and only when a block boundary
         falls between the stripped line and the end of the previous request.
+
+        BRIEF 909: ON A FOLD LAP (`fold`) the line QUOTES the words this lap
+        said aloud (`FOLD_ALREADY_SAID`): after the results, "the above" read
+        as the results. A tool lap's line is unchanged; either kind is
+        stripped from an earlier result the same way.
         """
-        suffix = f"\n{TOOL_RESULT_ALREADY_SAID}"
+        line = TOOL_RESULT_ALREADY_SAID
         carried = False
         for message in run.tool_messages:
             if message is assistant:
                 break
             content = message.get("content")
-            if (message.get("role") == "tool" and isinstance(content, str)
-                    and content.endswith(suffix)):
-                message["content"] = content[: -len(suffix)]
-                carried = True
+            if message.get("role") == "tool" and isinstance(content, str):
+                bare = strip_already_said(content)
+                if bare != content:
+                    message["content"] = bare
+                    carried = True
         said = str(assistant.get("content") or "")
         earned = bool(said.strip()) and not opens_with_promise(said)
         if not (earned or carried) or self._holds_to_terminal(run):
             return
+        if fold and earned:
+            #: The words heard: tags and a wake turn's `SAY:` (at the run's
+            #: head only) out, as the speaker had them.
+            head = self._written(run).startswith(said)
+            line = fold_already_said(parse_reply(said, head=head)[0])
+        suffix = f"\n{line}"
         for message in reversed(run.tool_messages):
             if message.get("role") == "tool":
                 message["content"] = f"{message['content']}{suffix}"
@@ -7831,7 +7846,7 @@ class RunEngine:
         run.tool_messages.append({"role": "tool",
                                   "tool_call_id": _tool_call_id(call, run.tool_iterations, 0),
                                   "content": text})
-        self._tell_it_was_said(run, assistant)
+        self._tell_it_was_said(run, assistant, fold=True)
         return True
 
     def _said_nothing(self, run: Run) -> bool:

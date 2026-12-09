@@ -93,11 +93,41 @@ NOVEL_RELEASE = 3
 #: spoken, not only shown the assistant message.
 TOOL_RESULT_ALREADY_SAID = (
     "(you have already said the above aloud; go on from there, do not say it again)")
+#: BRIEF 909: THE FOLD LAP'S LINE QUOTES WHAT WAS SAID. On a fold (645) the
+#: line sits after the search results, so "the above" read as the results and
+#: about one fold in four restated its first sentence (12-09 05:58:11Z). On a
+#: FOLD lap, and only there, the line names the words themselves, says to go
+#: on from their last word, and leaves a correction its own sentence (the
+#: "Analogue Productions, not the mail-order shop I said" case stays allowed).
+FOLD_ALREADY_SAID = (
+    "(you have already said aloud «{said}»; go on from their last word and say none "
+    "of those words again; if what was found corrects them, you may say so in a new "
+    "sentence, only if you must)")
+_FOLD_LINE = re.compile(
+    r"\n\(you have already said aloud «[^\n]*»; go on from their last word "
+    r"and say none of those words again; [^\n]*\)\Z")
 
 _TAG = re.compile(r"\[[^\]]*\]")
 _OPEN_TAG = re.compile(r"\[[^\]]*$")
 _WORD = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)*")
 _ARTICLES = frozenset({"a", "an", "the"})
+
+
+def fold_already_said(spoken: str) -> str:
+    """`FOLD_ALREADY_SAID` for the words a fold lap has said aloud: stage tags
+    out, whitespace on one line (the line is stripped by its shape)."""
+    said = " ".join(_TAG.sub(" ", spoken or "").split())
+    return FOLD_ALREADY_SAID.format(said=said)
+
+
+def strip_already_said(content: str) -> str:
+    """A tool result without its trailing already-said line, either kind
+    (task 366: the line rides the latest result only)."""
+    suffix = f"\n{TOOL_RESULT_ALREADY_SAID}"
+    if content.endswith(suffix):
+        return content[: -len(suffix)]
+    match = _FOLD_LINE.search(content)
+    return content[: match.start()] if match else content
 
 
 def normalise(text: str) -> list[str]:

@@ -100,19 +100,12 @@ ARGUMENTS_MAX = 8
 LINE_CHARS = 300
 FORM_MAX_TOKENS = 900
 TEST_MAX_TOKENS = 900
-#: BRIEF 907 (a): HOW MANY ARGUMENTS ONE TEST CALL WEIGHS, sized from what a
-#: verdict takes. One `TEST_SCHEMA` verdict is a skeleton of about 85
-#: characters (`{"n": 1, "verdict": "outweighed", "defeats": 0, "stands": 2,
-#: "evidence": [], "why": ""},`) plus its `why`, which the code keeps up to
-#: `LINE_CHARS` (300); at this model's measured 3.2 characters a token (572)
-#: that is 27 + 94, about 120 tokens a verdict. The rest of the reply is the
-#: claim (`LINE_CHARS`, 94 tokens), the brief (`BRIEF_CHARS`, 75) and the
-#: wrapper, about 185. Checked against the live calls (12-08/09): eight
-#: arguments ran past 900 every time (8 x 120 + 185 = 1,145), and the
-#: longest answer that fitted was 876 tokens. So (900 - 185) // 120 = 5.
-VERDICT_TOKENS = 120
-TEST_FIXED_TOKENS = 185
-TEST_BATCH = (TEST_MAX_TOKENS - TEST_FIXED_TOKENS) // VERDICT_TOKENS
+#: BRIEF 907 (a), RE-SIZED BY BRIEF 909: HOW MANY ARGUMENTS ONE TEST CALL
+#: WEIGHS. 2-argument live calls took 172-241 completion tokens (12-09
+#: 05:05-05:08Z); the 5-argument call was cut at 900 (`TEST_MAX_TOKENS`), so a
+#: verdict with its why can take about 220 tokens and not the 120 907 sized it
+#: by. 3 leaves room for a long why.
+TEST_BATCH = 3
 #: BRIEF 907 (b): the position's own cap after a reply cut at the cap: the
 #: next try takes half the arguments the cut one did (never fewer than one).
 BATCH_FIELD = "batch"

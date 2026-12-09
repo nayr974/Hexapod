@@ -295,9 +295,15 @@ async def test_sentences_already_handed_to_the_voice_are_not_re_spoken(store):
     await his_turn(engine, "How is the ridge trail for tomorrow's hike?")
     said = spoken(sink)
     assert said.count("The trail is steep near the top and the view is wide.") == 1, said
-    #: The model is told it was said, as after any tool lap.
+    #: The model is told it was said; since brief 909 a fold lap's line
+    #: quotes the words (a tool lap's "the above" read as the results).
     (result,) = tool_messages(gateway.requests[1])
-    assert result["content"].endswith("\n" + ALREADY_SAID)
+    assert result["content"].endswith(
+        "\n(you have already said aloud «The trail is steep near the top and the view "
+        "is wide.»; go on from their last word and say none of those words again; if "
+        "what was found corrects them, you may say so in a new sentence, only if you "
+        "must)")
+    assert ALREADY_SAID not in result["content"]
     (row,) = [r["text"] for r in store.query("turns", where={"role": "assistant"})]
     assert row == said
 
