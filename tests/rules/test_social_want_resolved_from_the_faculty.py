@@ -328,7 +328,7 @@ def test_the_frame_quotes_THE_ROBOTS_OWN_QUESTION_and_never_the_slugged_key(stor
         "had been meaning to say")
     assert key not in frame, "the key itself must never be formatted into a prompt"
     assert l4.NO_WANT_FRAME not in frame
-    assert frame.startswith(l4.WORDS_FRAME), (
+    assert frame.endswith(l4.WORDS_FRAME), (
         "the two outs must survive: a frame that carries the want and loses "
         "STAY_SILENT has traded one defect for a worse one")
 
@@ -550,7 +550,7 @@ def test_no_grammar_matcher_was_added_to_the_frames_refusal():
             subject="curiosity loom abc123def45", origin="loom", store_key=odd_key)
         assert "the one thing" not in l4.words_frame(
             subject="curiosity loom abc123def45", origin="loom",
-            store_key=odd_key).split(l4.NO_WANT_FRAME)[-1]
+            store_key=odd_key).split(l4.NO_WANT_FRAME)[-1].removesuffix(l4.WORDS_FRAME)
 
     #: AND WHITESPACE IS NOT A KEY, by the same rule a whitespace subject is not
     #: a subject (213's own arm).

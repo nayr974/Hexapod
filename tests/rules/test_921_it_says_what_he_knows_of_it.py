@@ -40,14 +40,15 @@ def store(tmp_path):
         yield handle
 
 
-def _turn(store, role: str, text: str, session: str = SESSION) -> dict[str, Any]:
+def _turn(store, role: str, text: str, session: str = SESSION,
+          outcome: str = "spoken") -> dict[str, Any]:
     payload: dict[str, Any] = {"session_id": session, "role": role, "text": text,
                                "run_id": f"r-{role}-{time.monotonic_ns()}"}
     if role == "user":
         payload["source"] = "voice"
         payload["speaker"] = "Ryan"
     else:
-        payload["speech_outcome"] = "spoken"
+        payload["speech_outcome"] = outcome
     ident = int(store.append("turns", payload, writer=WRITER))
     return store.query("turns", where={"id": ident}, limit=1)[0]
 
@@ -151,3 +152,30 @@ def test_the_against_the_day_frame_names_the_blurb_and_retracts_no_view_of_its_o
     assert "the bookseller blurb was wrong" in frame
     assert telling.HE_KNOWS_WORDS[telling.NO_OWN_PRIOR] in frame
     assert "my own reading (bookcritics.org)" in frame
+
+
+# ---- the riders (planning, before it lands) ---------------------------------
+
+def test_the_choice_instruction_is_the_frames_last_line_after_what_he_knows():
+    """Rider 1: the he_knows lines come BEFORE the choice, and the choice
+    (`l4.WORDS_FRAME`, which asks for `SAY:`, `STAY_SILENT` or `INSTEAD:`)
+    is the frame's final line. Bench 921 at b3f23dceb, item 3: no `SAY:`."""
+    row = {"id": "found:9", "origin": "found", "subject": "octopus arms taste",
+           agenda.HE_KNOWS_FIELD: {"kind": telling.NEVER_RAISED, "at": None,
+                                   "own_prior": False, "revised": False}}
+    frame = _frame(row)
+    last = frame.rstrip().splitlines()[-1]
+    assert last == l4.WORDS_FRAME.splitlines()[-1], last
+    assert frame.index("What he knows of it") < frame.index(l4.WORDS_FRAME)
+
+
+def test_a_silent_line_of_its_own_on_the_subject_leaves_it_never_raised(store):
+    """Rider 2: "told" means heard. A line of its own on the subject whose
+    audio never reached the room (silent) is not told and not talked."""
+    _turn(store, "user", "Can you turn the music down a little?")
+    _turn(store, "assistant", "I read that the Rosetta comet lander woke up again.",
+          outcome="silent")
+    row = {"id": "feed:2", "origin": "feed", "subject": "the Rosetta comet lander"}
+    state = {"items": [row]}
+    agenda.stamp_he_knows(store, state, now=time.time())
+    assert row.get(agenda.HE_KNOWS_FIELD, {}).get("kind") == telling.NEVER_RAISED

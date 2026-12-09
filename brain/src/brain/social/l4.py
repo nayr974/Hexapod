@@ -881,7 +881,7 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         #: BRIEF 646: its own frame, and nothing of the speak-first one.
         return AFTERTHOUGHT_FRAME.format(subject=quoted)
     if not quoted:
-        return WORDS_FRAME + NO_WANT_FRAME
+        return _choice_last(NO_WANT_FRAME)
     where = str(origin or "").strip() or "my own reflection"
     tag = str(why or "").strip()
     #: TASK 310 step 5. The count is of raises BEFORE this one, so it is
@@ -923,10 +923,21 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     #: BRIEF 898 (b): one ground a line (the camera's, the talk overheard).
     lines = [" ".join(line.split()) for line in str(busy or "").splitlines() if line.strip()]
     hedge = BUSY_FRAME.format(ground="\n- ".join(lines)) if lines else ""
-    return WORDS_FRAME + opening.format(
+    return _choice_last(opening.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "") + told + hedge \
-        + shape + measured + already + turn
+        why=f", and now is the moment for it ({tag})" if tag else "") + told + hedge
+        + shape + measured + already + turn)
+
+
+def _choice_last(body: str) -> str:
+    """BRIEF 921 (rider 1): THE CHOICE COMES LAST. The frame's body (the
+    want, its grounds, what he knows of it, the form) and then `WORDS_FRAME`,
+    whose lines ask for the choice (`SAY:`, `STAY_SILENT`, `INSTEAD:`, and
+    `FIRST:` in the busy clause above it), as the frame's final lines, so
+    nothing appended to the body can push the choice out. Bench 921 item 3
+    at b3f23dceb, with the choice first and the he_knows lines after it, came
+    back with no `SAY:` line (`unchosen`, silent under 897)."""
+    return body.rstrip("\n") + "\n\n" + WORDS_FRAME
 
 
 def _listed(frame: str, lines: Sequence[str]) -> str:

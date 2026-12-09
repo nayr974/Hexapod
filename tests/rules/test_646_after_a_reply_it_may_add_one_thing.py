@@ -630,7 +630,7 @@ async def test_every_other_remarks_frame_and_directive_are_byte_identical():
     assert {k: _sha(getattr(l4 if k != "DIRECTIVE" else submit, k)) for k in PINNED} == PINNED
     for origin in ("notice", "curiosity", "intention", ""):
         frame = l4.words_frame(subject="the red mug", origin=origin, why="gate")
-        assert frame.startswith(l4.WORDS_FRAME) and "the red mug" in frame
+        assert frame.endswith(l4.WORDS_FRAME) and "the red mug" in frame
     turn = submit.remark_turn(session_id=SESSION, system_context="x")
     assert turn.text == submit.DIRECTIVE and turn.directives == (submit.DIRECTIVE,)
 

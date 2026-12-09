@@ -102,7 +102,7 @@ def test_a_decision_with_a_subject_puts_THAT_SUBJECT_in_the_system_frame():
     assert SUBJECT in frame, (
         "the frame asks the model to say the one thing it has been meaning to "
         "say and still does not contain that thing")
-    assert frame.startswith(l4.WORDS_FRAME), (
+    assert frame.endswith(l4.WORDS_FRAME), (
         "the two outs must survive: a frame that carries the want and loses "
         "STAY_SILENT has traded one defect for a worse one")
     assert ORIGIN in frame
@@ -136,7 +136,7 @@ def test_an_empty_subject_says_so_and_refuses_the_duration():
     """
     frame = l4.words_frame(subject="", origin="", why="")
 
-    assert frame.startswith(l4.WORDS_FRAME)
+    assert frame.endswith(l4.WORDS_FRAME)
     assert l4.NO_WANT_FRAME in frame
     assert "no particular thing" in frame
     assert "STAY_SILENT" in frame

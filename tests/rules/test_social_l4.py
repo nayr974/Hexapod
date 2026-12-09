@@ -402,7 +402,7 @@ def test_WORDS_IS_ONE_TIER_A_CALL_and_the_runs_reply_IS_the_words(store):
     #: test, and it is asserted by NAME rather than by its text for the same
     #: reason.
     assert turn.system_context == l4.words_frame()
-    assert turn.system_context.startswith(l4.WORDS_FRAME)
+    assert turn.system_context.endswith(l4.WORDS_FRAME)
     assert l4.NO_WANT_FRAME in turn.system_context
     assert "STAY_SILENT" in turn.system_context and "INSTEAD" in turn.system_context
     from brain.social import submit as submit_mod
