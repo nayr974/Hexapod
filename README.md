@@ -64,6 +64,8 @@ Most of this robot is invisible from the outside. It looks like a small head tha
 | The Pi in the robot (the Reachy Mini's CM4) | `body/`: microphones, speaker, camera, motors, eyes, touch. It runs no model. |
 | gx10-1 (ASUS Ascent GX10) | The brain (FastAPI); perception (SCRFD, AdaFace, YOLOE-26 on TensorRT); Tier A, Qwen3.8-Flash-Next; the store (SQLite with sqlite-vec and FTS5) |
 | gx10-2 (ASUS Ascent GX10) | Streaming STT (Nemotron) and a second listen (Cohere Transcribe 2.0); the cloned voice (Qwen3-TTS); Tier B, Qwen3.6-35B-A3B; the decision engine (d3-flash) |
+| Luxonis OAK 4 D Pro W depth camera, on gx10-2 | Not in use yet. Reserved for navigation, facing forward on the mobile chassis; it is not a room camera (decisions 332, 348). Brought up and measured once (729, 729b): 30 fps, depth floor p95 about 25 mm at 2 to 3 m |
+| Teensy 4.1 | Not in use yet. Firmware bring-up only ([`teensy/`](teensy/README.md)): USB serial and Ethernet (QNEthernet). Planned as the walking base's control interface, a UART to the motor controller and Ethernet to the host |
 
 **The numbers that matter** (measured on different days; full table under [How response time is minimised](#how-response-time-is-minimised))
 
