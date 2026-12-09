@@ -5241,7 +5241,17 @@ fold=True)`), after the results, and allows a correction in a new sentence. Benc
 restates by reading; the Analogue case corrects, as allowed. UNPROVEN until a live fold. THE WARNING: a 210 ms
 hold in the social moment, 898's `overheard_talk.read_s` ON THE LOOP (a rider for 910).
 Recorded 2026-12-09 06:22Z.
-Next: 910 (the memory lookup on his words runs at his pause; the commit reuses it) -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-09, 910 d272ddcb5 (GREEN), LIVE 06:44:42Z (0/0; the 909 brain stopped in 0.043 s): THE MEMORY LOOKUP
+ON HIS WORDS RUNS AT HIS PAUSE AND THE COMMIT REUSES IT. `late_context.pause_lookup` runs the commit's own
+`_legs_look` on his words so far (a leg already on exactly those words IS the lookup); the speculation starts
+when it lands (`_pause_lookup_landed`); at the commit `_pause_reused` keeps it on the same words with no other
+reading from the second listen and a lookup not cut short, else the commit looks up afresh. The speculation's
+start is later by the lookup's own time (measured +200.4 ms for a 200 ms lookup). New on
+`commit_to_submit.speculation`: `started_at`, `pause_lookup`, `pause_lookup_ms`. RIDER: 898's overheard read
+left the loop (`Gate.ahead_of_tick` on the worker, weighed at the tick by `overheard_talk.damper_of`). OWED: his
+next thirty answered turns: the split, request to first token (kept and all), the pause lookup's delay.
+UNPROVEN until then. Recorded 2026-12-09 06:46Z.
+Next: his thirty turns after 910 -> the watchers (first `not_for_me`, close by the new weights, overheard damper, `views_rode`, `mind.position.tagged`/`tell`, a live fold) -> smaps and holds on a long boot -> waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
