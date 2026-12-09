@@ -635,6 +635,15 @@ PROMISES: dict[str, Promise] = {
         state=("mind.asked",),
         own_ledger=True,
     ),
+    #: 915: he hands it a project -- 'Only when he hands it to you on this
+    #: turn': the sweep's context is no reply to his turn (`his_text` empty),
+    #: so the schema's own payload is refused and nothing is minted.
+    "start_project": Promise(
+        clause="BRIEF 915: 'Only when he hands it to you on this turn' -- the "
+               "sweep's context is no reply to his turn (`his_text` empty), so "
+               "the schema's own payload is refused and nothing is started.",
+        ok=False, refusal="his own turn",
+    ),
     "intend": Promise(
         clause="'when one of the listed things happens, do one act' -- one "
                "row in `state.mind.intentions`, written by `intentions.add`, "

@@ -54,7 +54,16 @@ on the goal that is the telling: kept until told, its want weighted by that
 feeling while it stands (`goals.finding_want`), its note the offer and its
 substance the piece itself, told once (`goals.told`).
 
-Not here (P4): his handing it one.
+(f) HE HANDS IT ONE (BRIEF 915, P4; decision 385: "he may still hand it
+one"). `hand`, called by the reply tool `start_project` on his own voice or
+web turn, mints a goal of kind `project`, origin `ryan`, citing his turn and
+carrying `goals.HANDED_FIELD`; makes or finds its subject's page; and queues
+the plan call (`goals.plan_owed_him`: the step want of his answer, and
+`route` answers `PLAN_NAME`). `own_grown` does not apply to it, and his word
+outweighs 386's friction on starting (`start_check` answers go whatever the
+number held); planned, it is held like any other and counts toward the
+friction. One `goals.project.handed` row. Its plan, once written, is ONE
+finding on the goal (`goals.PLANNED_FINDING_FIELD`): its stages, told once.
 """
 
 from __future__ import annotations
@@ -220,13 +229,18 @@ def own_grown(goal: Mapping[str, Any]) -> bool:
     return bool(kinds - {goals.CITE_TURN, ""})
 
 
+def handed(goal: Mapping[str, Any] | None) -> bool:
+    """BRIEF 915: did he hand it this project (`goals.HANDED_FIELD`)? Pure."""
+    return isinstance(goal, Mapping) and isinstance(goal.get(goals.HANDED_FIELD), Mapping)
+
+
 def needs_plan(goal: Mapping[str, Any] | None) -> bool:
-    """A project not yet started: kind `project`, active, its own, no plan
-    and no start that wrote none. Pure."""
+    """A project not yet started: kind `project`, active, its own (or one he
+    handed it, 915), no plan and no start that wrote none. Pure."""
     return (isinstance(goal, Mapping) and str(goal.get("kind") or "") == KIND
             and str(goal.get("status") or goals.ACTIVE) == goals.ACTIVE
             and not stages_of(goal) and not goal.get(PLAN_TRIED_FIELD)
-            and own_grown(goal))
+            and (own_grown(goal) or handed(goal)))
 
 
 def needs_replan(goal: Mapping[str, Any] | None) -> bool:
@@ -243,9 +257,11 @@ def start_check(state: Mapping[str, Any], goal: Mapping[str, Any], now: float
     """386: may this project start now? `{go, want, bar, friction, held}`. Pure."""
     held = len([g for g in active_projects(state) if g.get("id") != goal.get("id")])
     want = start_want(goal, now)
-    return {"go": may_start(want, held), "want": round(want, 3),
+    #: BRIEF 915: HIS WORD OUTWEIGHS THE FRICTION: a project he handed it
+    #: starts whatever the number held (and then counts toward it).
+    return {"go": handed(goal) or may_start(want, held), "want": round(want, 3),
             "bar": round(start_bar(held), 3), "friction": round(friction(held), 3),
-            "held": held}
+            "held": held, "handed": handed(goal)}
 
 
 def current(goal: Mapping[str, Any] | None) -> tuple[int, dict[str, Any]] | None:
@@ -466,12 +482,29 @@ def _write_plan(store: StoreLike, goal_id: str, *, now: float,
         goal[STAGES_FIELD] = stages
         goal[START_HELD_FIELD] = None
         goal["planned_at"] = iso(now)
+        if handed(goal):
+            _plan_telling(goal, stages, now=now)
     else:
         goal[PLAN_TRIED_FIELD] = {"at": iso(now), "why": why}
     _sync_progress(goal)
     _stamp_step(state, goal, now=now)
     goals.save(store, state, now=now)
     return dict(goal)
+
+
+def _plan_telling(goal: dict[str, Any], stages: Sequence[Mapping[str, Any]], *,
+                  now: float) -> None:
+    """BRIEF 915: a handed project's plan is ONE finding on its goal, its
+    stages in order, kept until told and told once by the findings' path.
+    Mutates; the caller saves."""
+    n = int(goal.get("findings_n") or 0) + 1
+    goal["findings_n"] = n
+    text = "; ".join(f"{i + 1}. {s.get('what')}" for i, s in enumerate(stages))
+    goal[goals.FINDINGS_FIELD] = goals.kept_findings([
+        *(goal.get(goals.FINDINGS_FIELD) or []),
+        {"n": n, "at": iso(now), "text": text,
+         goals.FINDING_NAME_FIELD: truncate(f"my plan for {goal.get('title')}", 120),
+         goals.PLANNED_FINDING_FIELD: len(stages), goals.SOURCES_FIELD: [], "by": WRITER}])
 
 
 def apply_plan(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
@@ -553,6 +586,124 @@ def route(store: StoreLike, goal_id: str, now: float) -> str:
     except Exception:  # noqa: BLE001 - an unread route is the ordinary step
         log.warning("projects: the route could not be read", exc_info=True)
         return ""
+
+
+# ----------------------------------------------------- (f) he hands it one
+
+EVENT_HANDED = "goals.project.handed"
+#: The by-line of the tool that hands it one (`brain.tools.memory`).
+BY_TOOL = "start_project"
+SUBJECT_CHARS = 120
+WORDS_CHARS = 300
+HANDED_TITLE = "a project on {subject}"
+#: `hand`'s outcomes.
+HAND_STARTED = "started"
+HAND_JOINED = "joined"
+HAND_REFUSED = "refused"
+
+
+def _same_subject(goal: Mapping[str, Any], subject: str) -> bool:
+    return interests.slug(goals.goal_subject(goal)) == interests.slug(subject)
+
+
+@row_writer
+def _subject_entry(store: StoreLike, subject: str, *, ref: str, now: float
+                   ) -> tuple[str, str]:
+    """The interest entry the subject's page is, found or minted (heard from
+    him: `pages.TOLD`): `(id, "")`, or `("", why)` when refused."""
+    state = interests.load(store)
+    entry = pages.resolve_entry(state, subject=subject)
+    if entry is not None:
+        return str(entry.get(interests.ID_FIELD) or ""), ""
+    why = pages.mint_refusal(store, subject, kind=interests.KIND_SUBJECT,
+                             standing=pages.TOLD)
+    made = None if why else pages.mint(store, state, subject, kind=interests.KIND_SUBJECT,
+                                       ref=ref, now=now, standing=pages.TOLD)
+    if made is None:
+        return "", why or "no page could be made for it"
+    interests.save(store, state, now=now)
+    return str(made.get(interests.ID_FIELD) or ""), ""
+
+
+def subject_page(store: StoreLike, subject: str, *, ref: str, now: float
+                 ) -> tuple[dict[str, Any] | None, str]:
+    """BRIEF 915: the subject's page, made or found: `(page, "")`, or
+    `(None, why)`."""
+    found = pages.lookup(store, subject)
+    if found is not None and not found.get("forgotten") and not found.get("merged_into"):
+        return found, ""
+    pid, why = _subject_entry(store, subject, ref=ref, now=now)
+    if not pid:
+        return None, why
+    page = pages.lookup(store, subject)
+    if page is None:
+        pages.save_page(store, pages.empty_page(pid, name=subject), now=now)
+        page = pages.lookup(store, subject)
+    if page is None or page.get("forgotten") or page.get("merged_into"):
+        return None, "its page could not be read"
+    return page, ""
+
+
+@row_writer
+def _mint_handed(store: StoreLike, *, subject: str, his_words: str, turn: int | None,
+                 said: str, run_id: str, now: float) -> tuple[str, dict[str, Any] | None]:
+    """The goal he hands it, minted (or the open project on the same subject,
+    marked his), on the goals row."""
+    state = goals.load(store)
+    mark = {"turn": turn, "his_words": his_words, "at": iso(now), "run_id": run_id}
+    for goal in state.get("goals") or ():
+        if (str(goal.get("kind") or "") == KIND and _same_subject(goal, subject)
+                and str(goal.get("status") or goals.ACTIVE) in goals.OPEN_STATUSES):
+            if not handed(goal):
+                goal[goals.HANDED_FIELD] = mark
+                goals.save(store, state, now=now)
+            return HAND_JOINED, dict(goal)
+    goal = goals.mint(state, title=HANDED_TITLE.format(subject=subject), now=now,
+                      kind=KIND, origin="ryan",
+                      motivation=f'he handed it to me: "{his_words}"')
+    if goal is None:
+        return HAND_REFUSED, None
+    goal[goals.SUBJECT_FIELD] = subject
+    if turn is not None:
+        goal[goals.FROM_FIELD] = [{"kind": goals.CITE_TURN, "ref": turn,
+                                   "text": truncate(said, WORDS_CHARS)}]
+        goal[goals.CITES_FIELD] = [f"{goals.CITE_PREFIX[goals.CITE_TURN]}{turn}"]
+    goal[goals.HANDED_FIELD] = mark
+    goals.save(store, state, now=now)
+    return HAND_STARTED, dict(goal)
+
+
+def hand(store: StoreLike, *, subject: object, his_words: object, turn: int | None,
+         said: object = "", run_id: str = "", now: float) -> dict[str, Any]:
+    """BRIEF 915: he hands it `subject` as a project, on his turn `turn`
+    (`his_words` already checked to be in it). Makes or finds the subject's
+    page, mints the goal grounded in his turn, and queues its plan call; ONE
+    `goals.project.handed` row. `{status, goal, page, title, held}` or
+    `{status: refused, why}`."""
+    about = truncate(" ".join(str(subject or "").split()), SUBJECT_CHARS)
+    words = truncate(" ".join(str(his_words or "").split()), WORDS_CHARS)
+    if not about:
+        return {"status": HAND_REFUSED, "why": "no subject"}
+    if goals.about_self({"title": about}):
+        #: 6.1's refusal of a goal about its own workings applies at the start.
+        return {"status": HAND_REFUSED, "why": "a project about your own workings"}
+    ref = f"turn:{turn}" if turn is not None else "start_project"
+    page, why = subject_page(store, about, ref=ref, now=now)
+    if page is None:
+        return {"status": HAND_REFUSED, "why": why}
+    outcome, goal = _mint_handed(store, subject=about, his_words=words, turn=turn,
+                                 said=str(said or ""), run_id=str(run_id or ""), now=now)
+    if goal is None:
+        return {"status": HAND_REFUSED, "why": "no goal could be minted"}
+    held = len([g for g in active_projects(goals.load(store)) if g.get("id") != goal["id"]])
+    row = {"at": round(float(now), 3), "ts": iso(now), "goal": str(goal["id"]),
+           "status": outcome, "turn": turn, "his_words": words, "subject": about,
+           "page": str(page.get("id") or ""), "held": held, "by": BY_TOOL,
+           "run_id": str(run_id or "")}
+    goals._row(store, EVENT_HANDED, row)
+    return {"status": outcome, "goal": str(goal["id"]), "title": str(goal.get("title") or ""),
+            "page": row["page"], "held": held,
+            "planned": bool(stages_of(goal))}
 
 
 # -------------------------------------------------------------- (b) the work
@@ -1115,11 +1266,12 @@ def work_view(page: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 
 
 __all__ = [
-    "EFFORT_HALF", "EVENT_CLOSE_REFUSED", "EVENT_DONE", "EV_WORK", "FINISHED_FIELD", "JUDGE_NAME",
-    "KIND", "PLAN_MAX", "PLAN_MAX_TOKENS", "PLAN_MIN", "PLAN_NAME", "STEP_NAME", "active_projects",
+    "BY_TOOL", "EFFORT_HALF", "EVENT_CLOSE_REFUSED", "EVENT_DONE", "EVENT_HANDED", "EV_WORK",
+    "FINISHED_FIELD", "HAND_JOINED", "HAND_REFUSED", "HAND_STARTED", "JUDGE_NAME", "KIND",
+    "PLAN_MAX", "PLAN_MAX_TOKENS", "PLAN_MIN", "PLAN_NAME", "STEP_NAME", "active_projects",
     "apply_judge", "apply_plan", "apply_step", "close_refusal", "current", "effort", "final_piece",
-    "friction", "goal_view", "is_project", "may_start", "moved_by", "needs_plan", "needs_replan",
-    "prepare_judge", "prepare_plan", "prepare_step", "progress", "reading", "recall_lines",
-    "record_reading", "refuse_close", "route", "start_bar", "start_check", "start_want", "work_of",
-    "work_page", "work_view", "write_work",
+    "friction", "goal_view", "hand", "handed", "is_project", "may_start", "moved_by", "needs_plan",
+    "needs_replan", "prepare_judge", "prepare_plan", "prepare_step", "progress", "reading",
+    "recall_lines", "record_reading", "refuse_close", "route", "start_bar", "start_check",
+    "start_want", "subject_page", "work_of", "work_page", "work_view", "write_work",
 ]

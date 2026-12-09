@@ -17,6 +17,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 | `mark_moment` | Mark this moment as one worth remembering -- something happened that you want to be able to look back on. | 5 s | voice turn | - |
 | `note_curiosity` | Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. | 5 s | voice turn | - |
 | `think_over` | Keep something he asked you to think over, mull, look into, work out or get back to him on over time -- a long-tail ask, not a question to answer now (a fact you can give now, give now). | 5 s | voice turn | - |
+| `start_project` | Take something on as a project of your own because he has just handed it to you ("take this on", "make that a project", "spend some time on X and show me"). | 5 s | voice turn | - |
 | `on_my_mind` | Reads what is on your own mind, in full: the open questions you are holding, your goals with their last step, and what you looked into and found. | 5 s | voice turn, inner life | - |
 | `intend` | Keep a plan of your own for the next good opening: when one of the listed things happens, do one act (look, say, tell, ask, play or search). | 5 s | voice turn | - |
 | `task` | Schedule, change, remove or list a task with a time: a reminder or a recurring thing to do, at his request ('remind me Thursday at three to call the vet', 'make it eight') or for yourself. | 5 s | voice turn | - |

@@ -60,6 +60,8 @@ def test_all_five_families_register_and_the_names_come_back():
         #: 254: the memory family's fourth and its first READ.
         "recall_memory",
         "remember_fact",
+        #: 915: he hands it a project.
+        "start_project",
         #: 513: tasks with a time.
         "task",
         #: 859: his ask to think something over.
@@ -73,8 +75,8 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 14, ("254 added recall_memory, 445 intend, 447 forget_fact, 513 task, "
-                              "641 on_my_mind, 859 think_over")
+    assert len(specs) == 15, ("254 added recall_memory, 445 intend, 447 forget_fact, 513 task, "
+                              "641 on_my_mind, 859 think_over, 915 start_project")
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -145,8 +147,9 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 14, ("254 added recall_memory, 445 intend, 447 forget_fact, "
-                                 "513 task, 641 on_my_mind, 859 think_over")
+    assert len(registry) == 15, ("254 added recall_memory, 445 intend, 447 forget_fact, "
+                                 "513 task, 641 on_my_mind, 859 think_over, "
+                                 "915 start_project")
 
 
 def test_build_core_families_answers_without_a_registry():
@@ -164,6 +167,8 @@ def test_build_core_families_answers_without_a_registry():
         "note_curiosity",
         #: 859: his ask to think something over, beside the question.
         "think_over",
+        #: 915: he hands it a project, beside his ask (which is not one).
+        "start_project",
         #: 641 (3): a second read, after the memory writes.
         "on_my_mind",
         #: 445: a write like the three before it.

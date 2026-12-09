@@ -2595,6 +2595,50 @@ THINK_OVER_REOPENED = (
 THINK_OVER_DROPPED = "dropped: you will not think about it any more."
 THINK_OVER_NONE = "there is nothing he asked you to think over that this names"
 
+#: BRIEF 915 (projects P4; decision 385): HE HANDS IT A PROJECT
+#: (`mind.projects.hand`). 882's rule for his words: `his_words` must occur in
+#: his turn as transcribed (`ToolContext.his_text`, `mute.words_in_turn`), and
+#: it is offered only on a reply to his voice or web turn -- the list is the
+#: prompt's head for every run (decision 70), so the offer is held here: an
+#: empty `his_text` (an unprompted run, an afterthought, an overheard line, an
+#: inner-life pass, a read-only turn) is refused. Not an ask (`think_over`).
+START_PROJECT_TOOL = "start_project"
+START_PROJECT_DESCRIPTION = (
+    "Take something on as a project of your own because he has just handed it to "
+    "you (\"take this on\", \"make that a project\", \"spend some time on X and "
+    "show me\"). A project is work with stages and a finished piece you make over "
+    "many sittings: you plan its stages, work them between conversations, and show "
+    "him the finished thing. An ask is not a project: a question he wants you to "
+    "mull over and answer is `think_over`. `his_words` is his words that hand it "
+    "to you, copied exactly from his turn; `subject` names what it is about in a "
+    "few words. After this returned ok, say in one line that you have taken it on. "
+    "Only when he hands it to you on this turn, never your own idea."
+)
+START_PROJECT_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "his_words": {"type": "string",
+                      "description": "his words that hand it to you, exactly as his "
+                                     "turn reads"},
+        "subject": {"type": "string",
+                    "description": "what the project is about, in a few words"},
+    },
+    "required": ["his_words", "subject"],
+    "additionalProperties": False,
+}
+START_PROJECT_STARTED = (
+    "taken on: \"{title}\" is a project of yours now; you will plan its stages and "
+    "tell him them. Say in one line that you have taken it on.")
+START_PROJECT_JOINED = (
+    "already yours: you were already working on \"{title}\"; his words are now "
+    "its grounds. Say in one line that you are already on it.")
+START_PROJECT_NOT_HIS_TURN = (
+    "not called: a project is taken on only when he hands it to you on his own "
+    "turn. Nothing was started.")
+START_PROJECT_NOT_HIS_WORDS = (
+    "not called: those words are not in his turn as heard. Nothing was started. "
+    "Quote his own words that hand it to you, or do not call it.")
+
 
 #: BRIEF 641 (3): A LOOKUP FOR GOING DEEPER, read-only, for his follow-ups
 #: after he asked what is on its mind ("what else?", "what did you find out
@@ -3315,6 +3359,58 @@ def build(config: ToolsConfig) -> list[Tool]:
             log.warning("think_over could not keep %r", what, exc_info=True)
             return {"ok": False, "error": f"could not keep that: {type(exc).__name__}: {exc}"}
 
+    async def start_project(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 915: he hands it a project (`mind.projects.hand`) on his own
+        voice or web turn, his words checked to be in it (882's rule)."""
+        from mind import projects as mind_projects
+
+        from ..row_keys import HIS_TURN_SOURCES
+        from .mute import words_in_turn
+
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, START_PROJECT_PARAMETERS["properties"])
+            his_words = _text(arguments, "his_words")
+            subject = _text(arguments, "subject")
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        his_text = tuple(getattr(ctx, "his_text", ()) or ())
+        if not his_text or getattr(ctx, "turn_source", None) not in HIS_TURN_SOURCES:
+            log.info("start_project: refused on run %s (not a reply to his turn)",
+                     getattr(ctx, "run_id", "?"))
+            return {"ok": False, "refused": True, "status": "not_his_turn",
+                    "error": START_PROJECT_NOT_HIS_TURN}
+        if not words_in_turn(his_words, his_text):
+            log.info("start_project: refused on run %s (his_words not in his turn)",
+                     getattr(ctx, "run_id", "?"))
+            return {"ok": False, "refused": True, "status": "not_his_words",
+                    "error": START_PROJECT_NOT_HIS_WORDS}
+        run_id = str(ctx.run_id or "")
+
+        def work() -> dict[str, Any]:
+            rows = ctx.store.query("turns", where={"run_id": run_id, "role": "user"},
+                                   order="id desc", limit=1) if run_id else []
+            row = rows[0] if rows else {}
+            got = mind_projects.hand(
+                ctx.store, subject=subject, his_words=his_words, turn=row.get("id"),
+                said=str(row.get("text") or his_text[0]), run_id=run_id, now=time.time())
+            if got.get("status") == mind_projects.HAND_REFUSED:
+                return {"ok": False, "refused": True, "status": "refused",
+                        "error": f"not started: {got.get('why')}"}
+            note = (START_PROJECT_JOINED if got["status"] == mind_projects.HAND_JOINED
+                    else START_PROJECT_STARTED)
+            return {"ok": True, "status": got["status"], "goal": got["goal"],
+                    "page": got["page"], "note": note.format(title=got["title"][:160])}
+
+        try:
+            return await asyncio.to_thread(work)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("start_project could not start %r", subject, exc_info=True)
+            return {"ok": False, "error": f"could not start that: {type(exc).__name__}: {exc}"}
+
     # 5 s each: a keyed `set` plus an `append` is two single-statement commits
     # on local NVMe. The budget is a backstop against a locked database, not a
     # working allowance.
@@ -3837,6 +3933,17 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=THINK_OVER_DESCRIPTION,
             parameters=THINK_OVER_PARAMETERS,
             executor=think_over,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 915. A write (`state.mind.goals`, the subject's page): he
+        #: hands it a project; beside his ask, which is not one.
+        Tool(
+            name=START_PROJECT_TOOL,
+            description=START_PROJECT_DESCRIPTION,
+            parameters=START_PROJECT_PARAMETERS,
+            executor=start_project,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,
