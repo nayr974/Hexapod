@@ -3314,15 +3314,64 @@ def set_step_held(state: Mapping[str, Any], want: float, now: float) -> float | 
 
 
 def step_want(goal: Mapping[str, Any]) -> float:
-    """BRIEF 484 (3): the goal's want for a step: more while his answer waits."""
+    """BRIEF 484 (3): the goal's want for a step: more while his answer waits.
+    BRIEF 913: this is the want that clears the SHARED step pressure (219),
+    momentum never; `drive` is what orders the goals and clears a goal's own."""
     return STEP_ANSWER_WANT if unused_answer(goal) is not None else STEP_WANT
+
+
+#: **BRIEF 913 (projects P2; design section 3, section 9 row 2; decision 386):
+#: MOMENTUM AMONG THE PROJECTS IT CARRIES.** A project's last step leaves its
+#: verdict on the goal (`MOMENTUM_FIELD`, written by `mind.projects`): `moved`
+#: when its judgement found the work it wrote moved the stage or ticked it,
+#: dry when it wrote nothing, found nothing or was judged no further on. That
+#: verdict is a term on the project's OWN want (`drive`), never a count of
+#: steps in a row and never a timer: the next step's verdict replaces it.
+#:
+#: `MOMENTUM_MOVED` = +1.5, so a moved project's want is 2.5: over `STEP_W`
+#: (2.0), so the pressure its own step just left does not hold it and the next
+#: mull may take it again; over an ordinary goal's `STEP_WANT` (1.0), so it is
+#: taken ahead of one; UNDER `STEP_ANSWER_WANT` (3.0), so a goal whose answer
+#: from him waits still goes first.
+MOMENTUM_MOVED = 1.5
+#: `MOMENTUM_DRY` = -0.5, so a dry project's want is 0.5: under an ordinary
+#: goal's 1.0, so any due goal goes ahead of it, and its own last step's
+#: pressure (2.0 halving every 12 h) holds it about 24 h instead of 12 -- it
+#: rests. 621's dead-end rest (`FRUITLESS_AT_FIELD`) still applies on top.
+MOMENTUM_DRY = -0.5
+MOMENTUM_FIELD = "momentum"
+
+
+def momentum(goal: Mapping[str, Any]) -> float:
+    """BRIEF 913: what a project's last step left on its own want: +1.5
+    moved, -0.5 dry, 0 for any other goal or a project not yet stepped."""
+    if str(goal.get("kind") or "") != "project":
+        return 0.0
+    mark = goal.get(MOMENTUM_FIELD)
+    if not isinstance(mark, Mapping):
+        return 0.0
+    return MOMENTUM_MOVED if mark.get("moved") else MOMENTUM_DRY
+
+
+def carries_momentum(goal: Mapping[str, Any] | None) -> bool:
+    """BRIEF 913: did this project's last step move its work? Then the mull's
+    pass-over rule (483) is not applied to it. Pure."""
+    return isinstance(goal, Mapping) and momentum(goal) > 0.0
+
+
+def drive(goal: Mapping[str, Any]) -> float:
+    """BRIEF 913: the goal's own want: `step_want` plus a project's momentum.
+    It orders the due goals and clears the goal's own step pressure; the
+    shared pressure is cleared by `step_want` alone (219: momentum decides
+    WHICH goal gets the step, not how many steps there are)."""
+    return step_want(goal) + momentum(goal)
 
 
 def step_held(goal: Mapping[str, Any], now: float, field: str = STEP_AT_FIELD) -> float | None:
     """BRIEF 484 (3): the pressure that holds this goal's next step (or ask,
-    by `field`), or None when its want clears it."""
+    by `field`), or None when its want (913: `drive`) clears it."""
     held = stamp_pressure(goal, field, now=now)
-    if held <= 0.0 or step_want(goal) > held:
+    if held <= 0.0 or drive(goal) > held:
         return None
     return held
 
@@ -3535,11 +3584,14 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
     focus = pick_focus(_without_enrichment(state))
     rows = [g for g in active_goals(state) if not is_enrichment(g)]
     #: BRIEF 590: the highest step want first; the focus, then the most
-    #: recently progressed, among equal wants.
-    rows.sort(key=lambda g: (-step_want(g), str(g.get("id") or "") != focus,
+    #: recently progressed, among equal wants. BRIEF 913: the want here is
+    #: `drive`, so a project whose last step moved its work is ahead of an
+    #: ordinary goal of equal want and a dry one behind it.
+    rows.sort(key=lambda g: (-drive(g), str(g.get("id") or "") != focus,
                              -(epoch(g.get("last_progressed")) or 0.0)))
     due = _own_due_goal(rows, now, tz)
-    #: BRIEF 590: and ONE pressure over the set, cleared by that want.
+    #: BRIEF 590: and ONE pressure over the set, cleared by that want (913:
+    #: `step_want`, never the momentum, so the day's count is unchanged).
     if due is None or set_step_held(state, step_want(due), now) is not None:
         return None
     return due
@@ -5670,6 +5722,12 @@ __all__ = [
     "step_askable",
     "step_held",
     "step_want",
+    "MOMENTUM_DRY",
+    "MOMENTUM_FIELD",
+    "MOMENTUM_MOVED",
+    "carries_momentum",
+    "drive",
+    "momentum",
     "COMPLETION_RELIEF",
     "HEARD_PREFIX",
     "RAISED_PREFIX",
