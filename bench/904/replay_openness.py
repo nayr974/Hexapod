@@ -6,22 +6,36 @@ Numbers only: no turn text is printed.
 
     PYTHONPATH=brain/src:mind/src:body/src:perception/src \\
         python3 -I bench/904/replay_openness.py <db> [--start ...] [--end ...] \\
-        [--level 4] [--sweep 0.25:0.5,0.35:0.5,0.5:0.5]
+        [--level N]
 
-A CONVERSATION is a live `social.addressing` transition to `open` and the
-next transition out of `open` (its actual close). Each is replayed from its
-open: the state is OPEN on the opener's voice, and the rows inside it are fed
-in order -- his lines (`step_voice` with the gate row's own reading: its
-speaker, room count, gaze, unmute and the question floor's `why`), the
-robot's audio (`step_speech_started` / `step_speech_ended` from `body.speaker`
-and the turns row's outcome: `reply`, `cut`, `not_a_reply`), a run that said
-no reply (`ended_without_reply`), and (after only) a voice run aborted before
-any audio because talk went on over it (`step_aborted_over_talk`) -- with
-`step_tick` every second. The replayed close is the first second, counted
-from the open, at which the replayed state is not OPEN; `-` when it stays
-open to the live close. `before` is the same replay with the weights at 0
-and a cut renewing (843c as landed), so a close the pure clock makes in both
-is not 904's.
+ANCHORED ON THE LIVE GATE (second version, after the first run's baseline
+closed conversations live kept open). A CONVERSATION is a live
+`social.addressing` transition to `open` and the next one out of it (its
+actual close). Everything the live gate closed on by its clock -- the
+window run out (`unanswered`, `silence`), a departure, decay, the mute, a
+dismissal -- and every renewal this script cannot see (an absent room
+deferring the window, a speaking mark, audio of another session) is taken
+as live: the replay never closes a conversation by its own clock. It closes
+one only where the doubt or the renewal logic under test does:
+
+* DOUBT: his lines are fed to `step_voice` inside OPEN with the gate row's
+  own reading (speaker, room count, gaze, unmute, the floor's `why`, and
+  843c's own `doubt_moved` where the row has it), and -- after only -- a
+  voice run aborted before any audio over talk to `step_aborted_over_talk`.
+  A close at the level is the replayed close, why `doubt`.
+* CUT (after only): a reply cut off no longer renews. The replay keeps two
+  bases, every reply's end (what live renewed on) and only the ends of
+  replies heard through; while the second lags, the window would have run
+  out at `heard + REPLY_WINDOW_S` -- but only where live's own base was
+  still inside its window then (`all + REPLY_WINDOW_S` later), since past
+  that something unseen kept live open and would have kept this open too.
+  Why `cut`.
+
+`before` is the same replay with both weights 0 and the cut renewing: 843c
+alone. It differs from the actual close only by a doubt close, and each
+such row says whether 843c was live then (`843c_live`: the gate's rows
+carried a doubt from that time on) -- before it was, a doubt close is 843c's
+effect, not a fault of the replay.
 
 `not_for_me` (904 (a)) is the reply's own call and cannot be replayed.
 """
@@ -32,6 +46,7 @@ import bisect
 import json
 import sqlite3
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -49,13 +64,29 @@ START = "2026-12-01T20:15:00"
 END = "2026-12-08T20:20:00"
 SESSION = "reachy"
 #: The named three: (label, open around, tolerance s).
-NAMED = (("the call 12-08 20:00", "2026-12-08T20:00:22", 120.0),
-         ("two-voice 12-03 22:12", "2026-12-03T22:12:00", 150.0),
-         ("one-voice 12-06 03:01", "2026-12-06T03:01:00", 150.0))
+CALL, TWO, ONE = "the call 12-08 20:00", "two-voice 12-03 22:12", "one-voice 12-06 03:01"
+NAMED = ((CALL, "2026-12-08T20:00:22", 120.0),
+         (TWO, "2026-12-03T22:12:00", 150.0),
+         (ONE, "2026-12-06T03:01:00", 150.0))
+#: The bar: the call closes inside this many seconds of its open.
+CALL_BY_S = 120.0
 NAMES = GateConfig().addressing_openers
 ROBOT_NAMES = GateConfig().all_names
 SPOKEN = ("spoken", "cut", "cancelled")
-TICK_S = 1.0
+W = A.REPLY_WINDOW_S
+#: `doubt_moved` words that are a fit reading (843c's own, off the row).
+MOVED_FIT = {D.MOVED_UNFITTING: False, D.MOVED_FITS: True}
+
+_UNMATCHED = D.unmatched
+
+
+def unmatched_nobody(speaker, n_present) -> bool:
+    """Sweep variant: only nobody in view (`n_present` 0)."""
+    return n_present is not None and n_present <= 0
+
+
+#: Sweep variants of "a voice matched to nobody in view".
+UNMATCHED_MODES = {"unbound": _UNMATCHED, "nobody": unmatched_nobody}
 
 
 def ep(ts) -> float | None:
@@ -78,6 +109,10 @@ def iso(at: float) -> str:
     return datetime.fromtimestamp(at, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def fmt(v: float | None) -> str:
+    return "-" if v is None else f"{v:.0f}"
+
+
 def load(db: str, start: str, end: str) -> dict:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -97,8 +132,16 @@ def load(db: str, start: str, end: str) -> dict:
         except (TypeError, ValueError):
             continue
         ledger.append({"at": ep(r["ts"]), **j})
+    level = None
+    try:
+        row = con.execute("select value from knobs where key=?",
+                          (D.DOUBT_LINES_KNOB,)).fetchone()
+        if row is not None and row[0] is not None:
+            level = min(D.DOUBT_LINES_MAX, max(D.DOUBT_LINES_MIN, float(row[0])))
+    except (sqlite3.Error, TypeError, ValueError):
+        level = None
     con.close()
-    return {"turns": turns, "ledger": ledger}
+    return {"turns": turns, "ledger": ledger, "level": level}
 
 
 class Week:
@@ -121,6 +164,10 @@ class Week:
                 self.aborts.append(j)
         self.gates.sort(key=lambda g: g["at"])
         self.trans.sort(key=lambda t: t["at"])
+        #: 843c live from the first gate row that carries a doubt.
+        self.doubt_live_at = next(
+            (g["at"] for g in self.gates
+             if "doubt" in (((g.get("detail") or {}).get("addressing")) or {})), None)
         self._match_gates()
         audio = {t.get("run_id") for t in self.turns
                  if t["role"] == "assistant" and t.get("speech_outcome") in SPOKEN}
@@ -194,69 +241,98 @@ class Week:
             out.append(cur)
         return out
 
+    def last_end_before(self, at: float) -> float | None:
+        i = bisect.bisect_left(self.ev_at, at) - 1
+        while i >= 0:
+            e = self.events[i]
+            if e[2] in ("end_reply", "end_cut"):
+                return e[0]
+            i -= 1
+        return None
 
-def replay(week: Week, conv: dict, *, level: float, after: bool) -> float | None:
-    """The first second (from the open) the replayed state is not OPEN, or None."""
+
+def _voice(s: A.Addressing, p: dict, at: float, level: float) -> A.Step:
+    det = (p.get("gate") or {}).get("detail") or {}
+    ad, fl = det.get("addressing") or {}, det.get("floor") or {}
+    live_why = ad.get("why")
+    in_flight = live_why == R.ADDRESSING_WHY_IN_FLIGHT
+    fwhy = ad.get("question")
+    spoke = fwhy == "spoke" and not in_flight
+    question = fwhy == "question" and not in_flight
+    fits = None if in_flight else D.fit_of(spoke or question, fwhy)
+    moved = ad.get("doubt_moved")
+    if not in_flight and moved in MOVED_FIT:
+        fits = MOVED_FIT[moved]
+    n_present = fl.get("n_present")
+    return A.step_voice(
+        s, text=p.get("text") or "", speaker=p.get("speaker"), names=NAMES,
+        now=at, roster=ad.get("roster") or "fresh", in_flight=in_flight,
+        dismissal_confirmed=live_why == R.ADDRESSING_BY_DISMISSAL,
+        question=question, spoke=spoke, robot_names=ROBOT_NAMES,
+        unmuted=bool((ad.get("unmute") or {}).get("admits")),
+        gaze=bool(fl.get("gaze")),
+        n_present=None if n_present is None else int(n_present),
+        fits=fits, doubt_lines=level)
+
+
+def replay(week: Week, conv: dict, *, level: float, after: bool) -> tuple:
+    """(second from the open, why, doubt) of the replayed close, or
+    (None, None, peak doubt) when it stays open to the live close."""
     t0 = conv["open"]
     t1 = conv["close"] if conv["close"] is not None else t0 + 3600.0
     s = A.step_wake(A.closed(t0), who=conv.get("who"), now=t0).state
+    base_all = base_heard = week.last_end_before(t0)
+    speaking = False
+    peak = 0.0
     i = bisect.bisect_left(week.ev_at, t0)
-    clock = t0
-    while i < len(week.events) and week.events[i][0] <= t1:
+    while i < len(week.events) and week.events[i][0] < t1:
         at, _o, kind, p = week.events[i]
         i += 1
-        while clock + TICK_S < at:
-            clock += TICK_S
-            s = A.step_tick(s, now=clock).state
-            if not s.open:
-                return clock - t0
-        s = A.step_tick(s, now=at).state
-        if not s.open:
-            return at - t0
+        if (after and not speaking and base_heard is not None and base_all is not None
+                and base_all > base_heard):
+            due = base_heard + W
+            if due < at and due < base_all + W and due >= t0:
+                return due - t0, "cut", s.doubt
         if kind == "voice":
-            det = (p.get("gate") or {}).get("detail") or {}
-            ad, fl = det.get("addressing") or {}, det.get("floor") or {}
-            live_why = ad.get("why")
-            in_flight = live_why == R.ADDRESSING_WHY_IN_FLIGHT
-            fwhy = ad.get("question")
-            spoke = fwhy == "spoke" and not in_flight
-            question = fwhy == "question" and not in_flight
-            fits = None if in_flight else D.fit_of(spoke or question, fwhy)
-            n_present = fl.get("n_present")
-            step = A.step_voice(
-                s, text=p.get("text") or "", speaker=p.get("speaker"), names=NAMES,
-                now=at, roster=ad.get("roster") or "fresh", in_flight=in_flight,
-                dismissal_confirmed=live_why == R.ADDRESSING_BY_DISMISSAL,
-                question=question, spoke=spoke, robot_names=ROBOT_NAMES,
-                unmuted=bool((ad.get("unmute") or {}).get("admits")),
-                gaze=bool(fl.get("gaze")),
-                n_present=None if n_present is None else int(n_present),
-                fits=fits, doubt_lines=level)
-            s = step.state
+            step = _voice(s, p, at, level)
         elif kind == "aborted":
-            if after:
-                s = A.step_aborted_over_talk(s, now=at, doubt_lines=level).state
-        elif kind == "noreply":
-            s = A.ended_without_reply(s, now=at).state
+            if not after:
+                continue
+            step = A.step_aborted_over_talk(s, now=at, doubt_lines=level)
         elif kind == "start":
-            s = A.step_speech_started(s, now=at, run_id=p.get("run_id")).state
-        elif kind.startswith("end_"):
-            line = {"end_reply": R.ADDRESSING_LINE_REPLY,
-                    "end_cut": R.ADDRESSING_LINE_CUT if after else R.ADDRESSING_LINE_REPLY,
-                    "end_not_a_reply": R.ADDRESSING_LINE_NOT_A_REPLY}[kind]
-            s = A.step_speech_ended(s, now=at, run_id=p.get("run_id"), line=line).state
+            speaking = True
+            continue
+        elif kind == "end_reply":
+            speaking = False
+            base_all = base_heard = at
+            continue
+        elif kind == "end_cut":
+            speaking = False
+            base_all = at
+            if not after:
+                base_heard = at
+            continue
+        else:
+            if kind == "end_not_a_reply":
+                speaking = False
+            continue
+        s = step.state
+        peak = max(peak, s.doubt)
         if not s.open:
-            return at - t0
-    return None
+            return at - t0, "doubt", s.doubt
+    if (after and not speaking and base_heard is not None and base_all is not None
+            and base_all > base_heard):
+        due = base_heard + W
+        if t0 <= due < t1 and due < base_all + W:
+            return due - t0, "cut", s.doubt
+    return None, None, peak
 
 
-def fmt(v: float | None) -> str:
-    return "-" if v is None else f"{v:.0f}"
-
-
-def weighted(aborted: float, unmatched: float):
-    """Set the two weights on the module the tree reads them from."""
+def weighted(aborted: float, unmatched: float, mode: str = "unbound"):
+    """Set the weights (and the unmatched reading) on the module the tree
+    reads them from, at call time."""
     D.ABORTED, D.UNMATCHED = float(aborted), float(unmatched)
+    D.unmatched = UNMATCHED_MODES[mode]
 
 
 def named_of(conv: dict) -> str:
@@ -266,59 +342,119 @@ def named_of(conv: dict) -> str:
     return ""
 
 
+def features(week: Week, conv: dict) -> str:
+    """Counts only: his lines by voice kind and room count, the floor's fit,
+    aborts over talk, replies heard and cut."""
+    t0 = conv["open"]
+    t1 = conv["close"] if conv["close"] is not None else t0 + 3600.0
+    c: Counter = Counter()
+    for at, _o, kind, p in week.events[bisect.bisect_left(week.ev_at, t0):]:
+        if at >= t1:
+            break
+        if kind == "voice":
+            det = (p.get("gate") or {}).get("detail") or {}
+            spk = str(p.get("speaker") or "")
+            who = "id" if spk.startswith("id:") else ("tag" if spk else "none")
+            n = (det.get("floor") or {}).get("n_present")
+            c[f"line:{who}:n{n}"] += 1
+            c[f"floor:{(det.get('addressing') or {}).get('question')}"] += 1
+            if (det.get("floor") or {}).get("gaze"):
+                c["gaze"] += 1
+        elif kind in ("aborted", "end_reply", "end_cut", "noreply"):
+            c[kind] += 1
+    return " ".join(f"{k}={v}" for k, v in sorted(c.items()))
+
+
+def run_all(week: Week, convs: list[dict], level: float, a: float, u: float,
+            mode: str) -> list[tuple]:
+    out = []
+    for c in convs:
+        weighted(0.0, 0.0, "unbound")
+        before = replay(week, c, level=level, after=False)
+        weighted(a, u, mode)
+        after = replay(week, c, level=level, after=True)
+        out.append((c, before, after, named_of(c)))
+    return out
+
+
+def verdict(rows: list[tuple]) -> tuple[dict, list]:
+    named, earlier = {}, []
+    for c, before, after, name in rows:
+        if name:
+            named[name] = (after[0], after[1], c)
+        elif after[0] is not None and (before[0] is None or after[0] < before[0] - 0.5):
+            earlier.append((c, after, before))
+    return named, earlier
+
+
+def passes(named: dict) -> bool:
+    call = named.get(CALL)
+    return (call is not None and call[0] is not None and call[0] <= CALL_BY_S
+            and all(named.get(n) is not None and named[n][0] is None for n in (TWO, ONE)))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("db")
     ap.add_argument("--start", default=START)
     ap.add_argument("--end", default=END)
-    ap.add_argument("--level", type=float, default=float(D.DOUBT_LINES))
-    ap.add_argument("--sweep", default="0.25:0.5,0.35:0.25,0.35:0.5,0.5:0.5,0.35:0.75",
-                    help="aborted:unmatched weight pairs for the summary")
+    ap.add_argument("--level", type=float, default=None,
+                    help="the doubt level; default the store's knob row, else 4")
     args = ap.parse_args(argv)
-    week = Week(load(args.db, args.start, args.end))
+    data = load(args.db, args.start, args.end)
+    level = args.level if args.level is not None else float(
+        data["level"] if data["level"] is not None else D.DOUBT_LINES)
+    week = Week(data)
     convs = week.conversations()
     w_abort, w_unm = D.ABORTED, D.UNMATCHED
-    print(f"# 904 replay {args.start}Z..{args.end}Z level={args.level} "
-          f"weights aborted={w_abort} unmatched={w_unm}; conversations={len(convs)} "
+    print(f"# 904 replay (live-anchored) {args.start}Z..{args.end}Z level={level} "
+          f"(knob row {data['level']}) weights aborted={w_abort} unmatched={w_unm}; "
+          f"conversations={len(convs)} "
           f"his_lines={sum(1 for e in week.events if e[2] == 'voice')} "
-          f"talk_aborts={len(week.talk_aborts)}")
-    print("open_at\tby\tactual_close_s\tactual_why\tbefore_close\treplayed_close\tnamed")
-    earlier = []
-    for c in convs:
-        weighted(0.0, 0.0)
-        before = replay(week, c, level=args.level, after=False)
-        weighted(w_abort, w_unm)
-        after = replay(week, c, level=args.level, after=True)
+          f"talk_aborts={len(week.talk_aborts)} 843c_live_from="
+          f"{'-' if week.doubt_live_at is None else iso(week.doubt_live_at)}")
+    print("open_at\tby\tactual_close_s\tactual_why\tbefore_close\tbefore_why\t"
+          "replayed_close\treplayed_why\tfidelity\tnamed")
+    rows = run_all(week, convs, level, w_abort, w_unm, "unbound")
+    mism = 0
+    for c, before, after, name in rows:
         actual = None if c["close"] is None else c["close"] - c["open"]
-        name = named_of(c)
+        if before[0] is None:
+            fid = "ok"
+        elif week.doubt_live_at is None or c["open"] < week.doubt_live_at:
+            fid = "843c_not_live"
+        else:
+            fid = "MISMATCH"
+            mism += 1
         print(f"{iso(c['open'])}\t{c.get('by')}\t{fmt(actual)}\t{c.get('why')}\t"
-              f"{fmt(before)}\t{fmt(after)}\t{name}")
-        if after is not None and (before is None or after < before - 0.5):
-            earlier.append((c, after, before, actual, name))
+              f"{fmt(before[0])}\t{before[1] or '-'}\t{fmt(after[0])}\t{after[1] or '-'}\t"
+              f"{fid}\t{name}")
+    print(f"\n# fidelity: before_close is the actual close on every row but a doubt "
+          f"close; MISMATCH (843c live, live did not close it by doubt) = {mism}")
+    named, earlier = verdict(rows)
     print(f"\n# closed earlier by 904 than by 843c alone: {len(earlier)}")
-    for c, after, before, actual, name in earlier:
-        print(f"{iso(c['open'])}\tat {after:.0f}s\t(before "
-              f"{'-' if before is None else f'{before:.0f}s'}, actual "
-              f"{'-' if actual is None else f'{actual:.0f}s'})\t{name}")
-    print("\n# sweep: aborted:unmatched -> the three named (replayed close s) and how "
-          "many others close earlier than 843c alone")
-    for pair in [p for p in args.sweep.split(",") if p.strip()]:
-        a, u = (float(x) for x in pair.split(":"))
-        res, n_earlier = {}, 0
-        for c in convs:
-            weighted(0.0, 0.0)
-            before = replay(week, c, level=args.level, after=False)
-            weighted(a, u)
-            after = replay(week, c, level=args.level, after=True)
-            name = named_of(c)
-            if name:
-                res[name] = after
-            elif after is not None and (before is None or after < before - 0.5):
-                n_earlier += 1
-        named = "  ".join(f"{label}={'-' if res.get(label) is None else f'{res[label]:.0f}'}"
-                          for label, _a, _t in NAMED)
-        print(f"{a}:{u}\t{named}\tothers_earlier={n_earlier}")
-    weighted(w_abort, w_unm)
+    for c, after, before in earlier:
+        actual = None if c["close"] is None else c["close"] - c["open"]
+        print(f"{iso(c['open'])}\tat {fmt(after[0])}s by {after[1]}\t(before "
+              f"{fmt(before[0])}, actual {fmt(actual)})")
+    print("\n# the named three: counts")
+    for label, _a, _t in NAMED:
+        hit = named.get(label)
+        print(f"{label}\t{'-' if hit is None else features(week, hit[2])}")
+    print("\n# sweep: mode aborted:unmatched -> the named three (replayed close s, why), "
+          "others closed earlier than 843c alone, PASS = call <= "
+          f"{CALL_BY_S:.0f}s and both talks open to their end")
+    for mode in ("unbound", "nobody"):
+        for a in (0.0, 0.2, 0.25, 0.35, 0.5, 0.75):
+            for u in (0.0, 0.1, 0.15, 0.25, 0.35, 0.5, 0.75):
+                named, earlier = verdict(run_all(week, convs, level, a, u, mode))
+                cells = "  ".join(
+                    f"{lab}={fmt(named[lab][0]) if lab in named else '?'}"
+                    f"{'/' + named[lab][1] if lab in named and named[lab][1] else ''}"
+                    for lab, _x, _y in NAMED)
+                print(f"{mode} {a}:{u}\t{cells}\tothers_earlier={len(earlier)}\t"
+                      f"{'PASS' if passes(named) else 'fail'}")
+    weighted(w_abort, w_unm, "unbound")
     return 0
 
 

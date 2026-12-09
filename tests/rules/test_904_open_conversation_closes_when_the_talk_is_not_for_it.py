@@ -358,5 +358,12 @@ def test_the_replay_script_runs_read_only_on_a_synthetic_store(tmp_path):
                           str(path)], capture_output=True, text=True, env=env, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     assert "open_at" in out.stdout and "replayed_close" in out.stdout, out.stdout[-2000:]
+    [row] = [ln for ln in out.stdout.splitlines() if ln.startswith("2026-12-08T20:00:00Z\t")]
+    cells = row.split("\t")
+    #: anchored on the live gate: 843c alone keeps it open to its live close
+    #: (fidelity ok), and 904's weights close the unmatched talk by doubt
+    assert cells[3] == "unanswered" and cells[4] == "-" and cells[8] == "ok", row
+    assert cells[7] == "doubt" and float(cells[6]) < 120.0, row
+    assert "MISMATCH" not in out.stdout.split("# fidelity")[0]
     assert "next slide" not in out.stdout, "numbers only, no turn text"
     assert path.stat().st_mtime_ns == before, "the store was written"
