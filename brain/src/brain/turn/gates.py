@@ -1697,11 +1697,17 @@ class RestScalar:
             "sleep": round(self.sleep_depth, 4),
         }
 
-    def save(self, store: Any, *, writer: str = WRITER) -> None:
-        """Sole writer of `state.rest` (`rest.py:17-18`). Never raises."""
+    def save(self, store: Any, *, writer: str = WRITER,
+             row: dict[str, Any] | None = None) -> None:
+        """Sole writer of `state.rest` (`rest.py:17-18`). Never raises.
+
+        BRIEF 917 (1): `row` is the snapshot its caller took on the loop, so
+        the write itself can be made on the store's writer (`RestWatcher.
+        tick`); None takes it here, as before."""
         if store is None:
             return
-        row = self.snapshot()
+        if row is None:
+            row = self.snapshot()
         try:
             store.set("state", REST_STATE_KEY, {"json": row}, writer=writer)
         except Exception:
