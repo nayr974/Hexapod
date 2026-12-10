@@ -399,4 +399,6 @@ def test_the_no_view_line_never_displaces_a_card_line_at_any_fill(store) -> None
         if P.NO_VIEW_INSTRUCTION in lines:
             assert lines[-1] == P.NO_VIEW_INSTRUCTION, "after the cards"
         seen.add(len(cards))
-    assert seen >= {1, len(whole)}, sorted(seen)
+    #: BRIEF 923 (b): the section is sized into its own room and paid for by
+    #: widening, so at every fill it rides with every card line.
+    assert seen == {len(whole)}, sorted(seen)

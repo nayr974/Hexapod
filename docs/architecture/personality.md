@@ -1675,7 +1675,7 @@ whole it is left out whole, and the reply's row names each page his turn matched
 did not ride. Until 876 a turn that also carried late memory had its page cut to a heading
 and half a summary (27 of 155 page sections in a week); 876 then sized it into what the late
 lookups left, and from 12-07 17:38Z only 2 of 324 turns of his drew a page section, against
-7 of 21 before (923). Where a view arrives
+7 of 119 that day before (923). Where a view arrives
 beside a remembered item it rides whole or not at all, and a reply's row names a view only
 when its whole line was in the prompt (877). A view changes only
 by reasoning, never in a reply (O2): when a talk has ended, the next pass reads it once, one

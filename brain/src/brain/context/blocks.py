@@ -2635,7 +2635,7 @@ PAGE_MISSING_PREFIX = "Not known yet: "
 #: (`page_cards.SHORT_TOKENS` 120), which holds the short form whole by
 #: construction with its header, its view and a related line or two. Live
 #: 12-07 17:38Z to 12-09: sized into what the late tail left (876), the
-#: section had no room on 322 of 324 turns of his.
+#: section rode on 2 of 324 turns of his (7 of 119 on 12-07 before it).
 PAGE_ON_TURN_ROOM_TOKENS = 240
 #: BRIEF 923 (c): why a page his turn matched did not ride (`pages_matched`).
 PAGE_NO_ROOM = "no_room"
@@ -2813,8 +2813,8 @@ def stale_on_turn(written: Iterable[str], entries: Sequence[Mapping[str, Any]] |
     turn matched that a stale list could not hand it. Pure."""
     held = {str(e.get("id")) for e in (entries or ())}
     out = []
-    for pid in written:
-        pid = str(pid)
+    for raw in written:
+        pid = str(raw)
         if not pid or pid in held or not turn:
             continue
         if _subject.turn_on(turn, pid.replace("-", " "), lexicon=lexicon):
