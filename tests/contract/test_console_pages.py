@@ -361,13 +361,17 @@ def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
 
     H.night(seeded, at, H.Gateway(reply, reply, reply))
     H.run_pages(seeded, at)
+    #: BRIEF 935: the shared row proposes; the writer keeps the pairs.
+    from tests.rules.test_pages_08_links import JUDGED_WHY, judge_shared
+
+    judge_shared(seeded, at, key)
 
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
     #: BRIEF 669: the row is on his page too, so she is linked to him as well.
     assert sorted(x["to"] for x in body["links"]["kept"]) == ["ryan", "tofino-trip"]
     (link,) = [x for x in body["links"]["kept"] if x["to"] != "ryan"]
-    assert link["to"] == "tofino-trip" and link["why"] == page_links.SHARED_WHY
+    assert link["to"] == "tofino-trip" and link["why"] == JUDGED_WHY
     assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
     assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH
     #: BRIEF 937: nothing refused, withdrawn or proposed, so nothing not drawn.
