@@ -117,7 +117,7 @@ def build(store: Any, now: float, *replies: dict[str, Any] | None,
                     inner_life=reading)
     transport, sent = relief_bench.engine(*replies, delay_s=delay_s, refuse=refuse)
     relief_bench.wire(mind, transport, config=config)
-    tools = RealTools(core)
+    tools = RealTools(core, store=store)
     relay = FakeRelay()
     task = act.Activities(mind, gaze_set=relay.set, gaze_read=relay.read, tool=tools)
     return task, tools, sent

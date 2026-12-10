@@ -3,10 +3,14 @@
 Ryan, 12-10: "make sure that it plays with a volume of 10 when it does, never
 higher"; earlier: "Default volume at 10, I can turn it up if I want to".
 
-* its own start sets the zone to 10, or leaves a lower level where it is;
+* its own start sets the zone to 8 (Ryan's amendment), or leaves a level at
+  or below 8 where it is;
 * any `roon_volume` call of its own initiative is refused above 10 at the Roon
   tool's boundary (`roon.his_turn` reads the provenance the engine already
   stamps on `ToolContext`), and the registry's `tool_calls` row says so;
+* the one exemption (planning's ruling): the level its start found, given
+  back once after its music has stopped, checked against the start's own
+  record (`roon.LEVEL_FOUND_STATE`) and the core's state, with its own row;
 * his own turn's number is his and is not held;
 * when music is left out of the choice, the tick's row and
   `/health.mind.activities` say which clause of his rule held.
@@ -68,18 +72,66 @@ def volume_call(store: Any, core: ScriptedCore, percent: int,
                     and r["json"].get("event") == rk.TOOL_CALL_EVENT]
 
 
-# ------------------------------------------------- 1. its own play sets 10
+# ------------------------------------------------- 1. its own play sets 8
 
 
-def test_its_own_play_sets_ten(store):
-    """MUTATION: `MUSIC_VOLUME = 8` (or anything but 10)."""
+def test_its_own_play_sets_eight_under_the_ceiling_of_ten():
+    """MUTATION: a play level above the tool's own ceiling."""
+    assert act.MUSIC_VOLUME == 8
+    assert roon.OWN_VOLUME_CAP == 10
+
+
+def restore_rows(store: Any) -> list[dict[str, Any]]:
+    rows = store.query("ledger", where={"source": roon.STORM_SOURCE},
+                       order="id asc", limit=50)
+    return [r["json"] for r in rows if isinstance(r.get("json"), dict)
+            and r["json"].get("event") == roon.RESTORE_EVENT]
+
+
+def own_volume(tools: RealTools, store: Any, percent: int) -> dict[str, Any]:
+    """An own-initiative call (no turn of his) with the production context."""
+    return asyncio.run(tools.tools["roon_volume"].executor(
+        {"zone": act.MUSIC_ZONE, "percent": percent},
+        ToolContext(store=store, tool_name="roon_volume")))
+
+
+def test_at_42_it_plays_at_8_and_after_it_stops_the_zone_reads_42(store):
+    """MUTATION: no restore exemption at the boundary (the 42 is refused)."""
     core = ScriptedCore(volume=42)
     task, tools, _ = start_music(store, core)
-    assert tools.named("roon_volume")[0]["percent"] == 10
-    assert core.level == 10
+    assert tools.named("roon_volume")[0]["percent"] == 8
+    assert core.level == 8
     row = read_state(store, act.STATE) or {}
-    assert row["music"]["volume"] == 10
-    assert row["music"]["volume_before"] == 42
+    assert row["music"]["volume"] == 8 and row["music"]["volume_before"] == 42
+    core.state = "paused"
+    out = asyncio.run(task._stop_music(row["music"], transport=False))
+    assert core.level == 42, out
+    assert out["volume_restored"] is True
+    (logged,) = restore_rows(store)
+    assert (logged["from"], logged["to"]) == (8, 42)
+    #: ONCE: the record is spent, so a second own 42 is held to the ceiling.
+    again = own_volume(tools, store, 42)
+    assert again["reason"] == roon.REASON_OWN_OVER_CAP
+
+
+def test_a_restore_while_its_track_still_plays_is_refused(store):
+    """MUTATION: drop the playing-state check from `_own_restore`."""
+    core = ScriptedCore(volume=42)
+    task, tools, _ = start_music(store, core)
+    assert core.state == "playing"
+    answer = own_volume(tools, store, 42)
+    assert answer["reason"] == roon.REASON_RESTORE_PLAYING
+    assert core.level == 8 and restore_rows(store) == []
+
+
+def test_a_restore_above_the_level_found_is_refused(store):
+    """MUTATION: drop the `found` bound from `_own_restore`."""
+    core = ScriptedCore(volume=42)
+    task, tools, _ = start_music(store, core)
+    core.state = "stopped"
+    answer = own_volume(tools, store, 50)
+    assert answer["reason"] == roon.REASON_RESTORE_ABOVE
+    assert core.level == 8 and restore_rows(store) == []
 
 
 # --------------------------- 2. its own call of 25 is refused, with its row

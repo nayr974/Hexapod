@@ -159,8 +159,8 @@ from ..body.gaze_policy import (
     describe,
 )
 from ..integrations.roon import (
+    LEVEL_FOUND_STATE,
     MUSIC_ZONE_KEY,
-    OWN_VOLUME_CAP,
     REASON_PLAY_UNCONFIRMED,
     ZONE_DEFAULT,
 )
@@ -255,10 +255,10 @@ REASONS: tuple[str, ...] = (REASON_CHOSEN, REASON_CONVERSATION,
 #: this module tests against and the zone `roon.py` resolves against are one
 #: constant, never two spellings.
 MUSIC_ZONE = ZONE_DEFAULT
-#: BRIEF 929: HIS NUMBER, AND THE ROON TOOL'S OWN CEILING FOR THE ROBOT'S
-#: CALLS (`roon.OWN_VOLUME_CAP`), one constant: its own start sets 10, or
-#: leaves a lower level where it is; it never raises past 10 by itself.
-MUSIC_VOLUME = OWN_VOLUME_CAP
+#: BRIEF 929 (Ryan's amendment via planning): its own play starts at 8, and a
+#: zone already at or below 8 is left alone. The CEILING on every call of its
+#: own is the Roon tool's (`roon.OWN_VOLUME_CAP`, 10), held at that boundary.
+MUSIC_VOLUME = 8
 #: 17:00 to 22:00 IN THE ROBOT'S ZONE, read through `mind.common`'s own
 #: `local_hour_float` on `MindConfig.tz` (`America/Vancouver`). A UTC hour
 #: here would be the 2026-10-17 fault again: the box is UTC, so a wall-clock
@@ -1347,9 +1347,9 @@ class Activities:
             looked = await self._call("roon_now_playing", {"zone": zone})
         before = looked.get("volume") if looked.get("ok") else None
         before = int(before) if isinstance(before, (int, float)) else None
-        #: BRIEF 929: 10, OR HIS LOWER LEVEL LEFT WHERE IT IS. A zone already
-        #: at or under 10 is not touched -- setting 10 there would RAISE a
-        #: room he keeps quiet -- and an unread level is set to 10.
+        #: BRIEF 929: 8, OR HIS LOWER LEVEL LEFT WHERE IT IS. A zone already
+        #: at or under 8 is not touched -- setting 8 there would RAISE a room
+        #: he keeps quiet -- and an unread level is set to 8.
         level = MUSIC_VOLUME
         set_ok: Mapping[str, Any] = {}
         if before is not None and before <= MUSIC_VOLUME:
@@ -1357,6 +1357,14 @@ class Activities:
         else:
             set_ok = await self._call("roon_volume", {"zone": zone,
                                                       "percent": MUSIC_VOLUME})
+            #: 929: THE RECORD THE ROON BOUNDARY'S ONE RESTORE IS CHECKED
+            #: AGAINST (`roon.LEVEL_FOUND_STATE`), written when the level is
+            #: changed and never by the caller of the restore.
+            if set_ok.get("ok") and before is not None:
+                write_state(self.store, LEVEL_FOUND_STATE,
+                            {"zone": zone, "found": before,
+                             "set": MUSIC_VOLUME, "at": self.now()},
+                            writer=WRITER)
         #: 344: WHAT THE DELIBERATION NAMED, and the join's first candidate
         #: only for a caller that reaches `start` without one.
         content = dict(content if content is not None else (r.content or {}))
@@ -1385,11 +1393,11 @@ class Activities:
                              zone: Any) -> tuple[bool, str | None]:
         """Put back the level the robot's start changed, when it may.
 
-        **BRIEF 929: NEVER ABOVE 10 BY ITSELF.** The robot changes the level
-        only to bring a louder zone DOWN to 10, so the level it would put back
-        is above 10 -- a call of its own the Roon tool refuses
-        (`roon.OWN_VOLUME_CAP`). It is not sent: the zone stays at 10 and the
-        level above it is his to set. A start that left his lower level alone
+        **BRIEF 929, PLANNING'S RULING.** Giving the zone back exactly the
+        level it found, once, after its own music has stopped, is returning
+        his setting. The Roon boundary allows it above 10 only against the
+        record the start wrote (`roon.LEVEL_FOUND_STATE`), never above it and
+        never while the zone plays. A start that left his lower level alone
         has nothing to put back, and a restore there could undo his hand.
         """
         before = music.get("volume_before")
@@ -1397,9 +1405,6 @@ class Activities:
             return False, "the zone carried no volume to restore"
         if not music.get("volume_set", True):
             return False, "the robot left his level where it was"
-        if int(before) > MUSIC_VOLUME:
-            return False, (f"his level {int(before)} is above the robot's own "
-                           f"{MUSIC_VOLUME}; it is his to set")
         answer = await self._call("roon_volume", {"zone": zone,
                                                   "percent": int(before)})
         restored = bool(answer.get("ok"))
@@ -1415,7 +1420,7 @@ class Activities:
         the robot's hand on a transport he is holding -- and if he has started
         something else of his own in the seconds since, that stop would take it
         away from him, which is the complaint this brief exists to answer. The
-        LEVEL goes through `_restore_level` (929: never above 10 by itself), and
+        LEVEL goes through `_restore_level` (929: his level back, once, at the Roon boundary), and
         the row says `transport_sent: false` rather than reporting
         a stop that was never sent.
         """
@@ -1519,7 +1524,7 @@ class Activities:
         write carries it), no discharge (nothing was done), no `last[music]`
         (the damper is about something that ran), the displaced policy put
         back, and the level through `_restore_level` whether or not a note
-        followed it (929: never above 10 by itself).
+        followed it (929: his level back, once, at the Roon boundary).
 
         The relief refractory `_pass_once` stamped on the run still holds, so
         the next tick's `_relief` declines without asking and the tick falls
