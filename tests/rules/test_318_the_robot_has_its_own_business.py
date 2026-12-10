@@ -717,8 +717,11 @@ def test_restlessness_falls_on_an_activity_and_not_on_a_none_tick(store):
     assert out["status"] == "started" and out["discharged"] is True
     after = float((read_state(store, mood.STATE) or {}).get(
         "last_engaged_at") or 0.0)
-    assert after == pytest.approx(now)
-    assert drives.restless_level(after, now) == 0.0
+    #: BRIEF 919 (2): the start eases restlessness by the activity's share for
+    #: what it gave (`mood.RELIEF_SHARES[ACT_ACTIVITY]`), never a full
+    #: discharge: the anchor moves forward, the level falls, some stays.
+    assert was < after < now
+    assert 0.0 < drives.restless_level(after, now) < drives.restless_level(was, now)
 
 
 # --------------------------------------------------------------- 7. the knob

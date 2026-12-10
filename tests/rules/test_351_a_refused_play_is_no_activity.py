@@ -72,9 +72,14 @@ def store(tmp_path):
 
 
 def seed_mood(store: Any, now: float) -> float:
-    """A mood row whose engagement anchor is an hour before `now`, so the
-    discharge -- which moves it -- is visible. Returns the anchor."""
-    anchor = now - 3600.0
+    """A mood row whose engagement anchor is three hours before `now`, so the
+    discharge -- which moves it -- is visible. Returns the anchor.
+
+    BRIEF 919: the discharge is a share of the level the need has, never a
+    reset to `now`, so the anchor must sit past `drives.RESTLESS_AFTER_MIN`
+    (75 min) for there to be a level to ease; an hour reads 0.0 and a share
+    of nothing leaves the anchor where it is."""
+    anchor = now - 3 * 3600.0
     write_state(store, mood.STATE, {"last_engaged_at": anchor, "updated_at": anchor},
                 writer="test.351")
     return anchor

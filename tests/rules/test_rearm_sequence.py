@@ -1039,7 +1039,11 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
            "growth_sources": {"goals": 0, "curiosities": 0, "newest_at": None},
            #: BRIEF 705 added `social_sources` -- what the connection need was
            #: walked from; `{0, None}` is the measured empty read, as above.
-           "social_sources": {"samples": 0, "newest_at": None}}
+           "social_sources": {"samples": 0, "newest_at": None},
+           #: BRIEF 919 added `circadian` and `tz` -- the curve the levels grew
+           #: under, which `mood.relieve` reads to ease a need by its real
+           #: level; the knob-off reading and the default zone here.
+           "circadian": False, "tz": drives_mod.DEFAULT_TZ}
     reference = residents_mod.drives_tick(
         Store.open(tmp_path / "drives-shape.db"), noon)
     assert set(row) == set(reference), set(row) ^ set(reference)
