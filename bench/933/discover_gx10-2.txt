@@ -1,0 +1,4 @@
+GUARDS {'DEPTHAI_TELEMETRY': '0', 'DEPTHAI_AUTOCALIBRATION': 'OFF'}
+depthai 3.12.2
+discovery_s 0.51 n 0
+connected_n 0

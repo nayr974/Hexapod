@@ -1,0 +1,7 @@
+Thu Dec 10 07:17:04 PM UTC 2026
+=;enP7s7;IPv6;2869298535;_oakagent._tcp;local;2869298535.local;fe80::1;9998;"NCM_IPS=[]" "PRODUCT_NAME=OAK-4-PRO-W" "AGENT_MODE=\"setup-and-not-adopted\"" "MODEL=Luxonis, Inc. OAK4-D R9" "OS=Luxonis OS RVC4 1.49.1" "VERSION=0.29.0"
+fe80::46a9:2cff:fe30:6496 lladdr 44:a9:2c:30:64:96 STALE 
+192.168.88.1 lladdr 30:c5:99:3f:6a:d5 REACHABLE 
+fe80::828c:65d4:93c6:ad3a lladdr 30:c5:99:3f:6a:d5 STALE 
+fe80::46a9:2cff:fe30:6496 lladdr 44:a9:2c:30:64:96 STALE 
+fe80::cc0:6cb1:816e:f2e5 lladdr 9c:69:d3:4c:cc:c1 STALE 

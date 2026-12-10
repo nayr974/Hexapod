@@ -1,0 +1,49 @@
+933b run 2026-12-10T19:38:47Z gx10-2
+Binary fetched: oakctl 0.32.0 linux_aarch64, 44700712 B, sha256 89a8ac7d139662fca2bd34ae9904f34c214d4351ee68c189fbdc63d1bbf63300 (matches).
+LOOK: container oak933b-look, image nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04, --network none, --user 1000:1000, host /usr/bin/strace (libc-only) bind-mounted.
+ env OAKCTL_ANALYTICS=0 OAKCTL_AUTO_UPDATE_CHECK=0 OAKCTL_DATA_DIR/HOME/XDG_CACHE_HOME throwaway.
+ Ran: --version (oakctl 0.32.0), --help, device --help, device setup --help, device setup apply --help; all rc=0.
+ strace -f trace=%network,openat,mkdirat,renameat,unlinkat,execve: 0 connect, 0 non-unix socket in all 5 runs.
+ Writes: only mkdirat XDG_CACHE_HOME/oakctl (empty dir). docker diff: only the bind-mount points + 2 files I made in /tmp.
+PASSWORD: apply takes only -p/--password <PASSWORD> on argv. No [env:] in clap help, no OAKCTL_*PASS* string, no stdin flag;
+ the only interactive password prompt in the binary is device unlock (prompt_new_password) -> not authorised.
+ => STOPPED before the try. Nothing sent to the camera. Password generated: /home/ryan/oak4-check/oak4-root.pw (600, 32 B).
+Note: global help says without --password oakctl "first tries an existing session token and common default passwords".
+
+933b TRY (after Ryan's argv yes) 2026-12-10T19:50:20Z
+Re-fetched to oakctl933c/: 44700712 B, sha256 89a8ac7d139662fca2bd34ae9904f34c214d4351ee68c189fbdc63d1bbf63300 (matches).
+Form 1 -d 'fe80::46a9:2cff:fe30:6496%enP7s7' -> rc=2 local clap parse error, strace connect count 0:
+  error: invalid value 'fe80::46a9:2cff:fe30:6496%enP7s7' for '--device [<DEVICE>]'
+  tip: invalid scoped IPv6 address: invalid IPv6 socket address syntax
+Form 2 (the one allowed correction) -d '[fe80::46a9:2cff:fe30:6496%enP7s7]:9998' -> rc=2, same error text, connect count 0.
+STOPPED: form-correction allowance used; camera not contacted. enP7s7 ifindex = 2 (numeric scope likely needed: %2).
+
+933b THE ONE ATTEMPT 2026-12-10T19:50:51Z (oakctl933d/, hash re-verified OK, ifindex enP7s7=2 from /sys)
+-d '[fe80::46a9:2cff:fe30:6496%2]:9998' --no-ssh --dont-check-internet --static-ip 192.168.88.4,255.255.255.0,192.168.88.1 -p $(cat pw file)
+rc=1, verbatim:
+  oakctl command failed:
+     0: Received an error RPC response: Device setup failed in agentconfd daemon: Device is already set up. (AlreadySetup)
+connects (non-unix): 2 x [fe80::46a9:2cff:fe30:6496%enP7s7]:9998 TCP (EINPROGRESS). No other destination.
+STOPPED: attempt spent, no retry, nothing further changed.
+
+933 USB checks 2026-12-10T19:58:35Z-19:59:19Z (usb933.py, depthai 3.12.2, PoE+ powered, USB SUPER, StereoDepth DEFAULT 640x400, manual exp 10ms/ISO400, IR 0.5 = depthai_cli stress_test default)
+STREAM20 30.0 fps, latency med 34.6 ms p95 36.3. IR drivers stm-dot, stm-flood. 0 device log lines (no power-profile warning).
+OFF_A bright 158.2 fill .656 floor 171 | DOT_ON (set True) bright 189.6 fill .612 floor 171 | OFF_B 155.7 .663
+FLOOD_ON (set True) 206.5 fill .636 | DARK (both 0, True) 153.5 fill .668. Closed True. frames/ 700, no frame saved.
+(3) prep: oakctl adb help / device help local; adb not in PATH (oakctl bundles ADB); udev 80-luxonis-oak4.rules 05c6:901d plugdev 0660, ryan in plugdev.
+
+933b ROUTE (i) 2026-12-10 20:03-20:05Z, oakctl933f/, oakctl hash OK; adb from 0.32.0 data.zip (sha256 f5a0180a... = published = Dec-1 install record), adb sha256 ed62ac1e...
+Help/binary: AdbCommand::exec state = ProjectDirs + std::process::Command + tokio Child only (spawns $DATA/data/adb); no agent session/password path.
+adb devices: ab060567 device usb:2-1. agentconfd net-config list before: "No stored net-config entries."
+agentconfd configure 192.168.88.4,255.255.255.0,192.168.88.1 -> "Success!" rc=0. After: net-config list same; eth0 inet 192.168.88.4/24 noprefixroute.
+adb connects: loopback only (127.0.0.1/::1 5038 + 5555-5585 emulator scan).
+Reach: gx10-2 ping 3/3, tcp 9998 OPEN, 11492 OPEN, 11490 refused, 22 OPEN; gx10-1 ping 3/3, 9998 OPEN, 11490 refused, 22 OPEN.
+Discovery: 2 entries, USB_EP "2.1" and TCP_IP 192.168.88.4 (X_LINK_GATE). Net stream 20 s: 30.2 fps, 38.6 ms med / 42.0 p95 (USB 30.0 / 34.6).
+FINDING: depthai Device open made 2 HTTPS connects to 172.67.216.90 and 104.21.86.67 (Luxonis Cloudflare; serves depthai-releases/logs/b/docs.luxonis.com) despite TELEMETRY=0. Not on discovery-only. Likely startup_notifications.json; knob DEPTHAI_DISABLE_STARTUP_NOTIFICATIONS (untested on open).
+Way back: agentconfd configure dhcp
+
+933c 2026-12-10 20:08Z (c933.py, dest.py). Sources: libdepthaicore-07159abc.so strings; Python pkg is .pyi stubs only (no HTTP code).
+Endpoints: b.luxonis.com PostHog telemetry (DEPTHAI_TELEMETRY=0 / _URL); depthai-releases startup_notifications.json GET at open (DEPTHAI_DISABLE_STARTUP_NOTIFICATIONS=1 / _URL);
+ logs.luxonis.com/logs crash+pipeline upload (DEPTHAI_DISABLE_FEEDBACK=1, DEPTHAI_DISABLE_CRASHDUMP_COLLECTION=1); events.cloud (EventsManager only, DEPTHAI_HUB_EVENTS_BASE_URL); easyml zoo (DEPTHAI_ZOO_INTERNET_CHECK=0, zoo use only).
+Import alone old switches: 0 connects. new: 0. Net open new: only 192.168.88.4:11490/11492, 29.2 fps 37.4 ms. USB open new: 0 IP connects, 29.4 fps 35.1 ms. 0 DNS. BAR MET.
+Earlier net933 (TELEMETRY=0 + TELEMETRY_URL loopback, no other switches): 443 x2 to Luxonis Cloudflare at open.

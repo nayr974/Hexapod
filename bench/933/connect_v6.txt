@@ -1,0 +1,7 @@
+[2026-12-10 12:16:37.148] [host] [error] Searched, but no actual device found by given DeviceInfo: DeviceInfo(name=, deviceId=fe80::46a9:2cff:fe30:6496%enP7s7, X_LINK_ANY_STATE, X_LINK_ANY_PROTOCOL, X_LINK_ANY_PLATFORM, X_LINK_SUCCESS)
+[2026-12-10 12:16:47.498] [host] [error] Searched, but no actual device found by given DeviceInfo: DeviceInfo(name=, deviceId=fe80::46a9:2cff:fe30:6496, X_LINK_ANY_STATE, X_LINK_ANY_PROTOCOL, X_LINK_ANY_PLATFORM, X_LINK_SUCCESS)
+GUARDS {'DEPTHAI_TELEMETRY': '0', 'DEPTHAI_AUTOCALIBRATION': 'OFF'}
+DeviceInfo fe80::46a9:2cff:fe30:6496%enP7s7 protocol XLinkProtocol.X_LINK_ANY_PROTOCOL state XLinkDeviceState.X_LINK_ANY_STATE
+FAIL fe80::46a9:2cff:fe30:6496%enP7s7 RuntimeError Cannot find any device with given deviceInfo 10.4 s
+DeviceInfo fe80::46a9:2cff:fe30:6496 protocol XLinkProtocol.X_LINK_ANY_PROTOCOL state XLinkDeviceState.X_LINK_ANY_STATE
+FAIL fe80::46a9:2cff:fe30:6496 RuntimeError Cannot find any device with given deviceInfo 10.3 s

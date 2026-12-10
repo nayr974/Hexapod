@@ -1,0 +1,13 @@
+933b oakctl prepare-only (gx10-2). Nothing sent to the camera; oakctl NEVER executed.
+Binary: https://oakctl-releases.luxonis.com/data/0.32.0/linux_aarch64/oakctl (version from .../version)
+ size 44700712 B, sha256 89a8ac7d139662fca2bd34ae9904f34c214d4351ee68c189fbdc63d1bbf63300, ELF aarch64 PIE, not stripped
+ No published checksum found (5 candidate names -> 404; docs give none).
+Installer oakctl-installer.sh (2147 B) fetches that URL into mktemp then runs `oakctl self-update` (installs to PATH, udev rules, oakctl-usbd; legacy path needs sudo) -> not used.
+strace: NOT RUN. unshare -rn fails "write /proc/self/uid_map: Operation not permitted"; kernel.apparmor_restrict_unprivileged_userns=1.
+Strings: PostHog analytics (us.i.posthog.com, eu.i.posthog.com, embedded phc_ project keys), OAKCTL_ANALYTICS=0 disables;
+ daily self-update check (oakctl-releases.luxonis.com, OAKCTL_AUTO_UPDATE_CHECK); api.cloud.luxonis.com, hub.luxonis.com,
+ ota.cloud.luxonis.com/v1/firmware, oakagent-releases.luxonis.com, factory-support-context.luxonis.workers.dev (diagnostics), registry-1.docker.io, github.
+ Config: cli-config.json, OAKCTL_DATA_DIR / XDG_CACHE_HOME.
+ SetupParameters fields: password, static_ip(ipv4,mask,gateway), ssh_disabled, wifi_*, app_config, agent_config, dont_check_internet, dns, time_zone, enable_error_reporting, peripheral_mode.
+ "invalid scoped IPv6 address:" string present (scoped v6 parse likely; undocumented).
+Docs: oak4-offline.md, oak4-advanced.md (Local Setup, agentconfd configure dhcp|ipv4,mask,gw), oakctl.md.

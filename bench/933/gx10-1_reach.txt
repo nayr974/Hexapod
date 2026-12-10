@@ -1,0 +1,10 @@
+Thu Dec 10 07:16:48 PM UTC 2026
+3 packets transmitted, 3 received, 0% packet loss, time 2078ms
+rtt min/avg/max/mdev = 0.354/0.446/0.620/0.122 ms
+192.168.88.2 lladdr 9c:69:d3:4c:cc:c1 REACHABLE 
+192.168.88.3 lladdr 30:c5:99:3f:02:ff DELAY 
+fe80::8c79:ae6f:dbf2:a153 lladdr 30:c5:99:3f:02:ff STALE 
+fe80::46a9:2cff:fe30:6496 lladdr 44:a9:2c:30:64:96 REACHABLE 
+tcp fe80::46a9:2cff:fe30:6496%enP7s7 11490 ConnectionRefusedError:[Errno 111] Connection refused 3ms
+tcp fe80::46a9:2cff:fe30:6496%enP7s7 11492 ConnectionRefusedError:[Errno 111] Connection refused 1ms
+tcp fe80::46a9:2cff:fe30:6496%enP7s7 9998 OPEN 1ms
