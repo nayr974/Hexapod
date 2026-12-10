@@ -5435,7 +5435,18 @@ Roon tool's boundary; its own play stays at 8 (his word: "actually let's put it 
 exemption is giving the zone back exactly the level it found when its own music has stopped;
 `activities.music_closed` on the state row and `/health.mind` says which clause holds music off.
 Recorded 2026-12-10 17:51Z.
-Next: 929 (landing) -> 922 -> 919 -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED 12-10, 929 bbe03d0a9 (GREEN), LIVE 18:06:27Z (0/0): ITS OWN MUSIC AT 8, NEVER ABOVE 10 BY ITS OWN HAND
+(decision 390). `MUSIC_VOLUME` 8 for its own play (a zone at or below 8 left alone); `OWN_VOLUME_CAP` 10 at
+the Roon tool's boundary on every own-initiative volume call (refused `own_over_cap`); his voice or web turn
+is not held; the one exemption, `_own_restore`: the zone is given back exactly the level found
+(`music.level_found`), once, the same zone, never while the core reads playing (`restore` row).
+`activities.music_closed` {clause, why} on the state row and `/health.mind` (live at landing: asleep).
+UNPROVEN until it plays. 922 BUILT (274b7c15e), landing next with its catch-up between stop and start.
+HIS WORD (decision 391): a taste is its own or shared with grounds of its own, or it is not recorded; the
+list held now is culled the same way (brief 930: a structured Tier A judgement citing rows; a dry run to the
+planner and to him before any apply; the caught ones retired by row). Order: after 919, before 928.
+Recorded 2026-12-10 18:08Z.
+Next: 922 (landing) -> 919 -> 930 (tastes: its own or not recorded; the cull's dry run first) -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
