@@ -4,8 +4,8 @@
 personality.md 7.2 (topic pages; decision 330). Before 935 a kept row on two
 pages linked them with no model (`source` shared), and a goal's page was
 linked to its broad interest the same way (`source` goal). Now a link exists
-only when the writer judged it on a ground about BOTH pages' subjects
-(`mind.page_links.judge_verdict`, the writer's rule). Each held shared or
+only when the writer judged that the two pages' subjects connect, citing a
+ground that exists (`mind.page_links.judge_verdict`, the writer's rule). Each held shared or
 goal link not yet judged is put through ONE call (`judge_pair`: the two
 cards and the grounds, `page_links.judge_messages`); a vector link, judged
 when kept, stays unless its ground is gone (every cited row unfiled from
