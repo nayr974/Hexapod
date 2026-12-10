@@ -48,39 +48,97 @@ def page_state(page: Mapping[str, Any]) -> str:
 #: BRIEF 561: the three states a page's tie to another can be in, in the
 #: list's order, and the page row's member that holds each.
 LINK_STATES = (("proposed", "proposals"), ("kept", "links"), ("refused", "refused_links"))
+#: BRIEF 937: the states a tie the view does NOT draw as a link is in, in
+#: the order one wins over the next: refused, withdrawn (935a's
+#: `retracted_links`, or the twin withdrawn with its ground, or the other page
+#: no longer live), then still proposed. Only `kept` is a link.
+NOT_DRAWN = ("refused", "withdrawn", "proposed")
+STANDING_STATES = ("kept", *NOT_DRAWN)
 
 
-def _ties(page: Mapping[str, Any]) -> dict[str, set[str]]:
-    """`{state: {other page id}}` for one page row. Pure."""
-    out: dict[str, set[str]] = {}
-    for state, member in LINK_STATES:
-        ids = set()
-        for x in page.get(member) or ():
-            other = x.get("to") if isinstance(x, Mapping) else x
-            if isinstance(other, str) and other:
-                ids.add(other)
-        out[state] = ids
+def _retracted(page: Mapping[str, Any], other: str) -> Mapping[str, Any] | None:
+    """The newest of this page's `retracted_links` records to `other`."""
+    gone = [x for x in (page.get("retracted_links") or ())
+            if isinstance(x, Mapping) and str(x.get("to")) == other]
+    return gone[-1] if gone else None
+
+
+def _withdrawn_why(page: Mapping[str, Any], other: str) -> str:
+    rec = _retracted(page, other)
+    return str(rec.get("retracted_why") or "withdrawn") if rec else ""
+
+
+def standing(page: Mapping[str, Any],
+             others: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, dict[str, str]]:
+    """BRIEF 937: `{state: {other page id: why}}` for one page row, each
+    other page in ONE state (`STANDING_STATES`): `kept` only while the link
+    stands (`page_links.still_linked`, when the other row is in `others`) and
+    neither page refused it. Pure."""
+    pid = str(page.get("id") or "")
+    others = others or {}
+    out: dict[str, dict[str, str]] = {state: {} for state in STANDING_STATES}
+
+    def put(state: str, other: Any, why: str) -> None:
+        if (isinstance(other, str) and other and other != pid
+                and not any(other in found for found in out.values())):
+            out[state][other] = why
+
+    for other in page.get("refused_links") or ():
+        put("refused", str(other), "refused")
+    for oid, row in others.items():
+        if pid in (row.get("refused_links") or ()) and mind_links.link_of(page, oid):
+            put("refused", oid, f"refused on {oid}'s page")
+    for link in page.get("links") or ():
+        oid = str(link.get("to") or "") if isinstance(link, Mapping) else ""
+        row = others.get(oid)
+        if row is None or mind_links.still_linked(page, row):
+            put("kept", oid, str(link.get("why") or ""))
+        elif not mind_links.live(row):
+            put("withdrawn", oid, f"{oid} is {page_state(row)}")
+        else:
+            put("withdrawn", oid, _withdrawn_why(row, pid) or "withdrawn on the other page")
+    for x in page.get("retracted_links") or ():
+        oid = str(x.get("to") or "") if isinstance(x, Mapping) else ""
+        put("withdrawn", oid, _withdrawn_why(page, oid))
+    for x in page.get("proposals") or ():
+        if isinstance(x, Mapping):
+            put("proposed", str(x.get("to") or ""),
+                f"proposed ({x.get('score')}), waiting on the writer")
     return out
 
 
-def link_counts(page: Mapping[str, Any]) -> dict[str, int]:
-    """BRIEF 561: this page's links, counted: proposed, kept and refused."""
-    return {state: len(ids) for state, ids in _ties(page).items()}
+def link_counts(page: Mapping[str, Any],
+                others: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, int]:
+    """BRIEF 561: this page's ties, counted. BRIEF 937: `kept` counts the
+    links that stand only; proposed, refused and withdrawn are not links."""
+    found = standing(page, others)
+    return {state: len(found[state]) for state in ("proposed", "kept", "refused", "withdrawn")}
 
 
 def link_totals(rows: Any) -> dict[str, int]:
     """BRIEF 561: the links over every page, counted as PAIRS: a link is on
     both its pages' rows (`page_links.keep_pair`, `propose_pair`,
-    `refuse_pair`), and is one link."""
-    pairs: dict[str, set[frozenset[str]]] = {state: set() for state, _ in LINK_STATES}
+    `refuse_pair`), and is one link. BRIEF 937: a pair is in ONE state, the
+    first of refused, withdrawn, kept, proposed either page puts it in, so
+    `kept` counts the links that stand only."""
+    rows = list(rows)
+    by_id = {str(p.get("id") or ""): p for p in rows}
+    order = ("refused", "withdrawn", "kept", "proposed")
+    pairs: dict[frozenset[str], int] = {}
     for page in rows:
         pid = str(page.get("id") or "")
-        for state, ids in _ties(page).items():
-            pairs[state].update(frozenset((pid, other)) for other in ids if other != pid)
-    return {state: len(found) for state, found in pairs.items()}
+        for state, ids in standing(page, by_id).items():
+            for other in ids:
+                pair = frozenset((pid, other))
+                pairs[pair] = min(pairs.get(pair, len(order)), order.index(state))
+    out = {state: 0 for state in ("proposed", "kept", "refused", "withdrawn")}
+    for rank in pairs.values():
+        out[order[rank]] += 1
+    return out
 
 
-def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
+def _summary(page: Mapping[str, Any],
+             others: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     counts = dict(page.get("counts") or {})
     return {
         "id": page.get("id"),
@@ -108,7 +166,8 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         #: Landing 10: the other names the page goes by (the matcher's aliases).
         "names": [str(n) for n in (page.get("names") or ())],
         #: BRIEF 561: the page's links, counted: proposed, kept and refused.
-        "links": link_counts(page),
+        #: BRIEF 937: kept counts the links that stand only.
+        "links": link_counts(page, others),
     }
 
 
@@ -144,7 +203,8 @@ def pages(store: Any) -> dict[str, Any]:
     built = pages_rows(store) or {}
     index = _blocks.render_pages_index(built.get("pages"))
     on_turn = _blocks.pages_on_turn(built.get("pages"), built.get("names"))
-    return {"view": "pages", "pages": [_summary(p) for p in rows], "last_pass": last,
+    by_id = {str(p.get("id") or ""): p for p in rows}
+    return {"view": "pages", "pages": [_summary(p, by_id) for p in rows], "last_pass": last,
             "index": {"text": index, "tokens": _blocks.approx_tokens(index) if index else 0,
                       "budget": _blocks.PAGES_INDEX_BUDGET_TOKENS,
                       "on_turn": [e["id"] for e in on_turn]},
@@ -289,6 +349,26 @@ def apart_from(store: Any, pid: str, missing: list[str]) -> list[str]:
     return sorted(out)
 
 
+def linked_rows(store: Any, row: Mapping[str, Any], missing: list[str]
+                ) -> dict[str, Mapping[str, Any]]:
+    """BRIEF 937: the rows of the pages this one holds a link to, read now, so
+    a link the other page withdrew is not drawn. A failed read is named in
+    `missing` and that link is shown as held here."""
+    out: dict[str, Mapping[str, Any]] = {}
+    for link in row.get("links") or ():
+        oid = str(link.get("to") or "") if isinstance(link, Mapping) else ""
+        if not oid or oid in out:
+            continue
+        try:
+            got = mind_pages.load_page(store, oid)
+        except Exception:  # noqa: BLE001
+            log.warning("console: a linked page could not be read", exc_info=True)
+            missing.append(f"page {oid}")
+            continue
+        out[oid] = got if got is not None else {"id": oid, "forgotten": True}
+    return out
+
+
 def page(store: Any, pid: str) -> dict[str, Any] | None:
     """One page: its row as stored, each member with why it is there, whether
     it is kept or a candidate, its standing and its own line, every unfiling
@@ -337,22 +417,43 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         log.warning("console: the page series could not be read", exc_info=True)
         missing.append("ledger page.*")
     by_ref = {str(m["ref"]): str(m["line"]) for m in members}
+    others = linked_rows(store, row, missing)
+    ties = standing(row, others)
+    #: BRIEF 937: a refusal's reason is its `page.link_refused` row's.
+    when: dict[str, dict[str, Any]] = {}
+    for led in series:
+        if led.get("event") == mind_pages.EV_LINK_REFUSED and led.get("why"):
+            other = led.get("other") if led.get("page") == pid else led.get("page")
+            if ties["refused"].get(str(other)) == "refused":
+                ties["refused"][str(other)] = f"refused: {led['why']}"
+                when[str(other)] = {"rule": "", "at": led.get("ts")}
+    for other in ties["withdrawn"]:
+        rec = _retracted(row, other) or _retracted(others.get(other) or {}, pid) or {}
+        when[other] = {"rule": rec.get("rule") or "", "at": rec.get("retracted_at")}
+    page_row = {k: v for k, v in row.items() if k not in ("members", "unfiled")}
+    #: BRIEF 937: the page's related list as it stands: kept links only.
+    page_row["related"] = [x for x in (row.get("related") or ())
+                           if isinstance(x, Mapping) and str(x.get("to")) in ties["kept"]]
     return {
         "view": "page",
-        "summary": _summary(row),
-        "page": {k: v for k, v in row.items() if k not in ("members", "unfiled")},
+        "summary": _summary(row, others),
+        "page": page_row,
         #: Landing 3: every level with each line's path, the versions with
         #: their change lists, and this page's last nightly run.
         "levels": levels(row, by_ref, ask_statuses(store, row)),
         #: Landing 8: the links kept (with reason, source and strength now),
-        #: the proposals waiting on the writer, the pairs it refused, and the
-        #: pages this one is held apart from.
+        #: and the pages this one is held apart from. BRIEF 937: `kept` is the
+        #: links that STAND only (the diagram and the table draw it); a pair
+        #: refused, withdrawn or still proposed is not drawn and is listed
+        #: under `not_drawn` with its state and reason.
         "links": {
             "kept": [{**dict(x), "strength_now": round(mind_links.strength(x, time.time()), 4)}
-                     for x in (row.get("links") or ()) if isinstance(x, Mapping)],
-            "proposed": [dict(x) for x in (row.get("proposals") or ())
-                         if isinstance(x, Mapping)],
-            "refused": [str(x) for x in (row.get("refused_links") or ())],
+                     for x in (row.get("links") or ())
+                     if isinstance(x, Mapping) and str(x.get("to")) in ties["kept"]],
+            "not_drawn": [{"to": other, "state": state, "why": why,
+                           "rule": (when.get(other) or {}).get("rule", ""),
+                           "at": (when.get(other) or {}).get("at")}
+                          for state in NOT_DRAWN for other, why in sorted(ties[state].items())],
             #: BRIEF 548: the interests row's own list (the draft read the
             #: page's newest series rows, which a busy page ran past).
             "apart": apart_from(store, pid, missing),
@@ -377,5 +478,5 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
     }
 
 
-__all__ = ["LINK_STATES", "SERIES_LIMIT", "WHY_VIA", "levels", "link_counts", "link_totals",
-           "page", "page_state", "pages"]
+__all__ = ["LINK_STATES", "NOT_DRAWN", "SERIES_LIMIT", "STANDING_STATES", "WHY_VIA", "levels",
+           "link_counts", "link_totals", "linked_rows", "page", "page_state", "pages", "standing"]

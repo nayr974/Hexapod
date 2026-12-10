@@ -370,7 +370,8 @@ def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
     assert link["to"] == "tofino-trip" and link["why"] == page_links.SHARED_WHY
     assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
     assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH
-    assert body["links"]["refused"] == [] and body["links"]["proposed"] == []
+    #: BRIEF 937: nothing refused, withdrawn or proposed, so nothing not drawn.
+    assert body["links"]["not_drawn"] == []
     assert body["links"]["apart"] == []
     assert pages.EV_LINK_KEPT in {s["event"] for s in body["series"]}
 

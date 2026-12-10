@@ -4612,22 +4612,19 @@ function chaptersUnder(r) {
             ["vivid days", n(a.vivid_days), "the archive carries no vivid days"]]),
     noSource("eras", NO_ERAS));
 }
-//: A page's links as one bar, in the order `linkCounts` prints them.
-const linkBar = (l, hi) => segBar([["proposed", "warn"], ["kept", "ok"], ["refused", "bad"]].map(([k, cls]) =>
-  ({ label: k, value: (l || {})[k], cls })), { total: hi });
+//: A page's links as one bar. 937: kept links only; the server counts a
+//: link kept only while it stands.
+const linkBar = (l, hi) => segBar([{ label: "kept", value: (l || {}).kept, cls: "ok" }], { total: hi });
 function linksBody(r) {
   const t = (r && r.links) || {};
-  const rows = ((r && r.pages) || []).filter(p => {
-    const l = p.links || {};
-    return (l.proposed || 0) + (l.kept || 0) + (l.refused || 0) > 0;
-  });
-  const hi = rows.reduce((m, p) => Math.max(m, (p.links.proposed || 0) + (p.links.kept || 0) + (p.links.refused || 0)), 0);
+  const rows = ((r && r.pages) || []).filter(p => ((p.links || {}).kept || 0) > 0);
+  const hi = rows.reduce((m, p) => Math.max(m, p.links.kept || 0), 0);
   return el("div", null, missingNote(r || {}),
-    el("div", { class: "tiles" }, tile("kept", num(t.kept)), tile("proposed", num(t.proposed)),
-      tile("refused", num(t.refused)), tile("pages with a link", rows.length)),
+    el("div", { class: "tiles" }, tile("kept", num(t.kept)), tile("pages with a link", rows.length)),
+    el("p", { class: "note dim2" }, notLinks(t)),
     barRows(rows.map(p => [p.name || p.id, linkBar(p.links, hi), linkCounts(p.links)])),
-    rows.length ? el("p", { class: "note dim2" }, "A bar and its number: proposed, kept, refused, in that order.") : null,
-    table(["page", "kind", "kept", "proposed", "refused"], rows, (p, c) =>
+    rows.length ? el("p", { class: "note dim2" }, "A bar and its number: the page's kept links.") : null,
+    table(["page", "kind", "kept"], rows, (p, c) =>
       c === "page" ? el("td", null, p.name || p.id)
       : c === "kind" ? el("td", { class: "dim" }, num(p.kind))
       : el("td", { class: "mono" }, num((p.links || {})[c]))),
@@ -7697,7 +7694,7 @@ const DOMAINS = [
         route: "/api/mind/pages", load: pagesNow, body: linksBody,
         glance: r => {
           const t = (r && r.links) || {};
-          return glRows([["kept", t.kept], ["proposed", t.proposed], ["refused", t.refused]]);
+          return glRows([["kept", t.kept]]);
         },
         fig: ["links", r => {
           const n = ((r && r.links) || {}).kept;
@@ -8563,10 +8560,14 @@ PAGE_LIST_COLS.push("want", "bar");
 PAGE_LIST_COLS.push("card_try");
 const cardTry = t => t ? t.outcome + " " + t.at + (t.tries || []).filter(x => x.why)
   .map(x => " | " + x.why + " (" + x.reply_chars + " chars, " + x.finish_reason + ")").join("") : "";
-// 561: links proposed/kept/refused, a page's and all pages' (as pairs).
+// 561: links, a page's and all pages' (as pairs). 937: kept only; the pairs
+// refused, withdrawn or still proposed are named apart as not links.
 PAGE_LIST_COLS.push("links");
-const linkCounts = l => l ? l.proposed + "/" + l.kept + "/" + l.refused : "";
-PAGE_LIST_PARTS.push(r => el("p", { class: "note" }, "links proposed/kept/refused, all pages: " + linkCounts(r.links)));
+const linkCounts = l => l ? String(l.kept) : "";
+const notLinks = l => "not links, not drawn: " + num((l || {}).refused) + " refused, "
+  + num((l || {}).withdrawn) + " withdrawn, " + num((l || {}).proposed) + " still proposed";
+PAGE_LIST_PARTS.push(r => el("p", { class: "note" }, "links kept, all pages: " + linkCounts(r.links)
+  + " (" + notLinks(r.links) + ")"));
 PAGE_LIST_PARTS.push(r => el("div", null,
   el("h3", null, "the last card run"),
   el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));
@@ -8580,12 +8581,11 @@ PAGE_LIST_PARTS.push(r => {
     el("p", { class: "note dim2" }, "handed to a turn on them: " + ((ix.on_turn || []).join(", ") || "none")));
 });
 //: One page and the pages it is linked to, as a small graph. A line is a
-//: link: solid when kept and thicker the stronger it is now, dashed while
-//: only proposed, dotted when refused. Each end is named, and the sentence
-//: under the picture says the same.
+//: kept link, thicker the stronger it is now (937: the server sends only the
+//: links that stand). Each end is named, and the sentence under the picture
+//: says the same.
 function linkGraph(name, K) {
-  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now])
-    .concat((K.proposed || []).map(p => [p.to, "proposed", p.score]), (K.refused || []).map(to => [to, "refused"]));
+  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now]);
   if (!far.length) return null;
   const W = 420, H = 190, says = num(name) + " is linked to "
     + far.map(f => f[0] + " (" + f[1] + (isNum(f[2]) ? " " + fmtNum(f[2]) : "") + ")").join(", ");
@@ -8602,7 +8602,7 @@ function linkGraph(name, K) {
           "stroke-dasharray": f[1] === "kept" ? null : f[1] === "proposed" ? "5 3" : "1 4" }),
           node(Number(x.toFixed(1)), Number(y.toFixed(1)), f[0], f[1] === "kept")];
       }), node(W / 2, H / 2, name, true)),
-    el("p", { class: "note dim2" }, says + ". Solid is kept (thicker is stronger now), dashed proposed, dotted refused."));
+    el("p", { class: "note dim2" }, says + ". Thicker is stronger now."));
 }
 const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
   el("li", { class: x.gone ? "dim2" : "" },
@@ -8668,10 +8668,12 @@ PAGE_PARTS.push(r => {
   box.appendChild(table(["to", "why", "source", "strength_now", "refs"], K.kept || [],
     (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" },
       col === "refs" ? j(x.refs || []) : num(x[col]))));
-  box.appendChild(el("p", { class: "note dim2" },
-    "proposed, waiting on the writer: " + ((K.proposed || []).map(p => p.to + " (" + p.score + ")").join(", ") || "none")
-    + " | refused: " + ((K.refused || []).join(", ") || "none")
-    + " | held apart from: " + ((K.apart || []).join(", ") || "none")));
+  box.appendChild(el("p", { class: "note dim2" }, "held apart from: " + ((K.apart || []).join(", ") || "none")));
+  // 937: the pairs that are not links, collapsed, each with its reason.
+  const nd = K.not_drawn || [];
+  box.appendChild(el("details", { class: "blk" },
+    el("summary", null, "not links, not drawn: refused, withdrawn or still proposed (" + nd.length + ")"),
+    table(["to", "state", "why", "rule", "at"], nd, (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" }, num(x[col])))));
   box.appendChild(el("h3", null, "versions (" + (r.versions || []).length + "), newest first"));
   box.appendChild(table(["rev", "ts", "why", "changes"], r.versions || [],
     (v, col) => el("td", { class: col === "changes" ? "wrap mono dim" : "mono" },

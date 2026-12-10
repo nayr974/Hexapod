@@ -185,13 +185,13 @@ def test_the_pages_list_carries_the_links_proposed_kept_and_refused(store) -> No
     listed = pages_views.pages(store)
 
     by_id = {p["id"]: p for p in listed["pages"]}
-    assert by_id["allison"]["links"] == {"proposed": 1, "kept": 1, "refused": 1}
-    assert by_id["bruno"]["links"] == {"proposed": 0, "kept": 1, "refused": 0}
-    assert by_id["chloe"]["links"] == {"proposed": 0, "kept": 0, "refused": 1}
-    assert by_id["dmitri"]["links"] == {"proposed": 1, "kept": 0, "refused": 0}
-    assert by_id["esme"]["links"] == {"proposed": 0, "kept": 0, "refused": 0}
+    assert by_id["allison"]["links"] == {"proposed": 1, "kept": 1, "refused": 1, "withdrawn": 0}
+    assert by_id["bruno"]["links"] == {"proposed": 0, "kept": 1, "refused": 0, "withdrawn": 0}
+    assert by_id["chloe"]["links"] == {"proposed": 0, "kept": 0, "refused": 1, "withdrawn": 0}
+    assert by_id["dmitri"]["links"] == {"proposed": 1, "kept": 0, "refused": 0, "withdrawn": 0}
+    assert by_id["esme"]["links"] == {"proposed": 0, "kept": 0, "refused": 0, "withdrawn": 0}
     #: In total, a pair is counted once, though both its pages hold it.
-    assert listed["links"] == {"proposed": 1, "kept": 1, "refused": 1}
+    assert listed["links"] == {"proposed": 1, "kept": 1, "refused": 1, "withdrawn": 0}
 
 
 # ------------------------------------------ the live wait path, piece by piece
