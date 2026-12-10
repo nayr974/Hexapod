@@ -77,6 +77,11 @@ from .blocks import (
     DEFAULT_TZ,
     GIST_MAX_AGE_S,
     GIST_MAX_CHARS,
+    PAGE_NO_ROOM,
+    PAGE_NOT_SUBJECT,
+    PAGE_ON_TURN_ROOM_TOKENS,
+    PAGE_OWN_LINE,
+    PAGE_STALE_LIST,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
@@ -91,11 +96,6 @@ from .blocks import (
     as_epoch,
     fit_tail,
     last_thought_on,
-    PAGE_NO_ROOM,
-    PAGE_NOT_SUBJECT,
-    PAGE_ON_TURN_ROOM_TOKENS,
-    PAGE_OWN_LINE,
-    PAGE_STALE_LIST,
     matches_on_turn,
     noticed_line,
     on_my_mind_on_turn_matched,
@@ -105,13 +105,13 @@ from .blocks import (
     render_on_my_mind_on_turn,
     render_other_reading,
     render_page_on_turn,
-    stale_on_turn,
     render_room,
     render_self,
     render_tail,
     render_thought,
     room_sight_of,
     scene_line,
+    stale_on_turn,
     view_cost,
     views_of,
     without_views,
@@ -2353,7 +2353,7 @@ class ContextAssembler:
             #: byte-equal with pages on and off (the widening is its cost to
             #: the token). Live 12-07 17:38Z to 12-09 (876 sized it into the
             #: tail's room less the late tail's plain part): 2 of 324 turns
-            #: of his drew one, against 7 of 21 before. If its room truly
+            #: of his drew one, against 7 of 119 before. If its room truly
             #: cannot hold it whole it yields whole, and the row says so
             #: (`pages_matched`). It sits at the recall slot's index.
             page_cost = 0
@@ -2593,11 +2593,11 @@ class ContextAssembler:
                     b.name == LATE_SLOT and b.text for b in fitted)
                   and LATE_SLOT not in truncated)])),
             pages_rode=tuple(p for p in page_rode if p)
-            if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ()),
+            if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else (),
             pages_matched=tuple(
                 {**m, "rode": m["reason"] is None and m["page"] in page_rode
                  and any(b.name == PAGE_ON_TURN_SLOT and b.text for b in fitted)}
-                for m in pages_matched)
+                for m in pages_matched))
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on

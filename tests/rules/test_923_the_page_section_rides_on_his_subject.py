@@ -2,7 +2,7 @@
 is on its subject.
 
 Live: from 876's publish (12-07 17:38:28Z) to the 12-09 export, 2 of 324
-turns of his drew a page section, against 7 of 21 on 12-07 before it (868:
+turns of his drew a page section, against 7 of 119 on 12-07 before it (868:
 774 of 2,241). Nine of them matched a viewed page's name and none rode. The
 cause: 876 sized the section into the tail's room less the late tail's plain
 part, and a tail with memory in hand has none left, so `render_page_on_turn`
@@ -59,6 +59,10 @@ TURNS = [
 NOW = 1.0e9
 #: The section's own room (923), read so the test fails on its assertion.
 ROOM = getattr(blocks, "PAGE_ON_TURN_ROOM_TOKENS", 240)
+#: The decline reasons, read the same way.
+NO_ROOM = getattr(blocks, "PAGE_NO_ROOM", "no_room")
+STALE = getattr(blocks, "PAGE_STALE_LIST", "stale_list")
+NOT_SUBJECT = getattr(blocks, "PAGE_NOT_SUBJECT", "not_subject")
 
 
 def brief_of(pid: str) -> str:
@@ -119,7 +123,7 @@ def test_a_turn_with_a_full_late_tail_still_carries_the_page_section_whole(store
                                        room=ROOM)
     assert ride(brief_of(pid)) in whole.splitlines()
     brain.assembler.pages_on_turn = viewed
-    for budget in (60, 200, 500):
+    for budget in (40, 60, 80):
         brain.assembler.tail_budget = budget
         ctx = brain.assembler.build(words, session_id=SESSION, now=NOW, recall=RECALL,
                                     late=late)
@@ -148,16 +152,16 @@ def test_a_matched_page_that_does_not_ride_writes_its_reason(store) -> None:
     ctx = brain.assembler.build(TURNS[3][1], session_id=SESSION, now=NOW)
     got = {m["page"]: (m["rode"], m["reason"]) for m in matched_of(ctx)}
     assert got == {"slay-the-spire": (True, None),
-                   "spire": (False, blocks.PAGE_NOT_SUBJECT)}, got
+                   "spire": (False, NOT_SUBJECT)}, got
     ctx = brain.assembler.build(TURNS[5][1], session_id=SESSION, now=NOW)
     assert [(m["page"], m["rode"], m["reason"]) for m in matched_of(ctx)] == \
-        [("gta-vi", False, blocks.PAGE_NO_ROOM)]
+        [("gta-vi", False, NO_ROOM)]
     assert slot(ctx, PAGE_ON_TURN_SLOT) == ""
     #: A stale list: the page was written after the list was built.
     getattr(brain.assembler, "note_page_written", lambda *a: None)("state", "mind.page.runa")
     ctx = brain.assembler.build(TURNS[7][1], session_id=SESSION, now=NOW)
     assert [(m["page"], m["reason"]) for m in matched_of(ctx)] == \
-        [("runa", blocks.PAGE_STALE_LIST)]
+        [("runa", STALE)]
     #: Its own line: his answer to a line not on the page.
     every = getattr(blocks, "matches_on_turn", lambda *a, **k: [])
     matched = every(blocks.pages_on_turn([spire]), TURNS[3][1], line="Did you eat dinner yet?")
@@ -174,7 +178,7 @@ async def test_the_late_context_row_carries_pages_matched(store) -> None:
                       page_row("spire", "Spire"))
     assert row.get("pages_matched") == [
         {"page": "slay-the-spire", "rode": True, "reason": None},
-        {"page": "spire", "rode": False, "reason": blocks.PAGE_NOT_SUBJECT}]
+        {"page": "spire", "rode": False, "reason": NOT_SUBJECT}]
 
 
 def test_a_view_formed_today_clears_a_quiet_floor_and_one_two_weeks_old_does_not(
@@ -197,5 +201,6 @@ def test_a_view_formed_today_clears_a_quiet_floor_and_one_two_weeks_old_does_not
     #: Its base is the console's `price.base.position`, level with an interest's.
     half, terms = agenda.priced(today, {}, {**prices.DEFAULTS, "price.base.position": 4.0})
     assert half == pytest.approx(priced_today / 2) and terms.get("base_scale") == 0.5
-    assert prices.BY_NAME["price.base.position"].default == \
-        prices.BY_NAME["price.base.interest"].default
+    position = prices.BY_NAME.get("price.base.position")
+    assert position is not None and \
+        position.default == prices.BY_NAME["price.base.interest"].default

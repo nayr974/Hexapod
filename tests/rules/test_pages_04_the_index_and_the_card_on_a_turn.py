@@ -283,7 +283,9 @@ def test_the_sealed_prefix_is_byte_equal_with_and_without_a_page_section(store) 
 def test_the_page_section_displaces_nothing_at_any_fill_level(store) -> None:
     """THE BUDGET RULE. For a tail at every fill level, every other slot's
     fitted text is byte-equal with pages on and off; the section's lines are
-    whole and in order; with no room there is no section."""
+    whole and in order. BRIEF 923 (b): the section is paid for by widening
+    the budget by its own cost, so it rides whole at every fill level (876's
+    sizing into the tail's leftover room drew none on 322 of 324 turns)."""
     page = carded(store)
     brain = sealed_brain(store)
     held = brain.assembler.pages_on_turn
@@ -307,19 +309,28 @@ def test_the_page_section_displaces_nothing_at_any_fill_level(store) -> None:
             continue
         lines = section.splitlines()[1:]
         assert lines == whole[:len(lines)] and lines, "whole lines, in order, yielding last first"
-        assert on.tail_tokens <= budget
+        assert on.tail_tokens <= budget + brain.assembler.count_tokens(section)
         seen.add(len(lines))
-    assert seen >= {1, len(whole)}, f"the sweep never saw both ends: {sorted(seen)}"
+    assert seen == {len(whole)}, f"the section was not whole at every fill: {sorted(seen)}"
 
 
-def test_a_long_turn_of_his_gets_no_page_section(store) -> None:
+def test_a_long_turn_of_his_still_gets_the_page_section_whole(store) -> None:
+    """BRIEF 923 (b): REPLACES `test_a_long_turn_of_his_gets_no_page_section`.
+    A tail at its budget no longer leaves the section no room: it is paid for
+    by widening, so it rides whole and every other slot is as with pages off."""
     carded(store)
     brain = sealed_brain(store)
+    held = brain.assembler.pages_on_turn
     long = "Allison " + "and then she said something else about the trip " * 80
 
     ctx = brain.assembler.build(long, session_id=SESSION)
+    brain.assembler.pages_on_turn = ()
+    off = brain.assembler.build(long, session_id=SESSION)
+    brain.assembler.pages_on_turn = held
 
-    assert slot(ctx, PAGE_ON_TURN_SLOT) == ""
+    assert slot(ctx, PAGE_ON_TURN_SLOT)
+    assert PAGE_ON_TURN_SLOT not in ctx.truncated
+    assert others(ctx) == others(off)
     assert "user" in ctx.truncated or ctx.tail_tokens >= brain.assembler.tail_budget
 
 
