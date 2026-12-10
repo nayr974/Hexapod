@@ -5519,7 +5519,24 @@ touches links); 82% rest only on matched-route rows. 60 marked blind: 7 related,
 of 46 not; judged vector 0 of 8 not). Nothing writes `related_lines`, so links reach no reply: they show in
 `recall_memory(about=)`, the console and card-rewrite nudges. Brief 935: a shared row only proposes; a link
 is judged with a ground about both pages and follows its ground. Recorded 2026-12-10 21:59Z.
-Next: the one-word dry run's table -> its apply on the planner's word -> 935 (links judged; bar on the 60 marks) -> the taste cull's dry run to him -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+932's ONE-WORD UNFILING, APPLIED 12-10 22:46:48Z on the planner's word (between stop and start; nothing
+deleted). The dry run judged 6,015 one-word memberships (660 ms median, 0 failed): kept 2,281, elsewhere
+2,536, nowhere 625, no target 573 (pages outside the route, left alone). UNFILED 3,152; HELD BACK 9 (a
+nowhere row on a page named for a known person whose text names that person: what he says to Alec stays on
+Alec's page); 943 of the unfiled rows are now on no page (they remain turns and rows, found by recall).
+935's BAR, first run (60 Tier A calls, 4.4 s median): of the 35 not related 3 survive (bar at most 7: passes);
+of the 7 related 3 survive (bar at least 6: MISSES). One loss is a code fault (#31: the writer kept it and a
+later check dropped it); three because the brief asked "is the ground about both" where the marker judged
+whether the SUBJECTS connect (the planner's mismatch, the second today). SPLIT: 935a (mechanical) landed;
+935b gets one rework and the same bar unchanged.
+LANDED 12-10, 935a eb8ad0b08 (GREEN 23:00:41Z), LIVE 23:01:02Z (0/0): A LINK FOLLOWS ITS GROUND.
+`pages.unfile` -> `page_links.ground_gone`: a shared link left with no row on both pages, or any link left
+with no cited row, is withdrawn (`page.link_withdrawn`, rule `ground_unfiled`; nothing deleted). THE CATCH-UP
+withdrew 1,936 of 2,743 (shared 1,837 of 2,322; vector 97 of 417; goal 2 of 4). LINKS PER PAGE before: 225
+linked pages, median 12, p90 61 (Ryan 144, the hard-manager lyric 116, the unread-offer reflection 110);
+after: 199 linked pages, median 5, p90 16 (Ryan 120, his feedback on its persona 56, someone 49, Work 38).
+Recorded 2026-12-10 23:02Z.
+Next: the taste cull's dry run to him -> 935b (links judged on whether the subjects connect; one rework, the same bar) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
