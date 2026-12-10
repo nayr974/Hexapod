@@ -24,6 +24,7 @@ verbatim:
      what changed);
   5. "What's the name of that song that's playing?" (the block may ride on
      the shared word; the reply must not mention its name question or Runa).
+Cases 1 and 4 run `--repeat` times in all (default 3), each printed.
 
 Tier A's address: `--tier-a-url` (from the live argv), else the brain env
 file's `BRAIN_TIER_A_URL`, read ONE NAME by a parser that executes nothing
@@ -176,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     from brain.context.history import HistorySource
     from brain.gateway import GatewayConfig, ModelGateway, TierConfig
     from brain.store import Store
+    from mind.asked import KNOWS_HEAD
     from mind.common import write_state
 
     from tools.catch_up_859e_standing import env_value
@@ -187,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", default=str(DB),
                     help="the store whose turn.* console knobs the reply's sampling reads, "
                          "READ-ONLY ('' for the env default alone)")
+    ap.add_argument("--repeat", type=int, default=3,
+                    help="runs of cases 1 and 4 in all (the others run once)")
     ap.add_argument("--frames-only", action="store_true",
                     help="print each case's ask block and make no call")
     args = ap.parse_args(argv)
@@ -221,15 +225,21 @@ def main(argv: list[str] | None = None) -> int:
     print(f"speaking sampling: {speak['sampling']} thinking={speak['thinking']} "
           f"budget={speak['thinking_budget']} not carried={speak['dropped']}\n")
 
+    #: Each case once, then cases 1 and 4 again (`--repeat` runs each in
+    #: all), on the same sampling.
+    runs = [(f, 1) for f in frames]
+    for n in (1, 4):
+        runs += [(frames[n - 1], i) for i in range(2, args.repeat + 1)]
+
     async def calls() -> list[str]:
         async with ModelGateway(GatewayConfig(a=tier, b=tier)) as gw:
-            return [await reply(gw, m, speak) for _l, _w, _b, m in frames]
+            return [await reply(gw, f[3], speak) for f, _i in runs]
 
-    for (label, words, block, _m), said in zip(frames, asyncio.run(calls()), strict=True):
-        print(f"== {label}")
+    for ((label, words, block, _m), i), said in zip(runs, asyncio.run(calls()), strict=True):
+        print(f"== {label} (run {i})")
         print(f"his turn: {words}")
         print(f"ask block rode: {'yes' if block else 'no'}"
-              f" ({'heard lines listed' if 'already said to him' in block else 'no heard lines'})")
+              f" ({'he-knows lines' if KNOWS_HEAD in block else 'no he-knows lines'})")
         print(f"reply: {said}")
         print()
     return 0

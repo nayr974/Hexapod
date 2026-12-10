@@ -1882,13 +1882,18 @@ WORKING_HIS = HIS_NOTES_MAX
 #: reached the room (921's rule: told means heard): the turns row's
 #: `speech_outcome` spoken, or cut after some of it was heard.
 HEARD_OUTCOMES: tuple[str, ...] = ("spoken", "cut")
-HEARD_HEAD = "What I have already said to him on this"
-#: Planning's amendment (12-10, on his word): what it has said is common
-#: ground, never suppressed; the fault is the reveal.
-HEARD_NOTE = ("he heard these; common ground: I may refer to them, stand by them, compare "
-              "or build on them, and never announce, tease or offer them again as if he "
-              "had not heard")
-HEARD_MAX = 4
+#: PLANNING'S RULINGS (12-10, on his word): what it has said is common
+#: ground, never suppressed; the fault is the reveal. The block ENDS with the
+#: fact, stated in code: when it told him where it stood (how often, since
+#: when), at most `KNOWS_NAMING` content words naming what it offered (the
+#: line's overlap with its standing text and notes, never a sentence of its
+#: own, so there is nothing of its own to copy), and HIS answer verbatim;
+#: for the newest `KNOWS_MAX`. Then `KNOWS_RULE`, in general terms.
+KNOWS_HEAD = "I already told him where I stood on this at "
+KNOWS_RULE = ("I speak from there: whether I still hold it, what he said about it, and "
+              "anything new since; I do not give it again as if it were news.")
+KNOWS_MAX = 2
+KNOWS_NAMING = 3
 HEARD_CHARS = 300
 #: The session's turns one working read looks back over.
 HEARD_SCAN = 400
@@ -2021,8 +2026,50 @@ def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: f
     return "placed", item
 
 
-def _hhmm(at: float) -> str:
-    return time.strftime("%H:%MZ", time.gmtime(at))
+def _when(at: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%MZ", time.gmtime(at))
+
+
+def naming(text: object, item: Mapping[str, Any]) -> list[str]:
+    """PLANNING'S RULING (926): the few content words (`KNOWS_NAMING` at most,
+    as the line spelt them, first seen first) of a line of its own that its
+    standing text or notes also hold: what it offered, never its sentence.
+    PURE."""
+    from . import subject as _subject
+
+    held = _subject.words(" ".join([str(item.get(STANDING_TEXT) or ""), *(
+        str(n.get("text") or "") for n in item.get("notes") or () if isinstance(n, Mapping))]))
+    held -= _subject.words(" ".join(sorted(_ASKING_WORDS | _FILLER)))
+    out: list[str] = []
+    for raw in re.findall(r"[A-Za-z][A-Za-z'-]+", str(text or "")):
+        got = _subject.words(raw)
+        if got and got <= held and raw not in out:
+            out.append(raw)
+        if len(out) >= KNOWS_NAMING:
+            break
+    return out
+
+
+def knows_lines(item: Mapping[str, Any], heard: Sequence[Mapping[str, Any]]) -> list[str]:
+    """PLANNING'S RULINGS (926): what he already knows, as the block's last
+    lines: for the newest `KNOWS_MAX` heard lines (`heard_on`, newest first),
+    when it told him where it stood (the newest with how often since the
+    first), the words naming what it offered (`naming`), and his answer
+    verbatim; then `KNOWS_RULE`. [] when it has told him nothing. PURE."""
+    if not heard:
+        return []
+    first = _when(min(as_float(h.get("at")) for h in heard))
+    out: list[str] = []
+    for n, h in enumerate(heard[:KNOWS_MAX]):
+        count = ""
+        if n == 0:
+            count = " (once)" if len(heard) == 1 else f" ({len(heard)} times since {first})"
+        named = naming(h.get("text"), item)
+        offered = f", naming {', '.join(named)}" if named else ""
+        back = (f"he answered: \u00ab{h['his']}\u00bb." if h.get("his")
+                else "he said nothing back.")
+        out.append(f"{KNOWS_HEAD}{_when(as_float(h.get('at')))}{count}{offered}; {back}")
+    return [*out, KNOWS_RULE]
 
 
 def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
@@ -2034,7 +2081,7 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
     ask's subject by the same meaning route as `talk_on` (THE ONE MATCHER's
     turn mode against `_texts_on`, each alone), each with his reply to it
     (his next turn before its next line, within `EXCHANGE_GAP_S`). Newest
-    first, at most `HEARD_MAX`. PURE."""
+    first, every one in `rows_asc`. PURE."""
     from . import subject as _subject
 
     about = _texts_on(item)
@@ -2061,7 +2108,7 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
                 break
         out.append({"turn": as_int(r.get("id")), "at": round(at, 3),
                     "text": truncate(text, HEARD_CHARS), "his": truncate(back, HEARD_CHARS)})
-    return list(reversed(out))[:HEARD_MAX]
+    return list(reversed(out))
 
 
 def working_text(item: Mapping[str, Any], heard: Sequence[Mapping[str, Any]] = ()) -> str:
@@ -2088,12 +2135,9 @@ def working_text(item: Mapping[str, Any], heard: Sequence[Mapping[str, Any]] = (
         lines.append("What he has said on it (his words, not mine):")
         lines += [f"- \"{h['text']}\"" + (f" (turn {as_int(h['turn'])})" if h.get("turn")
                                           else "") for h in his]
-    if heard:
-        lines.append(f"{HEARD_HEAD} ({HEARD_NOTE}), newest first:")
-        lines += [f"- at {_hhmm(as_float(h.get('at')))}: \"{h['text']}\""
-                  + (f" -- he said back: \"{h['his']}\"" if h.get("his") else "")
-                  for h in heard]
     lines.append(WORKING_RULE)
+    #: PLANNING'S RULINGS (926): what he already knows, LAST.
+    lines += knows_lines(item, heard)
     return "\n".join(lines)
 
 
@@ -2136,7 +2180,8 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["HEARD_HEAD", "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on",
+__all__ = ["KNOWS_HEAD", "KNOWS_RULE", "knows_lines", "naming",
+           "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on",
            "talk_words", "told_since", "workable",
            "his_since", "his_unseen",
            "EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",
