@@ -60,6 +60,7 @@ from brain.integrations import roon
 from brain.integrations.base import IntegrationStatus
 from brain.mind_loop import activities as act
 from brain.store import Store
+from brain.tools.registry import ToolContext
 from mind.common import read_state, write_state
 from roonapi import RoonApi
 
@@ -260,8 +261,12 @@ class RealTools:
     through every layer the robot's own tick goes through.
     """
 
-    def __init__(self, core: ScriptedCore | None = None) -> None:
+    def __init__(self, core: ScriptedCore | None = None, *,
+                 store: Any = None) -> None:
         self.core = core or ScriptedCore()
+        #: 929: the store production's `_activity_tool` hands the registry on
+        #: its `ToolContext`, which the Roon boundary's one restore reads.
+        self.store = store
         self.adapter = roon.RoonAdapter("core.local", 9330, "t", api=self.core)
         self.tools = {t.name: t for t in roon.build_transport(
             IntegrationStatus(name="roon"), "core.local:9330", self.adapter)}
@@ -270,7 +275,9 @@ class RealTools:
     async def __call__(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         self.calls.append((name, dict(args)))
         tool = self.tools[name]
-        return await tool.executor(dict(args), None)
+        ctx = (ToolContext(store=self.store, tool_name=name)
+               if self.store is not None else None)
+        return await tool.executor(dict(args), ctx)
 
     def named(self, name: str) -> list[dict[str, Any]]:
         return [a for n, a in self.calls if n == name]
@@ -390,6 +397,8 @@ def build(store: Any, now: float, *, tools: RealTools | None = None,
     #: socket scripted by `relief_bench`) and its answer is music.
     relief_bench.wire(mind, relief_bench.engine(relief_bench.music())[0])
     relay = FakeRelay()
+    if tools is not None:
+        tools.store = store
     return act.Activities(mind, gaze_set=relay.set, gaze_read=relay.read,
                           tool=tools)
 
@@ -561,16 +570,15 @@ def test_a_zone_quiet_on_two_ticks_past_the_settle_is_his_hand(store):
     assert second["reason"] == act.REASON_HIS_HAND
     assert act.REASON_HIS_HAND in act.REASONS
 
-    #: **NO TRANSPORT, AND NO LEVEL RAISED BY ITSELF (929).** A stop on top of his own would be
+    #: **NO TRANSPORT, AND THE LEVEL BACK.** A stop on top of his own would be
     #: the robot taking away whatever he started in the seconds since.
     assert len(tools.named("roon_transport")) == sent_before, (
         "his hand's stop sent a transport of its own")
     assert second["music"]["transport_sent"] is False
-    #: 929: the level stays at the robot's 10; his 42 is his to set again.
-    assert second["music"]["volume_restored"] is False
+    assert second["music"]["volume_restored"] is True
     assert second["music"]["volume_before"] == 42
-    assert tools.named("roon_volume")[-1] == {"zone": act.MUSIC_ZONE, "percent": 10}
-    assert tools.core.level == 10
+    assert tools.named("roon_volume")[-1] == {"zone": act.MUSIC_ZONE, "percent": 42}
+    assert tools.core.level == 42
 
     #: **THE HOLD, ON THE ROW**, ending when his window ends.
     row = read_state(store, act.STATE) or {}

@@ -286,6 +286,15 @@ VOLUME_CAP_DEFAULT = 70
 #: boundary, so no path of the robot's own can raise a zone past it. His turn
 #: is held only by `VOLUME_CAP_KEY`, as before.
 OWN_VOLUME_CAP = 10
+#: **BRIEF 929, PLANNING'S RULING: THE ONE EXEMPTION, GIVING HIS LEVEL BACK.**
+#: When the robot's own start brings a louder zone DOWN to 10 it records what
+#: it found in this state row (`{"zone", "found", "set", "at"}`, written by
+#: `activities._start_music`, never by the caller of the restore). An own call
+#: above 10 passes this boundary only as that restore: the zone the record
+#: names, never above `found`, never while the zone is playing, and once
+#: (`restored_at` is stamped on the record). It writes its own ledger row.
+LEVEL_FOUND_STATE = "music.level_found"
+RESTORE_EVENT = "restore"
 
 #: The transport verbs, as DATA and not as a branch, so the schema's enum and
 #: the executor's dispatch cannot drift apart (the `ADDRESSED_SUPPRESSING`
@@ -3933,6 +3942,10 @@ REASON_OVER_CAP = "over_cap"
 #: BRIEF 929: a volume call of the robot's own above `OWN_VOLUME_CAP`. Its own
 #: slug, so the `tool_calls` row that carries it is countable apart from his.
 REASON_OWN_OVER_CAP = "own_over_cap"
+#: BRIEF 929: a restore of its own while the zone still plays, or above the
+#: level its own record found. Each its own slug.
+REASON_RESTORE_PLAYING = "restore_while_playing"
+REASON_RESTORE_ABOVE = "restore_above_found"
 REASON_BAD_ACTION = "bad_action"
 #: BRIEF 658: `shuffle` on `roon_play_music` was not a boolean, or came with
 #: another verb. Its own slug so a census can see the new argument misused.
@@ -3984,7 +3997,7 @@ NO_ALBUM_TEXT = ("Nothing was played: Roon lists no album by that artist, in "
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_OWN_OVER_CAP,
-    REASON_BAD_ACTION,
+    REASON_RESTORE_PLAYING, REASON_RESTORE_ABOVE, REASON_BAD_ACTION,
     REASON_BAD_SHUFFLE, REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
     REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
@@ -4367,20 +4380,68 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                     "error": f"percent must be between 0 and the cap {volume_cap}"}
         #: BRIEF 929: THE ROBOT'S OWN CALL IS HELD TO 10, a refusal and not a
         #: clamp for the cap's own reason; the registry's `tool_calls` row
-        #: carries `own_over_cap`. His turn's number passes untouched.
-        if percent > OWN_VOLUME_CAP and not his_turn(ctx):
-            return {"ok": False, "reason": REASON_OWN_OVER_CAP,
-                    "error": f"the robot's own level is at most {OWN_VOLUME_CAP}"}
+        #: carries `own_over_cap`. His turn's number passes untouched. The
+        #: one exemption is `_own_restore`: his level given back, once.
+        own_over = percent > OWN_VOLUME_CAP and not his_turn(ctx)
+        record: dict[str, Any] | None = None
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
                 return bad
+            if own_over:
+                record, refused = await _own_restore(ctx, zone, percent)
+                if refused is not None:
+                    return refused
             done = await _call(adapter.volume, zone, percent)
+            if done and record is not None:
+                _restored(ctx, record, zone, percent)
             return ({"ok": True, "zone": zone, "percent": percent} if done else
                     {"ok": False, "reason": REASON_CORE_REFUSED,
                      "error": f"the core refused the volume in {zone}"})
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
+
+    async def _own_restore(ctx: Any, zone: str, percent: int
+                           ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """BRIEF 929: an own call above 10 is allowed only as the restore its
+        own record names. Returns (the record, None) to allow, or (None, the
+        refusal). The record and the zone's state are read HERE, from the
+        store and the core, never from the call's arguments."""
+        from mind.common import read_state
+
+        store = getattr(ctx, "store", None)
+        rec = read_state(store, LEVEL_FOUND_STATE) if store is not None else None
+        found = rec.get("found") if isinstance(rec, dict) else None
+        if (not isinstance(found, (int, float)) or rec.get("restored_at")
+                or str(rec.get("zone") or "").strip().lower() != zone.strip().lower()):
+            return None, {"ok": False, "reason": REASON_OWN_OVER_CAP,
+                          "error": f"the robot's own level is at most {OWN_VOLUME_CAP}"}
+        if percent > int(found):
+            return None, {"ok": False, "reason": REASON_RESTORE_ABOVE,
+                          "error": f"a restore goes back to the level found, {int(found)}"}
+        playing = await _call(adapter.now_playing, zone)
+        state = str((playing or {}).get("state") or "") if isinstance(playing, Mapping) else ""
+        if state in ("playing", "loading"):
+            return None, {"ok": False, "reason": REASON_RESTORE_PLAYING,
+                          "error": f"{zone} is still {state}; nothing restored"}
+        return dict(rec), None
+
+    def _restored(ctx: Any, rec: dict[str, Any], zone: str, percent: int) -> None:
+        """Stamp the record spent and write the restore's own row."""
+        from mind.common import write_state
+
+        store = getattr(ctx, "store", None)
+        if store is None:
+            return
+        write_state(store, LEVEL_FOUND_STATE, {**rec, "restored_at": time.time()},
+                    writer=STORM_WRITER)
+        try:
+            store.append("ledger", {"source": STORM_SOURCE, "json": {
+                "event": RESTORE_EVENT, "integration": NAME, "zone": zone,
+                "from": rec.get("set"), "to": percent}}, writer=STORM_WRITER)
+        except Exception:  # noqa: BLE001 - the level outranks its row
+            log.warning("roon: the %s row could not be written", RESTORE_EVENT,
+                        exc_info=True)
 
     def _tool(name: str, description: str, properties: dict[str, Any],
               required: list[str], executor: Any, *, read_only: bool) -> Tool:
@@ -4733,6 +4794,10 @@ __all__ = [
     "VOLUME_CAP_KEY",
     "VOLUME_CAP_DEFAULT",
     "OWN_VOLUME_CAP",
+    "LEVEL_FOUND_STATE",
+    "RESTORE_EVENT",
+    "REASON_RESTORE_PLAYING",
+    "REASON_RESTORE_ABOVE",
     "REASON_OWN_OVER_CAP",
     "HIS_SOURCES",
     "his_turn",
