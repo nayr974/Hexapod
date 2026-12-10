@@ -654,7 +654,7 @@ Boredom is the stimulation need: `restless` in `state.mind.drives`, a level from
 - It makes three things more likely: the mull (a fully starved need is worth 16.0 against a cost of 11.0, so alone it clears at a level of 11.0 / 16.0, about 0.69); reading and music in the activity picker, each weighted 2.0 x the level; and a relief deliberation when that reach would win.
 - In the mood, two ramps run on waking minutes: bored from 75 to 210, frustration from 210 to 420. They pull the valence baseline down and arousal up (bored by -0.10 and 0.06, frustration by -0.18 and 0.18), and frustration raises an `angry` episode: a restless robot turns irritable and does not turn sad.
 - It is relieved when a pass ran or an activity was done: either moves the anchor to now. An arrival, a departure, a track change, or any non-idle mood event in the last 1,500 s does the same. A goal's steps ease it by shares of 0.4 and its completion by 0.6. Choosing nothing relieves nothing.
-- Music the robot plays for itself is built and switched off on the robot, so the restless reach ends in a relief deliberation where it would otherwise end in a track.
+- Music the robot plays for itself is on. It is an option only between 17:00 and 22:00 local, with someone present, no conversation open and his hand not holding it off, and only when the relief deliberation chooses it; it last chose it on 2026-10-31 (watching 724 times in the 14 days to 2026-12-10, music none). Its own play sets the volume to 8.
 - **Known gap:** the mood's two ramps are held at zero from 21:00 to 06:00 while the need follows the night curve, so at night the need can rise while the mood's boredom term is flat.
 
 ```mermaid
@@ -1053,7 +1053,7 @@ The [audit table](docs/architecture/personality.md#14-the-audit-what-runs-today)
 | Knowing a person by voice | Not built. A test of two speaker-embedding models stopped because the kept clips hold no labelled voice but his ([results 880](docs/results/880-voice-identity.md)); it waits on other voices through the robot's microphone |
 | A model that judges whether he has finished speaking | Measured and not adopted ([results 903](docs/results/903-turn-end-model.md)) |
 | A held posture for the current mood | Built, switched off (it froze the head in an odd pose) |
-| Music the robot plays for itself | Built, switched off on the robot |
+| Music the robot plays for itself | On, and unheard since 2026-10-31: its rule (early evening, someone present, no conversation open) and a boredom that did not build have kept it from being chosen |
 | More decision-engine questions | Three built and off (addressed, landed, worth raising), three not built |
 | The antennas | Both out for replacement since 2026-12-08; the body runs in the daemon's mock-motors mode and nothing moves ([The body](#the-body)) |
 

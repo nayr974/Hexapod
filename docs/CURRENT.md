@@ -5405,7 +5405,26 @@ sampling sends presence_penalty 1.5 to JSON calls (a rider for 924). OWED: the R
 pages clearing. 924 BUILT (330652a50) and HELD: its slot ground on live data kept camera noticings and "About
 X:" questions about his work and people, and showed no interest and no finding of its own (left out: 6
 interests, 546 questions, 6 findings); back with its builder against that output. Recorded 2026-12-10 17:02Z.
-Next: 924 (the project slot's own ground; the live read rerun first) -> 921 -> 922 -> 919 -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
+LANDED 12-10, 921 5c48d3675 (GREEN after a refusal at test_355, the pin stale and the code right), LIVE
+17:33:16Z (0/0): AN UNPROMPTED LINE KNOWS WHETHER HE HAS HEARD OF ITS SUBJECT (decision 331; his report of
+12-09). `agenda.stamp_he_knows` (one batched pass off the loop) stamps each item `he_knows` {kind, at,
+own_prior, revised}; `telling.HE_KNOWS_WORDS` words it into the words frame: talked about with him (the day),
+told him before, never raised (with where it comes from), a revised view he never heard, and no past view,
+liking or mistake of its own claimed unless a stored position or a HEARD line shows one (told means heard:
+spoken or cut). The choice instruction is the frame's last lines (`_choice_last`). Emphasis marks are stripped
+before the voice and on the turns row (`words.strip_emphasis` in `tts.shape_text`). BENCH: the Against the Day
+item and three others worded with their source and no invented past; 4 of 4 open with `SAY:`. THE TRACE of
+17:29Z 12-09: the book was never in a talk and no view of it existed; the finding corrected a bookseller's
+blurb; Tier A invented "I was wrong" and the admiration. UNPROVEN until a never-raised item is told live.
+924 READY (924t 02ed11c32): the slot's ground on live data is one interest (Slay the Spire, worked by itself),
+one taste line, five questions (three on the barn owl), no finding of its own; left out 5 interests, 1,315
+questions, 6 findings; structured calls send presence 0. Landing next.
+HIS WORDS 12-10 (decisions 389, 390): it should have sources of its own (brief 928, with 919: exploring
+outward from its 286 gated tastes, strong likes and the soul's care notes; an interest of origin `own`; feeds
+it keeps by use); its music is to be on and at volume 10, never higher (brief 929). READ: the music knob IS on
+(the README said off: corrected in this commit); it last started music 2026-10-31; its own volume is 8; an
+unavailable activity writes no row, so which clause held is unknown (929 adds it). Recorded 2026-12-10 17:35Z.
+Next: 924 (landing) -> 922 -> 929 (its own volume held to 10; why music was excluded) -> 919 -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
