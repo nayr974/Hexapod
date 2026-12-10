@@ -262,8 +262,10 @@ async def test_888s_placement_applies_on_the_retry(store):
 
     app.place_on_asks = place
     words = "We could just call you Owlbot, as a name."
-    reply = ("Owlbot. That's the third name today and the first one that sounds "
-             "like a threat.")
+    #: BRIEF 926 (b): the exchange is on the ask by its own texts (the reply
+    #: names its candidates), never by his words already placed on it.
+    reply = ("Owlbot. That's the third name today, after Runa and Rowan, and the first "
+             "one that sounds like a threat.")
     his = turn(store, "user", words, run_id="r-9", source="voice")
     turn(store, "assistant", reply, run_id="r-9", source=None)
     assert app.exchange(heard=words, said=reply, who="Ryan", run_id="r-9",

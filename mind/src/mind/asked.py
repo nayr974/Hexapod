@@ -48,6 +48,7 @@ import copy
 import hashlib
 import logging
 import re
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
@@ -111,6 +112,9 @@ SLIP_REPEATED = "repeated"
 #: "Could be EB.") are held on the item apart from its kept notes, never in
 #: the twelve and never pushed out while the ask lives; every pass sees them.
 HIS = "his"
+#: BRIEF 926 (d): a word of his on `HIS` that is not on the ask's subject
+#: ("Morning, robot."), marked so, kept, and read by nothing that works it.
+OFF_SUBJECT = "off_subject"
 #: His turns kept beside a join: the run of the exchange just before it, back
 #: to the first gap longer than this between two turns, at most this many.
 EXCHANGE_GAP_S = 120.0
@@ -368,6 +372,20 @@ def _filler(text: object) -> bool:
     return not (set(re.findall(r"[a-z0-9']+", str(text or "").lower())) - _FILLER)
 
 
+#: BRIEF 926 (b): a greeting's own words ("Morning, robot.", "Good evening,
+#: Reachy."), beside `_FILLER`'s.
+_GREETING = frozenset(
+    "morning evening afternoon night goodnight good hiya howdy yo there again back "
+    "g'morning mornin' mornin evenin' evenin".split())
+
+
+def is_greeting(text: object) -> bool:
+    """BRIEF 926 (b): words that only greet or fill ("Hey robot.", "Morning,
+    robot."): no turn on any ask. PURE."""
+    return not (set(re.findall(r"[a-z0-9']+", str(text or "").lower()))
+                - _FILLER - _GREETING)
+
+
 def _item_words(item: Mapping[str, Any]) -> set[str]:
     came = item.get("came_to") or {}
     texts = [str(item.get(k) or "") for k in ("subject", "what", "why", "context")]
@@ -399,6 +417,19 @@ def his_words(row: Mapping[str, Any]) -> dict[str, Any] | None:
     #: ask with nothing of its own ("Yeah, just think it over.") says nothing.
     if (not _his(row) or not text or _filler(text) or (is_ask(text) and bare(text))
             or _QUESTION_NOW.match(text) or is_withdrawal(text)):
+        return None
+    return {"turn": as_int(row.get("id")), "at": round(as_float(epoch(row.get("ts"))), 3),
+            "text": truncate(text, TEXT_CHARS)}
+
+
+def talk_words(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 926 (b): his turn in the talk on an ask as a word on it,
+    `{turn, at, text}`, or None: his own channel, not a greeting or filler,
+    not a withdrawal. Unlike `his_words`, a question of his ("Is Runa the one
+    that also means moon?") is a word on the subject: the talk is on it.
+    PURE."""
+    text = " ".join(str(row.get("text") or "").split())
+    if not _his(row) or not text or is_greeting(text) or is_withdrawal(text):
         return None
     return {"turn": as_int(row.get("id")), "at": round(as_float(epoch(row.get("ts"))), 3),
             "text": truncate(text, TEXT_CHARS)}
@@ -535,8 +566,8 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
         if held is None or held.get("state") not in TALK_STATES:
             return "missing", {}
         when = float(now if at is None else at)
-        own = his_words({"id": turn, "ts": iso(when), "role": "user", "source": "voice",
-                         "text": said}) if said else None
+        own = talk_words({"id": turn, "ts": iso(when), "role": "user", "source": "voice",
+                          "text": said}) if said else None
         add_his(held, [own] if own is not None else [])
         held[TALK_AT] = round(when, 3)
         return "placed", held
@@ -907,10 +938,11 @@ def next_to_work(store: StoreLike, now: float, *,
     """THE MULL'S PICK OF HIS ASKS: the open item with the highest weighted
     standing (`ASKED_WEIGHT` x its standing), oldest first on a tie, that
     `skip` does not pass over. The `{key, question, strength}` shape of
-    `topics.next_to_work`, with `asked: True`. Never raises."""
+    `topics.next_to_work`, with `asked: True`. BRIEF 926 (c): a told ask he
+    has talked on since is open to it too (`workable`). Never raises."""
     del now
     try:
-        rows = [i for i in load(store)[ITEMS] if i.get("state") == OPEN]
+        rows = [i for i in load(store)[ITEMS] if workable(i)]
     except Exception:  # noqa: BLE001
         return None
     rows.sort(key=lambda i: (-as_float(i.get("standing"), STANDING),
@@ -933,17 +965,38 @@ def work_for(store: StoreLike, key: str) -> dict[str, Any] | None:
         item = by_key(store, key)
     except Exception:  # noqa: BLE001
         return None
-    if item is None or item.get("state") != OPEN:
+    if item is None or not workable(item):
         return None
     return {"key": key_of(item), "question": display(item),
             "strength": round(ASKED_WEIGHT * as_float(item.get("standing"), STANDING), 6),
             "asked": True}
 
 
-def his_since(item: Mapping[str, Any], since: float) -> list[dict[str, Any]]:
-    """BRIEF 890: his words on the ask (`HIS`) placed after `since`. PURE."""
+def his_on(item: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 926 (d): his words held on the ask (`HIS`) less those marked not
+    on its subject (`OFF_SUBJECT`, kept on the row, never deleted). PURE."""
     return [dict(h) for h in item.get(HIS) or ()
-            if isinstance(h, Mapping) and as_float(h.get("at")) > float(since)]
+            if isinstance(h, Mapping) and not h.get(OFF_SUBJECT)]
+
+
+def his_since(item: Mapping[str, Any], since: float) -> list[dict[str, Any]]:
+    """BRIEF 890: his words on the ask (`HIS`, `his_on`) placed after `since`.
+    PURE."""
+    return [h for h in his_on(item) if as_float(h.get("at")) > float(since)]
+
+
+def told_since(item: Mapping[str, Any]) -> float:
+    """BRIEF 926 (c): from when a told ask counts his words as new: its last
+    pass or its telling, whichever is later. PURE."""
+    return max(as_float(item.get("last_pass_at")), as_float(item.get("told_at")))
+
+
+def workable(item: Mapping[str, Any]) -> bool:
+    """BRIEF 926 (c): is the ask the mull's to work? An open one; and a told
+    one he has talked on since it was told or last passed on (`told_since`):
+    it keeps thinking after it is told. PURE."""
+    state = item.get("state")
+    return state == OPEN or (state == TOLD and bool(his_since(item, told_since(item))))
 
 
 def his_unseen(item: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -959,17 +1012,25 @@ def held_wants(store: StoreLike, now: float) -> list[tuple[str, float]]:
     `ASK_WANT_MAX`, and a pass resets it. BRIEF 859c (b): a slip resets it too
     (`note_pass`); an empty or errored reply is no pass and resets nothing.
     BRIEF 890: each word of his placed on it since then raises it as
-    `ASK_GROW_HL_S` more of waiting would. Never raises."""
+    `ASK_GROW_HL_S` more of waiting would. BRIEF 926 (c): a told ask he has
+    talked on since (`workable`) wants from his first word after it was told
+    or last passed on, with each word one more half. Never raises."""
     try:
-        rows = [i for i in load(store)[ITEMS] if i.get("state") == OPEN]
+        rows = [i for i in load(store)[ITEMS] if workable(i)]
     except Exception:  # noqa: BLE001
         return []
     out: list[tuple[str, float]] = []
     for item in rows:
         since = as_float(item.get("last_pass_at") or item.get("asked_at"), now)
+        if item.get("state") == TOLD:
+            since = told_since(item)
+            fresh = his_since(item, since)
+            since = min(as_float(h.get("at"), now) for h in fresh)
+            words = len(fresh)
+        else:
+            #: BRIEF 890: his words placed on it since then, each one more half.
+            words = len(his_since(item, since))
         waited = max(0.0, float(now) - since)
-        #: BRIEF 890: his words placed on it since then, each one more half.
-        words = len(his_since(item, since))
         value = ASK_WANT_MAX * (1.0 - 0.5 ** (waited / ASK_GROW_HL_S + words))
         out.append((f"{WANT_PREFIX}{item.get('id')}", round(value, 4)))
     return out
@@ -989,7 +1050,7 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
     exchange it came in, what it has so far, and the lines its work is kept
     by. "" when the item is not open."""
     item = by_key(store, key)
-    if item is None or item.get("state") != OPEN:
+    if item is None or not workable(item):
         return ""
     why = f" (his reason: {item['why']})" if item.get("why") else ""
     where = f" It came up in this exchange: {item['context']}." if item.get("context") else ""
@@ -998,8 +1059,7 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
     have = ("What you have on it so far: " + "; ".join(notes) + "."
             if notes else "You have nothing on it yet.")
     #: BRIEF 859d (A): his own words on it, every one, as his.
-    his = [f"\"{truncate(str(h.get('text') or ''), 200)}\"" for h in item.get(HIS) or ()
-           if isinstance(h, Mapping)]
+    his = [f"\"{truncate(str(h.get('text') or ''), 200)}\"" for h in his_on(item)]
     if his:
         have += " What he has said on it since he asked (his words, not yours): " \
             + "; ".join(his) + "."
@@ -1020,6 +1080,13 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
                    "live, with the reason for each; what you have ruled out; what you "
                    "lean to. It replaces the note of where it stands.")
     named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
+    #: BRIEF 926 (c): a told ask he has talked on since: what it told him is
+    #: common ground, and his words since are what this pass works on.
+    came = item.get("came_to") if isinstance(item.get("came_to"), Mapping) else {}
+    if item.get("state") == TOLD:
+        have += (f" You told him what you came to (\"{truncate(str(came.get('text') or ''), 200)}"
+                 f"\") {_age_words(item.get('told_at'), now)}, and he has talked on it since: "
+                 "think again with his words; what you told him he has heard.")
     slip = str(item.get(SLIP_OPENING) or "")
     #: BRIEF 859c (b): 859b's slip rule with teeth, in the prompt: the last
     #: pass on this ask said what it would do and did not; it is shown its own
@@ -1190,7 +1257,8 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
     def op(state: dict[str, Any]) -> None:
         result.update(took=0, repeats=0, slipped=bool(slipped), standing=None)
         item = find(state, ident)
-        if item is None or item.get("state") not in (OPEN, HAS):
+        #: BRIEF 926 (c): a pass on a told ask he talked on is recorded too.
+        if item is None or item.get("state") not in (OPEN, HAS, TOLD):
             return
         #: BRIEF 859c (b): A PASS SPENDS THE ASK'S PRESSURE, kept note or slip
         #: alike: its want is back at nothing and the next pass comes when it
@@ -1259,7 +1327,7 @@ def on_line(store: StoreLike, key: str, *, kind: str, text: str = "", source: st
 
     def op(state: dict[str, Any]) -> None:
         item = find(state, ident)
-        if item is None or item.get("state") not in (OPEN, HAS):
+        if item is None or item.get("state") not in (OPEN, HAS, TOLD):
             return
         result["hit"] = True
         if kind == "DETAIL":
@@ -1269,6 +1337,10 @@ def on_line(store: StoreLike, key: str, *, kind: str, text: str = "", source: st
         ran_out = said.lower().startswith(RAN_OUT)
         if ran_out:
             said = said[len(RAN_OUT):].lstrip(" :-,")
+        if item.get("state") == TOLD and isinstance(item.get("came_to"), Mapping):
+            #: BRIEF 926 (c): what it told him before stays on it.
+            item["came_before"] = [*(item.get("came_before") or ()),
+                                   dict(item["came_to"])][-NOTES_KEPT:]
         item["came_to"] = {"at": round(float(now), 3), "text": truncate(said, TEXT_CHARS),
                            "ran_out": ran_out, **({"run_id": run_id} if run_id else {})}
         item["state"] = HAS
@@ -1820,14 +1892,29 @@ WORKING_RULE = ("What my notes show as already put forward to him is not present
                 "as new.")
 #: His newest words on it that ride the reply.
 WORKING_HIS = HIS_NOTES_MAX
+#: BRIEF 926 (a): WHAT IT HAS ALREADY SAID TO HIM ON IT. Its own lines that
+#: reached the room (921's rule: told means heard): the turns row's
+#: `speech_outcome` spoken, or cut after some of it was heard.
+HEARD_OUTCOMES: tuple[str, ...] = ("spoken", "cut")
+HEARD_HEAD = "What I have already said to him on this"
+#: Planning's amendment (12-10, on his word): what it has said is common
+#: ground, never suppressed; the fault is the reveal.
+HEARD_NOTE = ("he heard these; common ground: I may refer to them, stand by them, compare "
+              "or build on them, and never announce, tease or offer them again as if he "
+              "had not heard")
+HEARD_MAX = 4
+HEARD_CHARS = 300
+#: The session's turns one working read looks back over.
+HEARD_SCAN = 400
 
 
 def _texts_on(item: Mapping[str, Any]) -> list[str]:
     """What an ask is about, each text on its own: its subject, his asking
-    words, his own words on it (`HIS`, 859d), where its thinking stands
-    (859e) and its kept notes (what it has put forward names its answers)."""
+    words, where its thinking stands (859e) and its kept notes (what it has
+    put forward names its answers). BRIEF 926 (b): NEVER his words already
+    placed on it (`HIS`): a greeting or a stray line placed there once would
+    pull the ask into every turn like it."""
     texts = [str(item.get("subject") or ""), str(item.get("what") or "")]
-    texts += [str(h.get("text") or "") for h in item.get(HIS) or () if isinstance(h, Mapping)]
     texts.append(str(item.get(STANDING_TEXT) or ""))
     texts += [str(n.get("text") or "") for n in item.get("notes") or () if isinstance(n, Mapping)]
     return [t for t in dict.fromkeys(texts) if t.strip()]
@@ -1841,11 +1928,14 @@ def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object 
     (`mind.subject.turn_on`, the store's `lexicon`): the exchange (his turn,
     the line before it and the reply, as one text) against each of the ask's
     texts (`_texts_on`), each alone. Asks in
-    `TALK_STATES` only. PURE."""
+    `TALK_STATES` only. BRIEF 926 (b): never against his words already
+    placed on it, and never for a greeting (`is_greeting`). PURE."""
     from . import subject as _subject
 
     texts = [str(t or "") for t in texts if str(t or "").strip()]
-    if not texts:
+    #: BRIEF 926 (b): a greeting ("Hey robot.") is on no ask, whatever the
+    #: lines around it.
+    if not texts or is_greeting(texts[0]):
         return []
     said = " ".join(str(reply or "").split())
     exchange = " ".join([*texts[:2], said]).strip()
@@ -1927,16 +2017,62 @@ def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: f
     return "placed", item
 
 
-def working_text(item: Mapping[str, Any]) -> str:
+def _hhmm(at: float) -> str:
+    return time.strftime("%H:%MZ", time.gmtime(at))
+
+
+def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
+             lexicon: Any = None) -> list[dict[str, Any]]:
+    """BRIEF 926 (a): what the robot has already said to him on the ask: its
+    own lines in `rows_asc` (the session's turns, oldest first) since he
+    asked, HEARD (`speech_outcome` in `HEARD_OUTCOMES`, 921's rule: told
+    means heard; a silent, cancelled or unmarked line never counts), on the
+    ask's subject by the same meaning route as `talk_on` (THE ONE MATCHER's
+    turn mode against `_texts_on`, each alone), each with his reply to it
+    (his next turn before its next line, within `EXCHANGE_GAP_S`). Newest
+    first, at most `HEARD_MAX`. PURE."""
+    from . import subject as _subject
+
+    about = _texts_on(item)
+    since = as_float(item.get("asked_at"))
+    out: list[dict[str, Any]] = []
+    rows = list(rows_asc)
+    for n, r in enumerate(rows):
+        if r.get("role") != "assistant" or str(r.get("speech_outcome") or "") \
+                not in HEARD_OUTCOMES:
+            continue
+        at = as_float(epoch(r.get("ts")))
+        text = _speech_of(r)
+        if not text or at < since or is_greeting(text):
+            continue
+        if not any(_subject.turn_on(text, a, lexicon=lexicon) for a in about):
+            continue
+        back = ""
+        for later in rows[n + 1:]:
+            if later.get("role") == "assistant":
+                break
+            if _his(later):
+                if as_float(epoch(later.get("ts"))) - at <= EXCHANGE_GAP_S:
+                    back = " ".join(str(later.get("text") or "").split())
+                break
+        out.append({"turn": as_int(r.get("id")), "at": round(at, 3),
+                    "text": truncate(text, HEARD_CHARS), "his": truncate(back, HEARD_CHARS)})
+    return list(reversed(out))[:HEARD_MAX]
+
+
+def working_text(item: Mapping[str, Any], heard: Sequence[Mapping[str, Any]] = ()) -> str:
     """BRIEF 888 (b): one ask's working as the reply reads it: what he asked,
     where its thinking stands, its kept notes, his newest words on it, and
-    `WORKING_RULE`. "" when it holds none of the three. PURE."""
+    `WORKING_RULE`. "" when it holds none of the three. BRIEF 926 (a): and
+    what it has already said to him on it (`heard`, `heard_on`), newest
+    first, with his reply beside each: common ground. PURE."""
     standing = str(item.get(STANDING_TEXT) or "")
     notes = [str(n.get("text") or "") for n in item.get("notes") or ()
              if isinstance(n, Mapping) and str(n.get("text") or "").strip()]
-    his = [h for h in item.get(HIS) or () if isinstance(h, Mapping) and h.get("text")]
+    his = [h for h in his_on(item) if h.get("text")]
     his = his[-WORKING_HIS:]
-    if not (standing or notes or his):
+    heard = [h for h in heard if isinstance(h, Mapping) and h.get("text")]
+    if not (standing or notes or his or heard):
         return ""
     lines = [f"{WORKING_HEAD}: {display(item)}"]
     if standing:
@@ -1948,6 +2084,11 @@ def working_text(item: Mapping[str, Any]) -> str:
         lines.append("What he has said on it (his words, not mine):")
         lines += [f"- \"{h['text']}\"" + (f" (turn {as_int(h['turn'])})" if h.get("turn")
                                           else "") for h in his]
+    if heard:
+        lines.append(f"{HEARD_HEAD} ({HEARD_NOTE}), newest first:")
+        lines += [f"- at {_hhmm(as_float(h.get('at')))}: \"{h['text']}\""
+                  + (f" -- he said back: \"{h['his']}\"" if h.get("his") else "")
+                  for h in heard]
     lines.append(WORKING_RULE)
     return "\n".join(lines)
 
@@ -1964,7 +2105,14 @@ def working_block(store: StoreLike, *, session: str, pending: str = "",
         if not texts:
             return ""
         on = talk_on(load(store), texts, lexicon=lexicon)
-        return "\n\n".join(t for t in (working_text(i) for i in on) if t)
+        if not on:
+            return ""
+        #: BRIEF 926 (a): ONE read of the session's talk for every ask on it.
+        rows = list(reversed([dict(r) for r in store.query(
+            "turns", where={"session_id": str(session or "")}, order="id desc",
+            limit=HEARD_SCAN)]))
+        return "\n\n".join(t for t in (
+            working_text(i, heard_on(i, rows, lexicon=lexicon)) for i in on) if t)
     except Exception:  # noqa: BLE001 - a read that failed rides nothing
         log.warning("asked: the working block was not read", exc_info=True)
         return ""
@@ -1984,7 +2132,9 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["his_since", "his_unseen",
+__all__ = ["HEARD_HEAD", "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on", "is_greeting",
+           "talk_words", "told_since", "workable",
+           "his_since", "his_unseen",
            "EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",
            "talk_on", "talk_texts", "working_block", "working_text",
            "EV_STANDING", "LOST_SINCE", "STANDING_AT", "STANDING_HEAD", "STANDING_RUN",
