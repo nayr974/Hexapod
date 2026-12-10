@@ -28,6 +28,13 @@ whose cites resolve to nothing, or only to roll-ups, is a refusal with that
 reason; a link already kept that rests on none is RETRACTED (`retract`):
 moved, never deleted, and it may be proposed and kept again.
 
+BRIEF 935a: A LINK FOLLOWS ITS GROUND. When a link's ground is unfiled from
+a page (`pages.unfile` calls `ground_gone`), a link left with no ground is
+withdrawn from that page by row (moved to `retracted_links`, ONE
+`page.link_withdrawn` row with `GROUND_GONE_RULE`, nothing deleted), and the
+other page's twin follows at the next link pass (`retract`). The links held
+before 935a are cleared by `tools/catch_up_935a_links.py` (`settle_pair`).
+
 A kept link has a STRENGTH: set when kept, raised when another row is shared
 or the writer keeps it again, halving over thirty days. No count: a faded
 link is quiet, not gone, and returns on the next shared row.
@@ -80,6 +87,8 @@ LINKED_JUMP_WHY = "a linked page was rewritten"
 #: A linked page's rewrite nudges this one, by a quarter of an event: enough
 #: to bring a revision forward, too little for two pages to keep each other due.
 LINKED_JUMP = 0.25
+#: BRIEF 935a: the rule a ground-gone `page.link_withdrawn` row names.
+GROUND_GONE_RULE = "ground_unfiled"
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -224,6 +233,16 @@ def retract(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float
             continue
         for link in list(page.get("links") or ()):
             oid = str(link.get("to")) if isinstance(link, Mapping) else ""
+            if oid in held and twin_withdrawn(held[oid], pid, link):
+                #: BRIEF 935a: the other page's side went with its ground
+                #: (`ground_gone`, which wrote the pair's row): this side follows.
+                gone = held[oid]["retracted_links"]
+                why = next((str(x.get("retracted_why") or "") for x in reversed(gone)
+                            if isinstance(x, Mapping) and str(x.get("to")) == pid), "")
+                _withdraw_side(page, link, why=why, now=now)
+                changed.add(pid)
+        for link in list(page.get("links") or ()):
+            oid = str(link.get("to")) if isinstance(link, Mapping) else ""
             other, pair = held.get(oid), (min(pid, oid), max(pid, oid))
             if other is None or not live(other) or pair in seen:
                 continue
@@ -283,6 +302,91 @@ def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) 
     return changed
 
 
+# ----------------------------------------------- BRIEF 935a: a link's ground
+
+
+def _withdraw_side(page: dict[str, Any], link: Mapping[str, Any], *, why: str,
+                   now: float) -> None:
+    """One page's side of a link moved to `retracted_links` (kept whole),
+    and off its `related`. Nothing deleted."""
+    to = str(link.get("to") or "")
+    page["links"] = [x for x in (page.get("links") or ()) if x is not link]
+    page["retracted_links"] = [
+        *(x for x in (page.get("retracted_links") or ()) if isinstance(x, Mapping)),
+        {**link, "retracted_at": iso(now), "retracted_why": why, "rule": GROUND_GONE_RULE}]
+    page["related"] = [r for r in (page.get("related") or ())
+                       if not (isinstance(r, Mapping) and str(r.get("to")) == to)]
+
+
+def twin_withdrawn(other: Mapping[str, Any], pid: str, link: Mapping[str, Any]) -> bool:
+    """BRIEF 935a: did `other` withdraw its side of the link to `pid` for its
+    ground (`ground_gone`), after this side was last kept? Pure."""
+    if link_of(other, pid) is not None:
+        return False
+    kept = epoch(link.get("at")) or 0.0
+    return any(isinstance(x, Mapping) and str(x.get("to")) == pid
+               and x.get("rule") == GROUND_GONE_RULE
+               and (epoch(x.get("retracted_at")) or 0.0) >= kept
+               for x in (other.get("retracted_links") or ()))
+
+
+def still_linked(page: Mapping[str, Any], other: Mapping[str, Any] | None) -> bool:
+    """BRIEF 935a: this page's link to `other` stands: it is held here and
+    the other side was not withdrawn with its ground. Pure."""
+    pid = str(page.get("id") or "")
+    link = link_of(page, str((other or {}).get("id") or ""))
+    return link is not None and live(other) and not twin_withdrawn(other or {}, pid, link)
+
+
+def ground_gone(store: StoreLike, page: dict[str, Any], ref: str, *, why: str,
+                now: float) -> int:
+    """BRIEF 935a: A LINK FOLLOWS ITS GROUND. `ref` was unfiled from `page`:
+    each of its links citing it loses it, and one left resting on no row
+    about both (`unfounded`) is WITHDRAWN from this page by row: moved to
+    `retracted_links` (nothing deleted), ONE `page.link_withdrawn` row with
+    `GROUND_GONE_RULE`. The other page's twin follows at the next link pass
+    (`retract`). The caller saves. Returns the links withdrawn."""
+    out = 0
+    for link in list(page.get("links") or ()):
+        if not isinstance(link, Mapping) or ref not in (link.get("refs") or ()):
+            continue
+        left = [str(r) for r in link.get("refs") or () if str(r) != ref
+                and str(r) not in (page.get("unfiled") or {})]
+        if str(link.get("source") or "") == SOURCE_SHARED:
+            #: A shared link stands only on a row this page still holds.
+            left = [r for r in left if pages.member(page, r) is not None]
+        if not unfounded(left, page):
+            page["links"] = [{**x, "refs": left} if x is link else x
+                             for x in (page.get("links") or ())]
+            continue
+        reason = truncate(f"its ground {ref} was unfiled: {' '.join(str(why).split())}", 200)
+        _withdraw_side(page, link, why=reason, now=now)
+        append_ledger(store, pages.LEDGER_SOURCE, {
+            "event": pages.EV_LINK_WITHDRAWN, "page": str(page.get("id")),
+            "other": str(link.get("to")), "refs": [str(r) for r in link.get("refs") or ()],
+            "why": reason, "rule": GROUND_GONE_RULE, "via": str(link.get("source") or ""),
+            "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+        out += 1
+    return out
+
+
+def ground_left(link: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, Any]
+                ) -> list[str]:
+    """BRIEF 935a: the refs a link between `a` and `b` still stands on: for a
+    SHARED link, a row (not a roll-up) still kept on both pages; for any other
+    (the writer's, a goal's), a cited row still on either page and unfiled
+    from neither. [] when its ground is gone. Pure."""
+    unfiled = {*(a.get("unfiled") or {}), *(b.get("unfiled") or {})}
+    out = []
+    for ref in (str(r) for r in link.get("refs") or ()):
+        if ref in unfiled or rollup(ref, a, b):
+            continue
+        on = [p for p in (a, b) if pages.member(p, ref) is not None]
+        if len(on) == 2 or (on and str(link.get("source") or "") != SOURCE_SHARED):
+            out.append(ref)
+    return out
+
+
 def drop_forgotten(held: Mapping[str, dict[str, Any]], forgotten: set[str]) -> set[str]:
     """BRIEF 548, 3.5: forgetting is durable, and a forgotten page's tombstone
     holds no content, but the draft left its name on every page linked to it
@@ -323,6 +427,8 @@ def refresh_related(held: Mapping[str, dict[str, Any]], *, now: float) -> set[st
             other = held.get(str(link.get("to"))) if isinstance(link, Mapping) else None
             level = strength(link, now) if other is not None else 0.0
             if other is None or not live(other) or level < LINK_QUIET_UNDER:
+                continue
+            if twin_withdrawn(other, pid, link):
                 continue
             rows.append({"to": link["to"], "name": str(other.get("name") or link["to"]),
                          "why": str(link.get("why") or ""), "gist": page_cards.gist_of(other),
@@ -704,6 +810,38 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
 
 
 @interests.one_writer
+def settle_pair(store: StoreLike, a: str, b: str, *, keep: bool, why: str,
+                refs: Sequence[str], rule: str, now: float) -> bool:
+    """BRIEF 935 (c): one held link settled by the catch-up's judgement, on
+    both page rows AS THEY ARE NOW. Withdrawn: each side moved to
+    `retracted_links` (nothing deleted) and ONE `page.link_withdrawn` row with
+    `rule`. Kept: each side marked judged with the reason and its cites, and
+    ONE `page.link_kept` row. A pair no longer held on either row is
+    skipped, so a second run changes nothing. Returns whether it changed."""
+    held = {pid: pages.load_page(store, pid) for pid in (a, b)}
+    sides = [(held[x], link_of(held[x], y)) for x, y in ((a, b), (b, a)) if held[x]]
+    sides = [(page, link) for page, link in sides if link is not None]
+    if not sides or (keep and all(link.get("judged") for _, link in sides)):
+        return False
+    reason = truncate(" ".join(str(why or "").split()), WHY_CHARS)
+    for page, link in sides:
+        if keep:
+            page["links"] = [{**x, "judged": True, "why": reason,
+                              "refs": [str(r) for r in refs] or list(x.get("refs") or ())}
+                             if x is link else x for x in (page.get("links") or ())]
+        else:
+            _withdraw_side(page, link, why=reason, now=now)
+            page["retracted_links"][-1]["rule"] = rule
+        pages.save_page(store, page, now=now)
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_LINK_KEPT if keep else pages.EV_LINK_WITHDRAWN, "page": a,
+        "other": b, "why": reason, "refs": [str(r) for r in refs], "rule": rule,
+        "via": str(sides[0][1].get("source") or ""), "at": round(float(now), 3),
+        "ts": iso(now)}, writer=WRITER)
+    return True
+
+
+@interests.one_writer
 def nudge_linked(store: StoreLike, page: Mapping[str, Any], *, now: float) -> int:
     """3.9 (b): "a linked page rewritten" raises the want of the pages it is
     linked to, a little. Returns how many were nudged."""
@@ -714,6 +852,9 @@ def nudge_linked(store: StoreLike, page: Mapping[str, Any], *, now: float) -> in
         other = pages.load_page(store, str(link.get("to"))) if isinstance(link, Mapping) \
             else None
         if not live(other) or not page_cards.has_card(other):
+            continue
+        #: BRIEF 935a: only a page still linked: its side not gone with a ground.
+        if link_of(other, str(page.get("id"))) is None:
             continue
         #: A faded link is quiet (3.4): it does not keep the other page due.
         if strength(link, now) < LINK_QUIET_UNDER:
@@ -737,4 +878,6 @@ __all__ = [
     "rule", "ruling_lines", "ruling_tokens", "shared", "strength", "unfounded",
     "STANDS_OUT_RULE", "drop_proposal_jump", "nearest", "rescreen", "stands_out",
     "withdraw_from", "NOT_LIVE_RULE", "withdraw_not_live",
+    "GROUND_GONE_RULE", "ground_gone", "ground_left", "settle_pair", "still_linked",
+    "twin_withdrawn",
 ]

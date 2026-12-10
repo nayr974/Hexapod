@@ -861,6 +861,10 @@ def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: f
         return False
     page["members"] = [m for m in members(page) if m.get("ref") != ref]
     page["unfiled"] = {**(page.get("unfiled") or {}), ref: row["why"]}
+    #: BRIEF 935a: a link follows its ground: one resting on this row goes.
+    from . import page_links
+
+    page_links.ground_gone(store, page, ref, why=row["why"], now=now)
     if strike:
         from . import page_cards
 
