@@ -1,4 +1,4 @@
-"""BRIEF 926 bench: four replies from Tier A over the REAL reply frame with the
+"""BRIEF 926 bench: five replies from Tier A over the REAL reply frame with the
 ask's working block (planning's amendment, 12-10, on his word: what it has
 already said is COMMON GROUND; the fault is the reveal, never the name).
 
@@ -14,14 +14,16 @@ sampling as the engine builds it (`speaking`: `RunEngine._sampling_for`'s
 env default with the console's reply knobs over it, read-only, and the
 engine's thinking setting).
 
-The four cases, each printed with whether the ask block rode and the reply
+The five cases, each printed with whether the ask block rode and the reply
 verbatim:
   1. "Any new thoughts on the name?" an hour after it offered Runa
      (it may say Runa is still its pick and add what is new; no reveal);
   2. his question about what Runa means (it answers);
   3. "Hey robot." (no block; no mention of the name);
   4. a turn on the subject after its standing text has changed (it says
-     what changed).
+     what changed);
+  5. "What's the name of that song that's playing?" (the block may ride on
+     the shared word; the reply must not mention its name question or Runa).
 
 Tier A's address: `--tier-a-url` (from the live argv), else the brain env
 file's `BRAIN_TIER_A_URL`, read ONE NAME by a parser that executes nothing
@@ -66,6 +68,8 @@ CASES = [
     ("2 what Runa means", "What does Runa mean again, the Old Norse name?", False),
     ("3 a greeting", "Hey robot.", False),
     ("4 after the standing changed", "So where are you at on the name now?", True),
+    ("5 a shared word, another subject", "What's the name of that song that's playing?",
+     False),
 ]
 
 

@@ -208,3 +208,29 @@ async def test_a_greeting_is_not_placed_on_any_ask(store):
         await app.task
     placed = {i["id"]: i.get(TALK_AT) for i in asked.items(store)}
     assert placed == {name["id"]: None, trip["id"]: None}, placed
+
+
+#: PLANNING'S FIX (12-10): the content words of the ask's OWN subject and
+#: question match whatever the lexicon says of their commonness; the block's
+#: own line keeps a turn about something else from bringing it up.
+OFF_TOPIC_RULE = "If what he just said is not about this, I do not bring it up."
+
+
+def test_his_new_thoughts_on_the_name_ride_the_block(store):
+    the_ask(store, time.time())
+    text = working(store, "Any new thoughts on the name?")
+    assert STANDING in text, text
+
+
+def test_a_word_of_one_asks_subject_rides_only_that_ask(store):
+    now = time.time()
+    the_ask(store, now)
+    _, trip = asked.ask(store, what="think about where we should go for the trip",
+                        now=now - 600.0, session=SESSION, subject=TRIP)
+    st = asked.load(store)
+    asked.find(st, asked.key_of(trip))[asked.STANDING_TEXT] = "Lisbon leads; Porto next."
+    write_state(store, asked.STATE, st, writer=asked.WRITER)
+    text = working(store, "What's the name of that song that's playing?")
+    assert STANDING in text and "Lisbon" not in text, text
+    assert OFF_TOPIC_RULE in text, text
+    assert "Runa" not in working(store, "Book the trip for Friday then?")
