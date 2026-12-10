@@ -42,6 +42,7 @@ returns only a tested one, and no prompt reads the field.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import threading
 import time
@@ -50,7 +51,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from . import interests, pages
-from .common import StoreLike, append_ledger, iso, truncate
+from .common import StoreLike, append_ledger, epoch, iso, pressure, pressure_clears_at, truncate
 
 log = logging.getLogger("mind.position")
 
@@ -99,7 +100,6 @@ HITS_MAX = 5
 ARGUMENTS_MAX = 8
 LINE_CHARS = 300
 FORM_MAX_TOKENS = 900
-TEST_MAX_TOKENS = 900
 #: BRIEF 907 (a), RE-SIZED BY BRIEF 909: HOW MANY ARGUMENTS ONE TEST CALL
 #: WEIGHS. 2-argument live calls took 172-241 completion tokens (12-09
 #: 05:05-05:08Z); the 5-argument call was cut at 900 (`TEST_MAX_TOKENS`), so a
@@ -116,7 +116,41 @@ TOO_LONG = "too long"
 HELD_BACK = "held behind its speech"
 NOT_JSON = "not JSON"
 NO_ANSWER = "no answer"
+#: BRIEF 927: a reply with a field past its schema bound (`over_bound`):
+#: refused before any of it is used, whatever the engine did with the bound.
+OVER_BOUND = "over its bound"
 FAILED_FIELD = "position_failed"
+#: BRIEF 927: THE TEST CALL'S BOUNDS, each from what the code keeps of the
+#: field, so a bound never refuses what would have been stored: a `why` and
+#: a `claim` are kept to `LINE_CHARS` (`_line`), a `brief` to `BRIEF_CHARS`
+#: (`read_brief` refuses longer), the arguments to the batch a call is shown
+#: (`TEST_BATCH`), an evidence token is `n`/`w` and a row number (`ROWS_MAX`
+#: and `HITS_MAX` are two digits), and a moved verdict needs one.
+WHY_CHARS = LINE_CHARS
+EVIDENCE_MAX = 4
+EVIDENCE_CHARS = 4
+#: BRIEF 927: the characters one token of a reply is reckoned at when the cap
+#: is set from the schema's bounds (`cap_of`): under English's four, for the
+#: JSON's quotes, keys and punctuation, so a reply inside its bounds is never
+#: cut at the cap.
+REPLY_CHARS_PER_TOKEN = 2.5
+#: BRIEF 927: A PAGE WHOSE CALL FAILS AT ONE ARGUMENT RESTS. 907's halving
+#: stops at one argument, so the same call failed again every `BACKOFF_S` and
+#: at every boot (live 12-09/10: the Runa page 18 times, the last 12 at one
+#: argument, about 40 s of Tier A each). Such a failure (a reply of the
+#: model's own: `RESTING_WHYS`; an engine that did not answer is not the
+#: page's) stamps a rest in the page's failure mark (`REST_FIELD`), priced as
+#: a goal's dead search is (621, `goals.FRUITLESS_AT_FIELD`): `REST_W` times
+#: the rests in a row, halving every `REST_HL_S`, held while over
+#: `REST_WANT` (12 h, then 24 h, then 31 h ...). Cleared by a new source or
+#: an argument of his filed after it (`rest_of`), and by a call that answers
+#: (`record` clears the mark). Only that page: another page's want is not
+#: held by it.
+REST_FIELD = "rest"
+REST_W = 2.0
+REST_HL_S = 12 * 3600.0
+REST_WANT = 1.0
+RESTING_WHYS: frozenset[str] = frozenset({TOO_LONG, NOT_JSON, OVER_BOUND})
 #: BRIEF 907 (a): a re-weigh that left newer source rows unweighed keeps its
 #: weighing stamp and lists the rows it weighed, so none is weighed twice.
 ROWS_WEIGHED = "rows_weighed"
@@ -638,24 +672,95 @@ TEST_SYSTEM = (
     "leave brief empty."
 )
 
+#: BRIEF 927: every free-text field and every list BOUNDED (the reasons at
+#: `WHY_CHARS` and its neighbours), so the engine's structured output holds
+#: the reply to its schema and its length; `over_bound` refuses a reply past
+#: a bound in code, and `TEST_MAX_TOKENS` is set from the same bounds.
 TEST_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "arguments": {"type": "array", "items": {
+        "arguments": {"type": "array", "maxItems": TEST_BATCH, "items": {
             "type": "object",
-            "properties": {"n": {"type": "integer"},
+            "additionalProperties": False,
+            "properties": {"n": {"type": "integer", "minimum": 0, "maximum": ARGUMENTS_MAX},
                            "verdict": {"type": "string", "enum": list(ARGUMENT_VERDICTS)},
-                           "defeats": {"type": "integer"},
-                           "stands": {"type": "integer"},
-                           "evidence": {"type": "array", "items": {"type": "string"}},
-                           "why": {"type": "string"}},
+                           "defeats": {"type": "integer", "minimum": 0,
+                                       "maximum": REASONS_MAX},
+                           "stands": {"type": "integer", "minimum": 0,
+                                      "maximum": REASONS_MAX},
+                           "evidence": {"type": "array", "maxItems": EVIDENCE_MAX,
+                                        "items": {"type": "string",
+                                                  "maxLength": EVIDENCE_CHARS}},
+                           "why": {"type": "string", "maxLength": WHY_CHARS}},
             "required": ["n", "verdict", "defeats", "stands", "evidence", "why"]}},
-        "claim": {"type": "string"},
-        "brief": {"type": "string"},
+        "claim": {"type": "string", "maxLength": LINE_CHARS},
+        "brief": {"type": "string", "maxLength": BRIEF_CHARS},
     },
     "required": ["arguments", "claim", "brief"],
 }
+
+
+def over_bound(value: Any, schema: Mapping[str, Any] | None, path: str = "reply") -> str:
+    """BRIEF 927: where a reply passes its schema's bounds (`maxLength`,
+    `maxItems`, `maximum`), named, or "": the check in code that holds
+    whether or not the engine honoured them. Pure."""
+    if not isinstance(schema, Mapping):
+        return ""
+    if isinstance(value, str) and "maxLength" in schema \
+            and len(value) > int(schema["maxLength"]):
+        return f"{path} {len(value)} characters over {schema['maxLength']}"
+    if isinstance(value, int) and not isinstance(value, bool) and "maximum" in schema \
+            and value > int(schema["maximum"]):
+        return f"{path} {value} over {schema['maximum']}"
+    if isinstance(value, list):
+        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
+            return f"{path} {len(value)} items over {schema['maxItems']}"
+        for i, item in enumerate(value):
+            if got := over_bound(item, schema.get("items"), f"{path}[{i}]"):
+                return got
+    if isinstance(value, Mapping):
+        for key, sub in (schema.get("properties") or {}).items():
+            if key in value and (got := over_bound(value[key], sub, f"{path}.{key}")):
+                return got
+    return ""
+
+
+def _widest(schema: Mapping[str, Any]) -> int:
+    """The most characters a reply held to `schema`'s bounds can take,
+    compact. ValueError on a field with no bound. Pure."""
+    if "enum" in schema:
+        return max(len(str(e)) + 2 for e in schema["enum"])
+    kind = schema.get("type")
+    if kind == "string":
+        if "maxLength" not in schema:
+            raise ValueError("a string with no maxLength")
+        return int(schema["maxLength"]) + 2
+    if kind == "integer":
+        if "maximum" not in schema:
+            raise ValueError("an integer with no maximum")
+        return len(str(int(schema["maximum"])))
+    if kind == "boolean":
+        return 5
+    if kind == "array":
+        if "maxItems" not in schema:
+            raise ValueError("an array with no maxItems")
+        return 2 + int(schema["maxItems"]) * (_widest(schema["items"]) + 1)
+    if kind == "object":
+        return 2 + sum(len(key) + 4 + _widest(sub)
+                       for key, sub in (schema.get("properties") or {}).items())
+    raise ValueError(f"no bound for a {kind!r}")
+
+
+def cap_of(schema: Mapping[str, Any]) -> int:
+    """BRIEF 927: the call's `max_tokens` from its schema's bounds: the
+    widest reply they allow, at `REPLY_CHARS_PER_TOKEN`, so a reply inside
+    its bounds is never cut at the cap. Pure."""
+    return math.ceil(_widest(schema) / REPLY_CHARS_PER_TOKEN)
+
+
+#: BRIEF 927: was 900 by hand; now from the bounds.
+TEST_MAX_TOKENS = cap_of(TEST_SCHEMA)
 
 
 def _row_line(row: Mapping[str, Any]) -> str:
@@ -1137,6 +1242,10 @@ def want(store: StoreLike, now: float, *, fresh: bool = False) -> str:
             failed = failed_at(page)
             if failed is not None and 0.0 <= now - failed < BACKOFF_S:
                 continue
+            #: BRIEF 927: a page whose call failed at one argument rests
+            #: until its rest eases or something new comes; only this page.
+            if rest_of(page, now, legacy) is not None:
+                continue
             held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
             rank = None
             if held is not None:
@@ -1256,6 +1365,12 @@ async def _asked(ask: Ask, messages: list[dict[str, str]], schema: Mapping[str, 
         log.warning("position: the %s call failed: %s (a reply of %s)", consumer, NOT_JSON,
                     type(got).__name__)
         return None, NOT_JSON
+    #: BRIEF 927: a field past its bound is refused here, before any of the
+    #: reply is read, whether or not the engine honoured the bound.
+    if over := over_bound(got, schema):
+        log.warning("position: the %s call failed: %s (%d argument(s), %s)", consumer,
+                    OVER_BOUND, args, over)
+        return None, OVER_BOUND
     return got, ""
 
 
@@ -1281,6 +1396,63 @@ def failed_at(page: Mapping[str, Any]) -> float | None:
         return None
 
 
+def _open_refs(position: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 927: the arguments of his (and its own concessions) not yet
+    weighed on a position, by turn. Pure."""
+    if not isinstance(position, Mapping):
+        return []
+    return sorted({str(g.get("turn") or "")
+                   for g in [*(position.get("offered") or ()),
+                             *(position.get(CONCEDED_FIELD) or ())]
+                   if isinstance(g, Mapping) and g.get("verdict") == UNWEIGHED})
+
+
+def _rest_mark(page: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    mark = page.get(FAILED_FIELD)
+    rest = mark.get(REST_FIELD) if isinstance(mark, Mapping) else None
+    return rest if isinstance(rest, Mapping) else None
+
+
+def rest_of(page: Mapping[str, Any], now: float,
+            legacy: Mapping[str, Sequence[str]] | None = None) -> float | None:
+    """BRIEF 927: the pressure a failure at one argument left on the page's
+    next call (`REST_FIELD`), or None when it is clear: eased to `REST_WANT`,
+    or a source or a turn of his filed on the page after it, or an argument
+    of his tagged that it did not hold open then. Pure."""
+    rest = _rest_mark(page)
+    if rest is None:
+        return None
+    try:
+        at, n = float(rest.get("at")), max(1, int(rest.get("n") or 1))
+    except (TypeError, ValueError):
+        return None
+    held = pressure(at, now=now, weight=REST_W * n, half_life=REST_HL_S)
+    if held <= REST_WANT:
+        return None
+    legacy = legacy or {}
+    for m in pages.members(page):
+        stamp = epoch(m.get("filed_at"))
+        if stamp is None or stamp <= at:
+            continue
+        if _sourced(m, legacy) or (str(m.get("kind") or "") == pages.K_TURN
+                                   and str(m.get("standing") or "") == pages.TOLD):
+            return None
+    held_pos = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+    if set(_open_refs(held_pos)) - {str(r) for r in rest.get("open") or ()}:
+        return None
+    return held
+
+
+def rest_until(page: Mapping[str, Any]) -> float | None:
+    """BRIEF 927: when the page's rest eases on its own, or None. Pure."""
+    rest = _rest_mark(page)
+    try:
+        at, n = float((rest or {}).get("at")), max(1, int((rest or {}).get("n") or 1))
+    except (TypeError, ValueError):
+        return None
+    return pressure_clears_at(at, weight=REST_W * n, half_life=REST_HL_S, want=REST_WANT)
+
+
 @interests.one_writer
 def note_failed(store: StoreLike, pid: str, *, now: float, why: str, step: str,
                 args: int = 0, expect_call: str = "") -> bool:
@@ -1297,10 +1469,19 @@ def note_failed(store: StoreLike, pid: str, *, now: float, why: str, step: str,
         return False
     before = page.get(FAILED_FIELD) if isinstance(page.get(FAILED_FIELD), Mapping) else {}
     tries = int(before.get("try") or 0) + 1
-    mark = {"why": why, "step": step, "try": tries, "args": int(args),
-            "at": round(float(now), 3), "ts": iso(now)}
+    mark: dict[str, Any] = {"why": why, "step": step, "try": tries, "args": int(args),
+                            "at": round(float(now), 3), "ts": iso(now)}
     page[FAILED_FIELD] = mark
     held = page.get(FIELD) if isinstance(page.get(FIELD), Mapping) else None
+    prior = before.get(REST_FIELD) if isinstance(before.get(REST_FIELD), Mapping) else None
+    if why in RESTING_WHYS and int(args) == 1:
+        #: BRIEF 927: no smaller call is left: the page rests, one more
+        #: rest in a row weighing more, the arguments open now named so
+        #: only a new one clears it.
+        mark[REST_FIELD] = {"n": int((prior or {}).get("n") or 0) + 1,
+                            "at": round(float(now), 3), "open": _open_refs(held)}
+    elif prior is not None:
+        mark[REST_FIELD] = dict(prior)
     if why == TOO_LONG and args and held is not None and (
             not expect_call or str(held.get("call") or "") == expect_call):
         page[FIELD] = {**dict(held), BATCH_FIELD: max(1, int(args) // 2)}
