@@ -23,6 +23,7 @@ Every time is derived from the rows the test seeds (one clock read, `NOW`).
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -53,7 +54,6 @@ MOON = "Is Runa the, the one that also means moon?"
 BACK = "No, that's Luna. Runa is the Old Norse one: secret, whisper, a given name."
 #: A line of its own on the subject that never reached the room.
 UNHEARD = "How about Rowan, the tree name, the genuine second?"
-HEARD_HEAD = "What I have already said to him on this"
 ASK_WORKING_SLOT = "ask_working"
 TALK_AT = "talk_at"
 RESTATE_ASK = "write one line REFLECT STANDING:"
@@ -110,20 +110,27 @@ def working(store: Any, words: str) -> str:
     return next((b.text for b in ctx.slots if b.name == ASK_WORKING_SLOT), "")
 
 
+#: PLANNING'S RULINGS (12-10): the block ENDS with what he already knows,
+#: built in code from its heard lines and his replies: the fact and the time,
+#: at most a few content words naming what was offered, and HIS words
+#: verbatim, never a sentence of its own; then the rule, in general terms.
+KNOWS_HEAD = "I already told him where I stood on this at "
+KNOWS_RULE = ("I speak from there: whether I still hold it, what he said about it, and "
+              "anything new since; I do not give it again as if it were news.")
+
+
 def listed(text: str) -> list[str]:
-    """The lines under the block's heard head, in order."""
-    if HEARD_HEAD not in text:
-        return []
-    out: list[str] = []
-    for line in text.split(HEARD_HEAD, 1)[1].splitlines()[1:]:
-        if not line.startswith("- "):
-            break
-        out.append(line)
-    return out
+    """The block's "already told him" statements, in order."""
+    return [line for line in text.splitlines() if line.startswith(KNOWS_HEAD)]
 
 
 def at_words(at: float) -> str:
-    return time.strftime("%H:%MZ", time.gmtime(at))
+    return time.strftime("%Y-%m-%d %H:%MZ", time.gmtime(at))
+
+
+def runs_of_six(line: str) -> set[tuple[str, ...]]:
+    w = re.findall(r"[a-z0-9']+", line.lower())
+    return {tuple(w[i:i + 6]) for i in range(len(w) - 5)}
 
 
 def test_a_greeting_rides_no_ask_block(store):
@@ -145,11 +152,12 @@ def test_a_turn_on_the_subject_rides_with_the_offer_and_his_question_back(store)
     back = turn(store, "assistant", BACK, hour + 25.0, outcome="cut")
     text = working(store, "Is Runa still the first name, or has Rowan taken it?")
     rows = {r["id"]: r for r in store.query("turns", where={"id": [offer, back]})}
-    assert listed(text) == [
-        f"- at {at_words(epoch(rows[back]['ts']))}: \"{BACK}\"",
-        f"- at {at_words(epoch(rows[offer]['ts']))}: \"{OFFER}\" -- he said back: "
-        f"\"{MOON}\""], text
-    assert text.index(HEARD_HEAD) < text.index(asked.WORKING_RULE)
+    newest, older = listed(text)
+    assert newest.startswith(f"{KNOWS_HEAD}{at_words(epoch(rows[back]['ts']))} (2 times "
+                             f"since {at_words(epoch(rows[offer]['ts']))})"), text
+    assert newest.endswith("he said nothing back."), text
+    assert older.startswith(f"{KNOWS_HEAD}{at_words(epoch(rows[offer]['ts']))}"), text
+    assert "Runa" in older and older.endswith(f"he answered: \u00ab{MOON}\u00bb."), text
 
 
 def test_a_silent_or_cancelled_line_of_its_own_is_not_listed(store):
@@ -162,7 +170,8 @@ def test_a_silent_or_cancelled_line_of_its_own_is_not_listed(store):
     turn(store, "assistant", "Rowan again: the tree name, the genuine second.", hour + 90.0)
     text = working(store, "Is Runa still the first name, or has Rowan taken it?")
     at = epoch(store.query("turns", where={"id": offer})[0]["ts"])
-    assert listed(text) == [f"- at {at_words(at)}: \"{OFFER}\""], text
+    got = listed(text)
+    assert len(got) == 1 and got[0].startswith(f"{KNOWS_HEAD}{at_words(at)} (once)"), text
 
 
 def test_a_told_ask_with_new_words_of_his_gets_a_pass_that_restates(store):
@@ -234,3 +243,31 @@ def test_a_word_of_one_asks_subject_rides_only_that_ask(store):
     assert STANDING in text and "Lisbon" not in text, text
     assert OFF_TOPIC_RULE in text, text
     assert "Runa" not in working(store, "Book the trip for Friday then?")
+
+
+def test_the_blocks_last_lines_say_what_he_knows_then_the_rule(store):
+    now = time.time()
+    the_ask(store, now)
+    hour = now - 3600.0
+    turn(store, "user", "Any new thoughts on the name?", hour)
+    offer = turn(store, "assistant", OFFER, hour + 5.0, outcome="spoken")
+    turn(store, "user", MOON, hour + 20.0)
+    text = working(store, "Any new thoughts on the name?")
+    at = epoch(store.query("turns", where={"id": offer})[0]["ts"])
+    last = text.splitlines()[-2:]
+    assert last[0].startswith(f"{KNOWS_HEAD}{at_words(at)}") and last[0].endswith(
+        f"he answered: \u00ab{MOON}\u00bb.") and last[1] == KNOWS_RULE, text
+
+
+def test_no_line_of_the_block_repeats_six_words_of_its_own_spoken_line(store):
+    now = time.time()
+    the_ask(store, now)
+    hour = now - 3600.0
+    turn(store, "user", "Any new thoughts on the name?", hour)
+    turn(store, "assistant", OFFER, hour + 5.0, outcome="spoken")
+    turn(store, "user", MOON, hour + 20.0)
+    turn(store, "assistant", BACK, hour + 25.0, outcome="spoken")
+    text = working(store, "Any new thoughts on the name?")
+    own = runs_of_six(OFFER) | runs_of_six(BACK)
+    assert [ln for ln in text.splitlines() if runs_of_six(ln) & own] == [], text
+    assert own and listed(text), text
