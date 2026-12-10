@@ -5458,7 +5458,22 @@ blanket.") is filed NOWHERE, having had no subject of its own; the other four tu
 on their other pages, several of those filings loose too (a staffing fact on island-game, a settling fact on
 mofi-records): the same word-match soak in how turns and facts are filed, the third instance (the name ask's
 placed lines, this page): a read is asked before any patch. Recorded 2026-12-10 18:20Z.
-Next: 919 (building) -> 930 (tastes: its own or not recorded; the cull's dry run first) -> 928 (sources of its own) -> 917 -> 925 (last); the read on how turns and facts are filed to pages; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+THE OAK 4 ON THE SWITCH (12-10; decision 392; briefs 933, 933b, 933c; raw to land under `bench/933/`): he moved
+it to PoE+ on the robot's switch. It had no IPv4 (the switch has no DHCP); `oakctl device setup apply` over
+its IPv6 link-local was refused, "Device is already set up"; with the USB cable back, `oakctl adb shell`
+opened with no password and `agentconfd configure 192.168.88.4,255.255.255.0,192.168.88.1` set its address
+(way back: `agentconfd configure dhcp`; no stored net-config entry shows, so surviving a power cycle is
+UNPROVEN). Both routes work: USB 30.0 fps at 34.6 ms, network 30.2 fps at 38.6 ms. THE IR WORKS on PoE+ power:
+dot projector and flood each accepted at 0.5 for 4 s (mono brightness 158 -> 190 and 156 -> 207), then off and
+dark. TCP 22 is open on the camera (unchanged). OUTBOUND (incidents.md): the DepthAI library on gx10-2 made two
+HTTPS connects at a network open with only `DEPTHAI_TELEMETRY=0` set; with the full set of switches a traced
+open over each route connects to the camera only. THE OAK RULE from here: every camera script sets and prints
+TELEMETRY=0, AUTOCALIBRATION=OFF, DISABLE_STARTUP_NOTIFICATIONS=1, DISABLE_FEEDBACK=1,
+DISABLE_CRASHDUMP_COLLECTION=1, HUB_EVENTS_BASE_URL on loopback, ZOO_INTERNET_CHECK=0.
+919 BUILT (a226e56d4), four tests red (test_318, test_351, test_inner_life, test_rearm_sequence), being sorted
+into code faults and tests pinning the old full reset. 932's bar is marked (200 memberships: 93 belong, 98 do
+not, 9 cannot tell). Recorded 2026-12-10 20:38Z.
+Next: 919 (four reds being sorted) -> 932 (what goes on a page is judged by meaning; bar marked) -> 930 (tastes) -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4 to prove its address holds; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
