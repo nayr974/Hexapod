@@ -3066,14 +3066,11 @@ EVENT_STEP = "goals.enrich.step"
 EVENT_COMPLETED = "goals.enrich.completed"
 EVENT_SET_ASIDE = "goals.enrich.set_aside"
 EVENT_PLAN_REFUSED = "goals.enrich.plan_refused"
-#: **THE NEED'S RELIEF, SPLIT.** One pass today (`mood.discharge_engagement`)
-#: can take the stimulation need from at most 1.0 to 0, so the whole goal is
-#: given that much and no more, in the need's own units (`mood.ease_engagement`):
-#: the steps before the last share `STEP_RELIEF_TOTAL` evenly and completion
-#: is `COMPLETION_RELIEF`, which is the largest single easing whatever the plan.
-#: After completion the satisfaction holds the need down while it stands.
-STEP_RELIEF_TOTAL = 0.4
-COMPLETION_RELIEF = 0.6
+#: **THE NEED'S RELIEF, BY SHARE (BRIEF 919).** A step eases each need by
+#: its share for what it yielded (`mood.RELIEF_SHARES[mood.ACT_GOAL_STEP]`:
+#: a step that kept a finding, a step written, the finish), each share and
+#: its reason written there. After completion the satisfaction holds the
+#: stimulation need down while it stands (370).
 #: The step faculty: asked, never armed, Tier B at priority 1 like relief.
 STEP_NAME = "goal_step"
 STEP_TIER = "b"
@@ -3278,12 +3275,23 @@ def set_aside_stale(store: StoreLike, now: float, *,
     return closed
 
 
-def step_relief(goal: Mapping[str, Any], *, final: bool) -> float:
-    """The need's easing for one step: the split above."""
+def step_yield(read: Sequence[Mapping[str, Any]] = (), *, final: bool) -> str:
+    """BRIEF 919: what a step yielded, for its share: the finish, a reading
+    step that kept a finding, or a step written. Pure."""
+    from . import mood
+
     if final:
-        return COMPLETION_RELIEF
-    before_last = max(1, len(goal.get("plan") or ()) - 1)
-    return round(STEP_RELIEF_TOTAL / before_last, 4)
+        return mood.YIELD_DONE
+    return mood.YIELD_KEPT if read else mood.YIELD_WROTE
+
+
+def step_relief(goal: Mapping[str, Any], *, final: bool,
+                read: Sequence[Mapping[str, Any]] = ()) -> float:
+    """The stimulation share one step is given (BRIEF 919's table)."""
+    from . import mood
+
+    del goal
+    return mood.relief_share(mood.ACT_GOAL_STEP, step_yield(read, final=final)).stimulation
 
 
 @row_writer
@@ -3375,7 +3383,10 @@ def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
                              "by": str(by or ""), "chars": len(text),
                              "topic_work": worked})
     try:
-        eased = mood.ease_engagement(store, now, step_relief(goal, final=final))
+        #: BRIEF 919 (2): the step eases each need by its share for what it
+        #: yielded (`mood.RELIEF_SHARES`), never a full reset.
+        relieved = mood.relieve(store, now, mood.ACT_GOAL_STEP, step_yield(read, final=final))
+        eased = None if relieved is None else relieved["stimulation"]
     except Exception:  # noqa: BLE001 - the easing never costs the step
         log.warning("goals: the need was not eased", exc_info=True)
     out["eased"] = eased
@@ -4907,12 +4918,34 @@ def finding_want(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
     #: BRIEF 914 (c): a finished piece's want is weighted by the feeling
     #: finishing raised, at the mood's own decay, while it stands; no quota.
     felt = finished_felt(finding, now) if finding.get(FINISHED_FINDING_FIELD) else 0.0
+    #: BRIEF 919 (3): kept while connection was high, its telling is wanted
+    #: more: a weight on this item, no rule or quota of it.
+    felt += LONELY_WEIGHT * as_float(finding.get(LONELY_FIELD))
     at = epoch(finding.get("at")) if now is not None else None
     shelf = agenda.SHELF_LIFE_S.get(ORIGIN, agenda.DEFAULT_SHELF_LIFE_S)
     past = 0.0 if at is None else max(0.0, float(now) - float(at) - shelf)
     if past <= 0.0:
         return round(base * (1.0 + felt), 4) if his or felt else None
     return round(base * (1.0 + felt) * 0.5 ** (past / FINDING_WANT_HL_S), 4)
+
+
+#: BRIEF 919 (3): the connection level a finding or a piece was kept at, when
+#: it was high (`LONELY_AT`); its telling's want is weighted by it
+#: (`LONELY_WEIGHT`): kept while it missed him, it wants telling more.
+LONELY_FIELD = "kept_lonely"
+LONELY_AT = 0.5
+LONELY_WEIGHT = 0.5
+
+
+def lonely_mark(store: StoreLike) -> dict[str, float]:
+    """BRIEF 919 (3): `{LONELY_FIELD: level}` when the drives row's connection
+    need is at or above `LONELY_AT`, else `{}`. Never raises."""
+    try:
+        levels = (read_state(store, "mind.drives") or {}).get("levels") or {}
+        level = as_float(levels.get("social")) if isinstance(levels, Mapping) else 0.0
+    except Exception:  # noqa: BLE001 - a weight never costs the finding
+        return {}
+    return {LONELY_FIELD: round(level, 4)} if level >= LONELY_AT else {}
 
 
 def finished_felt(finding: Mapping[str, Any], now: float | None) -> float:
@@ -5241,7 +5274,7 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
                FINDING_NAME_FIELD: finding_name(held, goal),
                SOURCES_FIELD: sources, READ_FIELD: [dict(f) for f in found],
                "by": str(by or ""), "run_id": held.get("run_id"),
-               "slot": slot, "kind": kind}
+               "slot": slot, "kind": kind, **lonely_mark(store)}
     goal["findings_n"] = n
     goal[FINDINGS_FIELD] = kept_findings([*(goal.get(FINDINGS_FIELD) or []), finding])
     goal[STEPS_DONE_FIELD] = [*(goal.get(STEPS_DONE_FIELD) or []),
@@ -6633,6 +6666,9 @@ __all__ = [
     "EVENT_LOOKUP",
     "FINDINGS_FIELD",
     "FELT_FIELD",
+    "LONELY_AT",
+    "LONELY_FIELD",
+    "LONELY_WEIGHT",
     "FINDING_KEY_PREFIX",
     "FINISHED_FINDING_FIELD",
     "HANDED_FIELD",
@@ -6710,7 +6746,6 @@ __all__ = [
     "carries_momentum",
     "drive",
     "momentum",
-    "COMPLETION_RELIEF",
     "HEARD_PREFIX",
     "RAISED_PREFIX",
     "heard",
@@ -6721,7 +6756,6 @@ __all__ = [
     "PLAN_MIN",
     "STALE_ENV",
     "STEP_NAME",
-    "STEP_RELIEF_TOTAL",
     "STEP_TIMEOUT_S",
     "StepPass",
     "READ_GUARD",
@@ -6733,6 +6767,7 @@ __all__ = [
     "not_the_web",
     "searched_nothing",
     "not_web_step",
+    "lonely_mark",
     "lost_sources",
     "reading_step",
     "record_reading",
@@ -6752,6 +6787,7 @@ __all__ = [
     "set_aside_stale",
     "stale_s",
     "step_relief",
+    "step_yield",
     "summary",
     "ACTIVE_FALLBACK",
     "ABANDON_AFTER_D",

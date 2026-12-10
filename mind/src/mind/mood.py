@@ -40,7 +40,7 @@ import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 from .common import (
     DEFAULT_TZ,
@@ -1196,6 +1196,7 @@ def raise_episode(
         "nuance": truncate(nuance, NUANCE_CHARS) if nuance else cur.get("nuance", ""),
         "source": source or "system",
         "at": now,
+        RAISED_AT: now,  # BRIEF 919 (1): when it was felt, never re-stamped
     }
     state["episodes"] = episodes
     applied: Mapping[str, Any] | None = None
@@ -1243,6 +1244,9 @@ def refresh_episode(
         "nuance": truncate(nuance, NUANCE_CHARS) if nuance else cur.get("nuance", ""),
         "source": source or "system",
         "at": now,
+        #: BRIEF 919 (1): a repeat is not an engagement: the episode keeps
+        #: the instant it was raised, and only a new one starts its own.
+        RAISED_AT: as_float(cur.get(RAISED_AT), as_float(cur.get("at"), now)) if cur else now,
     }
     state["episodes"] = episodes
     direction = EPISODE_DIRECTION.get(tag, (0.0, 0.0))
@@ -1250,6 +1254,10 @@ def refresh_episode(
               intensity=intensity, dv=0.0, da=0.0, applied_dv=0.0, applied_da=0.0,
               sign=_sign(direction[0], direction[1]))
     return state
+
+
+#: BRIEF 919 (1): the instant an episode was raised, beside its decay's `at`.
+RAISED_AT = "raised_at"
 
 
 def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
@@ -1268,7 +1276,11 @@ def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
             as_float(ep.get("intensity")), 0.0, episode_half_life(ep.get("source")), dt_min
         )
         if intensity >= EPISODE_FLOOR:
-            kept[tag] = {**ep, "intensity": intensity, "at": now}
+            #: BRIEF 919 (1): `at` is the decay's own clock and moves every
+            #: tick; `RAISED_AT` is when it was felt and does not. A row
+            #: written before 919 keeps the `at` it had before this decay.
+            kept[tag] = {**ep, "intensity": intensity, "at": now,
+                         RAISED_AT: as_float(ep.get(RAISED_AT), at)}
     state["episodes"] = kept
     held = state.get(SATISFACTION_FIELD)
     if isinstance(held, Mapping):
@@ -1850,6 +1862,219 @@ def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
     return True
 
 
+# ------------------------------------------------ BRIEF 919: relief by share
+
+#: **BRIEF 919 (2): RELIEF BY SHARE, NEVER A FULL RESET.** Each act the robot
+#: does alone eases its needs by a SHARE sized by what the act yielded, in
+#: each need's own units (the level falls by the share, never below zero and
+#: never backwards). No act here zeroes a need from full: only his exchange
+#: clears connection (`drives.social_level` walks from his turn), and nothing
+#: else clears anything. A new act kind (928's exploring) adds its own row and
+#: calls `relieve` with its own yield; nothing else changes.
+#:
+#: `stimulation` eases `drives.restless_level` by moving `last_engaged_at`;
+#: `growth` eases `drives.competence_level` by moving `GROWTH_AT_FIELD`;
+#: `connection` eases `drives.social_level` by a share of what it reads while
+#: the work's ease lasts (`connection_eased`).
+class Share(NamedTuple):
+    stimulation: float
+    growth: float
+    connection: float
+    reason: str
+
+
+ACT_MULL = "mull"
+ACT_GOAL_STEP = "goal_step"
+ACT_PROJECT_STEP = "project_step"
+ACT_PROJECT_STAGE = "project_stage"
+ACT_PROJECT = "project"
+ACT_ACTIVITY = "activity"
+YIELD_KEPT = "kept"
+YIELD_WROTE = "wrote"
+YIELD_DONE = "done"
+YIELD_DRY = "dry"
+YIELD_PLAYED = "played"
+YIELD_STARTED = "started"
+YIELD_DOZED = "dozed"
+
+RELIEF_SHARES: Mapping[str, Mapping[str, Share]] = {
+    ACT_MULL: {
+        YIELD_KEPT: Share(0.45, 0.15, 0.06,
+                          "a pass that filed a sourced finding: it looked and kept something"),
+        YIELD_WROTE: Share(0.35, 0.0, 0.04,
+                           "a pass that wrote a line or an effect: thinking came to something"),
+        YIELD_DRY: Share(0.1, 0.0, 0.0,
+                         "a pass that wrote nothing: it passed the time and little more"),
+    },
+    ACT_GOAL_STEP: {
+        #: the goal's steps before the last and its finish sum to 1.0 on a
+        #: three-step plan (370's whole goal, never more), each by its yield
+        YIELD_KEPT: Share(0.3, 0.3, 0.06,
+                          "a goal's reading step that kept a finding: work with something to show"),
+        YIELD_WROTE: Share(0.2, 0.2, 0.04,
+                           "a goal's step written: the goal moved by one of its steps"),
+        YIELD_DONE: Share(0.6, 0.6, 0.06,
+                          "a goal finished: the largest easing a goal gives (370)"),
+    },
+    ACT_PROJECT_STEP: {
+        YIELD_KEPT: Share(0.4, 0.3, 0.06,
+                          "a project's reading that kept its finding as the stage's work"),
+        YIELD_WROTE: Share(0.35, 0.25, 0.05,
+                           "a project step that added to the work: its work moved"),
+        YIELD_DRY: Share(0.08, 0.03, 0.0,
+                         "a project step that wrote or found nothing: it tried, little more"),
+    },
+    ACT_PROJECT_STAGE: {
+        YIELD_DONE: Share(0.5, 0.5, 0.06,
+                          "a stage judged done against its own end: a real step of the plan"),
+    },
+    ACT_PROJECT: {
+        YIELD_DONE: Share(0.7, 0.8, 0.08,
+                          "a project finished, the piece made: growth eased most of all"),
+    },
+    ACT_ACTIVITY: {
+        YIELD_PLAYED: Share(0.3, 0.0, 0.03,
+                            "its own music sounding: something to listen to, not something made"),
+        YIELD_STARTED: Share(0.1, 0.0, 0.0,
+                             "a reading begun: the pass it starts carries its own yield"),
+        YIELD_DOZED: Share(0.1, 0.0, 0.0,
+                           "a doze: rest passes time, it does not feed the mind"),
+        YIELD_DRY: Share(0.05, 0.0, 0.0, "an activity that gave nothing"),
+    },
+}
+#: An act or yield not in the table eases nothing: a share is written down
+#: with its reason or it is not given.
+NO_SHARE = Share(0.0, 0.0, 0.0, "not in the table: no share")
+
+#: BRIEF 919 (2): the growth need's anchor on this row. `drives.read_growth`
+#: reads it in place of the goals' `last_progressed` stamps once it exists,
+#: so a step that stamps its goal no longer sends growth to zero; only
+#: `relieve` moves it, by the act's share.
+GROWTH_AT_FIELD = "growth_at"
+#: BRIEF 919 (3): solo work's ease of the connection need:
+#: `{eased, at, since}`. `since` is his last exchange when it was eased; a
+#: newer exchange cleared the need itself and the ease is moot.
+CONNECTION_EASE_FIELD = "connection_eased"
+#: The most solo work can ease connection while it lasts: a share of the
+#: level, never all of it -- only an exchange clears it (decision 219).
+CONNECTION_EASE_CAP = 0.35
+#: "while it lasts": the ease halves every hour after the work.
+CONNECTION_EASE_HL_S = 3600.0
+
+
+def relief_share(act: str, yielded: str) -> Share:
+    """BRIEF 919: the act's share for what it yielded, `NO_SHARE` if unlisted."""
+    return (RELIEF_SHARES.get(str(act)) or {}).get(str(yielded), NO_SHARE)
+
+
+def connection_eased(state: Mapping[str, Any] | None, now: float,
+                     last_exchange_ts: float = 0.0) -> float:
+    """BRIEF 919 (3): the share of the connection need solo work eases at
+    `now`: halving every `CONNECTION_EASE_HL_S`, 0.0 once he has spoken since."""
+    held = (state or {}).get(CONNECTION_EASE_FIELD)
+    if not isinstance(held, Mapping):
+        return 0.0
+    if as_float(held.get("since")) < float(last_exchange_ts or 0.0):
+        return 0.0
+    age = max(0.0, float(now) - as_float(held.get("at"), now))
+    left = as_float(held.get("eased")) * 0.5 ** (age / CONNECTION_EASE_HL_S)
+    return round(clamp(left, 0.0, CONNECTION_EASE_CAP), 4)
+
+
+def _need_curve(store: StoreLike) -> tuple[bool, str]:
+    """The night curve the drives row's levels grew under (`circadian`, `tz`
+    on `state.mind.drives`, written by `residents.drives_tick`), so an easing
+    reads the level the need actually has. Absent: off, the default zone."""
+    row = read_state(store, "mind.drives") or {}
+    return bool(row.get("circadian")), str(row.get("tz") or DEFAULT_TZ)
+
+
+def _anchor_at(level_of: Callable[[float], float], lo: float, hi: float,
+               target: float) -> float:
+    """The EARLIEST anchor in [lo, hi] whose level is at or below `target`;
+    `level_of` falls as the anchor moves forward. Bisection, so the night
+    curve's integral needs no inverse."""
+    if level_of(lo) <= target:
+        return lo
+    for _ in range(48):
+        mid = (lo + hi) / 2.0
+        if level_of(mid) <= target:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def _ease_stimulation(state: dict[str, Any], now: float, share: float, *,
+                      circadian: bool, tz: str) -> float:
+    from .drives import restless_level
+
+    anchor = min(now, as_float(state.get("last_engaged_at"), now))
+
+    def level_of(at: float) -> float:
+        return restless_level(at, now, tz=tz, circadian=circadian)
+
+    level = level_of(anchor)
+    target = max(0.0, level - max(0.0, float(share)))
+    moved = _anchor_at(level_of, anchor, now, target) if share > 0 else anchor
+    state["last_engaged_at"] = moved
+    return round(level - level_of(moved), 4)
+
+
+def _ease_growth(store: StoreLike, state: dict[str, Any], now: float, share: float) -> float:
+    from .drives import COMPETENCE_FULL_DAYS, competence_level, read_growth
+
+    held = epoch(state.get(GROWTH_AT_FIELD))
+    if held is None:
+        #: The first easing after 919 starts from the stamps the need read
+        #: until now -- the ones before this instant, because the act being
+        #: eased has just stamped its own goal (`last_progressed`).
+        stamps = [t for t in read_growth(store, legacy=True).timestamps if t < now - 1.0]
+        level = competence_level(stamps, now)
+        held = now - level * COMPETENCE_FULL_DAYS * 86400.0 if stamps else None
+    if held is None:
+        return 0.0
+    held = min(float(now), float(held))
+    level = competence_level([held], now)
+    target = max(0.0, level - max(0.0, float(share)))
+    moved = max(held, now - target * COMPETENCE_FULL_DAYS * 86400.0)
+    state[GROWTH_AT_FIELD] = moved
+    return round(level - competence_level([moved], now), 4)
+
+
+def _ease_connection(store: StoreLike, state: dict[str, Any], now: float,
+                     share: float) -> float:
+    from .drives import read_last_exchange_ts
+
+    if share <= 0:
+        return connection_eased(state, now, read_last_exchange_ts(store))
+    since = read_last_exchange_ts(store)
+    eased = min(CONNECTION_EASE_CAP, connection_eased(state, now, since) + float(share))
+    state[CONNECTION_EASE_FIELD] = {"eased": round(eased, 4), "at": now, "since": since}
+    return round(eased, 4)
+
+
+@row_writer
+def relieve(store: StoreLike, now: float, act: str, yielded: str) -> dict[str, Any] | None:
+    """BRIEF 919: ease each need by the act's share for what it yielded
+    (`RELIEF_SHARES`). Returns how far stimulation and growth fell and the
+    connection ease now standing, with the act, yield and reason; None when
+    the mood has no row (the `discharge_engagement` rule: never invent it)."""
+    state = read_state(store, STATE)
+    if not state:
+        return None
+    share = relief_share(act, yielded)
+    circadian, tz = _need_curve(store)
+    out = {"act": str(act), "yield": str(yielded), "reason": share.reason,
+           "stimulation": _ease_stimulation(state, now, share.stimulation,
+                                            circadian=circadian, tz=tz),
+           "growth": _ease_growth(store, state, now, share.growth),
+           "connection": _ease_connection(store, state, now, share.connection)}
+    state["updated_at"] = now
+    save_with_moves(store, state, now)  # BRIEF 552, 847
+    return out
+
+
 @row_writer
 def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None:
     """BRIEF 370: ease the stimulation need by `relief`, in the need's own units.
@@ -1857,24 +2082,18 @@ def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None
     The need is `drives.restless_level`'s ramp from `last_engaged_at`, so
     easing it is moving that anchor forward -- by exactly as much as lowers
     the level by `relief`, never further than the least move that reaches
-    zero, and never backwards. A whole pass (`discharge_engagement`) is the
-    largest move there is. Returns how much the level fell, or None when the
-    mood has no row to move.
+    zero, and never backwards. BRIEF 919: the level read is the one the need
+    actually has, with the night curve the drives row grew under. Returns how
+    much the level fell, or None when the mood has no row to move.
     """
-    from .drives import RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN, restless_level
-
     state = read_state(store, STATE)
     if not state:
         return None
-    anchor = min(now, as_float(state.get("last_engaged_at"), now))
-    level = restless_level(anchor, now)
-    target = max(0.0, level - max(0.0, float(relief)))
-    minutes = RESTLESS_AFTER_MIN + target * (RESTLESS_FULL_MIN - RESTLESS_AFTER_MIN)
-    moved = max(anchor, min(now, now - minutes * 60.0))
-    state["last_engaged_at"] = moved
+    circadian, tz = _need_curve(store)
+    fell = _ease_stimulation(state, now, float(relief), circadian=circadian, tz=tz)
     state["updated_at"] = now
     save_with_moves(store, state, now)  # BRIEF 552, 847
-    return round(level - restless_level(moved, now), 4)
+    return fell
 
 
 def engaged_recently(state: Mapping[str, Any], now: float) -> bool:
@@ -1887,7 +2106,11 @@ def engaged_recently(state: Mapping[str, Any], now: float) -> bool:
         source = str(ep.get("source") or "")
         if source.startswith("appraise") or source in {"boredom", "tick", "system"}:
             continue
-        if now - as_float(ep.get("at"), 0.0) < ENGAGE_FRESH_S:
+        #: BRIEF 919 (1): fresh by when it was RAISED. `at` is re-stamped by
+        #: every decay (`decay_episodes`), so reading it made a subconscious,
+        #: inner-life or object episode that was merely still decaying reset
+        #: the anchor each tick, and boredom never built by day (5.2).
+        if now - as_float(ep.get(RAISED_AT), as_float(ep.get("at"), 0.0)) < ENGAGE_FRESH_S:
             return True
     for entry in list(state.get("recent_nudges") or [])[-ENGAGE_NUDGE_LOOKBACK:]:
         source = str(entry.get("source") or "")

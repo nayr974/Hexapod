@@ -876,6 +876,26 @@ def _touch(store: StoreLike, goal_id: str, *, now: float, what: str = "") -> Non
         goals.save(store, state, now=now)
 
 
+def mood_yield_dry() -> str:
+    from . import mood
+
+    return mood.YIELD_DRY
+
+
+def relieve(store: StoreLike, now: float, yielded: str, *,
+            act: str = "project_step") -> dict[str, Any] | None:
+    """BRIEF 919 (2): the project act eases the needs by its share for what
+    it yielded (`mood.RELIEF_SHARES`); a step no longer sends growth to zero.
+    After the act's own save. Never costs the act."""
+    from . import mood
+
+    try:
+        return mood.relieve(store, now, act, yielded)
+    except Exception:  # noqa: BLE001 - the easing never costs the step
+        log.warning("projects: the needs were not eased", exc_info=True)
+        return None
+
+
 def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                pass_: StepPass) -> dict[str, Any]:
     """The act's answer, written to the work. Nothing added is not a step,
@@ -889,10 +909,12 @@ def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                        revises=bool(reply.get("revises")), now=now, by=pass_.by)
     if entry is None:
         _dry(store, pass_.goal_id, now=now, why="nothing added")
-        return {"advanced": False, "refused": "nothing added", "goal": pass_.goal_id}
+        return {"advanced": False, "refused": "nothing added", "goal": pass_.goal_id,
+                "relieved": relieve(store, now, mood_yield_dry())}
     _touch(store, pass_.goal_id, now=now, what=f"stage {pass_.stage + 1}: {pass_.what}")
     return {"advanced": True, "goal": pass_.goal_id, "page": pass_.page,
-            "stage": pass_.stage, "work_n": entry["n"]}
+            "stage": pass_.stage, "work_n": entry["n"],
+            "relieved": relieve(store, now, "wrote")}
 
 
 def reading(store: StoreLike, goal_id: str) -> dict[str, Any] | None:
@@ -919,6 +941,8 @@ def record_reading(store: StoreLike, read: Mapping[str, Any], got: Mapping[str, 
             #: dead-end rest. A pass that never ran (a reply took it, 216)
             #: leaves the momentum as it was; the step resumes.
             _dry(store, str(read["goal_id"]), now=now, why="nothing read", fruitless=True)
+            return {"advanced": False, "refused": "nothing read", "goal": read["goal_id"],
+                    "relieved": relieve(store, now, mood_yield_dry())}
         return {"advanced": False, "refused": "nothing read", "goal": read["goal_id"]}
     added = " ".join(f"{f['text']}" for f in found)
     sources = [s for f in found for s in (f.get(goals.SOURCES_FIELD) or [f["source"]])]
@@ -930,7 +954,8 @@ def record_reading(store: StoreLike, read: Mapping[str, Any], got: Mapping[str, 
     _touch(store, str(read["goal_id"]), now=now,
            what=f"stage {int(read['stage']) + 1}: {read['what']}")
     return {"advanced": True, "goal": read["goal_id"], "page": read["page"],
-            "stage": int(read["stage"]), "work_n": entry["n"]}
+            "stage": int(read["stage"]), "work_n": entry["n"],
+            "relieved": relieve(store, now, "kept")}
 
 
 JUDGE_SYSTEM = (
@@ -1029,7 +1054,10 @@ def _judged(store: StoreLike, pass_: StepPass, verdict: str, why: str, *,
     closed = None
     if verdict == J_DONE and current(goal) is None:
         #: BRIEF 914 (a): the last stage ticked; it closes only on the work.
-        closed = _close(state, goal, work_page(store, goal), now=now)
+        #: BRIEF 919 (3): a piece made while connection is high carries the
+        #: weight on its telling (`goals.lonely_mark`).
+        closed = _close(state, goal, work_page(store, goal), now=now,
+                        lonely=goals.lonely_mark(store))
     goals.save(store, state, now=now)
     return {**goal, "_closed": closed}
 
@@ -1061,6 +1089,12 @@ def apply_judge(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
         out["close_refused"] = closed["refused"]
     elif isinstance(closed, Mapping):
         out["finished"] = _finish(store, goal, closed, now=now)
+    #: BRIEF 919 (2): a finished stage eases the needs most of a step, the
+    #: finished project most of all -- the one share, never both at once.
+    if isinstance(out.get("finished"), Mapping):
+        out["relieved"] = relieve(store, now, "done", act="project")
+    elif verdict == J_DONE:
+        out["relieved"] = relieve(store, now, "done", act="project_stage")
     return out
 
 
@@ -1124,7 +1158,7 @@ def effort(goal: Mapping[str, Any], now: float) -> dict[str, Any]:
 
 
 def _close(state: dict[str, Any], goal: dict[str, Any], page: Mapping[str, Any] | None,
-           *, now: float) -> dict[str, Any]:
+           *, now: float, lonely: Mapping[str, float] | None = None) -> dict[str, Any]:
     """BRIEF 914 (a), on the row in hand: the close when the work holds the
     piece (status `done`, `FINISHED_FIELD`, the telling's finding, archived),
     else `{refused}`. Mutates; the caller saves. Writes nothing else."""
@@ -1151,7 +1185,7 @@ def _close(state: dict[str, Any], goal: dict[str, Any], page: Mapping[str, Any] 
          goals.FINISHED_FINDING_FIELD: {"page": pid, "work": piece.get("n")},
          goals.FELT_FIELD: {"intensity": felt["weight"], "at": round(float(now), 3),
                             "source": "goals"},
-         goals.SOURCES_FIELD: [], "by": WRITER}])
+         goals.SOURCES_FIELD: [], "by": WRITER, **(lonely or {})}])
     goals.archive_closed(state, now=now)
     return {"page": pid, "work": piece.get("n"), "finding": n, "effort": felt,
             "text": str(piece.get("added") or "")}
