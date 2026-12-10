@@ -5485,7 +5485,24 @@ while lonely raises its telling's want (`lonely_mark`, `kept_lonely`). The night
 drives row. The four reds were tests pinning the old full reset (318, 351, inner_life, rearm_sequence); no
 code fault. OWED over the first day: the needs by hour with the room empty, passes and steps by day and
 night, bored and frustrated minutes against the week before. Recorded 2026-12-10 20:58Z.
-Next: 932 (what goes on a page is judged by meaning; bar held blind) -> 930 (tastes) -> 928 (sources of its own) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4 to prove its address holds; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+THE FILING READ (12-10): the matcher route (R3: his turns, `mark_moment` moments, the day's episode, facts in
+force) filed by shared words: 9,886 filings in 7 days, 8,197 on ONE word; 4,932 one-word memberships held
+(1,305 cited on a card line). THE BAR, marked blind before any code (200 memberships of 7 days): one-word 30
+belong, 65 do not, 5 cannot tell; other 63, 33, 4: about half of what sits on its pages does not belong.
+LANDED 12-10, 932 bd177dfc6 (GREEN, five clock arms), LIVE 21:24:38Z (0/0): WHAT GOES ON A PAGE IS JUDGED BY
+MEANING. `pages.due_matched` lists turns, moments, the day, facts, evidence turns and re-file rows;
+candidates are the 3 pages nearest by embedding plus up to 4 word-nominated; a turn is shown with his two
+turns before and the robot's line it answers; one Tier B call (`page_reads._ask`) answers {pages: [{page,
+words}]} within the candidates; `file_matched` files as candidate and never mints. 602 ms median a call, about
+545 rows a day (about 5.5 min a night). THE BAR: drop 87 of 98 (needed 79). Keep first read 80 of 93 (needed
+84): 10 of the 13 were filed on a sibling or narrower page of the same subject, which the bar's scoring had
+not foreseen (the planner's flaw); re-scored by a fresh blind marker on the page each was filed on: 91 of 93.
+Told to him as a change to the bar's scoring. Over-filing cost seen: 3 wrong extra pages in 16 verdicts. THE
+ONE-WORD DRY RUN is running; nothing is unfiled before its table reaches the planner. NEAR-DUPLICATE PAGES
+(alec and alec-alex; enya, enby, owlbot and new-name; garbled-phrases and asr-mistranscriptions): a brief of
+their own. DEFECT at this restart's stop (919's code): "shutdown did not finish inside its 3.0 s budget; last
+step 'stop.mind'" after "awaiting 1 thread(s) in flight"; the thread is not named. Recorded 2026-12-10 21:26Z.
+Next: the one-word dry run's table -> 930 (tastes; with a rider: the stop names the thread it awaits) -> 928 (sources of its own) -> the near-duplicate pages -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
