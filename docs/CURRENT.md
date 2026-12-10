@@ -5394,7 +5394,18 @@ Tier A, the real frame): "Any new thoughts on the name?" no reveal in 3 of 3; "S
 name now?" says what changed in 3 of 3; "Hey robot." rides no block; a song's name rides the block and stays
 off the subject. DATA (`tools/catch_up_926_ask_talk.py`, rows 9473879-82, nothing deleted): three lines on
 t55029 marked off_subject, his moon question placed. UNPROVEN until he talks about the name. Recorded 2026-12-10 16:43Z.
-Next: 927 (a re-weigh cannot run away) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
+LANDED 12-10, 927 7286184f0 (GREEN), LIVE 17:00:34Z (0/0): A RE-WEIGH CANNOT RUN AWAY. The TEST and REVISE
+calls send their schema with bounds (`why` and `claim` maxLength 300, `brief` 240, arguments maxItems 3,
+evidence maxItems 4, closed objects); `TEST_MAX_TOKENS` = `cap_of(TEST_SCHEMA)` = 725; a reply past a bound is
+refused unread (`OVER_BOUND`). A page that fails at one argument RESTS (`position_failed.rest`: 2.0 a rest in
+a row, halving every 12 h), cleared by a source, a turn of his or a new argument. READ from the live image:
+structured outputs use xgrammar, which supports maxLength, maxItems and maximum; `disable_any_whitespace` is
+off, so unbounded whitespace between JSON fields is possible (an engine argv change; not made); the THINKING
+sampling sends presence_penalty 1.5 to JSON calls (a rider for 924). OWED: the Runa and analogue-productions
+pages clearing. 924 BUILT (330652a50) and HELD: its slot ground on live data kept camera noticings and "About
+X:" questions about his work and people, and showed no interest and no finding of its own (left out: 6
+interests, 546 questions, 6 findings); back with its builder against that output. Recorded 2026-12-10 17:02Z.
+Next: 924 (the project slot's own ground; the live read rerun first) -> 921 -> 922 -> 919 -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
