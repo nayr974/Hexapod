@@ -90,9 +90,10 @@ def person(store, who: str, fact: str, *, at: float) -> None:
 def three_pages(store) -> float:
     """Allison (his partner), a subject page on the Tofino trip, and Zed."""
     at = H.wall(store)
-    person(store, "Allison", "Allison is his partner", at=at)
+    #: BRIEF 935: a keep cites a row about both pages: each names the other.
+    person(store, "Allison", "Allison is his partner, planning the Tofino trip", at=at)
     person(store, "Zed", "Zed is his brother", at=at)
-    seed = H.his_turn(store, "the Tofino trip is booked for next month")
+    seed = H.his_turn(store, "the Tofino trip with Allison is booked for next month")
     state = interests.load(store)
     interests.touch(state, "Tofino trip", source=interests.SOURCE_THEME, ref=f"turn:{seed}",
                     now=at)
@@ -461,16 +462,43 @@ def shared_row(store) -> tuple[float, str]:
 
     H.night(store, at, H.Gateway(reply, reply, reply))
     H.run_pages(store, at)
+    judge_shared(store, at, key)
     return at, key
 
 
-def test_two_pages_that_hold_the_same_row_are_linked_with_no_model(store) -> None:
+#: The writer's reason for keeping the shared pairs (`judge_shared`).
+JUDGED_WHY = "both are about the Tofino trip in May"
+
+
+def judge_shared(store, at: float, key: str, *, why: str = JUDGED_WHY) -> None:
+    """BRIEF 935: a shared row only PROPOSES; the writer keeps each pair on
+    the row about both (`page_links.rule`, as the card write applies it),
+    then the pages leg refreshes `related`."""
+    for pid in (pages.PRIMARY, "allison", "tofino-trip"):
+        page = pages.load_page(store, pid)
+        tokens = page_links.ruling_tokens(page)
+        if not tokens:
+            continue
+        reply = {"links": [{"to": t, "keep": True, "why": why, "refs": ["r1"]}
+                           for t in tokens]}
+        page_links.rule(store, page, reply, lambda raw: page_cards._cited(raw, {"r1": key}),
+                        now=at)
+        pages.save_page(store, page, now=at)
+    H.run_pages(store, at)
+
+
+def test_two_pages_that_hold_the_same_row_are_proposed_and_linked_when_judged(store
+                                                                              ) -> None:
+    """BRIEF 935: the shared row PROPOSES with no model; the writer keeps it
+    with its reason on the row about both."""
     at, key = shared_row(store)
 
+    proposed = H.events(store, pages.EV_LINK_PROPOSED)
+    assert len(proposed) == 3 and all(p["via"] == page_links.SOURCE_SHARED for p in proposed)
     allison = pages.load_page(store, "allison")
     (link,) = others(allison)
     assert link["to"] == "tofino-trip" and link["source"] == page_links.SOURCE_SHARED
-    assert link["refs"] == [key] and link["why"] == page_links.SHARED_WHY
+    assert link["refs"] == [key] and link["why"] == JUDGED_WHY and link["judged"] is True
     assert link["strength"] == page_links.LINK_STRENGTH
     assert [x["to"] for x in others(pages.load_page(store, "tofino-trip"))] == ["allison"]
     #: BRIEF 669: his page is linked to the pages of his life by the row.

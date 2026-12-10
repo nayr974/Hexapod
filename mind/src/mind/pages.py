@@ -2388,8 +2388,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if carried and not into.get("forgotten"):
             into["members"] = [*members(into), *carried]
             save_page(store, into, now=now)
-    #: 3.4 source 1: two pages holding the same kept row are linked, with no
-    #: model; then each page's `related` (its kept links, strongest first).
+    #: 3.4 source 1: two pages holding the same kept row are PROPOSED (BRIEF
+    #: 935: the writer judges them); then each page's `related` (its kept
+    #: links, strongest first).
     from . import page_links
 
     relinked = page_links.drop_forgotten(pages, forgotten)
@@ -2429,9 +2430,10 @@ def _link_goal_pages(store: StoreLike, state: Mapping[str, Any],
                      held: Mapping[str, dict[str, Any]], owed: Sequence[tuple[str, str, str]],
                      *, now: float) -> set[str]:
     """BRIEF 734 (2): a named goal's page and the broad interest it was
-    under are LINKED (`page_links.keep_pair`, on the goal and its findings),
-    never the rows filed on both. A pair already linked or refused is left
-    as it is. Returns the page ids changed."""
+    under, on the goal and its findings. BRIEF 935: the pair is PROPOSED
+    (`page_links.propose_held`, via `GOAL_LINK_SOURCE`) and linked only when
+    the writer keeps it on a ground about both. A pair already kept, refused
+    or pending is left as it is. Returns the page ids changed."""
     from . import page_links
 
     refs: dict[tuple[str, str], list[str]] = {}
@@ -2444,12 +2446,8 @@ def _link_goal_pages(store: StoreLike, state: Mapping[str, Any],
     for (a, b), cited in sorted(refs.items()):
         if a not in held or b not in held:
             continue
-        if page_links.pair_state(held[a], b) in ("kept", "refused"):
-            continue
-        name = str(held[b].get("name") or b)
-        if page_links.keep_pair(store, held[a], held[b], refs=sorted(set(cited)),
-                                why=f"a goal about it, under {name}",
-                                source=GOAL_LINK_SOURCE, now=now):
+        if page_links.propose_held(store, held[a], held[b], via=GOAL_LINK_SOURCE,
+                                   grounds=sorted(set(cited)), now=now):
             changed |= {a, b}
     return changed
 

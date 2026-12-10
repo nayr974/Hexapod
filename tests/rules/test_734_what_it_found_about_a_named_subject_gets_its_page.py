@@ -105,7 +105,8 @@ def test_the_funk_shape_ends_on_a_person_page_and_off_work(store) -> None:
     assert {*keys, goal["id"]} <= H.refs(funk)
     held = H.refs(pages.load_page(store, work["id"]))
     assert not ({*keys, goal["id"]} & held), "Work still holds the Funk rows"
-    assert page_links.link_of(pages.load_page(store, work["id"]), funk["id"]) is not None
+    #: BRIEF 935: the goal link is PROPOSED; the writer judges it.
+    assert page_links.pair_state(pages.load_page(store, work["id"]), funk["id"]) == "proposed"
 
 
 def test_a_goal_that_names_a_person_files_and_feeds_that_person(store) -> None:
@@ -129,7 +130,8 @@ def test_a_goal_that_names_a_person_files_and_feeds_that_person(store) -> None:
     assert {*keys, goal["id"]} <= H.refs(pages.load_page(store, pid))
     work_page = pages.load_page(store, work["id"])
     assert not ({*keys, goal["id"]} & H.refs(work_page))
-    assert page_links.link_of(work_page, pid) is not None
+    #: BRIEF 935: the goal link is PROPOSED; the writer judges it.
+    assert page_links.pair_state(work_page, pid) == "proposed"
 
 
 # ----------------------------------------------------- what may start a page

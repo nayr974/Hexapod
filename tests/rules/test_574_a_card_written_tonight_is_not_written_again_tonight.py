@@ -88,8 +88,11 @@ def carded(tmp_path, monkeypatch):
     with Store.open(tmp_path / "pages-574.db") as store:
         at = H.wall(store)
         for i, who in enumerate(NAMES):
-            H.told_fact(store, who, f"{who} is his friend from the climbing gym",
-                        run_id=f"run-{i}")
+            #: BRIEF 935: a keep cites a row about both pages: each names its
+            #: two neighbours in the ring of proposals below.
+            prev, nxt = NAMES[i - 1], NAMES[(i + 1) % len(NAMES)]
+            H.told_fact(store, who, f"{who} is his friend from the climbing gym, "
+                        f"with {prev} and {nxt}", run_id=f"run-{i}")
         first = H.night(store, at, Timed())
         assert len(first["written"]) == 26, first
         later = H.night_now(at) + DAYS_2
