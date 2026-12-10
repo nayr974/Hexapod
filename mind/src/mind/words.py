@@ -47,7 +47,7 @@ import re
 from typing import Any
 
 __all__ = ["SAY_LINE_RE", "HeadLabels", "at_line_start_after", "open_say_at",
-           "still_reply_head", "words_for_him"]
+           "still_reply_head", "strip_emphasis", "words_for_him"]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -193,6 +193,35 @@ def words_for_him(text: Any, *, head: bool = True, keep_tags: bool = False,
     if keep_tags:
         return out
     return _SPACE_RE.sub(" ", _BRACKET_RE.sub(" ", out)).strip()
+
+
+#: BRIEF 921 RIDER: paired markdown emphasis around words -- `*x*`, `**x**`,
+#: `_x_`, `__x__` and a backtick span -- on one line. A pair opens where no
+#: word character (nor the same mark) stands before it and closes where none
+#: follows, and the marks hug the words, so `2*3`, `snake_case`, `a_b.com`, a
+#: tag's `very_happy` and a lone or spaced asterisk are not pairs.
+_EMPHASIS_RE = re.compile(
+    r"(?<![\w*])(?P<star>\*{1,3})(?=[^\s*])(?P<s>[^\n]*?[^\s*])(?P=star)(?![\w*])"
+    r"|(?<![\w_])(?P<under>_{1,3})(?=[^\s_])(?P<u>[^\n]*?[^\s_])(?P=under)(?![\w_])"
+    r"|(?<!`)(?P<tick>`{1,3})(?=[^\s`])(?P<t>[^\n`]*?[^\s`])(?P=tick)(?!`)")
+
+
+def strip_emphasis(text: Any) -> str:
+    """BRIEF 921 RIDER: `text` with its paired emphasis marks removed, the
+    words inside kept (`*Against the Day*` -> `Against the Day`). Live, Tier A
+    wrote a title in asterisks and nothing on the speech path took them.
+
+    Applied where a pair is WHOLE: per clause in `brain.gateway_voice.tts.
+    shape_text` (every clause to the engine) and on the `turns` row
+    (`RunEngine._persist_assistant_turn`, the console's transcript and the
+    history). Never per streamed delta, which can cut a pair in two. Pure."""
+    def keep(match: re.Match[str]) -> str:
+        return match.group("s") or match.group("u") or match.group("t") or ""
+
+    out = str(text or "")
+    if not any(c in out for c in "*_`"):
+        return out
+    return _EMPHASIS_RE.sub(keep, out)
 
 
 def at_line_start_after(text: str, was: bool) -> bool:

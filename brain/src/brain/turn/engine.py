@@ -90,7 +90,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
-from mind.words import words_for_him
+from mind.words import strip_emphasis, words_for_him
 
 from .. import speech_onset
 from ..body import frames
@@ -9244,8 +9244,12 @@ class RunEngine:
                 #: stay, the history learns its tag habit from them).
                 #: BRIEF 792: and the history's own labels at the reply's
                 #: head (`history.head_labels`); the console draws this row.
-                "text": words_for_him(run.text, keep_tags=True,
-                                      head_labels=head_labels(run.session_id)),
+                #: BRIEF 921 RIDER: and its paired emphasis marks, so the
+                #: row is what was said (`tts.shape_text` strips them per
+                #: clause) and the history does not teach `*Title*`.
+                "text": strip_emphasis(words_for_him(
+                    run.text, keep_tags=True,
+                    head_labels=head_labels(run.session_id))),
                 "run_id": run.run_id,
                 # Task 20 Part B.5, migration 0010: on a delivering turn this
                 # names the proposal being spoken, which is what the writeback

@@ -58,6 +58,8 @@ from array import array
 from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
+from mind.words import strip_emphasis
+
 from ..context.emotion_tags import spoken_len
 from .protocol import TTS_FRAME_MS, TTS_SAMPLE_RATE
 
@@ -1008,8 +1010,15 @@ def strip_reasoning_tags(text: str) -> str:
 
 
 def shape_text(text: str) -> str:
-    """The em-dash rewrite and the emoji strip, in one pass (rules 7)."""
-    out = _DASH_RE.sub(", ", text or "")
+    """The em-dash rewrite and the emoji strip, in one pass (rules 7).
+
+    BRIEF 921 RIDER: and paired emphasis marks (`*Title*` -> `Title`,
+    `mind.words.strip_emphasis`). Here because this is the one filter every
+    clause passes on its way to the engine -- the session's `_enqueue` and
+    `speak_fixed`, the presynth's clause 0 -- and a clause holds a pair whole
+    where a streamed delta can split it.
+    """
+    out = _DASH_RE.sub(", ", strip_emphasis(text or ""))
     out = _EMOJI_RE.sub("", out)
     return re.sub(r"[ \t]{2,}", " ", out).strip()
 
