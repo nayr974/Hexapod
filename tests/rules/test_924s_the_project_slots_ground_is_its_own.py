@@ -102,6 +102,27 @@ def _interest(store: Any, subject: str, at: float, *, times: int = 1) -> dict:
     return page
 
 
+def _file(store: Any, pid: str, at: float, *members: tuple[str, str, str],
+          name: str = "", kind: str = "subject", to_him: bool = False) -> dict:
+    """A page carrying `members` as `(ref, kind, standing)`, as the live
+    store holds them (`slot_diag_924`); `to_him` adds the kept link 175 of
+    the live store's 354 pages carry to his page (`source` shared)."""
+    page = pages.load_page(store, pid) or pages.empty_page(pid, name=name or pid, kind=kind)
+    for ref, mkind, standing in members:
+        assert pages.file(store, page, ref, kind=mkind, via=pages.VIA_KEY,
+                          standing=standing, now=at), (pid, ref)
+    if to_him:
+        page["links"] = [{"to": pages.PRIMARY, "name": "Ryan", "source": "shared",
+                          "why": "the same row is filed under both", "refs": ["fact.x"],
+                          "strength": 2.0, "at": page.get("at")}]
+    pages.save_page(store, page, now=at)
+    return page
+
+
+def _found(n: int, tag: str) -> list[tuple[str, str, str]]:
+    return [(f"tool_calls:{tag}{i}", pages.K_READ, pages.FOUND) for i in range(n)]
+
+
 # ------------------------------------------------------- (a) its own ground
 
 
@@ -119,6 +140,8 @@ def test_the_slot_leaves_out_his_question_and_his_job_and_shows_its_own_finding(
     own = curiosity.add(store, "How do sea anemones catch their food?", now=at)["key"]
     curiosity.resolve(store, own, OWN_FINDING, now=at, via="search",
                       source="https://example.org/anemones", tell=False)
+    _file(store, "sea-anemones", at, (own, pages.K_CURIOSITY, pages.FOUND),
+          *_found(1, "anemone"))
     gateway = Gateway({"new": [], "update": [], SLOT: []})
     _night(store, gateway, _day(at))
     slot = "\n".join(_slot(gateway.messages[0][1]["content"]))
@@ -144,7 +167,9 @@ def test_the_idle_slot_ranks_its_interests_by_its_own_engagement_as_the_night_do
     assert pass_ is not None
     idle = _slot(pass_.user)
     mine = idle[idle.index("My interests:") + 1:idle.index("My tastes:")]
-    assert ["Barn owls" in line for line in mine] == [True, False], idle
+    # Planning's definition: only an interest it WORKED; the stronger charge
+    # of one it never worked shows nothing.
+    assert ["Barn owls" in line for line in mine] == [True], idle
     assert idle == night, (idle, night)
 
 
@@ -184,3 +209,90 @@ def test_a_new_project_citing_only_his_turns_is_an_ordinary_goal_and_the_row_say
     assert not any(r.get("goals") for r in store.query(
         "ledger", where={"source": goals.LEDGER_SOURCE})
         if (r.get("json") or {}).get("event") == goals.REFUSED_EVENT)
+
+
+# ------------------------------------- the live read of 12-10 (slot_diag_924)
+
+
+def test_a_worked_interest_whose_page_shares_a_row_with_his_is_still_its_ground(store):
+    """Live fault (1): 175 of 354 pages keep a link to his page (a fact filed
+    under both), so "linked to him" left all six interests out."""
+    turn, at = _turn(store, "the weather was grey all day")
+    _interest(store, "Barn owls", at)
+    _file(store, "barn-owls", at, *_found(4, "owl"), to_him=True)
+    _interest(store, "Allison's spreadsheet", at)
+    _file(store, "allison-s-spreadsheet", at, (f"turn:{turn}", "turn", "told"),
+          ("fact.allison.sheet", "fact", "told"), to_him=True)
+    gateway = Gateway({"new": [], "update": [], SLOT: []})
+    _night(store, gateway, _day(at))
+    slot = _slot(gateway.messages[0][1]["content"])
+    mine = slot[slot.index("My interests:") + 1:slot.index("My tastes:")]
+    assert len(mine) == 1 and "Barn owls" in mine[0], slot
+
+
+def test_a_camera_noticing_is_not_an_open_question_of_its_own(store):
+    """Live fault (2): "a yellow cable he just picked up", origin
+    `subconscious`, its triggers the scene's classes and verbs, citing a
+    perception row, `about` empty, passed as a question about the world."""
+    _turn_id, at = _turn(store, "the weather was grey all day")
+    seen = curiosity.add(store, "a yellow cable he just picked up", now=at, ephemeral=True,
+                         origin="subconscious", triggers={"verbs": [], "classes": ["cable"]},
+                         cites=[{"table": "ledger", "id": 7}])["key"]
+    world = curiosity.add(store, "How long can a barn owl hold a mouse in its beak?",
+                          now=at, resolve_via="search", origin="page")["key"]
+    _file(store, "barn-owl-hunting", at, (seen, pages.K_CURIOSITY, pages.THOUGHT),
+          (world, pages.K_CURIOSITY, pages.THOUGHT), *_found(2, "hunt"))
+    gateway = Gateway({"new": [], "update": [], SLOT: []})
+    _night(store, gateway, _day(at))
+    slot = "\n".join(_slot(gateway.messages[0][1]["content"]))
+    assert "a yellow cable he just picked up" not in slot, slot
+    assert "How long can a barn owl hold a mouse" in slot, slot
+
+
+def test_a_page_question_about_his_work_or_his_people_is_not_its_own(store):
+    """Live fault (3): "About AI access and limitations: ..." and "About
+    Alec/Alex: ...", origin `page`, route `search`, `about` empty: on a
+    subject page holding his rows, or on no page at all."""
+    turn, at = _turn(store, "the token limits at work are killing me")
+    work = curiosity.add(store, "About AI access and limitations: Where did the "
+                         "'ran out of tokens' claim originate?", now=at,
+                         resolve_via="search", origin="page")["key"]
+    _file(store, "ai-access-and-limitations", at, (work, pages.K_CURIOSITY, pages.THOUGHT),
+          (f"turn:{turn}", "turn", "told"), *_found(1, "ai"))
+    curiosity.add(store, "About Alec/Alex: Is the 'take over' worry a genuine concern?",
+                  now=at, resolve_via="search", origin="page")
+    owl = curiosity.add(store, "About American Barn Owl: What diet details were listed "
+                        "in the overview?", now=at, resolve_via="search",
+                        origin="page")["key"]
+    _file(store, "american-barn-owl", at, (owl, pages.K_CURIOSITY, pages.THOUGHT),
+          *_found(2, "abo"))
+    gateway = Gateway({"new": [], "update": [], SLOT: []})
+    _night(store, gateway, _day(at))
+    slot = "\n".join(_slot(gateway.messages[0][1]["content"]))
+    assert "AI access and limitations" not in slot, slot
+    assert "Alec/Alex" not in slot, slot
+    assert "About American Barn Owl" in slot, slot
+
+
+# --------------------------------------------------------------- the rider
+
+
+def test_no_structured_call_sends_a_presence_penalty():
+    """Rider (binding): a JSON call never carries THINKING's presence
+    penalty (live 1.5), nor one the console sets on a group."""
+    from brain.gateway.gateway import _body
+    from brain.gateway.types import JsonRequest, TierConfig
+    from brain.turn import sampling
+
+    tier = TierConfig(base_url="http://127.0.0.1:9000", served_model_name="tier-x")
+    sampling.install_groups({"judging": {"presence_penalty": 1.2},
+                             "thinking": {"presence_penalty": 1.5}})
+    try:
+        for work in sampling.GROUPS:
+            req = JsonRequest(tier="b", priority=1, deadline_s=1.0, schema={"type": "object"},
+                              messages=[{"role": "user", "content": "x"}],
+                              **sampling.request_kwargs(work))
+            body = _body(tier, req, stream=False)
+            assert not body.get("presence_penalty"), (work, body.get("presence_penalty"))
+    finally:
+        sampling.install_groups({})

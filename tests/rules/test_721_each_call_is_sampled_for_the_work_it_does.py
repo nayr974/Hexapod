@@ -278,7 +278,10 @@ async def test_loom_gives_two_different_thoughts_on_one_input_over_five_seeds(tm
             assert len(engine.requests) == 1
             req = engine.requests[0]
             assert req.tags == {"consumer": "mind.loom"}
-            assert {k: getattr(req, k) for k in THINKING} == THINKING
+            #: BRIEF 924 (rider): a structured pass is THINKING less its
+            #: presence penalty, sent as 0 (`JsonRequest`).
+            assert {k: getattr(req, k) for k in THINKING} == {**THINKING,
+                                                              "presence_penalty": 0.0}
             thoughts.append(engine.thoughts[0])
     assert len(set(thoughts)) >= 2, f"one thought over five seeds: {thoughts}"
 
@@ -381,7 +384,11 @@ def test_the_request_bodies_carry_the_tables_fields(cls, work):
     extra = {"schema": {"type": "object"}} if cls is JsonRequest else {}
     req = cls(tier="b", priority=1, deadline_s=1.0, messages=[{"role": "user", "content": "x"}],
               **extra, **sampling.request_kwargs(work))
-    assert _sampled(_body(TIER, req, stream=False)) == sampling.TABLE[work]
+    want = dict(sampling.TABLE[work])
+    if cls is JsonRequest and want.get("presence_penalty"):
+        #: BRIEF 924 (rider): a structured call sends presence 0.
+        want["presence_penalty"] = 0.0
+    assert _sampled(_body(TIER, req, stream=False)) == want
 
 
 def test_on_card_sends_nothing():

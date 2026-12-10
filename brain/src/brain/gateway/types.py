@@ -284,6 +284,17 @@ class JsonRequest(_Header):
     top_k: int | None = None
     presence_penalty: float | None = None
 
+    def __post_init__(self) -> None:
+        #: BRIEF 924 (rider): A STRUCTURED CALL CARRIES NO PRESENCE PENALTY.
+        #: THINKING's 1.5 pushes the sampler off tokens it has already used,
+        #: and a JSON answer must repeat its keys, quotes and braces: the
+        #: position test and revise, the plan, the faculties' passes and
+        #: every other `complete_json` keep their group's other fields and
+        #: send presence 0, whatever the table or the console sets. One
+        #: place, so no caller can send one.
+        if self.presence_penalty:
+            self.presence_penalty = 0.0
+
 
 # --------------------------------------------------------------------------
 # results
