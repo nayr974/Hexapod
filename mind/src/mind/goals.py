@@ -1652,7 +1652,11 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     for n, entry in enumerate(_interest_rows(store)[:PROMPT_INTERESTS], 1):
         topic = truncate(str(entry.get("topic") or "").strip(), SOURCE_CHARS)
         out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"] = {
-            "kind": CITE_INTEREST, "text": topic, "ref": topic}
+            "kind": CITE_INTEREST, "text": topic, "ref": topic,
+            #: BRIEF 924 (a): its page and its kind, which the project
+            #: slot's ground reads (`own_ground`); never shown or matched.
+            SLOT_PAGE: str(entry.get("id") or ""),
+            SLOT_ENTRY_KIND: str(entry.get("kind") or "")}
         #: TOPIC PAGES (3.6): beside the interest, what its page says is
         #: known and what is missing, so a new goal aims at a gap. A member
         #: of its own: `text` is what a citation is matched against (479).
@@ -1689,7 +1693,10 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
             text = f"{row.get('question') or ''} -> {row.get('answer') or ''}"
             out[f"{CITE_PREFIX[CITE_RESOLVED]}{n}"] = {
                 "kind": CITE_RESOLVED, "ref": key,
-                "text": truncate(" ".join(text.split()), SOURCE_CHARS)}
+                "text": truncate(" ".join(text.split()), SOURCE_CHARS),
+                #: BRIEF 924 (a): whose finding it is, by the row's own
+                #: fields (`own_finding`); never shown or matched.
+                SLOT_ROW: {f: str(row.get(f) or "") for f in SLOT_ROW_FIELDS}}
     except Exception:  # noqa: BLE001 - fail-soft
         log.warning("goals: the resolved curiosities could not be read", exc_info=True)
     return out
@@ -1825,14 +1832,123 @@ PROJECT_SLOT_RULE = (
 #: BRIEF 916 (a): how many of its open questions the slot shows.
 OWN_QUESTIONS = 5
 
+#: **BRIEF 924 (a), decision 385: THE SLOT'S GROUND IS ITS OWN.** 12-10
+#: 08:51Z the slot was shown questions it held FOR him ("To ask him about
+#: ...") and findings about his job, and offered nothing of its own. What is
+#: his is decided by STRUCTURE, never by a word list:
+#:
+#: * a question is its own about the world when its route is one the robot
+#:   takes itself (`OWN_ROUTES`: none yet, or a web lookup), it names no one
+#:   (`about` is empty: a person page's question, a people ask, an activity
+#:   or a rhythm arm each name theirs), its origin is not a reader of him
+#:   (`HIS_ORIGINS`), and it is not filed to a page of his;
+#: * a finding is its own when it closed on its own lookup (`resolve_via` in
+#:   `OWN_ROUTES`: not `asked`, not the night's integrator of his day), from no
+#:   turn of his (`resolved_source` not `turn:`/`told:`), names no one, and is
+#:   not filed to a page of his;
+#: * a page of his is a person page (his own included) or a page with a kept
+#:   link to his page (`pages.PRIMARY`): the subject a fact about him shares.
+#:
+#: Its interests are ranked by ITS OWN ENGAGEMENT with each, read off the
+#: pages in ONE read (`pages.pages_one_read`): what it looked up and kept on
+#: the page (members standing `found`: its web reads, its findings, the
+#: questions it researched) and a position it formed there; the charge breaks
+#: ties. A person interest or a page of his is not its ground.
+SLOT_PAGE = "slot_page"
+SLOT_ENTRY_KIND = "slot_entry_kind"
+SLOT_ROW = "slot_row"
+SLOT_ROW_FIELDS: tuple[str, ...] = ("resolve_via", "resolved_source", "about", "origin")
+OWN_ROUTES: tuple[str, ...] = ("", "search")
+HIS_ORIGINS: tuple[str, ...] = ("people", "rhythm", "activity")
+HIS_SOURCE_PREFIXES: tuple[str, ...] = ("turn:", "told:")
+#: The position field on a page (`mind.position.FIELD`, respelled: the slot
+#: reads it and nothing more).
+POSITION_FIELD = "position"
 
-def own_ground(store: StoreLike | None) -> dict[str, list[str]]:
-    """BRIEF 916 (a): what is ITS OWN beyond the citable sources, for the
-    `project` slot: its tastes (`taste.taste_line`) and its open questions
-    (`curiosity.open_rows`). Reads only; each leg fail-soft."""
-    out: dict[str, list[str]] = {"tastes": [], "questions": []}
+
+def _his_pages(all_pages: Sequence[Mapping[str, Any]]) -> tuple[set[str], set[str]]:
+    """BRIEF 924 (a): the ids of his pages and the refs filed to them. Pure."""
+    from . import pages
+
+    ids: set[str] = set()
+    refs: set[str] = set()
+    for page in all_pages:
+        linked = any(isinstance(x, Mapping) and str(x.get("to") or "") == pages.PRIMARY
+                     for x in (page.get("links") or ()))
+        if pages.is_person_page(page) or linked:
+            ids.add(str(page.get("id") or ""))
+            refs.update(str(m.get("ref") or "") for m in pages.members(page))
+    return ids, refs
+
+
+def engagement(page: Mapping[str, Any] | None) -> int:
+    """BRIEF 924 (a): its own engagement with a page: the rows it looked up
+    and kept there (standing `found`), and one for a position it formed. Pure."""
+    from . import pages
+
+    if not page:
+        return 0
+    found = sum(1 for m in pages.members(page, held=pages.HELD_KEPT)
+                if str(m.get("standing") or "") == pages.FOUND)
+    view = page.get(POSITION_FIELD)
+    return found + int(isinstance(view, Mapping) and bool(str(view.get("claim") or "")))
+
+
+def own_question(key: str, row: Mapping[str, Any], his_refs: set[str]) -> bool:
+    """BRIEF 924 (a): an open question of its own about the world. Pure."""
+    return (str(row.get("resolve_via") or "") in OWN_ROUTES
+            and not str(row.get("about") or "").strip()
+            and str(row.get("origin") or "") not in HIS_ORIGINS
+            and str(key) not in his_refs)
+
+
+def own_finding(source: Mapping[str, Any], his_refs: set[str]) -> bool:
+    """BRIEF 924 (a): a resolved curiosity it found out itself. Pure."""
+    row = source.get(SLOT_ROW) if isinstance(source.get(SLOT_ROW), Mapping) else {}
+    return (str(row.get("resolve_via") or "") in OWN_ROUTES
+            and not str(row.get("resolved_source") or "").startswith(HIS_SOURCE_PREFIXES)
+            and not str(row.get("about") or "").strip()
+            and str(row.get("origin") or "") not in HIS_ORIGINS
+            and str(source.get("ref") or "") not in his_refs)
+
+
+def own_ground(store: StoreLike | None,
+               sources: Mapping[str, Mapping[str, Any]] | None = None
+               ) -> dict[str, Any]:
+    """BRIEF 916 (a), 924 (a): what the `project` slot is shown, ITS OWN:
+    its interests (tokens) ranked by its own engagement, its own findings
+    (tokens), its tastes (`taste.taste_line`: lines of its own voice) and its
+    open questions about the world. The nightly pass and the idle propose
+    both call this with their `mint_sources`. `left_out` counts what was his.
+    Reads only, off the loop; each leg fail-soft."""
+    sources = sources or {}
+    out: dict[str, Any] = {"tastes": [], "questions": [], "interests": [], "findings": [],
+                           "left_out": {"interests": 0, "questions": 0, "findings": 0}}
     if store is None:
         return out
+    all_pages: list[dict[str, Any]] = []
+    try:
+        from . import pages
+
+        all_pages = pages.pages_one_read(store)
+    except Exception:  # noqa: BLE001 - no page read is no ranking and no page test
+        log.warning("goals: the pages could not be read for the slot", exc_info=True)
+    by_id = {str(p.get("id") or ""): p for p in all_pages}
+    his_ids, his_refs = _his_pages(all_pages)
+    ranked: list[tuple[int, int, str]] = []
+    for n, (token, s) in enumerate(sources.items()):
+        if s.get("kind") == CITE_INTEREST:
+            pid = str(s.get(SLOT_PAGE) or "")
+            if str(s.get(SLOT_ENTRY_KIND) or "") == "person" or pid in his_ids:
+                out["left_out"]["interests"] += 1
+                continue
+            ranked.append((-engagement(by_id.get(pid)), n, token))
+        elif s.get("kind") == CITE_RESOLVED:
+            if own_finding(s, his_refs):
+                out["findings"].append(token)
+            else:
+                out["left_out"]["findings"] += 1
+    out["interests"] = [t for _e, _n, t in sorted(ranked)]
     try:
         from . import taste
 
@@ -1844,33 +1960,50 @@ def own_ground(store: StoreLike | None) -> dict[str, list[str]]:
     try:
         from . import curiosity
 
-        for _key, row in curiosity.open_rows(store):
+        for key, row in curiosity.open_rows(store):
             q = " ".join(str(row.get("question") or "").split())
-            if q:
+            if not q:
+                continue
+            if not own_question(key, row, his_refs):
+                out["left_out"]["questions"] += 1
+                continue
+            if len(out["questions"]) < OWN_QUESTIONS:
                 out["questions"].append(truncate(q, SOURCE_CHARS))
-            if len(out["questions"]) >= OWN_QUESTIONS:
-                break
     except Exception:  # noqa: BLE001 - no question read is no line
         log.warning("goals: the open questions could not be read", exc_info=True)
     return out
 
 
+def _token_lines(sources: Mapping[str, Mapping[str, Any]], tokens: Sequence[str]
+                 ) -> list[str]:
+    picked = {t: sources[t] for t in tokens if t in sources}
+    return [line for kind in dict.fromkeys(s.get("kind") for s in picked.values())
+            for line in _source_lines({t: s for t, s in picked.items()
+                                       if s.get("kind") == kind}, str(kind))]
+
+
 def project_slot_lines(sources: Mapping[str, Mapping[str, Any]] | None,
-                       own: Mapping[str, Sequence[str]] | None = None) -> list[str]:
-    """BRIEF 916 (a): the `project` slot's ground, ITS OWN FIRST: its
-    interests, tastes, open questions and findings, then the topics it has
-    worked. His turns are not listed here: they are not its ground."""
+                       own: Mapping[str, Any] | None = None) -> list[str]:
+    """BRIEF 916 (a), 924 (a): the `project` slot's ground, ITS OWN: its
+    interests by its own engagement, tastes, open questions about the world
+    and its own findings (`own_ground`'s selection). His turns, and what is
+    held for him, are not listed here."""
     sources = sources or {}
     own = own or {}
+    interests_ = own.get("interests")
+    if interests_ is None:
+        interests_ = [t for t, s in sources.items() if s.get("kind") == CITE_INTEREST]
+    findings = own.get("findings")
+    if findings is None:
+        findings = [t for t, s in sources.items() if s.get("kind") == CITE_RESOLVED]
     return [
         "For the project slot (one project of your own, or none). What is "
         "yours comes first; his turns of the day are not its ground:",
-        "My interests:", *(_source_lines(sources, CITE_INTEREST) or ["(none)"]),
+        "My interests:", *(_token_lines(sources, interests_) or ["(none)"]),
         "My tastes:", *([f"- {t}" for t in own.get("tastes") or ()] or ["(none)"]),
         "My open questions:",
         *([f"- {q}" for q in own.get("questions") or ()] or ["(none)"]),
-        "What I found out:", *(_source_lines(sources, CITE_RESOLVED) or ["(none)"]),
-        "Topics I have worked on:", *(_source_lines(sources, CITE_TOPIC) or ["(none)"]),
+        "What I found out:", *(_token_lines(sources, findings) or ["(none)"]),
     ]
 
 
@@ -2110,7 +2243,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
                                  "skipped": why, "gap": gap, **decayed})
         return {"result": {**out, "skipped": why, "gap": gap}}
 
-    messages = nightly_messages(state, d, sources, own_ground(store))
+    messages = nightly_messages(state, d, sources, own_ground(store, sources))
     schema = nightly_schema(sources)
     payload, why = once(("goals.nightly", 1), lambda: call_json(
         digest, messages, schema, schema_name="goals", consumer="goals.nightly",
@@ -2135,6 +2268,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     project_refused: list[tuple[str, str]] = []
     #: BRIEF 916 (c): ordinary goals a `new` project took up.
     promoted: list[str] = []
+    #: BRIEF 924 (c): `new` projects on his turns alone, kept ordinary.
+    ordinary: list[dict[str, Any]] = []
     resent = False
     resend_answer: Mapping[str, Any] | None = None
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
@@ -2172,7 +2307,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
         lex = store_lexicon(store, state)
         uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
                             counts=counts, refused=refused, now=now, waiting=waiting,
-                            lexicon=lex, promoted=promoted)
+                            lexicon=lex, promoted=promoted, ordinary=ordinary)
         if uncited and counts["minted"] < allowed:
             #: BRIEF 478 (2): AN UNCITED GOAL IS SENT BACK ONCE, WITH THAT SAID.
             #: 11-13's pass refused two goals for citing nothing while ten of
@@ -2190,7 +2325,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
                 resend_answer = again
                 still = _take_new(state, again.get("new"), sources, allowed=allowed,
                                   counts=counts, refused=refused, now=now,
-                                  waiting=waiting, lexicon=lex, promoted=promoted)
+                                  waiting=waiting, lexicon=lex, promoted=promoted,
+                                  ordinary=ordinary)
                 refused.extend(still)
         else:
             refused.extend(uncited)
@@ -2251,6 +2387,12 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     answers: dict[str, Any] = {}
     if dropped:
         answers[DROPPED_FIELD] = dropped
+    #: BRIEF 924 (b): THE SLOT'S ANSWER IS KEPT whatever it is and whatever
+    #: else the pass minted (`ANSWER_FIELD` below is kept only on a night that
+    #: minted nothing); `nightly` adds what became of an offer.
+    answers[PROJECT_ANSWER_FIELD] = slot_answer(payload)
+    if ordinary:
+        answers[ORDINARY_FIELD] = ordinary
     if payload is not None and not counts["minted"]:
         answers[ANSWER_FIELD] = raw_answer(payload)
         if resend_answer is not None:
@@ -2305,8 +2447,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: and the slot's one project of its own (or none) is offered.
     open_project_pages(store, [*minted_ids(state, before_ids), *got.get("promoted", ())],
                        now=now, by="nightly")
-    take_project(store, got.get("project_offer"), got.get("sources") or {},
-                 now=now, by="nightly", lexicon=got.get("lexicon"))
+    offer = take_project(store, got.get("project_offer"), got.get("sources") or {},
+                         now=now, by="nightly", lexicon=got.get("lexicon"))
+    #: BRIEF 924 (b): what became of an offer, on the row and `last_pass`.
+    slot = slot_became(answers.get(PROJECT_ANSWER_FIELD) or slot_answer(None), offer)
+    answers = {**answers, PROJECT_ANSWER_FIELD: slot}
     #: **BRIEF 481 (3): THE STEP HAS A SECOND DOOR.** A goal this pass minted
     #: with no step is given its first step by the step faculty (its prompt,
     #: `_write_step_pass`, and its recorder, `record_first_step`) in this same
@@ -2315,8 +2460,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: steps by day.
     first = first_steps(store, digest, minted_ids(state, before_ids), now=now, tz=tz)
     counts.update(first)
-    if any(first.values()):
-        state = _stamp_first_steps(store, first, now=now)
+    stamp: dict[str, Any] = dict(first) if any(first.values()) else {}
+    if slot.get("value") == SLOT_OFFER:
+        stamp[PROJECT_ANSWER_FIELD] = slot
+    if stamp:
+        state = _stamp_first_steps(store, stamp, now=now)
     if refused:
         #: BRIEF 451: ONE `goals.refused` row per pass (443's
         #: `curiosity.refused` shape). BRIEF 478 (2): WITH EACH GOAL'S TEXT
@@ -2344,7 +2492,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 @row_writer
 def _stamp_first_steps(store: StoreLike, first: Mapping[str, Any], *,
                        now: float) -> dict[str, Any]:
-    """The night's first-step counts on its `last_pass` (one guarded write)."""
+    """The night's first-step counts (and, BRIEF 924 (b), what became of the
+    slot's offer) on its `last_pass` (one guarded write)."""
     state = load(store)
     state["last_pass"] = {**dict(state.get("last_pass") or {}), **first}
     save(store, state, now=now)
@@ -2587,7 +2736,8 @@ def _take_new(state: dict[str, Any], offered: Any,
               not_like: Sequence[str] = (),
               waiting: Sequence[str] = (),
               lexicon: Any = None,
-              promoted: list[str] | None = None) -> list[dict[str, Any]]:
+              promoted: list[str] | None = None,
+              ordinary: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Mint what an answer's `new` may mint; return the UNCITED ones refused.
 
     A meta-refused goal goes straight onto `refused` (a resend would not
@@ -2739,6 +2889,14 @@ def _take_new(state: dict[str, Any], offered: Any,
             said = truncate(" ".join(str(item.get(SUBJECT_FIELD) or "").split()), 80)
             if said:
                 made[SUBJECT_FIELD] = said
+            if ordinary is not None and str(made.get("kind") or "") == PROJECT_SLOT \
+                    and not _own_grounds("pass", made[FROM_FIELD]):
+                #: BRIEF 924 (c): A PROJECT ON HIS TURNS ALONE IS AN ORDINARY
+                #: GOAL, as before (`projects.own_grown` keeps it from a
+                #: plan), and the pass's row says so: it is not a refusal.
+                ordinary.append({"goal": str(made["id"]), "title": str(made["title"]),
+                                 "cites": list(cites), "why": REFUSED_OWN_GROWN,
+                                 "reason": OWN_GROWN_WHY})
         counts["minted"] += int(made is not None)
     return uncited
 
@@ -5536,7 +5694,7 @@ def prepare_propose(store: StoreLike, now: float, *, want: str, session: str = "
         *_source_lines(sources, CITE_FINDING),
         "My current goals:", current_goals_str(state),
         #: BRIEF 916 (a): the project slot's own ground, its own first.
-        *project_slot_lines(sources, own_ground(store)),
+        *project_slot_lines(sources, own_ground(store, sources)),
     ])
     return ProposePass(system=_propose_system(), user=user, want=str(want), by=by,
                        sources=sources, not_like=not_like, follows=follows,
@@ -5557,11 +5715,13 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
     counts: dict[str, int] = {"minted": 0, "uncited_archived": 0, "matched": 0}
     refused: list[dict[str, Any]] = []
     promoted: list[str] = []
+    ordinary: list[dict[str, Any]] = []
     refused.extend(_take_new(state, offered, pass_.sources, allowed=1, counts=counts,
                              refused=refused, now=now, require_step=True,
                              not_like=pass_.not_like,
                              waiting=waiting_asks(store, {}),
-                             lexicon=store_lexicon(store, state), promoted=promoted))
+                             lexicon=store_lexicon(store, state), promoted=promoted,
+                             ordinary=ordinary))
     minted = [find(state, i) for i in minted_ids(state, before)]
     made = minted[0] if minted else None
     if made is not None:
@@ -5590,6 +5750,10 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
         "cites": list((made or {}).get(CITES_FIELD) or ()),
         "follows": pass_.follows, "displaced": int(counts.get("displaced", 0)),
         "why": why, REFUSED_GOALS_FIELD: refused,
+        #: BRIEF 924 (b), (c): the slot's value whatever it is, and a `new`
+        #: project on his turns alone kept ordinary.
+        PROJECT_ANSWER_FIELD: slot_answer(reply),
+        **({ORDINARY_FIELD: ordinary} if ordinary else {}),
         "thought": bool(str((reply or {}).get("thought") or "").strip())
         if isinstance(reply, Mapping) else False})
     out: dict[str, Any] = {"proposed": True, "want": pass_.want,
@@ -5600,6 +5764,9 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
     if promoted:
         #: BRIEF 916 (c): an ordinary goal of its own taken up as the project.
         out["promoted"] = list(promoted)
+    if ordinary:
+        out[ORDINARY_FIELD] = [str(o["goal"]) for o in ordinary]
+    out[PROJECT_ANSWER_FIELD] = slot_answer(reply)
     return {**out, "refused": why} if why else out
 
 
@@ -6080,6 +6247,45 @@ PROJECT_CHOICES: tuple[str, ...] = tuple(c for c in ENRICH_CHOICES if c != relie
 OFFER_REF = "goals.project:{by}"
 
 
+#: BRIEF 924 (b): the slot's answer on the pass row and `last_pass`:
+#: `{value: absent|empty|offer}`, an offer with its title, subject and cites
+#: and, once taken, `became` (minted, promoted or refused), `why`, `goal`.
+PROJECT_ANSWER_FIELD = "project_slot"
+SLOT_ABSENT = "absent"
+SLOT_EMPTY = "empty"
+SLOT_OFFER = "offer"
+#: BRIEF 924 (c): `new` goals of kind project kept ordinary (his turns alone).
+ORDINARY_FIELD = "project_ordinary"
+
+
+def slot_answer(reply: Any) -> dict[str, Any]:
+    """BRIEF 924 (b): the `project` slot as answered: absent (no answer, or
+    no slot in it), empty, or the offer. Pure."""
+    if not isinstance(reply, Mapping) or PROJECT_SLOT not in reply:
+        return {"value": SLOT_ABSENT}
+    items = project_offers(reply.get(PROJECT_SLOT))
+    if not items:
+        return {"value": SLOT_EMPTY}
+    item = items[0]
+    raw = item.get(CITES_FIELD)
+    return {"value": SLOT_OFFER,
+            "title": truncate(" ".join(str(item.get("title") or "").split()), TITLE_CHARS),
+            "subject": truncate(" ".join(str(item.get(SUBJECT_FIELD) or "").split()), 80),
+            "cites": [str(c) for c in (raw if isinstance(raw, list) else [])][:8]}
+
+
+def slot_became(answer: Mapping[str, Any], offer: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 924 (b): `answer` with what became of its offer (`take_project`'s
+    row). Pure."""
+    out = dict(answer)
+    if out.get("value") == SLOT_OFFER:
+        out["became"] = str(offer.get("status") or OFFER_NONE)
+        for field in ("why", "goal", "reason"):
+            if offer.get(field):
+                out[field] = str(offer[field])
+    return out
+
+
 def _own_grounds(origin: str, grounds: Sequence[Mapping[str, Any]]) -> bool:
     from . import projects
 
@@ -6297,7 +6503,10 @@ def apply_propose_and_project(store: StoreLike, now: float,
     offer = take_project(store, (reply or {}).get(PROJECT_SLOT)
                          if isinstance(reply, Mapping) else None,
                          pass_.sources, now=now, by="propose")
+    #: BRIEF 924 (b): the slot's value and, for an offer, what became of it.
+    slot = slot_became(out.get(PROJECT_ANSWER_FIELD) or slot_answer(reply), offer)
     return {**out, "project": str(offer.get("status") or OFFER_NONE),
+            PROJECT_ANSWER_FIELD: slot,
             **({"project_goal": offer["goal"]} if offer.get("goal") else {})}
 
 
@@ -6308,8 +6517,10 @@ __all__ = [
     "OFFER_NONE",
     "OFFER_PROMOTED",
     "OFFER_REFUSED",
+    "ORDINARY_FIELD",
     "OWN_GROWN_WHY",
     "PROJECT_CHOICES",
+    "PROJECT_ANSWER_FIELD",
     "PROJECT_ITEM",
     "PROJECT_SLOT",
     "PROJECT_SLOT_RULE",
