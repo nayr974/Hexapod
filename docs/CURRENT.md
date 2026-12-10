@@ -5424,7 +5424,18 @@ outward from its 286 gated tastes, strong likes and the soul's care notes; an in
 it keeps by use); its music is to be on and at volume 10, never higher (brief 929). READ: the music knob IS on
 (the README said off: corrected in this commit); it last started music 2026-10-31; its own volume is 8; an
 unavailable activity writes no row, so which clause held is unknown (929 adds it). Recorded 2026-12-10 17:35Z.
-Next: 924 (landing) -> 922 -> 929 (its own volume held to 10; why music was excluded) -> 919 -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED 12-10, 924 5dc6286c (GREEN), LIVE 17:50:25Z (0/0): THE PROJECT SLOT'S GROUND IS ITS OWN.
+`goals.own_ground`: interests only if worked (its finds on the page, a lookup of its own goal, a voiced liking),
+ranked by that work then recency; questions only from its own reading or thinking on a world page (camera
+noticings, his activity, people and work out); findings only from its own lookups and not about him; empty
+shows "(none)"; the pass row keeps the slot's answer. Every structured call sends presence 0
+(`JsonRequest.__post_init__`). OWED: the first slot answer on the new ground.
+929 BUILT (566043770), landing next, as ruled: `OWN_VOLUME_CAP` 10 on every own-initiative volume call at the
+Roon tool's boundary; its own play stays at 8 (his word: "actually let's put it back to 8"); the one
+exemption is giving the zone back exactly the level it found when its own music has stopped;
+`activities.music_closed` on the state row and `/health.mind` says which clause holds music off.
+Recorded 2026-12-10 17:51Z.
+Next: 929 (landing) -> 922 -> 919 -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
