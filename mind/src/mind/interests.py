@@ -176,6 +176,10 @@ APART_MEMBER = "apart"
 #: `pages.forget_page`, cleared by the `pages` leg once the name is off
 #: `mind.people`'s forgotten list. While set, `touch` raises nothing on it.
 FORGOTTEN_FIELD = "forgotten"
+#: BRIEF 922: an entry SET BACK TO A CANDIDATE (`mind.pages.HELD_FIELD`): one
+#: stray read started its page. Faded, and touched by nothing until a second
+#: mention makes it a page again (`mind.pages.revive` lifts the mark).
+HELD_FIELD = "held_candidate"
 #: BRIEF 495 (1): when a touch last RAISED the entry's charge. The mull reads
 #: it as an interest whose charge has risen (`goals.risen_interest`).
 RISEN_AT_FIELD = "risen_at"
@@ -786,9 +790,11 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
         entry = _merged_target(state, entry) if entry is not None else None
     else:
         entry = find(state, topic)
-    if entry is not None and entry.get(FORGOTTEN_FIELD):
+    if entry is not None and entry.get(FORGOTTEN_FIELD) or entry is not None \
+            and entry.get(HELD_FIELD):
         #: TOPIC PAGES (3.5): a forgotten person's entry is not revived by a
         #: later touch; only lifting the tombstone clears the mark.
+        #: BRIEF 922: nor is an entry held back as a candidate.
         return REFUSED
     if entry is not None and ref in (entry.get("evidence") or ()):
         return SEEN
@@ -1589,8 +1595,8 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 
 
 __all__ = [
-    "APART_MEMBER", "FORGOTTEN_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON",
-    "KIND_SUBJECT",
+    "APART_MEMBER", "FORGOTTEN_FIELD", "HELD_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD",
+    "KIND_PERSON", "KIND_SUBJECT",
     "NAMES_FIELD", "SOURCE_FILED", "apart_pairs", "assign_ids", "by_id", "held_apart", "id_slug",
     "parted",
     "kind_of", "new_id",

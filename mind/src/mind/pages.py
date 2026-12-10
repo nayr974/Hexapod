@@ -167,7 +167,11 @@ WHY_FORGOTTEN_TOLD = "its only tie to this page is a fact he had forgotten"
 #: an undo moved off again (`page_same.unmerge`), is no ruling on the row: a
 #: later merge of the same two pages files it there again.
 WHY_UNMERGED = "unmerged: the two pages were made two again"
-REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN, WHY_UNMERGED})
+#: BRIEF 922: a page set back to a candidate (`tools/catch_up_922_stray_pages.py`)
+#: had its rows unfiled with this reason; they may be filed again when it is
+#: made a page on a second mention.
+WHY_SET_BACK = "set back to a candidate (922)"
+REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN, WHY_UNMERGED, WHY_SET_BACK})
 #: A filed row's snapshot of a source row that does not last (a goal keeps
 #: its newest four findings only).
 TEXT_CHARS = 600
@@ -604,14 +608,29 @@ def counts_of(page: Mapping[str, Any]) -> dict[str, int]:
 
 
 def forgotten_ids(store: StoreLike) -> set[str]:
-    """The page ids `people.forget` tombstoned (`mind.people.forgotten`)."""
+    """The page ids `people.forget` tombstoned (`mind.people.forgotten`),
+    and, BRIEF 922, the pages set back to a candidate (`held_ids`): neither
+    is filed to, carded or shown until it is a page again."""
     from . import people
 
     try:
-        return {person_id(n) for n in (people.load(store).get("forgotten") or ())} - {""}
+        gone = {person_id(n) for n in (people.load(store).get("forgotten") or ())} - {""}
     except Exception:  # noqa: BLE001
         log.warning("pages: the forgotten list could not be read", exc_info=True)
+        gone = set()
+    return gone | held_ids(store)
+
+
+def held_ids(store: StoreLike) -> set[str]:
+    """BRIEF 922: the interest entries set back to a candidate (`HELD_FIELD`).
+    Never raises (an unread row holds none back)."""
+    try:
+        state = interests.load(store)
+    except Exception:  # noqa: BLE001
+        log.warning("pages: the held candidates could not be read", exc_info=True)
         return set()
+    return {str(e.get(interests.ID_FIELD) or "") for e in interests.entries(state, status=None)
+            if e.get(HELD_FIELD)} - {""}
 
 
 # ------------------------------------------------------------ the standing
@@ -936,6 +955,230 @@ def mint(store: StoreLike, state: dict[str, Any], name: object, *, kind: str, re
     if got in (interests.REFUSED, interests.META_REFUSED):
         return None
     return interests.by_id(state, ident)
+
+
+# ------------------------------------------- BRIEF 922: a held candidate
+
+#: **BRIEF 922: ONE STRAY READ DOES NOT START A SUBJECT.** A page proposed by
+#: a card writer's `not_about` re-file (`page_cards.refile_ruled`) whose only
+#: member would be a search or fetch read is HELD AS A CANDIDATE: ONE
+#: `EV_CANDIDATE` row (the proposal: its subject, the read, the read's run
+#: and query), the read filed to no page, no interest entry, so no card and
+#: no page-born curiosity. It becomes a page (`EV_CANDIDATE_MADE`) on a
+#: second, INDEPENDENT mention of the same subject (`independent`: another
+#: row, not of the read's run, not the same query): another read or a
+#: route-1 row the meaning leg (863b2, `brain.context.page_reads`) judges onto
+#: it (`read_plan_inputs` offers each open candidate as a target), another
+#: read re-filed to it, or an entry minted as now (his turn, a lookup made on
+#: purpose) that the one matcher finds it under (`nightly`). Nothing else
+#: about minting changes.
+EV_CANDIDATE = "page.candidate"
+EV_CANDIDATE_MADE = "page.candidate_made"
+CANDIDATE_PREFIX = "candidate:"
+#: On an interest entry set back to a candidate (922's catch-up): its page is
+#: a tombstone (`forgotten_ids`), its entry faded and touched by nothing
+#: (`interests.touch`) until a second mention makes it a page again.
+HELD_FIELD = interests.HELD_FIELD
+
+
+def is_read_ref(ref: object) -> bool:
+    """Is this a web read's ref (`tool_calls:<id>`)? Pure."""
+    return str(ref or "").startswith(READ_PREFIX)
+
+
+def candidate_id(subject: object) -> str:
+    """The candidate's id: `candidate:<the subject's slug>`. Pure."""
+    return CANDIDATE_PREFIX + (interests.id_slug(subject) or "subject")
+
+
+def read_facts(store: StoreLike, ref: object) -> dict[str, Any]:
+    """`{run, query}` of a read's `tool_calls` row (`read_of`), or {} for
+    any other ref or an unread row. Never raises."""
+    if not is_read_ref(ref):
+        return {}
+    try:
+        rid = int(str(ref)[len(READ_PREFIX):])
+        row = next(iter(store.query("tool_calls", where={"id": rid})), None)
+    except Exception:  # noqa: BLE001 - an unread read is judged by its ref alone
+        return {}
+    read = read_of(dict(row)) if row is not None else None
+    return {"run": read["run"], "query": read["query"]} if read else {}
+
+
+def open_candidates(store: StoreLike) -> list[dict[str, Any]]:
+    """Every candidate proposed and not yet made a page, oldest first (the
+    first proposal of each id is the one kept). Raises on a store fault."""
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE,
+                                        "event": [EV_CANDIDATE, EV_CANDIDATE_MADE]},
+                       order="id")
+    held: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        cid = str(payload.get("candidate") or "")
+        if not cid:
+            continue
+        if payload.get("event") == EV_CANDIDATE_MADE:
+            held.pop(cid, None)
+        elif cid not in held:
+            held[cid] = dict(payload)
+    return list(held.values())
+
+
+def candidate_for(store: StoreLike, subject: object = "", *, lexicon: Any = None,
+                  entry_id: str = "", cid: str = "") -> dict[str, Any] | None:
+    """The open candidate for `subject` (its id, or the one matcher), for the
+    entry set back as `entry_id`, or by its own id `cid`; else None."""
+    want = cid or (candidate_id(subject) if subject else "")
+    for cand in open_candidates(store):
+        if (want and cand.get("candidate") == want) \
+                or (entry_id and cand.get("entry") == entry_id) \
+                or (subject and not cid and interests.same_subject(
+                    cand.get("subject"), subject, lexicon)):
+            return cand
+    return None
+
+
+def independent(store: StoreLike, cand: Mapping[str, Any], item: Mapping[str, Any]) -> bool:
+    """Is `item` (a member, a read, a route-1 row) a mention of the
+    candidate's subject that is not the read it came from: another ref, not
+    of the read's own run, not a read for the same query? Reads only."""
+    ref = str(item.get("ref") or "")
+    if not ref or ref == str(cand.get("ref") or ""):
+        return False
+    facts = read_facts(store, ref) if not item.get("query") else {}
+    run = str(item.get("run") or facts.get("run") or "")
+    if run and run == str(cand.get("run") or ""):
+        return False
+    query = _phrase(item.get("query") or facts.get("query"))
+    return not (is_read_ref(ref) and query and query == _phrase(cand.get("query")))
+
+
+def hold_candidate(store: StoreLike, subject: object, *, kind: str, member_: Mapping[str, Any],
+                   from_page: str, now: float, entry: str = "") -> dict[str, Any] | None:
+    """ONE `EV_CANDIDATE` row: the proposal kept, the read filed nowhere.
+    `entry` names an interest entry set back (922's catch-up). Returns the
+    row, or None when it was not written."""
+    text = truncate(" ".join(str(subject or "").split()), interests.TOPIC_CHARS)
+    ref = str(member_.get("ref") or "")
+    facts = read_facts(store, ref)
+    row = {"event": EV_CANDIDATE, "candidate": candidate_id(text), "subject": text,
+           "kind": kind, "ref": ref, "row_kind": str(member_.get("kind") or K_READ),
+           "run": str(facts.get("run") or ""), "query": str(facts.get("query") or ""),
+           "from": from_page, "standing": str(member_.get("standing") or FOUND),
+           "at": round(float(now), 3), "ts": iso(now)}
+    if entry:
+        row["entry"] = entry
+    if member_.get("at"):
+        row["of"] = str(member_.get("at"))
+    if member_.get("text"):
+        row["text"] = truncate(" ".join(str(member_["text"]).split()), TEXT_CHARS)
+    if member_.get("hosts"):
+        row["hosts"] = [str(h) for h in member_["hosts"]]
+    return row if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is not None else None
+
+
+def revive(store: StoreLike, state: dict[str, Any], cand: Mapping[str, Any], *, now: float,
+           by_ref: str, forgotten: set[str] | None = None) -> dict[str, Any] | None:
+    """The interest entry a candidate becomes, ON `state` ONLY (the caller
+    saves it): the entry set back, un-held and touched by `by_ref`, or one
+    minted under the usual refusal (`mint`, from the read: found). None when
+    refused."""
+    ident = str(cand.get("entry") or "")
+    entry = interests.by_id(state, ident) if ident else None
+    if entry is not None:
+        entry.pop(HELD_FIELD, None)
+        entry["status"] = interests.ACTIVE
+        entry.pop("faded_at", None)
+        interests.touch(state, entry.get("topic"), source=interests.SOURCE_FILED,
+                        ref=by_ref, now=now, ident=ident)
+    else:
+        entry = mint(store, state, cand.get("subject"),
+                     kind=str(cand.get("kind") or interests.KIND_SUBJECT),
+                     ref=str(cand.get("ref") or by_ref), now=now,
+                     standing=FOUND, forgotten=forgotten or ())
+    if entry is not None and forgotten is not None:
+        forgotten.discard(str(entry.get(interests.ID_FIELD) or ""))
+    return entry
+
+
+def revive_op(entry: Mapping[str, Any], *, ref: str, now: float
+              ) -> Callable[[dict[str, Any]], None]:
+    """BRIEF 551: `revive`'s change, re-applied to a re-read interests row."""
+    ident, topic = str(entry.get(interests.ID_FIELD) or ""), entry.get("topic")
+    kind = interests.kind_of(entry)
+
+    def again(st: dict[str, Any]) -> None:
+        got = interests.by_id(st, ident)
+        if got is None:
+            interests.touch(st, topic, source=interests.SOURCE_FILED, ref=ref, now=now,
+                            ident=ident, kind=kind)
+        elif got.get(HELD_FIELD):
+            got.pop(HELD_FIELD, None)
+            got["status"] = interests.ACTIVE
+            got.pop("faded_at", None)
+    return again
+
+
+def seat(store: StoreLike, page: dict[str, Any], cand: Mapping[str, Any], *, now: float,
+         by_ref: str) -> bool:
+    """The candidate made a page: its read filed on `page` (the caller saves
+    it) and ONE `EV_CANDIDATE_MADE` row. Returns whether the row was written."""
+    page["forgotten"] = False
+    page.pop("candidate", None)
+    ref = str(cand.get("ref") or "")
+    if ref:
+        file(store, page, ref, kind=str(cand.get("row_kind") or K_READ), via=VIA_MEANING,
+             standing=str(cand.get("standing") or FOUND), now=now, of=cand.get("of"),
+             text=str(cand.get("text") or ""),
+             hosts=list(cand["hosts"]) if cand.get("hosts") else None)
+    return append_ledger(store, LEDGER_SOURCE, {
+        "event": EV_CANDIDATE_MADE, "candidate": str(cand.get("candidate") or ""),
+        "subject": str(cand.get("subject") or ""), "page": str(page["id"]), "ref": by_ref,
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is not None
+
+
+def candidate_page(store: StoreLike, entry: Mapping[str, Any]) -> dict[str, Any]:
+    """The page row a revived candidate's entry is seated on."""
+    pid = str(entry.get(interests.ID_FIELD) or "")
+    page = load_page(store, pid) or empty_page(pid)
+    page["name"] = str(entry.get("topic") or "")
+    page["kind"] = interests.kind_of(entry)
+    page["merged_into"] = ""
+    return page
+
+
+def candidate_targets(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 922: each open candidate as a meaning-leg target (`read_targets`'
+    shape), its id `candidate:<slug>`. Raises on a store fault."""
+    out = []
+    for cand in open_candidates(store):
+        name = " ".join(str(cand.get("subject") or "").split())
+        if name:
+            out.append({"id": str(cand["candidate"]), "name": name, "card": "",
+                        "embed": name, "phrases": [p for p in [_phrase(name)] if p]})
+    return out
+
+
+def _make_candidate_page(store: StoreLike, item: Mapping[str, Any], cid: str, *, now: float
+             ) -> dict[str, Any] | None:
+    """The meaning leg named a candidate for `item`: when it is an
+    independent mention, the candidate is made a page (the interests row
+    saved FIRST, so a moved row re-runs the writer before any page row is
+    written) and its page returned, its read on it; else None."""
+    cand = candidate_for(store, cid=cid)
+    if cand is None or not independent(store, cand, item):
+        return None
+    state = interests.load(store)
+    entry = revive(store, state, cand, now=now, by_ref=str(item.get("ref") or ""))
+    if entry is None:
+        return None
+    interests.save(store, state, now=now)
+    page = candidate_page(store, entry)
+    seat(store, page, cand, now=now, by_ref=str(item.get("ref") or ""))
+    save_page(store, page, now=now)
+    return page
 
 
 # ---------------------------------------------------- route 1: by key (3.2)
@@ -1708,7 +1951,9 @@ def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
     pages, the interests row and the passes' links. Raises on a store
     fault."""
     pages_ = all_pages(store)
-    targets = read_targets(pages_, interests.load(store))
+    #: BRIEF 922: each open candidate is one more target; a read or row
+    #: judged onto it is its second mention (`file_read`, `file_keyed`).
+    targets = read_targets(pages_, interests.load(store)) + candidate_targets(store)
     ids = [t["id"] for t in targets]
     stamps = [epoch(r.get("of")) for r in reads]
     first = min((s for s in stamps if s is not None), default=None)
@@ -1726,10 +1971,17 @@ def read_plan_inputs(store: StoreLike, reads: Sequence[Mapping[str, Any]]
 def file_read(store: StoreLike, read: Mapping[str, Any], pid: str, *, now: float) -> bool:
     """File one judged read on its page through the one filer: kept, found,
     its hosts stored at filing. Refused (False) when the page is gone or no
-    longer a target. Never mints."""
-    page = load_page(store, pid)
-    if page is None or not is_read_target(page):
-        return False
+    longer a target. Never mints, but BRIEF 922: a read judged onto a
+    CANDIDATE is its second mention when independent (`_make_candidate_page`): the
+    candidate is made a page and the read filed on it with the first."""
+    if pid.startswith(CANDIDATE_PREFIX):
+        page = _make_candidate_page(store, read, pid, now=now)
+        if page is None:
+            return False
+    else:
+        page = load_page(store, pid)
+        if page is None or not is_read_target(page):
+            return False
     if not file(store, page, str(read["ref"]), kind=K_READ, via=VIA_MEANING,
                 standing=FOUND, now=now, of=read.get("of"), text=str(read.get("text") or ""),
                 hosts=list(read.get("hosts") or ())):
@@ -1878,10 +2130,16 @@ def file_keyed(store: StoreLike, item: Mapping[str, Any], pid: str, *, now: floa
                moved_from: str = "") -> bool:
     """File one judged route-1 row on its page through the one filer, its
     kind and standing its own, `VIA_MEANING` (kept). Refused (False) when the
-    page is gone or no target. Never mints."""
-    page = load_page(store, pid)
-    if page is None or not is_read_target(page):
-        return False
+    page is gone or no target. Never mints, but BRIEF 922: a row judged onto
+    a CANDIDATE makes it a page when independent (`_make_candidate_page`)."""
+    if pid.startswith(CANDIDATE_PREFIX):
+        page = _make_candidate_page(store, item, pid, now=now)
+        if page is None:
+            return False
+    else:
+        page = load_page(store, pid)
+        if page is None or not is_read_target(page):
+            return False
     hosts = item.get("hosts")
     if not file(store, page, str(item["ref"]), kind=str(item["kind"]), via=VIA_MEANING,
                 standing=str(item.get("standing") or THOUGHT), now=now, of=item.get("of"),
@@ -1921,6 +2179,46 @@ def _page_for(pages: dict[str, dict[str, Any]], entry: Mapping[str, Any],
     page["forgotten"] = False
     pages[pid] = page
     return page
+
+
+def _wake_held(store: StoreLike, state: dict[str, Any], entry: dict[str, Any],
+               item: Mapping[str, Any], forgotten: set[str], *, now: float
+               ) -> dict[str, Any] | None:
+    """BRIEF 922: an entry set back to a candidate, named by `item` (a row
+    of standing filed by key or matched), is revived when `item` is an
+    independent mention made AFTER it was set back (its own findings, kept,
+    do not wake it). Returns the candidate, or None. Changes `state` and
+    `forgotten` only."""
+    pid = str(entry.get(interests.ID_FIELD) or "")
+    cand = candidate_for(store, entry_id=pid)
+    stamp = epoch(item.get("of"))
+    if cand is None or stamp is None or stamp <= float(cand.get("at") or 0.0) \
+            or not independent(store, cand, item):
+        return None
+    return cand if revive(store, state, cand, now=now, by_ref=str(item["ref"]),
+                          forgotten=forgotten) is not None else None
+
+
+def _adopted(store: StoreLike, state: Mapping[str, Any], forgotten: set[str]
+             ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """BRIEF 922: `(candidate, entry)` for each open candidate (not one set
+    back) whose subject a live entry now holds by the one matcher, the
+    entry minted by something other than its read. Reads only."""
+    from . import subject as _subject
+
+    out = []
+    cands = [c for c in open_candidates(store) if not c.get("entry")]
+    if not cands:
+        return out
+    lex = _subject.lexicon(store, interests_state=state)
+    for cand in cands:
+        entry = resolve_entry(state, subject=cand.get("subject"), lexicon=lex)
+        pid = str((entry or {}).get(interests.ID_FIELD) or "")
+        if entry is None or not pid or pid in forgotten or entry.get(HELD_FIELD):
+            continue
+        if any(str(r) != str(cand.get("ref") or "") for r in entry.get("evidence") or ()):
+            out.append((cand, entry))
+    return out
 
 
 def run_clock() -> float:
@@ -2003,6 +2301,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 #: A finding can mint the subject "Allison" (`interests.feed`)
                 #: before any fact names her; the entry under her slug is hers.
                 entry[interests.KIND_FIELD] = interests.KIND_PERSON
+            if entry.get(HELD_FIELD) and item["standing"] in MINTING:
+                #: BRIEF 922: a page set back to a candidate is named again by a
+                #: row of standing, after it was set back and not its own read.
+                woke = _wake_held(store, state, entry, item, forgotten, now=now)
+                if woke is not None:
+                    seat(store, _page_for(pages, entry, held, out, store), woke, now=now,
+                         by_ref=str(item["ref"]))
+                    counts["candidates_made"] = counts.get("candidates_made", 0) + 1
             if str(entry.get(interests.ID_FIELD) or "") in forgotten:
                 counts["refused"] += 1
                 continue
@@ -2018,6 +2324,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     apply(collect_answers(store, held))
     #: Route 3 after route 1, so a page minted tonight is matched tonight.
     apply(collect_matched(store, state, digest, target_date, tz=tz))
+    #: BRIEF 922: a candidate whose subject an entry minted as now (his turn,
+    #: a lookup on purpose) now names is made that page, its read on it.
+    for cand, entry in _adopted(store, state, forgotten):
+        if seat(store, _page_for(pages, entry, held, out, store), cand, now=now,
+                by_ref=f"{interests.STATE}:{entry.get(interests.ID_FIELD)}"):
+            counts["candidates_made"] = counts.get("candidates_made", 0) + 1
     #: BRIEF 590: a page minted tonight cuts no interest (the cap is gone).
     interests.save(store, state, now=now)
     written = 0
