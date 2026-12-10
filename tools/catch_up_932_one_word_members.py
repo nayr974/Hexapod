@@ -33,9 +33,21 @@ TIER B: the brain's own gateway client (`brain.gateway.ModelGateway`, the
 in-process embedder), at `--url`, else `BRAIN_TIER_B_URL` read from `--env`
 by a non-executing parser (one name each; nothing printed).
 
+BRIEF 936 (`--all-words`): THE REST of route 3's memberships (`via:
+matched`, the kinds `pages.MATCH_KINDS`), any number of matched words, are
+judged by the same judgement. Skipped: a one-word member (932 judged it, and
+932 wrote no ledger row, so the one-word set is the record), and a member
+the new route itself filed (a `page.match_judged` row for its ref naming its
+page). Its default plan is `catch_up_936_plan.json`; its reason `WHY_936`.
+
+THE HOLD-BACK (both modes, in the plan): a `nowhere` row on a page NAMED FOR
+A PERSON the robot knows (`brain.social.known_names.read`; the page's id or
+name tokens against those names) whose text names that person (word
+boundary) is `held_back`: it stays filed, never planned.
+
 USAGE
     tools/catch_up_932_one_word_members.py [--db PATH] [--env PATH] [--url URL]
-        [--plan PATH]                       # dry run
+        [--plan PATH] [--all-words]         # dry run
     tools/catch_up_932_one_word_members.py --apply --plan PATH --expect N
 """
 
@@ -44,6 +56,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import subprocess
 import sys
 import time
@@ -56,11 +69,13 @@ DB = Path.home() / ".local/share/hexapod/hexapod.db"
 ENV = Path.home() / ".config/hexapod/brain.env"
 BRAIN_UNIT = "brain.service"
 PLAN = Path("catch_up_932_plan.json")
+PLAN_936 = Path("catch_up_936_plan.json")
 #: The unfiling's reason (a later filing may not undo it: not `REFILED_AFTER`).
 WHY = "not about this page (judged by meaning, brief 932)"
+WHY_936 = "not about this page (judged by meaning, brief 936)"
 EXAMPLES = 40
 TEXT_CHARS = 200
-VERDICTS = ("kept", "elsewhere", "nowhere", "failed", "no_target")
+VERDICTS = ("kept", "elsewhere", "nowhere", "held_back", "failed", "no_target")
 DROPS = ("elsewhere", "nowhere")
 
 
@@ -95,6 +110,17 @@ def gateway_from(args: argparse.Namespace) -> Any:
                    env_value(args.env, "BRAIN_TIER_B_KEY"))
 
 
+def _row(store: Any, page: Any, m: Any, words: Sequence[str]) -> dict[str, Any]:
+    from mind import pages
+
+    _when, text = pages.member_text(store, m)
+    return {"page": str(page.get("id") or ""), "page_name": str(page.get("name") or ""),
+            "ref": str(m.get("ref") or ""), "kind": str(m.get("kind") or ""),
+            "standing": str(m.get("standing") or ""), "of": m.get("at"),
+            "word": " ".join(str(w) for w in words), "via": str(m.get("via") or ""),
+            "text": " ".join(str(text or m.get("text") or "").split())}
+
+
 def one_word_members(store: Any) -> list[dict[str, Any]]:
     """Every membership whose stored matched words list has exactly one
     word: `{page, page_name, ref, kind, standing, of, word, via, text}`."""
@@ -106,13 +132,69 @@ def one_word_members(store: Any) -> list[dict[str, Any]]:
             words = [w for w in m.get("words") or () if str(w).strip()]
             if len(words) != 1:
                 continue
-            _when, text = pages.member_text(store, m)
-            out.append({"page": str(page.get("id") or ""), "page_name": str(page.get("name") or ""),
-                        "ref": str(m.get("ref") or ""), "kind": str(m.get("kind") or ""),
-                        "standing": str(m.get("standing") or ""), "of": m.get("at"),
-                        "word": str(words[0]), "via": str(m.get("via") or ""),
-                        "text": " ".join(str(text or m.get("text") or "").split())})
+            out.append(_row(store, page, m, words))
     return out
+
+
+def judged_by_route(store: Any) -> set[tuple[str, str]]:
+    """`(ref, page)` the new route filed and noted (`page.match_judged`)."""
+    from mind import pages
+
+    rows = store.query("ledger", where={"source": pages.LEDGER_SOURCE,
+                                        "event": pages.EV_MATCH_JUDGED}, order="id")
+    return {(str(r["json"].get("ref") or ""), str(p)) for r in rows
+            if isinstance(r.get("json"), Mapping) for p in r["json"].get("pages") or ()}
+
+
+def other_members(store: Any) -> list[dict[str, Any]]:
+    """BRIEF 936: route 3's REST (`via: matched`, `MATCH_KINDS`), any number
+    of words but one; less what the new route filed (`judged_by_route`)."""
+    from mind import pages
+
+    done = judged_by_route(store)
+    out = []
+    for page in pages.all_pages(store):
+        pid = str(page.get("id") or "")
+        for m in pages.members(page):
+            words = [w for w in m.get("words") or () if str(w).strip()]
+            if len(words) == 1 or str(m.get("via") or "") != pages.VIA_MATCHED \
+                    or str(m.get("kind") or "") not in pages.MATCH_KINDS \
+                    or (str(m.get("ref") or ""), pid) in done:
+                continue
+            out.append(_row(store, page, m, words))
+    return out
+
+
+def _tokens(text: Any) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9]+", str(text or "").lower()) if t}
+
+
+def person_named(row: Mapping[str, Any], known: frozenset[str] | set[str] | None) -> str:
+    """The known person the row's page is named for AND its text names, or
+    "". Pure."""
+    if not known:
+        return ""
+    for name in sorted(_tokens(row.get("page")) | _tokens(row.get("page_name"))):
+        if name in known and re.search(rf"\b{re.escape(name)}\b", str(row.get("text") or ""),
+                                       re.I):
+            return name
+    return ""
+
+
+def known_names(store: Any) -> frozenset[str] | None:
+    from brain.social import known_names as _known
+    from mind.overheard import ROBOT_NAMES
+
+    return _known.read(store, room=None, robot_names=ROBOT_NAMES)
+
+
+def hold_back(got: dict[str, Any], known: frozenset[str] | set[str] | None) -> dict[str, Any]:
+    """A `nowhere` row naming the known person its page is named for is
+    `held_back` (it stays filed). In place; returns `got`."""
+    for r in got["rows"]:
+        if r["verdict"] == "nowhere" and person_named(r, known):
+            r["verdict"] = "held_back"
+    return got
 
 
 def item_of(store: Any, member: Mapping[str, Any], *, context: Any = None) -> dict[str, Any]:
@@ -172,7 +254,7 @@ def report(got: Mapping[str, Any]) -> list[str]:
     rows = got["rows"]
     counts = Counter(r["verdict"] for r in rows)
     ms = sorted(got["ms"])
-    out = [f"one-word memberships: {len(rows)}; calls {got['calls']}, median "
+    out = [f"{got.get('what', 'one-word')} memberships: {len(rows)}; calls {got['calls']}, median "
            f"{round(ms[len(ms) // 2], 1) if ms else None} ms",
            "counts: " + ", ".join(f"{v} {counts.get(v, 0)}" for v in VERDICTS)]
     for v in VERDICTS:
@@ -189,9 +271,9 @@ def report(got: Mapping[str, Any]) -> list[str]:
     return out
 
 
-def drops(got: Mapping[str, Any]) -> list[dict[str, str]]:
+def drops(got: Mapping[str, Any], *, why: str = WHY) -> list[dict[str, str]]:
     """The plan: the memberships judged not about their page, by row."""
-    return [{"page": r["page"], "ref": r["ref"], "verdict": r["verdict"]}
+    return [{"page": r["page"], "ref": r["ref"], "verdict": r["verdict"], "why": why}
             for r in got["rows"] if r["verdict"] in DROPS]
 
 
@@ -206,7 +288,7 @@ def apply_drops(store: Any, plan: Sequence[Mapping[str, str]], *, now: float
         page = pages.load_page(store, str(p["page"]))
         if page is None or pages.member(page, str(p["ref"])) is None:
             continue
-        if pages.unfile(store, page, str(p["ref"]), why=WHY, now=now):
+        if pages.unfile(store, page, str(p["ref"]), why=str(p.get("why") or WHY), now=now):
             pages.save_page(store, page, now=now)
             unfiled += 1
     held = {str(m.get("ref") or "") for page in pages.all_pages(store)
@@ -226,10 +308,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", default=str(DB))
     ap.add_argument("--env", default=str(ENV))
     ap.add_argument("--url", default="", help="Tier B's base URL (else BRAIN_TIER_B_URL)")
-    ap.add_argument("--plan", default=str(PLAN), help="written by the dry run; read by --apply")
+    ap.add_argument("--plan", default="", help="written by the dry run; read by --apply "
+                    f"(default {PLAN}, or {PLAN_936} with --all-words)")
+    ap.add_argument("--all-words", action="store_true",
+                    help="brief 936: route 3's other members (any number of words but one)")
     ap.add_argument("--apply", action="store_true", help="unfile the plan (default: dry run)")
     ap.add_argument("--expect", default=None, help="N, the dry run's plan size; with --apply")
     args = ap.parse_args(argv)
+    args.plan = args.plan or str(PLAN_936 if args.all_words else PLAN)
     from brain.store import Store
 
     if args.apply:
@@ -249,9 +335,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     gw = gateway_from(args)
     with Store.open_read_only(args.db) as store:
-        got = asyncio.run(judge(store, gw, one_word_members(store)))
+        rows = other_members(store) if args.all_words else one_word_members(store)
+        got = hold_back(asyncio.run(judge(store, gw, rows)), known_names(store))
+    got["what"] = "other matched" if args.all_words else "one-word"
     print("\n".join(report(got)))
-    plan = drops(got)
+    plan = drops(got, why=WHY_936 if args.all_words else WHY)
     Path(args.plan).write_text(json.dumps(plan, ensure_ascii=False))
     print(f"plan ({len(plan)} memberships) written to {args.plan}; apply: --apply "
           f"--plan {args.plan} --expect {len(plan)}")
