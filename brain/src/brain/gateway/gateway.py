@@ -299,6 +299,25 @@ def _yields_to_voice(req: Any) -> bool:
             and not _is_turn_path(req))
 
 
+def _read_left_attempt(send: asyncio.Future[Any]) -> None:
+    """BRIEF 924: the done-callback of a yielding call's attempt its caller
+    left in flight (its own cancel: a newer exchange stops the appraisal,
+    `ExchangeAppraiser._stop`, aborting the call AND cancelling its task). The
+    attempt then ends in the abort's `AmbientAborted`, which nobody awaited:
+    asyncio's "Task exception was never retrieved" ERROR (live 12-09
+    23:11:37Z). An abort for his voice is not an error line: read here, at
+    INFO; any other exception keeps its ERROR line, with its traceback."""
+    if send.cancelled():
+        return
+    error = send.exception()
+    if error is None:
+        return
+    if isinstance(error, AmbientAborted):
+        log.info("yield: an attempt its caller left ended aborted (%s)", error)
+        return
+    log.error("yield: an attempt its caller left failed", exc_info=error)
+
+
 class _VoiceYielding:
     """BRIEF 673: one yielding call: its attempt in flight, the window it
     yielded to, and whether it has gone again (once)."""
@@ -1854,9 +1873,13 @@ class ModelGateway:
                 entry.send = send
                 try:
                     await asyncio.wait({send})
-                finally:
+                except BaseException:
+                    #: The caller's own cancel: the attempt is left, and its
+                    #: end (an abort's `AmbientAborted`) is read, not leaked.
                     if not send.done():
                         send.cancel()
+                    send.add_done_callback(_read_left_attempt)
+                    raise
                 window = entry.window
                 if not send.cancelled() or window is None or entry.reissued:
                     return send.result()

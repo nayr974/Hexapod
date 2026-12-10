@@ -112,6 +112,18 @@ def thought(kind: str, strength: int = 5, text: str = "he picked the green mug b
             "meets": meets, "feeling": feeling}
 
 
+async def call_out(gw, n: int = 1) -> None:
+    """BRIEF 924: the pass reads his turns on a worker thread before its call
+    (`exchange`, BRIEF 600), so no count of loop turns or fixed sleep promises
+    the call is out; the 12-10 nightly's shuffled order (seed 1020792568) found
+    it not out after 10 ms. Wait for the call itself (bounded: 2 s)."""
+    for _ in range(200):
+        if len(gw.calls) >= n:
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"the pass's call was not out after 2 s ({len(gw.calls)} of {n})")
+
+
 def bench(store, replies, *, gate=None, frame=None, onset=None, speaking=None):
     now = seeded_now(store)
     box = [now]
@@ -157,7 +169,7 @@ async def test_a_second_event_during_a_pass_waits_and_both_are_taken_by_the_next
     first = sev(store)
     got = await fac.run()
     assert got["started"] is True and fac.in_flight
-    await asyncio.sleep(0.01)  # the call is out
+    await call_out(gw)  # the call is out
     second = sev(store, "Ryan sets the mug down by the keyboard")
     third = said(store, "where did I put my keys")
     got = await fac.run()
@@ -233,7 +245,7 @@ async def test_a_new_onset_closes_a_pass_in_flight_and_its_events_return(store):
     fac, gw, _box = bench(store, [thought("notice")], onset=onset, gate=gate)
     row = sev(store)
     await fac.run()
-    await asyncio.sleep(0.01)
+    await call_out(gw)  # the call is out
     onset.busy, onset.seq = True, onset.seq + 1
     await asyncio.wait_for(fac._task, timeout=2.0)
     assert gw.cancelled == 1, "the call's own task was not cancelled"
