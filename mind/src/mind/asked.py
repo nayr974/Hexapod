@@ -1875,7 +1875,7 @@ TALK_AT = "talk_at"
 EV_TALK = "asked.talk"
 WORKING_HEAD = "What I have worked out on something he asked me to think over (my own working)"
 WORKING_RULE = ("What my notes show as already put forward to him is not presented "
-                "as new.")
+                "as new. If what he just said is not about this, I do not bring it up.")
 #: His newest words on it that ride the reply.
 WORKING_HIS = HIS_NOTES_MAX
 #: BRIEF 926 (a): WHAT IT HAS ALREADY SAID TO HIM ON IT. Its own lines that
@@ -1906,6 +1906,18 @@ def _texts_on(item: Mapping[str, Any]) -> list[str]:
     return [t for t in dict.fromkeys(texts) if t.strip()]
 
 
+def _own_words(item: Mapping[str, Any]) -> frozenset[str]:
+    """PLANNING'S FIX (926, 12-10): the content words of the ask's OWN subject
+    and question (`subject.words`), less asking words and filler ("think",
+    "robot", "Reachy"). Any one of them in his turn puts it on the ask
+    whatever the lexicon says of its commonness: an ask is one standing
+    request of his, and there are few. PURE."""
+    from . import subject as _subject
+
+    own = _subject.words(f"{item.get('subject') or ''} {item.get('what') or ''}")
+    return own - _subject.words(" ".join(sorted(_ASKING_WORDS | _FILLER)))
+
+
 def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object = "",
             lexicon: Any = None) -> list[dict[str, Any]]:
     """BRIEF 888: the asks his turn is on. `texts`: his turn first, then the
@@ -1915,7 +1927,9 @@ def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object 
     the line before it and the reply, as one text) against each of the ask's
     texts (`_texts_on`), each alone. Asks in
     `TALK_STATES` only. BRIEF 926 (b): never against his words already
-    placed on it, so a greeting placed there once pulls in nothing. PURE."""
+    placed on it, so a greeting placed there once pulls in nothing; and his
+    turn sharing one content word of the ask's own subject or question
+    (`_own_words`) is on it whatever the lexicon says. PURE."""
     from . import subject as _subject
 
     texts = [str(t or "") for t in texts if str(t or "").strip()]
@@ -1923,9 +1937,12 @@ def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object 
         return []
     said = " ".join(str(reply or "").split())
     exchange = " ".join([*texts[:2], said]).strip()
+    his = _subject.words(texts[0])
     return [item for item in state.get(ITEMS) or ()
             if item.get("state") in TALK_STATES
-            and any(_subject.turn_on(exchange, a, lexicon=lexicon) for a in _texts_on(item))]
+            and (bool(his & _own_words(item))
+                 or any(_subject.turn_on(exchange, a, lexicon=lexicon)
+                        for a in _texts_on(item)))]
 
 
 def _speech_of(row: Mapping[str, Any]) -> str:
