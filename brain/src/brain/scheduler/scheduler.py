@@ -500,6 +500,9 @@ class Scheduler:
         #: as that holder's work, so its threads are awaited by the holder's
         #: stop step (`brain.store.holders`), before the store closes.
         held = _holders.bind(self.holder_of(spec.name))
+        #: BRIEF 930 (rider): and under its job's name, which a stop that
+        #: waits on (or abandons) its thread says.
+        job = _holders.bind_job(spec.name)
         try:
             try:
                 result = handler()
@@ -510,6 +513,7 @@ class Scheduler:
                 return self._outcome(result)
             work = asyncio.ensure_future(result)
         finally:
+            _holders.unbind_job(job)
             _holders.unbind(held)
             job_meter.unbind(token)
         try:

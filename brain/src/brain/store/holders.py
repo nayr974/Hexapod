@@ -24,6 +24,7 @@ import contextlib
 import contextvars
 import logging
 import threading
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -48,6 +49,10 @@ class Holder:
         self.stopping = threading.Event()
         self._said: set[str] = set()
         self.refused = 0
+        #: BRIEF 930 (rider): each thread in flight, by a serial: the job it
+        #: was started under, the call it runs, and when it began.
+        self._work: dict[int, tuple[str, str, float]] = {}
+        self._serial = 0
 
     @property
     def stopped(self) -> bool:
@@ -57,17 +62,30 @@ class Holder:
     def in_flight(self) -> int:
         return self._in_flight
 
-    def enter(self) -> bool:
-        """Count one thread in. False (counted nothing) once stopped."""
+    def enter(self, job: str | None = None, what: str = "") -> int | None:
+        """Count one thread in; its serial (for `leave`). None (counted
+        nothing) once stopped. BRIEF 930 (rider): `job` and `what` are kept
+        for the stop's line."""
         with self._lock:
             if self._stopped:
-                return False
+                return None
             self._in_flight += 1
-            return True
+            self._serial += 1
+            self._work[self._serial] = (job or self.name, what or "?", time.monotonic())
+            return self._serial
 
-    def leave(self) -> None:
+    def in_flight_work(self) -> str:
+        """The threads in flight, named: `job (call, N.Ns)`, comma-joined."""
+        now = time.monotonic()
+        with self._lock:
+            work = list(self._work.values())
+        return ", ".join(f"{job} ({what}, {now - began:.1f}s)" for job, what, began in work)
+
+    def leave(self, serial: int | None = None) -> None:
         with self._lock:
             self._in_flight -= 1
+            if serial is not None:
+                self._work.pop(serial, None)
             idle, loop = self._idle, self._loop
             wake = self._in_flight <= 0 and idle is not None
         if wake and loop is not None and idle is not None:
@@ -96,8 +114,16 @@ class Holder:
                 return 0
             self._idle = asyncio.Event()
             self._loop = asyncio.get_running_loop()
-        log.info("%s: stopping; awaiting %d thread(s) in flight", self.name, waiting)
-        await self._idle.wait()
+        log.info("%s: stopping; awaiting %d thread(s) in flight: %s", self.name,
+                 waiting, self.in_flight_work())
+        try:
+            await self._idle.wait()
+        except asyncio.CancelledError:
+            #: BRIEF 930 (rider): the stop step is abandoned (the shutdown's
+            #: budget cancelled it) with threads still running: each by name.
+            log.warning("%s: stop abandoned with %d thread(s) still in flight: %s",
+                        self.name, self._in_flight, self.in_flight_work())
+            raise
         return waiting
 
 
@@ -114,6 +140,29 @@ def bound(holder: Holder | None) -> Iterator[None]:
         yield
     finally:
         HOLDER.reset(token)
+
+
+#: BRIEF 930 (rider): the job whose work the current context is (the
+#: scheduler binds it beside the holder), named when a stop waits on its thread.
+JOB: contextvars.ContextVar[str | None] = contextvars.ContextVar("store_job", default=None)
+
+
+@contextlib.contextmanager
+def job_bound(name: str | None) -> Iterator[None]:
+    """Threads started inside are job `name`'s work."""
+    token = JOB.set(name)
+    try:
+        yield
+    finally:
+        JOB.reset(token)
+
+
+def bind_job(name: str | None) -> contextvars.Token[str | None]:
+    return JOB.set(name)
+
+
+def unbind_job(token: contextvars.Token[str | None]) -> None:
+    JOB.reset(token)
 
 
 def bind(holder: Holder | None) -> contextvars.Token[Holder | None]:
@@ -142,8 +191,9 @@ class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
         holder = HOLDER.get()
         if holder is None:
             return super().submit(fn, *args, **kwargs)
-        if not holder.enter():
-            what = call_name(fn)
+        what = call_name(fn)
+        serial = holder.enter(JOB.get(), what)
+        if serial is None:
             holder.refuse(what)
             refused: concurrent.futures.Future[Any] = concurrent.futures.Future()
             refused.set_exception(HolderStopped(f"{holder.name}: stopped; {what} refused"))
@@ -153,12 +203,12 @@ class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
             try:
                 return fn(*args, **kwargs)
             finally:
-                holder.leave()
+                holder.leave(serial)
 
         try:
             return super().submit(held)
         except BaseException:
-            holder.leave()
+            holder.leave(serial)
             raise
 
 
@@ -172,5 +222,5 @@ def install(loop: asyncio.AbstractEventLoop | None = None) -> bool:
     return True
 
 
-__all__ = ["HOLDER", "HeldExecutor", "Holder", "HolderStopped", "bind", "bound",
-           "call_name", "install", "unbind"]
+__all__ = ["HOLDER", "JOB", "HeldExecutor", "Holder", "HolderStopped", "bind", "bind_job",
+           "bound", "call_name", "install", "job_bound", "unbind", "unbind_job"]
