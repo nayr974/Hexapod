@@ -135,8 +135,11 @@ async def test_his_turn_on_the_subject_is_placed_after_his_turn_with_no_model_ca
     tier_b = TierB()
     his = await exchange(judge(store, tier_b), store,
                          "We could just call you Owlbot, as a name.",
-                         "Owlbot. That's the third name today and the first one that sounds "
-                         "like a threat.", "r-56314")
+                         #: BRIEF 926 (b): the exchange is on the ask by its own
+                         #: texts (the reply names its candidates), never by his
+                         #: words already placed on it.
+                         "Owlbot. That's the third name today, after Runa and Rowan, and the "
+                         "first one that sounds like a threat.", "r-56314")
     assert tier_b.requests == [], "no model call placed it"
     held = asked.by_key(store, asked.key_of(item))
     mine = [h for h in held[asked.HIS] if h["turn"] == his]
