@@ -5349,7 +5349,25 @@ READS OF 12-09 not yet recorded elsewhere: the views read (`mind.position.tagged
 tagging works; 41 of 50 views are on subjects he has never named); 897's unchosen: 4 of 24 answers, one a
 real line. README cleaned of code references with `docs/code-map.md` (fe4157a98); the first diagram simplified
 (he reports it fails to load on GitHub until a refresh: to be checked by him). Recorded 2026-12-09 18:42Z.
-Next (on his word to resume): 923 -> the Runa trace -> 921 -> 922 -> 919 -> 917 -> the first live project; his thirty turns after 910; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+RESUMED 12-10 15:43Z on his word. While paused he renamed the README's title to Reachy (59891b760). THE LONG
+BOOT (920's, 18:41Z 12-09, 21 h): first minute 0/0; 204 holds (about 9.7 an hour; 12-23 in his evening); RSS
+1,247 MiB at 21 h; 3 ERROR lines, all an un-retrieved `AmbientAborted`; no engine spell. NIGHTLY-VERDICT 12-10
+RED on test-orders (test_457's 10 ms wait losing to a worker-thread read). The nightly goals pass minted one
+goal ("Clarify notification system architecture decisions", kind project, citing only his turns, so an
+ordinary goal) and its project slot came back empty, its answer not kept; the slot's own ground was mostly
+questions for him and findings about his job (brief 924). 920's tally: 1 lookup, kept.
+LANDED 12-10, 923o 6b5b14771 (GREEN), LIVE 16:00:26Z (1 WARNING, a 233 ms hold in `subject.said_lately`; 0
+ERROR): test_457 and the onset test wait for the pass's call (the test, not the code: a second event cannot be
+dropped); the gateway reads a left attempt task, `AmbientAborted` at INFO.
+THE RUNA REPEAT TRACED (12-09 18:37Z; decision 388): not unprompted: his "Hey robot." drew 888's ask block for
+t55029 because a greeting sat among the words placed on it and `talk_on` matches placed words; the block held
+no record that Runa was offered at 17:28Z or of his question back; the 17:28 talk was out of history (79 rows
+of an overheard meeting); the ask, `told` since 12-07, has had no pass since. Brief 926 (as amended: saying
+its standing answer is fine, announcing it again is the fault). 923 BUILT (35ed6e3ab): 876 sized the page
+section into the room left AFTER the late tail, so with memory in hand nothing rode, from 12-07 17:38Z.
+QUEUED LAST: 925 (Cactus-Compute/mirage, a very small vision model, scored on the yardstick as the gist's
+reader). His other link (google/magenta-realtime-3, a music model) is a later maybe. Recorded 2026-12-10 16:02Z.
+Next: 923 (pages ride again; the view's price) -> 926 (the ask knows what it already told him) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
