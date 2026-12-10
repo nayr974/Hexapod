@@ -6714,6 +6714,10 @@ class RunEngine:
             for pid in getattr(built, "pages_rode", ()) or ():
                 if str(pid) not in run.pages_rode:
                     run.pages_rode.append(str(pid))
+            #: BRIEF 923 (c): and every page his turn matched, with its reason.
+            matched = getattr(built, "pages_matched", ()) or ()
+            if matched or not run.pages_matched:
+                run.pages_matched = [dict(m) for m in matched]
             #: BRIEF 641: what the invited section carried, for the raise.
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
@@ -7962,6 +7966,9 @@ class RunEngine:
                 row["views_rode"] = list(getattr(run, "views_rode", None) or ())
                 #: BRIEF 867: the page ids whose card rode, [] for none.
                 row["pages_rode"] = list(getattr(run, "pages_rode", None) or ())
+                #: BRIEF 923 (c): each page his turn matched, and why it did
+                #: not ride (no room, stale list, own line, not his subject).
+                row["pages_matched"] = list(getattr(run, "pages_matched", None) or ())
                 self.store.append("ledger", {"source": _late.LEDGER_SOURCE, "json": row},
                                   writer=self.writer)
         except Exception:  # noqa: BLE001 - a record never costs the turn
@@ -8459,7 +8466,7 @@ class RunEngine:
         #: its late tail's among them (877), as the turn's own.
         for name in ("build_ms", "noticed", "bid_cause", "invited", "room_chars",
                      "room_sha", "scene_chars", "scene_sha", "sightings",
-                     "views_rode", "pages_rode"):
+                     "views_rode", "pages_rode", "pages_matched"):
             with contextlib.suppress(Exception):
                 setattr(run, name, getattr(shadow, name))
         spec.base_taken_by = run.run_id

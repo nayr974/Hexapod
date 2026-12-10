@@ -91,7 +91,12 @@ from .blocks import (
     as_epoch,
     fit_tail,
     last_thought_on,
-    match_page_on_turn,
+    PAGE_NO_ROOM,
+    PAGE_NOT_SUBJECT,
+    PAGE_ON_TURN_ROOM_TOKENS,
+    PAGE_OWN_LINE,
+    PAGE_STALE_LIST,
+    matches_on_turn,
     noticed_line,
     on_my_mind_on_turn_matched,
     one_view_instruction,
@@ -100,6 +105,7 @@ from .blocks import (
     render_on_my_mind_on_turn,
     render_other_reading,
     render_page_on_turn,
+    stale_on_turn,
     render_room,
     render_self,
     render_tail,
@@ -1128,6 +1134,10 @@ class AssembledContext:
     #: BRIEF 867: the page whose card rode in the page section (with a view
     #: or none), on the `late_context` row as `pages_rode`.
     pages_rode: tuple[str, ...] = ()
+    #: BRIEF 923 (c): every page his turn matched, `{"page", "rode",
+    #: "reason"}`, the reason one did not ride (`blocks.PAGE_DECLINES`) or
+    #: None; on the `late_context` row as `pages_matched`.
+    pages_matched: tuple[Mapping[str, Any], ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -1261,6 +1271,25 @@ def render_recap(lines: list[str]) -> str:
 class ContextAssembler:
     """Builds the prompt for every turn; aligns the prefix once at startup."""
 
+    #: BRIEF 923 (c): the in-memory page list. Installing a fresh one (boot,
+    #: 04:00, a re-seal) forgets the pages written since the last one.
+    @property
+    def pages_on_turn(self) -> tuple[Mapping[str, Any], ...]:
+        return self._pages_on_turn
+
+    @pages_on_turn.setter
+    def pages_on_turn(self, entries: tuple[Mapping[str, Any], ...]) -> None:
+        self._pages_on_turn = tuple(entries or ())
+        self.pages_written = set()
+
+    def note_page_written(self, table: str, key: Any = None) -> None:
+        """BRIEF 923 (c): a store write hook on `state`: a page row written
+        after the list was built is remembered by id, ONE string test and no
+        read, so a turn on it that the list could not hand says `stale_list`."""
+        k = str(key or "")
+        if table == "state" and k.startswith("mind.page."):
+            self.pages_written.add(k.removeprefix("mind.page."))
+
     def __init__(self, prompts_root: str | pathlib.Path, *, tz: str = DEFAULT_TZ,
                  session_type: str = "main", block: int = BLOCK_TOKENS,
                  tail_budget: int = TAIL_BUDGET_TOKENS,
@@ -1365,6 +1394,7 @@ class ContextAssembler:
         #: (`Prelude.pages_on_turn`) and the lexicon read with them, set
         #: wherever the prelude is. The turn matches against THIS list: no
         #: store read, no model call, no embed on the critical path.
+        self.pages_written: set[str] = set()
         self.pages_on_turn: tuple[Mapping[str, Any], ...] = ()
         self.pages_lexicon: Any = None
         #: `_static_counts`: the bootstrap and prelude pieces with their token
@@ -2064,6 +2094,8 @@ class ContextAssembler:
         page_rode: tuple[str, ...] = ()
         #: BRIEF 876: the page whose view the page section carried, by id.
         page_view: tuple[str, ...] = ()
+        #: BRIEF 923 (c): every page his turn matched and why it did not ride.
+        pages_matched: list[dict[str, Any]] = []
         #: BRIEF 877: the warm route's views, by the page ids the late tail
         #: carries from render (`blocks.Carried`).
         late_views: tuple[str, ...] = ()
@@ -2312,32 +2344,32 @@ class ContextAssembler:
                 slots = [s for s in slots if s.name != SYSTEM_CONTEXT_SLOT]
                 slots.append(TailBlock(INNER_FRAME_SLOT, frame_text, protected=True))
                 budget += self.count_tokens(frame_text) if frame_text else 0
-            #: **TOPIC PAGES (3.7): THE PAGE HE IS TALKING ABOUT, UNDER THE
-            #: BUDGET RULE.** Last of the slots to be made and sized BEFORE
-            #: `fit_tail`, into the room the tail has left: the budget (as
-            #: widened above) less every slot already in it, counted as
-            #: `fit_tail` counts. So `fit_tail` never has to cut anything
-            #: for it -- every other slot's fitted text is byte-equal with
-            #: pages on and off -- and a tail already at its budget (a long
-            #: turn of his) gets no page section at all. It sits at the
-            #: recall slot's index, after the live blocks and before recall,
-            #: and never in place of a recall line.
+            #: **TOPIC PAGES (3.7): THE PAGE HE IS TALKING ABOUT.** BRIEF 923
+            #: (b): THE SECTION IS PAID FOR BY WIDENING THE BUDGET BY ITS OWN
+            #: COST and is protected, so neither the late tail, a view line,
+            #: the ask block nor a long tail displaces or shrinks it: it is
+            #: sized into its own room (`PAGE_ON_TURN_ROOM_TOKENS`), never
+            #: into what the tail has left. Every other slot's fitted text is
+            #: byte-equal with pages on and off (the widening is its cost to
+            #: the token). Live 12-07 17:38Z to 12-09 (876 sized it into the
+            #: tail's room less the late tail's plain part): 2 of 324 turns
+            #: of his drew one, against 7 of 21 before. If its room truly
+            #: cannot hold it whole it yields whole, and the row says so
+            #: (`pages_matched`). It sits at the recall slot's index.
+            page_cost = 0
             if not inner_life and self.pages_on_turn and user_text:
                 #: BRIEF 733 (B): his answer to its own line is on the
                 #: exchange: the page must be the line's too (`own`).
-                on_page = match_page_on_turn(self.pages_on_turn, user_text,
-                                             lexicon=self.pages_lexicon, line=own)
+                matched = matches_on_turn(self.pages_on_turn, user_text,
+                                          lexicon=self.pages_lexicon, line=own)
+                on_page = next((m for m in matched if not m.get("own_line_off")), None)
+                for m in matched:
+                    pid = str(m.get("id") or "")
+                    reason = (PAGE_OWN_LINE if m.get("own_line_off")
+                              else None if m is on_page else PAGE_NOT_SUBJECT)
+                    pages_matched.append({"page": pid, "rode": False, "reason": reason})
                 if on_page is not None:
-                    spent = sum(self.count_tokens(s.text) for s in slots if s.text)
-                    #: BRIEF 876: the late tail is added after this section
-                    #: and is not paid by widening (only its views are), so
-                    #: its plain part is spent here: before, `fit_tail` paid
-                    #: for it by word-trimming the section, view line and all
-                    #: (live 55899, 17:06:25Z).
-                    if late and not inner_life:
-                        spent += (self.count_tokens(late)
-                                  - view_cost(late, self.count_tokens))
-                    section = render_page_on_turn(on_page, room=budget - spent,
+                    section = render_page_on_turn(on_page, room=PAGE_ON_TURN_ROOM_TOKENS,
                                                   count_tokens=self.count_tokens)
                     if section:
                         page_rode = (str(on_page.get("id") or ""),)
@@ -2347,11 +2379,18 @@ class ContextAssembler:
                         if on_page.get("view"):
                             page_view = page_rode
                         slots.insert([s.name for s in slots].index("recall"),
-                                     TailBlock(PAGE_ON_TURN_SLOT, section))
-                        #: BRIEF 866 (2): a TESTED view beside the card is
-                        #: paid for by widening the budget by its line and
-                        #: the instruction, never by a card line.
-                        budget += view_cost(section, self.count_tokens)
+                                     TailBlock(PAGE_ON_TURN_SLOT, section, protected=True))
+                        page_cost = self.count_tokens(section)
+                        budget += page_cost
+                    else:
+                        for m in pages_matched:
+                            if m["reason"] is None:
+                                m["reason"] = PAGE_NO_ROOM
+            if not inner_life and user_text and self.pages_written:
+                for pid in stale_on_turn(tuple(self.pages_written), self.pages_on_turn, user_text,
+                                         lexicon=self.pages_lexicon):
+                    pages_matched.append({"page": pid, "rode": False,
+                                          "reason": PAGE_STALE_LIST})
             #: BRIEF 645 (spec 3, window 1): what was looked up early for this
             #: turn, and the one line while a lookup is in flight, read once by
             #: the engine (`RunEngine._late_tail`). In the TAIL, so the sealed
@@ -2368,7 +2407,9 @@ class ContextAssembler:
                 #: BRIEF 867 (b): the page section's line says both, when
                 #: the late tail's view and a card with none ride together.
                 if page_text and merged != page_text:
-                    slots = [TailBlock(PAGE_ON_TURN_SLOT, merged)
+                    #: BRIEF 923 (b): still whole, still paid by widening.
+                    budget += self.count_tokens(merged) - self.count_tokens(page_text)
+                    slots = [TailBlock(PAGE_ON_TURN_SLOT, merged, protected=True)
                              if s.name == PAGE_ON_TURN_SLOT else s for s in slots]
                 else:
                     slots = list(slots)
@@ -2408,6 +2449,19 @@ class ContextAssembler:
                         slots = plain_slots
                     fitted, tail_tokens, truncated = fit_tail(
                         slots, budget=budget, count_tokens=self.count_tokens)
+            #: BRIEF 923 (b): the page section is never shrunk: a tail that
+            #: still cut it (the protected slots reached) drops it WHOLE, and
+            #: its widening with it, and the row says no room.
+            if page_cost and PAGE_ON_TURN_SLOT in truncated:
+                plain_slots = [s for s in plain_slots if s.name != PAGE_ON_TURN_SLOT]
+                slots = [s for s in slots if s.name != PAGE_ON_TURN_SLOT]
+                budget -= page_cost
+                fitted, tail_tokens, truncated = fit_tail(
+                    slots, budget=budget, count_tokens=self.count_tokens)
+                page_rode = page_view = ()
+                for m in pages_matched:
+                    if m["reason"] is None:
+                        m["reason"] = PAGE_NO_ROOM
             if rendered_room and any(b.name == ROOM_SLOT and b.text for b in fitted):
                 sightings = {
                     "happening_ids": list(getattr(self.live, "shown_events", ()) or ()),
@@ -2539,7 +2593,11 @@ class ContextAssembler:
                     b.name == LATE_SLOT and b.text for b in fitted)
                   and LATE_SLOT not in truncated)])),
             pages_rode=tuple(p for p in page_rode if p)
-            if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ())
+            if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else ()),
+            pages_matched=tuple(
+                {**m, "rode": m["reason"] is None and m["page"] in page_rode
+                 and any(b.name == PAGE_ON_TURN_SLOT and b.text for b in fitted)}
+                for m in pages_matched)
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on

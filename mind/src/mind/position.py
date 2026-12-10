@@ -2123,11 +2123,39 @@ def harvest(store: StoreLike, *, now: float) -> dict[str, Any]:
     return {"entries": out}
 
 
+#: BRIEF 923 (d): a telling's fade: it halves every two days from when the
+#: view was formed or last changed, with no floor, so a view two weeks old
+#: is worth 2^-7 of a new one and the old ones do not crowd in.
+VIEW_HL_S = 2 * 86400.0
+
+
+def tell_value(ctx: Any, *, name: str, note: str, age_s: float
+               ) -> tuple[float, dict[str, float]]:
+    """BRIEF 923 (d): THE TELLING'S PRICE, at the default BASE (the candidate
+    rescales it by `price.base.position`). A view it worked out is a finding
+    grown from its own interest: its interest term is 1 (design 3.4's
+    `interest(1.0)`), and it fades with the view's age (`VIEW_HL_S`), times
+    `new` (what he already heard) and `link` (his last turns on it). Pure."""
+    from . import agenda, reach
+
+    terms = {"base": agenda.VALUE_BY_ORIGIN[TELL_ORIGIN],
+             "interest": reach.interest(1.0),
+             "fade": 0.5 ** (max(0.0, float(age_s)) / VIEW_HL_S),
+             "new": reach.new_of(ctx, note),
+             "grounded": reach.GROUNDED["found"],
+             "link": reach.link_of(ctx, name)}
+    value = 1.0
+    for t in terms.values():
+        value *= t
+    return round(value, 4), {k: round(t, 4) for k, t in terms.items()}
+
+
 def agenda_items(store: StoreLike, *, now: float, tz: str = "") -> list[Any]:
     """BRIEF 867 (a): THE AGENDA WRITER. One item per untold telling, origin
-    `TELL_ORIGIN`, kept until told, priced by the agenda's existing value
-    (`reach.value`) with no quota: it weighs more when its page rode in a
-    recent talk with him (the ride, aged as his mention is, is its `x`)."""
+    `TELL_ORIGIN`, kept until told, with no quota. BRIEF 923 (d): priced as
+    something it wants to share (`tell_value`), fading with the view's age;
+    before, its `x` was his mentions or a recent ride and it ran at 1.26 to
+    7.39 against floors of 6 to 11, so no view was ever offered."""
     from . import agenda, reach
 
     del tz
@@ -2135,15 +2163,11 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = "") -> list[Any]:
     if not entries:
         return []
     ctx = reach.context(store, now=now)
-    rode = read_rode(store)
     out = []
     for pid, e in sorted(entries.items()):
         name = str(e.get("name") or pid)
-        ride = (0.5 ** (max(0.0, now - rode[pid]) / reach.HIS_HL_S)) if pid in rode else 0.0
-        x = max(reach.his_of(ctx, name), reach.mine_of(ctx, name), ride)
-        v, terms = reach.value(TELL_ORIGIN, x=x, age_s=now - float(e.get("at") or now),
-                               ctx=ctx, note=str(e.get("note") or ""), grounded="found",
-                               link_texts=(name,))
+        v, terms = tell_value(ctx, name=name, note=str(e.get("note") or ""),
+                              age_s=now - float(e.get("at") or now))
         key = f"{TELL_PREFIX}{pid}"
         out.append(agenda.Item(
             subject=f"{pid} view", origin=TELL_ORIGIN, best_moment=agenda.MOMENT_ANY,

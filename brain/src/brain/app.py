@@ -6677,6 +6677,14 @@ class Brain:
                                               tables=("state",))
             except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
                 log.exception("pages: the forget hook could not be registered")
+            #: BRIEF 923 (c): a page written after the turn's list was built,
+            #: by id, so a turn on it the list could not hand says so.
+            try:
+                self.store.register_view_hook("pages-written",
+                                              self.assembler.note_page_written,
+                                              tables=("state",))
+            except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
+                log.exception("pages: the written hook could not be registered")
         if not self.config.prelude or self.aligned is None or self.store is None:
             return
         from .context.mind_reseal import MIND_RESEAL_TABLES, MindReseal
