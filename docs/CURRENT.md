@@ -5502,7 +5502,24 @@ ONE-WORD DRY RUN is running; nothing is unfiled before its table reaches the pla
 (alec and alec-alex; enya, enby, owlbot and new-name; garbled-phrases and asr-mistranscriptions): a brief of
 their own. DEFECT at this restart's stop (919's code): "shutdown did not finish inside its 3.0 s budget; last
 step 'stop.mind'" after "awaiting 1 thread(s) in flight"; the thread is not named. Recorded 2026-12-10 21:26Z.
-Next: the one-word dry run's table -> 930 (tastes; with a rider: the stop names the thread it awaits) -> 928 (sources of its own) -> the near-duplicate pages -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED 12-10, 930 5d1b5f64f (GREEN, clock arms), LIVE 21:57:16Z (1 WARNING, a 205 ms post-boot hold; 0 ERROR):
+A TASTE IS ITS OWN OR IT IS NOT RECORDED (decision 391). `taste_verdict.origin_request` (Tier A, schema
+`taste_origin`, bounded): per mint, `OriginJudge` gathers his turns before the verdict, his known likes of the
+target and the robot's own earlier record, and answers own, shared or caught with cited rows (own and shared
+must cite a row of its OWN; the cite check refuses a missing row). CAUGHT is not written; one `taste.declined`
+row. `taste_origin.retire` takes a taste out of every reader (the gate's gain, relief's "What you like",
+`goals.own_ground`, music's taste match; retired opinions at `spent.py`), history kept. THE CULL HAS NOT RUN:
+`tools/catch_up_930_taste_cull.py` (read only; `--apply` refused while the brain is up) prints the classes and
+forty of each; its dry run comes to the planner and to him before any apply. RIDER: the stop lists each
+thread it awaits by job and work, and names an abandoned one.
+HIS REPORT 12-10 (page links too loose) and THE LINKS READ: 303 pages, 2,743 links: 2,322 by a SHARED row
+(any one kept row on both pages, no judgement), 417 by vector proposal judged by the card writer, 4 goal; per
+page median 7, p90 55, max 144 (Ryan); 1,171 shared links stand with no shared row left (`unfile` never
+touches links); 82% rest only on matched-route rows. 60 marked blind: 7 related, 18 weak, 35 not (shared 30
+of 46 not; judged vector 0 of 8 not). Nothing writes `related_lines`, so links reach no reply: they show in
+`recall_memory(about=)`, the console and card-rewrite nudges. Brief 935: a shared row only proposes; a link
+is judged with a ground about both pages and follows its ground. Recorded 2026-12-10 21:59Z.
+Next: the one-word dry run's table -> its apply on the planner's word -> 935 (links judged; bar on the 60 marks) -> the taste cull's dry run to him -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

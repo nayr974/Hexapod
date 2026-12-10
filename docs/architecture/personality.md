@@ -1637,7 +1637,7 @@ voiced a liking or a disliking and of what; a verdict whose subject is only a pr
 is dropped (300, 306, 314, 339). Opinions are discrete verdicts
 pinned to the moment that earned them, one from each voiced verdict, deduplicated and
 aged by the nightly pass; how Ryan likes things done rides the
-always-loaded context so a request is executed his way without asking.
+always-loaded context so a request is executed his way without asking. Before a liking or disliking is written its origin is judged from cited rows (930; decision 391): its own (it leaned that way first, or came to it by its own reading or thinking), shared (he holds it too and it has grounds of its own), or caught from him, which is not written; overlap with him is never a mark against a taste and differing from him never a mark for one.
 
 A position is a view it reasons out and can be argued out of (762, the first landing of
 `docs/research/reasoned-opinions-design-2026-12-02.md`; 863, 863c, 865). It is a field of a
