@@ -1747,8 +1747,8 @@ def _second(store: StoreLike, state: dict[str, Any], cand: Mapping[str, Any] | N
 
 def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
                  m: Mapping[str, Any], item: Mapping[str, Any], *, now: float,
-                 forgotten: set[str], lexicon: Any = None, ops: Ops | None = None
-                 ) -> tuple[str, dict[str, Any] | None, bool]:
+                 forgotten: set[str], lexicon: Any = None, ops: Ops | None = None,
+                 by_meaning: bool = True) -> tuple[str, dict[str, Any] | None, bool]:
     """BRIEF 734 (1), 560: a row ruled out of `page` by `item` (a `not_about`
     ruling: `reason`, and `belongs_to` if the writer said) is RE-FILED under
     the subject the ruling names (`ruled_subject`), found or minted (a person
@@ -1756,7 +1756,12 @@ def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any
     candidate there, and the two pages are held apart. Returns `(the page id
     it went to or "", that page's dict when the row was filed on it, whether
     the interests row changed)`: the caller saves the page and the interests
-    row, and unfiles. `tools/repair_734.py` runs this too."""
+    row, and unfiles. `tools/repair_734.py` runs this too.
+
+    BRIEF 932: an EXISTING page the subject names is only nominated
+    (`pages.note_refile_due`; returned as `("", None, ...)`), judged by
+    meaning in the brain's leg. `by_meaning=False` is the closed 734
+    repair's, which re-files rulings already made as it always did."""
     belongs, person = ruled_subject(item)
     if not belongs:
         return "", None, False
@@ -1769,6 +1774,13 @@ def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any
     ident = str((entry or {}).get(interests.ID_FIELD) or "")
     if not ident or ident in forgotten:
         return "", None, changed
+    if by_meaning and not changed and not seats:
+        #: BRIEF 932: the subject's EXISTING page, found by its words, is only
+        #: NOMINATED: the row waits for the judgement by meaning
+        #: (`pages.due_matched`), never filed here by the word lookup. The
+        #: pair is still held apart; a page minted for it is filed as before.
+        pages.note_refile_due(store, m, from_page=str(page["id"]), nominee=ident, now=now)
+        return "", None, _apart(store, state, str(page["id"]), ident, now=now, ops=ops)
     moved: dict[str, Any] | None = None
     other = pages.load_page(store, ident) or pages.empty_page(ident)
     other["name"] = str(entry.get("topic") or "")

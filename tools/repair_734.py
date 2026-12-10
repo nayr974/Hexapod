@@ -283,7 +283,7 @@ def apply(store: Any, *, since: str = SINCE, expect: tuple[int, int] | None = No
         lex = _subject.lexicon(store, interests_state=state)
         to, moved, _changed = page_cards.refile_ruled(
             store, state, page, member, {"reason": m["why"]}, now=now, forgotten=forgotten,
-            lexicon=lex, ops=ops)
+            lexicon=lex, ops=ops, by_meaning=False)
         if moved is not None:
             pages.save_page(store, moved, now=now)
         done.append([m["ref"], to, moved is not None])

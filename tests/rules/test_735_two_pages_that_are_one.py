@@ -342,9 +342,12 @@ def _hold_apart_by_560(store) -> None:
     _to, moved, _changed = page_cards.refile_ruled(
         store, state, john, row, {"reason": "About identifying Jon Funk."}, now=at,
         forgotten=set(), ops=ops)
-    assert moved is not None
-    pages.save_page(store, moved, now=at)
+    #: BRIEF 932: Jon Funk's page exists, so the re-file waits for the
+    #: judgement by meaning (here the harness's stub, which agrees with it).
+    assert moved is None
     interests.save_reapplied(store, state, ops, now=at)
+    assert H.nominees_judge(store, H.day_of(at), now=at) >= 1
+    assert pages.member(pages.load_page(store, "jon-funk"), row["ref"]) is not None
     state = interests.load(store)
     assert interests.held_apart(state, interests.by_id(state, "john"),
                                 interests.by_id(state, "jon-funk"))

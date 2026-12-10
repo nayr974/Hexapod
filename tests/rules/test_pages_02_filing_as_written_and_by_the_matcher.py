@@ -131,7 +131,8 @@ def test_his_fact_naming_allison_is_a_candidate_on_her_page(store) -> None:
     assert got["via"] == pages.VIA_MATCHED and got["held"] == pages.HELD_CANDIDATE
     assert "allison" in got["words"]
     assert got["standing"] == pages.TOLD
-    assert out["candidates"] >= 1
+    #: BRIEF 932: route 3 is judged after the pass (the harness's stub judge).
+    assert out["by_meaning_filed"] >= 1
     #: BRIEF 669: on his own page it is filed by key, not as a candidate.
     assert pages.member(pages.load_page(store, "ryan"), his)["via"] == pages.VIA_WRITER
 
@@ -237,12 +238,14 @@ def test_a_second_night_files_no_candidate_twice(store) -> None:
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner")
     H.his_turn(store, "Allison and I are off to Tofino next month")
-    assert H.run_pages(store, at)["candidates"] >= 1
+    #: BRIEF 932: route 3 is judged after the pass (the harness's stub judge),
+    #: and a row judged is never asked again.
+    assert H.run_pages(store, at)["by_meaning_filed"] >= 1
     first = len(H.events(store, pages.EV_FILED))
 
     again = H.run_pages(store, at)
 
-    assert again["candidates"] == 0 and len(H.events(store, pages.EV_FILED)) == first
+    assert again["by_meaning_filed"] == 0 and len(H.events(store, pages.EV_FILED)) == first
 
 
 def test_the_matcher_is_the_one_matcher(store, monkeypatch) -> None:

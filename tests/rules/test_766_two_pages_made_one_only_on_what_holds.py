@@ -121,12 +121,14 @@ def test_a_second_row_moved_between_a_held_pair_is_not_new_evidence(store) -> No
     _to, moved, _changed = page_cards.refile_ruled(
         store, state, john, second, {"reason": "About identifying Jon Funk."}, now=at,
         forgotten=set(), ops=ops)
-    assert moved is not None
-    pages.save_page(store, moved, now=at)
+    #: BRIEF 932: the existing page is judged by meaning (the harness's stub).
+    assert moved is None
     pages.unfile(store, john, str(second["ref"]), why="About identifying Jon Funk.",
                  now=at, to="jon-funk")
     pages.save_page(store, john, now=at)
     interests.save_reapplied(store, state, ops, now=at)
+    assert H.nominees_judge(store, H.day_of(at), now=at) >= 1
+    assert pages.member(pages.load_page(store, "jon-funk"), str(second["ref"])) is not None
     #: Not a row filed after the ruling: no newer tie, no due pair.
     recs = page_same.records(store)
     later = page_same.filed_since(store, recs)

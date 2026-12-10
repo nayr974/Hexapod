@@ -75,9 +75,35 @@ def ctx(day: _dt.date, gateway: Any = None, **digest: Any) -> Digest:
     return Digest(target_date=day, data=dict(digest), gateway=gateway, session_id=SESSION)
 
 
-def run_pages(store: Any, at: float, gateway: Any = None, **digest: Any) -> dict[str, Any]:
+def run_pages(store: Any, at: float, gateway: Any = None, *, by_meaning: bool = True,
+              **digest: Any) -> dict[str, Any]:
+    """The filing pass, then (BRIEF 932) the rows due a judgement by meaning
+    judged by `nominees_judge`: the tests of OTHER rules keep the setup the
+    one matcher gave them. `by_meaning=False` runs the pass alone (932's own
+    tests judge with their stub model through `page_reads`)."""
     day = day_of(at)
-    return pages.nightly(store, ctx(day, gateway, **digest), day, now=night_now(at))
+    got = pages.nightly(store, ctx(day, gateway, **digest), day, now=night_now(at))
+    if by_meaning:
+        got["by_meaning_filed"] = nominees_judge(store, day, now=night_now(at))
+    return got
+
+
+def nominees_judge(store: Any, day: _dt.date, *, now: float) -> int:
+    """A STUB JUDGEMENT, no model: each row due (`pages.due_matched`) is
+    answered with exactly the pages its words nominated, resting on those
+    words, and filed by the real filer (`file_matched`) and noted judged."""
+    filed = 0
+    for item in pages.due_matched(store, day, session=SESSION):
+        answered = []
+        for pid in item["nominees"]:
+            if pid in item["barred"]:
+                continue
+            words = " ".join((item.get("nominated_by") or {}).get(pid) or ())
+            if pages.file_matched(store, item, pid, words=words, now=now):
+                filed += 1
+                answered.append(pid)
+        pages.note_matched(store, item, answered, list(item["nominees"]), now=now)
+    return filed
 
 
 # ------------------------------------------------------------- the writers

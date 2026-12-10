@@ -25,6 +25,14 @@ this leg, whose call does not start while a reply of his is coming and is
 asked again after it (`ask_deferrable`); a row whose call fails waits for
 the next night.
 
+BRIEF 932: ROUTE 3 TOO (`file_matched_rows`, the night's third part and the
+day's job's second). His turns, marked moments, the day's episode, facts in
+force, a theme's evidence turn and the card writer's re-file to an existing
+page (`mind.pages.due_matched`) are judged by the same embed and the same
+one call (`_ask`), shown with their neighbours, answering NONE OR SEVERAL
+pages with the words each rests on (`judge_many`); filed by
+`mind.pages.file_matched` (a candidate; never mints).
+
 THE CODE HOLDS THE VERDICT: a reply that is not a candidate's id files
 nowhere (a judged row); a parse failure, a timeout, any other failed call
 writes nothing, so the read is due again the next night. Never raises but for
@@ -85,6 +93,22 @@ async def judge(gateway: Any, read: Mapping[str, Any],
     """ONE Tier B call: `(page id or "", why, ms)`. `why` is "" for a page,
     `NONE` for an answer that files nowhere, else the failure (nothing is
     written for it). The caller's cancel propagates."""
+    reply, why, ms = await _ask(gateway, mind_pages.verdict_messages(read, candidates),
+                                mind_pages.verdict_schema(candidates), schema_name="page",
+                                max_tokens=MAX_TOKENS, tags=tags, priority=priority)
+    if why:
+        return "", why, ms
+    pid = mind_pages.read_verdict(reply, candidates)
+    return pid, ("" if pid else mind_pages.NONE), ms
+
+
+async def _ask(gateway: Any, messages: Sequence[Mapping[str, Any]],
+               schema: Mapping[str, Any], *, schema_name: str, max_tokens: int,
+               tags: Mapping[str, str] | None = None, consumer: str = CONSUMER,
+               priority: int | None = None) -> tuple[Any, str, float]:
+    """THE ONE CALL (863b2's): Tier B at the nightly's priority (or the
+    caller's), deferrable (`ask_deferrable`). `(reply, "" or the failure,
+    ms)`. The caller's cancel propagates."""
     from ..gateway import JsonRequest
     from ..scheduler.hold import ask_deferrable
     from ..turn import sampling
@@ -92,20 +116,106 @@ async def judge(gateway: Any, read: Mapping[str, Any],
     request = JsonRequest(
         tier="b", priority=_priority() if priority is None else int(priority),
         deadline_s=DEADLINE_S,
-        tags={"consumer": CONSUMER, "component": "nightly", **dict(tags or {})},
-        messages=mind_pages.verdict_messages(read, candidates),
-        schema=mind_pages.verdict_schema(candidates), schema_name="page",
-        max_tokens=MAX_TOKENS, **sampling.request_kwargs(sampling.JUDGING))
+        tags={"consumer": consumer, "component": "nightly", **dict(tags or {})},
+        messages=[dict(m) for m in messages], schema=dict(schema), schema_name=schema_name,
+        max_tokens=max_tokens, **sampling.request_kwargs(sampling.JUDGING))
     t0 = time.monotonic()
     try:
         reply = await ask_deferrable(getattr(gateway, "ambient_hold", None),
-                                     f"nightly:{CONSUMER}",
+                                     f"nightly:{consumer}",
                                      lambda: gateway.complete_json(request))
-    except Exception as exc:  # noqa: BLE001 - a failed call files nowhere; read stays
-        return "", f"{type(exc).__name__}: {exc}", (time.monotonic() - t0) * 1000.0
-    ms = (time.monotonic() - t0) * 1000.0
-    pid = mind_pages.read_verdict(reply, candidates)
-    return pid, ("" if pid else mind_pages.NONE), ms
+    except Exception as exc:  # noqa: BLE001 - a failed call files nowhere; the row stays
+        return None, f"{type(exc).__name__}: {exc}", (time.monotonic() - t0) * 1000.0
+    return reply, "", (time.monotonic() - t0) * 1000.0
+
+
+# ------------------------------------------------ BRIEF 932: route 3 by meaning
+
+#: The judged rows' consumer tag (route 3, evidence, the re-file).
+MATCH_CONSUMER = "pages.matched"
+
+
+async def judge_many(gateway: Any, item: Mapping[str, Any],
+                     candidates: Sequence[Mapping[str, Any]], *,
+                     tags: Mapping[str, str] | None = None,
+                     priority: int | None = None) -> tuple[list[tuple[str, str]], str, float]:
+    """BRIEF 932: ONE Tier B call for one row: `([(page id, words)], why,
+    ms)`, the pages held to the candidates (`match_verdict`); `why` is the
+    failure (nothing is written for it), else "". Its `max_tokens` is its
+    schema's bound (`position.cap_of`, 927's way)."""
+    from mind.position import cap_of
+
+    schema = mind_pages.match_schema(candidates)
+    reply, why, ms = await _ask(gateway, mind_pages.match_messages(item, candidates), schema,
+                                schema_name="pages", max_tokens=cap_of(schema), tags=tags,
+                                consumer=MATCH_CONSUMER, priority=priority)
+    if why:
+        return [], why, ms
+    if not isinstance(reply, Mapping) or not isinstance(reply.get("pages"), list):
+        return [], "no pages in the reply", ms
+    return mind_pages.match_verdict(reply, candidates), "", ms
+
+
+async def plan_matched(store: Any, gateway: Any, items: Sequence[Mapping[str, Any]], *,
+                       tags: Mapping[str, str] | None = None,
+                       on_step: Callable[[int, int], Any] | None = None,
+                       priority: int | None = None) -> dict[str, Any]:
+    """Every row judged, NOTHING WRITTEN: `{filings: [(item, pid, words)],
+    judged: [(item, answered ids, candidate ids)], failed: [(item, why)],
+    candidates: {key: ids}, calls, ms}`. The candidates are the
+    `READ_NEAREST` pages nearest the row (its line and the line it answers)
+    by `vectors` plus its nominees, less its barred pages; a row with no
+    candidate is judged onto none with no call. Reads the store only."""
+    out: dict[str, Any] = {"filings": [], "judged": [], "failed": [], "candidates": {},
+                           "calls": 0, "ms": []}
+    if not items:
+        return out
+    targets = await asyncio.to_thread(mind_pages.match_plan_inputs, store)
+    by_id = {t["id"]: t for t in targets}
+    texts = [t["embed"] for t in targets] + [mind_pages.match_embed_text(i) for i in items]
+    held = await vectors(gateway, texts)
+    page_vecs = {t["id"]: held[t["embed"]] for t in targets if t["embed"] in held}
+    for k, item in enumerate(items):
+        mine = held.get(mind_pages.match_embed_text(item))
+        if mine is None:
+            out["failed"].append((item, "no vector"))
+            continue
+        near = mind_pages.nearest(mine, page_vecs) if page_vecs else []
+        cands = mind_pages.match_candidates(item, near, by_id)
+        ids = [c["id"] for c in cands]
+        out["candidates"][str(item["key"])] = ids
+        if not cands:
+            out["judged"].append((item, [], ids))
+            continue
+        if on_step is not None:
+            await on_step(k, len(items))
+        got, why, ms = await judge_many(gateway, item, cands, tags=tags, priority=priority)
+        out["calls"] += 1
+        out["ms"].append(ms)
+        if why:
+            out["failed"].append((item, why))
+            continue
+        out["filings"].extend((item, pid, words) for pid, words in got)
+        out["judged"].append((item, [pid for pid, _w in got], ids))
+    return out
+
+
+async def file_matched_rows(store: Any, gateway: Any, *, target_date: _date, now: float,
+                            tz: str = DEFAULT_TZ, priority: int | None = None,
+                            tags: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """BRIEF 932: the rows due a judgement by meaning (`mind.pages.due_matched`)
+    judged by `plan_matched`, filed on each answered page (`file_matched`)
+    and noted judged (`note_matched`). A failed call writes nothing: the row
+    is due again. The nightly leg's third part, and the day's job's too."""
+    items = await asyncio.to_thread(mind_pages.due_matched, store, target_date, tz=tz)
+    got = await plan_matched(store, gateway, items, priority=priority, tags=tags)
+    filed = 0
+    for item, pid, words in got["filings"]:
+        filed += 1 if await asyncio.to_thread(mind_pages.file_matched, store, item, pid,
+                                              words=words, now=now) else 0
+    for item, answered, ids in got["judged"]:
+        await asyncio.to_thread(mind_pages.note_matched, store, item, answered, ids, now=now)
+    return {**got, "matched": len(items), "filed": filed}
 
 
 async def plan(store: Any, gateway: Any, reads: Sequence[Mapping[str, Any]], *,
@@ -163,11 +273,15 @@ async def file_reads(store: Any, gateway: Any, *, target_date: _date, now: float
         await asyncio.to_thread(mind_pages.note_nowhere, store, read,
                                 [{"id": i} for i in ids], now=now)
     rows = await file_keyed_rows(store, gateway, target_date=target_date, now=now)
-    ms = sorted([*got["ms"], *rows["ms"]])
+    matched = await file_matched_rows(store, gateway, target_date=target_date, now=now, tz=tz)
+    ms = sorted([*got["ms"], *rows["ms"], *matched["ms"]])
     out = {"reads": len(reads), "filed": filed, "nowhere": len(got["nowhere"]),
-           "failed": len(got["failed"]), "calls": got["calls"] + rows["calls"],
+           "failed": len(got["failed"]),
+           "calls": got["calls"] + rows["calls"] + matched["calls"],
            "keyed": rows["keyed"], "keyed_filed": rows["filed"],
            "keyed_nowhere": len(rows["nowhere"]), "keyed_failed": len(rows["failed"]),
+           "matched": matched["matched"], "matched_filed": matched["filed"],
+           "matched_failed": len(matched["failed"]),
            "median_ms": round(ms[len(ms) // 2], 1) if ms else None}
     if got["failed"]:
         log.info("page reads: %d of %d reads not judged (due again): %s", len(got["failed"]),
@@ -235,6 +349,10 @@ class DayJob:
         day = _date.fromisoformat(robot_day(now, self.tz))
         got = await file_keyed_rows(self.store, self.gateway, target_date=day, now=now,
                                     priority=AMBIENT_PRIORITY, tags={"component": "day"})
+        #: BRIEF 932: the day's rows due a judgement by meaning, the same run.
+        got["matched_rows"] = await file_matched_rows(
+            self.store, self.gateway, target_date=day, now=now, tz=self.tz,
+            priority=AMBIENT_PRIORITY, tags={"component": "day"})
         self.runs += 1
         return got
 
@@ -464,5 +582,6 @@ def owe_reseal(brain: Any) -> Callable[[str], None]:
 
 __all__ = ["CARD_WAIT_S", "CardDayJob", "card_call", "install_cards", "owe_reseal",
            "DayJob", "file_keyed_rows", "install", "kick",
+           "MATCH_CONSUMER", "file_matched_rows", "judge_many", "plan_matched",
            "CONSUMER", "DEADLINE_S", "EMBED_CHUNK", "MAX_TOKENS", "file_reads", "judge", "plan",
            "vectors"]

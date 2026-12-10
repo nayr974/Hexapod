@@ -485,8 +485,9 @@ CALLERS: tuple[Caller, ...] = (
     #: BRIEF 762: a position on a page, its two Tier A calls (form, test).
     Caller("a position on a page (position_pass)", "a", THINKING,
            "brain.mind_loop.position_pass", "ask", why=STRUCTURED_WHY),
-    Caller("a read filed to its page (page_reads, 863b2)", "b", JUDGING,
-           "brain.context.page_reads", "judge"),
+    Caller("a read filed to its page (page_reads, 863b2), and a row of his day, "
+           "an evidence turn or a re-file judged onto its pages (932)", "b", JUDGING,
+           "brain.context.page_reads", "_ask"),
     Caller("a page's first card by day (page_reads, 869)", "a", JUDGING,
            "brain.context.page_reads", "card_call"),
     Caller("scene-event description (sev)", "a", DESCRIBING, "perception.sev", "complete"),

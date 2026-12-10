@@ -43,6 +43,7 @@ from .common import (
     cas_row,
     cas_state,
     epoch,
+    is_superseded,
     iso,
     note_read,
     read_state,
@@ -1464,9 +1465,12 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
             if got is not None:
                 #: BRIEF 864: a question or a finding is evidence of the entry
                 #: its words matched (`interests.touch`): filed by meaning.
+                #: BRIEF 932: a turn or moment kept as a theme's evidence by
+                #: the same words is judged by its meaning too (`due_matched`).
                 out.append(_filing(ref=got[0], kind=got[1], standing=got[2],
                                    pid=str(entry.get(interests.ID_FIELD) or ""),
-                                   by_meaning=got[1] in (K_CURIOSITY, K_FINDING)))
+                                   by_meaning=got[1] in (K_CURIOSITY, K_FINDING,
+                                                         *EVIDENCE_KINDS)))
     return out, withdrawn
 
 
@@ -1721,7 +1725,8 @@ def is_read_target(page: Mapping[str, Any]) -> bool:
 
 
 def read_targets(pages_: Iterable[Mapping[str, Any]],
-                 state: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+                 state: Mapping[str, Any] | None = None, *,
+                 allow: Any = None) -> list[dict[str, Any]]:
     """Every page a read may file to, as `{id, name, card, embed, phrases}`:
     `phrases` are its full name and its aliases (`page_names` of its
     interests entry, from `state`), normalised (`_phrase`). Pure."""
@@ -1732,7 +1737,7 @@ def read_targets(pages_: Iterable[Mapping[str, Any]],
             names[pid] = page_names(entry)
     out = []
     for page in pages_:
-        if not is_read_target(page):
+        if not (allow or is_read_target)(page):
             continue
         name = " ".join(str(page.get("name") or page.get("id")).split())
         card = card_lines(page)
@@ -2014,12 +2019,16 @@ def note_nowhere(store: StoreLike, read: Mapping[str, Any],
 #: subject's page may still be minted where none matched, and a person's page
 #: is still found by key. A question's answer follows its question (3.6).
 KEYED_KINDS: frozenset[str] = frozenset({K_CURIOSITY, K_GOAL, K_FINDING, K_FACT})
+#: BRIEF 932: a theme's evidence (`interests.touch` by its words) of these
+#: kinds is judged by `due_matched`, not `due_keyed`.
+EVIDENCE_KINDS: frozenset[str] = frozenset({K_TURN, K_MOMENT})
 
 
 def deferred(item: Mapping[str, Any], entry: Mapping[str, Any] | None) -> bool:
     """Is this filing left to the meaning leg? A `by_meaning` row of route
     1's kinds whose page would be an existing SUBJECT page. Pure."""
-    return (bool(item.get("by_meaning")) and str(item.get("kind") or "") in KEYED_KINDS
+    return (bool(item.get("by_meaning"))
+            and str(item.get("kind") or "") in KEYED_KINDS | EVIDENCE_KINDS
             and entry is not None and interests.kind_of(entry) == interests.KIND_SUBJECT)
 
 
@@ -2322,8 +2331,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     apply(filings)
     #: 3.6: the answers to the questions the pages already hold.
     apply(collect_answers(store, held))
-    #: Route 3 after route 1, so a page minted tonight is matched tonight.
-    apply(collect_matched(store, state, digest, target_date, tz=tz))
+    #: BRIEF 932: route 3 (and a theme's evidence turn) files by its MEANING
+    #: in the brain's leg (`due_matched`, `page_reads.file_matched_rows`),
+    #: after this pass, so a page minted tonight is a candidate tonight.
     #: BRIEF 922: a candidate whose subject an entry minted as now (his turn,
     #: a lookup on purpose) now names is made that page, its read on it.
     for cand, entry in _adopted(store, state, forgotten):
@@ -2784,14 +2794,19 @@ def match_page_without(text: object, gone: frozenset[str], entry: Mapping[str, A
 
 
 def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
-                    target_date: _date, *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+                    target_date: _date, *, tz: str = DEFAULT_TZ,
+                    texts: Sequence[Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Route 3: the day's rows the one matcher puts on a page, as CANDIDATES
     (`via: matched`, the words matched on the row). A candidate is listed and
     counts for nothing until the nightly card writer keeps it; it never mints
-    a page, whatever its standing."""
+    a page, whatever its standing.
+
+    BRIEF 932: NO LONGER A FILING. The nightly pass files none of these; they
+    are the pages the row's words NOMINATE (`due_matched`), one candidate
+    each among the nearest by embedding, judged by meaning in the brain's leg."""
     from . import subject as _subject
 
-    texts = day_texts(store, digest, target_date, tz=tz)
+    texts = day_texts(store, digest, target_date, tz=tz) if texts is None else texts
     if not texts:
         return []
     lex = _subject.lexicon(store, interests_state=state)
@@ -2823,6 +2838,314 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
                                    words=found.words,
                                    text=row["text"] if row["kind"] == K_DAY else ""))
     return out
+
+
+# ---------------------------------------- BRIEF 932: route 3 by its meaning
+
+#: **BRIEF 932: WHAT GOES ON A PAGE IS JUDGED BY MEANING.** Route 3 (his
+#: turns, marked moments, the day's episode, facts in force), a theme's
+#: evidence turn or moment (`interests.touch`, route 1's key) and the card
+#: writer's RE-FILE target to an existing page no longer file by a shared
+#: word. Each row is judged by 863b2's mechanism in the brain's leg
+#: (`brain.context.page_reads.file_matched_rows`): the candidates are the
+#: pages NEAREST it by embedding plus the pages its words NOMINATE
+#: (`collect_matched`, the ruled subject's page, the evidence's page); a turn
+#: is shown WITH ITS NEIGHBOURS (his turns just before it and the robot's line
+#: it answers); ONE Tier B call per row answers which candidates it is about,
+#: none or several, each with the words it rests on; THE CODE HOLDS THE
+#: ANSWER to the candidates (`match_verdict`). Route 3 and the re-file still
+#: file as a CANDIDATE (the card writer's keep check stands); evidence is
+#: kept, as 864's is. NEVER MINTS.
+MATCH_KINDS: frozenset[str] = frozenset({K_TURN, K_MOMENT, K_DAY, K_FACT})
+#: His turns shown before a turn (the robot's line it answers is shown too).
+MATCH_BEFORE = 2
+#: Turns read back from a turn for its neighbours.
+MATCH_SCAN = 8
+#: What the call is shown of each neighbour, and of the row itself.
+MATCH_LINE_CHARS = 200
+MATCH_SHOW_CHARS = 400
+#: At most this many word-nominated pages per row (most words first).
+MATCH_NOMINEES_MAX = 4
+#: The reply's bounds (927's way: every field bounded, `position.cap_of`).
+MATCH_PAGES_MAX = 4
+MATCH_WORDS_CHARS = 80
+#: The words a filing rests on, stored as the member's `words`.
+MATCH_WORDS_MAX = 12
+#: One row per row judged (filed on its pages, or on none): not asked again.
+EV_MATCH_JUDGED = "page.match_judged"
+#: The card writer ruled a row out and named an EXISTING page: judged here.
+EV_REFILE_DUE = "page.refile_due"
+#: How each kind is named to the call.
+MATCH_WHAT = {K_TURN: "a line Ryan said to the robot", K_MOMENT: "a moment the robot marked",
+              K_DAY: "the robot's account of its day", K_FACT: "a fact the robot holds"}
+
+
+def is_match_target(page: Mapping[str, Any]) -> bool:
+    """May a judged row file here? A live subject OR PERSON page (not his,
+    not merged or forgotten, never one named for a speaker). Pure."""
+    from . import position
+
+    kind = str(page.get("kind") or interests.KIND_SUBJECT)
+    return (bool(str(page.get("id") or "")) and str(page.get("id")) != PRIMARY
+            and kind in (interests.KIND_SUBJECT, interests.KIND_PERSON)
+            and not page.get("merged_into") and not page.get("forgotten")
+            and not position.is_vague(page))
+
+
+def match_targets(pages_: Iterable[Mapping[str, Any]],
+                  state: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """`read_targets`' shape over `is_match_target`'s pages. Pure."""
+    return read_targets(pages_, state, allow=is_match_target)
+
+
+def match_plan_inputs(store: StoreLike) -> list[dict[str, Any]]:
+    """The targets a judged row may file to. Raises on a store fault."""
+    return match_targets(all_pages(store), interests.load(store))
+
+
+def turn_context(store: StoreLike, ref: str) -> dict[str, Any]:
+    """A turn's neighbours: `{before: [his turns just before it, oldest
+    first], answers: the robot's line it answers}` (the newest robot line
+    before it). Empty when unread. Reads only; never raises."""
+    out: dict[str, Any] = {"before": [], "answers": ""}
+    if not (ref.startswith("t") and ref[1:].isdigit()):
+        return out
+    try:
+        tid = int(ref[1:])
+        own = list(store.query("turns", where={"id": tid}, limit=1))
+        if not own:
+            return out
+        session = str(own[0].get("session_id") or "")
+        rows = store.query("turns", where={"session_id": session, "id": {"<": tid}},
+                           order="id desc", limit=MATCH_SCAN)
+        before: list[str] = []
+        for row in rows:
+            text = truncate(" ".join(str(row.get("text") or "").split()), MATCH_LINE_CHARS)
+            if not text or is_superseded(row):
+                continue
+            if str(row.get("role") or "") == "assistant":
+                out["answers"] = out["answers"] or text
+            elif len(before) < MATCH_BEFORE:
+                before.append(text)
+            if out["answers"] and len(before) >= MATCH_BEFORE:
+                break
+        out["before"] = before[::-1]
+    except Exception:  # noqa: BLE001 - a turn is judged alone when its neighbours are unread
+        log.warning("pages: turn %s's neighbours could not be read", ref, exc_info=True)
+    return out
+
+
+def match_item(store: StoreLike, row: Mapping[str, Any], *, key: str, via: str,
+               nominees: Sequence[str] = (), barred: Sequence[str] = (),
+               moved_from: str = "") -> dict[str, Any]:
+    """One row as the judgement's item: `{key, ref, kind, standing, of, text
+    (a day's snapshot only), show, before, answers, nominees, barred, via,
+    from, many}`. A turn carries its neighbours (`turn_context`)."""
+    ref, kind = str(row["ref"]), str(row["kind"])
+    said = " ".join(str(row.get("text") or "").split())
+    near = turn_context(store, ref) if kind == K_TURN else {"before": [], "answers": ""}
+    return {"key": key, "ref": ref, "kind": kind, "standing": str(row.get("standing") or THOUGHT),
+            "of": row.get("of"), "text": said if kind == K_DAY else "",
+            "show": truncate(said, MATCH_SHOW_CHARS), "before": near["before"],
+            "answers": near["answers"], "nominees": [p for p in nominees if p],
+            "barred": sorted({p for p in barred if p}), "via": via, "from": moved_from,
+            "many": True, "nominated_by": {}}
+
+
+def match_embed_text(item: Mapping[str, Any]) -> str:
+    """What a judged row is embedded by: the line it answers, then its own."""
+    return " ".join(f"{item.get('answers') or ''} {item.get('show') or ''}".split())
+
+
+def judged_keys(store: StoreLike) -> set[str]:
+    """The keys `note_matched` recorded. Raises on a store fault."""
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE, "event": EV_MATCH_JUDGED},
+                       order="id")
+    return {str(r["json"].get("key") or "") for r in rows if isinstance(r.get("json"), Mapping)}
+
+
+def due_matched(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
+                session: str = "") -> list[dict[str, Any]]:
+    """The rows due a judgement by meaning, never judged (`judged_keys`): the
+    day's route-3 rows (`day_texts`, the target note-day and the
+    `READ_LOOKBACK_DAYS - 1` before: a failed call writes nothing, so its row
+    is here again), a theme's evidence turn or moment not yet on its page, and
+    the card writer's re-files (`EV_REFILE_DUE`). Reads only; raises on a
+    store fault."""
+    from types import SimpleNamespace
+
+    state = interests.load(store)
+    digest = SimpleNamespace(session_id=session)
+    done = judged_keys(store)
+    out: list[dict[str, Any]] = []
+    texts: dict[str, dict[str, Any]] = {}
+    for back in range(READ_LOOKBACK_DAYS - 1, -1, -1):
+        for row in day_texts(store, digest, target_date - _timedelta(days=back), tz=tz):
+            texts[str(row["ref"])] = dict(row)
+    rows = [r for r in texts.values() if r["ref"] not in done and r["kind"] in MATCH_KINDS]
+    nominated: dict[str, list[tuple[int, str]]] = {}
+    said_by: dict[str, dict[str, list[str]]] = {}
+    for f in collect_matched(store, state, digest, target_date, tz=tz, texts=rows):
+        nominated.setdefault(str(f["ref"]), []).append((-len(f.get("words") or ()), f["pid"]))
+        said_by.setdefault(str(f["ref"]), {})[f["pid"]] = [str(w) for w in f.get("words") or ()]
+    for row in rows:
+        named = [pid for _n, pid in sorted(nominated.get(row["ref"], ()))[:MATCH_NOMINEES_MAX]]
+        item = match_item(store, row, key=row["ref"], via=VIA_MATCHED, nominees=named,
+                          barred=[row.get("own") or ""])
+        #: The words each nominee was named by (a record; never shown the call).
+        item["nominated_by"] = {p: said_by[row["ref"]][p] for p in named}
+        out.append(item)
+    held: dict[str, set[str]] = {}
+    for page in all_pages(store):
+        for m in members(page):
+            held.setdefault(str(m.get("ref") or ""), set()).add(str(page.get("id") or ""))
+    filings, _withdrawn = collect_keyed(store, state, day=target_date.isoformat())
+    for f in filings:
+        key = f"{f['ref']}@{f['pid']}"
+        if not f.get("by_meaning") or f["kind"] not in EVIDENCE_KINDS or key in done \
+                or f["pid"] in held.get(f["ref"], ()):
+            continue
+        _when, said = member_text(store, {"ref": f["ref"], "kind": f["kind"]})
+        if said:
+            out.append(match_item(store, {**f, "text": said}, key=key, via=VIA_MEANING,
+                                  nominees=[f["pid"]]))
+    for row in store.query("ledger", where={"source": LEDGER_SOURCE, "event": EV_REFILE_DUE},
+                           order="id"):
+        payload = row.get("json")
+        key = f"{(payload or {}).get('ref')}^{row.get('id')}"
+        if not isinstance(payload, Mapping) or key in done:
+            continue
+        _when, said = member_text(store, payload)
+        said = said or str(payload.get("text") or "")
+        if said:
+            out.append(match_item(
+                store, {**payload, "text": said, "of": payload.get("of")}, key=key,
+                via=VIA_MATCHED, nominees=[str(payload.get("nominee") or "")],
+                barred=[str(payload.get("from") or "")], moved_from=str(payload.get("from") or "")))
+    return out
+
+
+def match_messages(item: Mapping[str, Any], candidates: Sequence[Mapping[str, Any]]
+                   ) -> list[dict[str, str]]:
+    """The one call's messages: the row as what it is, a turn with the
+    robot's line it answers and his turns before it; each candidate's id,
+    name and card's first lines. Pure."""
+    system = (
+        "You decide which of the robot's topic pages a row of its day is about: none, "
+        "one, or several. A row is about a page only when the page's subject is what "
+        "the row talks about. Sharing a word is NOT enough: \"This is going to work.\" "
+        "is not about a page on someone's job, and a greeting, a filler or a remark to "
+        "the robot (\"Uh robot.\") is about no page. A short line means what it "
+        "answers: read it with the robot's line before it and the turns before it, "
+        "which are shown for that and are never themselves filed. A row about two "
+        "subjects is on both pages. For each page, give the few words (of the row, or "
+        "of what it answers) the filing rests on. Answer only "
+        "{\"pages\": [{\"page\": \"<candidate id>\", \"words\": \"<the words>\"}]}, "
+        "with an empty list when it is about none of them.")
+    lines = [f"ROW ({MATCH_WHAT.get(str(item.get('kind') or ''), 'a row the robot holds')}):"
+             f" {item.get('show') or ''}"]
+    if item.get("before") or item.get("answers"):
+        lines[:0] = [*(f"BEFORE (Ryan): {b}" for b in item.get("before") or ()),
+                     *([f"BEFORE (the robot, which the row answers): {item['answers']}"]
+                       if item.get("answers") else [])]
+    lines += ["", "CANDIDATE PAGES:"]
+    for c in candidates:
+        lines.append(f"- id: {c['id']} | name: {c['name']}"
+                     + (f" | card: {c['card']}" if c.get("card") else ""))
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(lines)}]
+
+
+def match_schema(candidates: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The reply's shape, every field bounded: a list of `{page, words}`,
+    each page one of the candidates' ids."""
+    ids = [str(c["id"]) for c in candidates] or [NONE]
+    return {"type": "object", "additionalProperties": False, "required": ["pages"],
+            "properties": {"pages": {
+                "type": "array", "maxItems": min(MATCH_PAGES_MAX, len(ids)),
+                "items": {"type": "object", "additionalProperties": False,
+                          "required": ["page", "words"],
+                          "properties": {"page": {"type": "string", "enum": ids},
+                                         "words": {"type": "string",
+                                                   "maxLength": MATCH_WORDS_CHARS}}}}}}
+
+
+def match_verdict(reply: object, candidates: Sequence[Mapping[str, Any]]
+                  ) -> list[tuple[str, str]]:
+    """THE CODE HOLDS IT: `[(page id, words)]` for each answered page that is
+    one of the candidates', once, at most `MATCH_PAGES_MAX`; any other id, a
+    page named rather than its id, or no `pages` files nowhere. Pure."""
+    if not isinstance(reply, Mapping) or not isinstance(reply.get("pages"), list):
+        return []
+    allowed = {str(c["id"]) for c in candidates}
+    out: dict[str, str] = {}
+    for got in reply["pages"]:
+        if not isinstance(got, Mapping):
+            continue
+        pid = str(got.get("page") or "").strip()
+        if pid in allowed and pid not in out:
+            out[pid] = truncate(" ".join(str(got.get("words") or "").split()),
+                                MATCH_WORDS_CHARS)
+    return list(out.items())[:MATCH_PAGES_MAX]
+
+
+def match_candidates(item: Mapping[str, Any], near: Sequence[str],
+                     targets: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """`read_candidates` over the nearest and the nominees, less the row's
+    barred pages (the page a fact is keyed to, the page a ruling took it
+    off). Pure."""
+    barred = set(item.get("barred") or ())
+    return [c for c in read_candidates(near, list(item.get("nominees") or ()), targets)
+            if c["id"] not in barred]
+
+
+@interests.one_writer
+def file_matched(store: StoreLike, item: Mapping[str, Any], pid: str, *, words: str,
+                 now: float) -> bool:
+    """File one judged row on one answered page through the one filer, as
+    its route files (`via`: a CANDIDATE for route 3 and a re-file, kept for
+    evidence), the words it rests on as its `words`. NEVER MINTS. Refused
+    (False) when the page is gone, no target, barred, or held apart from the
+    side the row names (BRIEF 560)."""
+    page = load_page(store, pid)
+    if page is None or not is_match_target(page) or pid in set(item.get("barred") or ()):
+        return False
+    state = interests.load(store)
+    entry = interests.by_id(state, pid)
+    #: A re-file's ruling named this side itself (and held the pair apart).
+    if entry is not None and item.get("show") and not item.get("from") \
+            and interests.parted(state, item["show"], entry):
+        return False
+    rests = list(dict.fromkeys(_phrase(words).split()))[:MATCH_WORDS_MAX]
+    if not file(store, page, str(item["ref"]), kind=str(item["kind"]), via=str(item["via"]),
+                standing=str(item.get("standing") or THOUGHT), now=now, words=rests,
+                of=item.get("of"), text=str(item.get("text") or ""),
+                moved_from=str(item.get("from") or "")):
+        return False
+    save_page(store, page, now=now)
+    return True
+
+
+def note_matched(store: StoreLike, item: Mapping[str, Any], answered: Sequence[str],
+                 candidates: Sequence[str], *, now: float) -> bool:
+    """One `EV_MATCH_JUDGED` row: the row was judged (onto `answered`, or
+    none), so it is not asked again."""
+    return append_ledger(store, LEDGER_SOURCE, {
+        "event": EV_MATCH_JUDGED, "key": str(item["key"]), "ref": str(item["ref"]),
+        "pages": list(answered), "candidates": list(candidates),
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is not None
+
+
+def note_refile_due(store: StoreLike, m: Mapping[str, Any], *, from_page: str,
+                    nominee: str, now: float) -> bool:
+    """BRIEF 932: a row the card writer ruled off `from_page`, naming an
+    EXISTING page (`nominee`), waits for the judgement (`due_matched`)."""
+    return append_ledger(store, LEDGER_SOURCE, {
+        "event": EV_REFILE_DUE, "ref": str(m.get("ref") or ""), "kind": str(m.get("kind") or ""),
+        "standing": str(m.get("standing") or THOUGHT), "of": m.get("at"),
+        "text": truncate(" ".join(str(m.get("text") or "").split()), TEXT_CHARS),
+        "from": from_page, "nominee": nominee,
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is not None
 
 
 # ------------------------------------ route 2: by the writer, as it writes
@@ -3121,6 +3444,10 @@ __all__ = [
     "forget_page",
     "ANSWER_SUFFIX", "answer_standing", "collect_answers",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
+    "EV_MATCH_JUDGED", "EV_REFILE_DUE", "EVIDENCE_KINDS", "MATCH_KINDS", "due_matched",
+    "file_matched", "is_match_target", "match_candidates", "match_embed_text", "match_item",
+    "match_messages", "match_plan_inputs", "match_schema", "match_targets", "match_verdict",
+    "note_matched", "note_refile_due", "turn_context",
     "match_page", "moment_standing", "page_names", "withdraw",
     "keep", "member_text", "FACT_FORGOTTEN", "forgotten_told", "match_page_without",
     "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
