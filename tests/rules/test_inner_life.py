@@ -1079,7 +1079,16 @@ async def test_A_MULL_TAKES_THE_PASS_AND_DISCHARGES_THE_NEED(store):
 
     got = await il.InnerLife(loop).mull("act")
     assert got["run_id"] and got["discharged"] is True
-    assert _mood_anchor(store) == NOW, "the engagement anchor did not move"
+    #: BRIEF 919 (2): the pass eases stimulation by its share for what it
+    #: yielded, never a reset to `NOW` -- the anchor moves forward, the level
+    #: falls, and some of the want is left standing.
+    from mind import drives
+
+    was = drives.restless_level(NOW - 4 * 3600.0, NOW)
+    anchor = _mood_anchor(store)
+    assert NOW - 4 * 3600.0 < anchor < NOW, "the engagement anchor did not move"
+    after = drives.restless_level(anchor, NOW)
+    assert 0.0 < after < was
 
     #: AND THE ROW SAYS SO, because "did this pass discharge" is the question
     #: the first day's census asks and an absence cannot answer it.
