@@ -372,20 +372,6 @@ def _filler(text: object) -> bool:
     return not (set(re.findall(r"[a-z0-9']+", str(text or "").lower())) - _FILLER)
 
 
-#: BRIEF 926 (b): a greeting's own words ("Morning, robot.", "Good evening,
-#: Reachy."), beside `_FILLER`'s.
-_GREETING = frozenset(
-    "morning evening afternoon night goodnight good hiya howdy yo there again back "
-    "g'morning mornin' mornin evenin' evenin".split())
-
-
-def is_greeting(text: object) -> bool:
-    """BRIEF 926 (b): words that only greet or fill ("Hey robot.", "Morning,
-    robot."): no turn on any ask. PURE."""
-    return not (set(re.findall(r"[a-z0-9']+", str(text or "").lower()))
-                - _FILLER - _GREETING)
-
-
 def _item_words(item: Mapping[str, Any]) -> set[str]:
     came = item.get("came_to") or {}
     texts = [str(item.get(k) or "") for k in ("subject", "what", "why", "context")]
@@ -424,12 +410,12 @@ def his_words(row: Mapping[str, Any]) -> dict[str, Any] | None:
 
 def talk_words(row: Mapping[str, Any]) -> dict[str, Any] | None:
     """BRIEF 926 (b): his turn in the talk on an ask as a word on it,
-    `{turn, at, text}`, or None: his own channel, not a greeting or filler,
-    not a withdrawal. Unlike `his_words`, a question of his ("Is Runa the one
+    `{turn, at, text}`, or None: his own channel, not filler ("Okay."), not a
+    withdrawal. Unlike `his_words`, a question of his ("Is Runa the one
     that also means moon?") is a word on the subject: the talk is on it.
     PURE."""
     text = " ".join(str(row.get("text") or "").split())
-    if not _his(row) or not text or is_greeting(text) or is_withdrawal(text):
+    if not _his(row) or not text or _filler(text) or is_withdrawal(text):
         return None
     return {"turn": as_int(row.get("id")), "at": round(as_float(epoch(row.get("ts"))), 3),
             "text": truncate(text, TEXT_CHARS)}
@@ -1929,13 +1915,11 @@ def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object 
     the line before it and the reply, as one text) against each of the ask's
     texts (`_texts_on`), each alone. Asks in
     `TALK_STATES` only. BRIEF 926 (b): never against his words already
-    placed on it, and never for a greeting (`is_greeting`). PURE."""
+    placed on it, so a greeting placed there once pulls in nothing. PURE."""
     from . import subject as _subject
 
     texts = [str(t or "") for t in texts if str(t or "").strip()]
-    #: BRIEF 926 (b): a greeting ("Hey robot.") is on no ask, whatever the
-    #: lines around it.
-    if not texts or is_greeting(texts[0]):
+    if not texts:
         return []
     said = " ".join(str(reply or "").split())
     exchange = " ".join([*texts[:2], said]).strip()
@@ -1992,7 +1976,10 @@ def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
             str(rows[0].get("text") or "").split()) == " ".join(mine.split()):
         #: His turn already written ahead of the build.
         row = rows.pop(0)
-    after = as_float(epoch((row or {}).get("ts"))) or None
+    #: BRIEF 926 (b): a turn not written yet is said now, so the line before
+    #: it is the exchange only within `EXCHANGE_GAP_S` of now: the robot's
+    #: line of an hour ago does not carry a "Hey robot." onto its subject.
+    after = as_float(epoch((row or {}).get("ts"))) or (time.time() if mine else None)
     return [t for t in [" ".join(mine.split()), *talk_before(rows, after=after)] if t], row
 
 
@@ -2043,7 +2030,7 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
             continue
         at = as_float(epoch(r.get("ts")))
         text = _speech_of(r)
-        if not text or at < since or is_greeting(text):
+        if not text or at < since:
             continue
         if not any(_subject.turn_on(text, a, lexicon=lexicon) for a in about):
             continue
@@ -2132,7 +2119,7 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["HEARD_HEAD", "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on", "is_greeting",
+__all__ = ["HEARD_HEAD", "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on",
            "talk_words", "told_since", "workable",
            "his_since", "his_unseen",
            "EV_TALK", "TALK_AT", "TALK_STATES", "WORKING_RULE", "place_talk", "talk_before",

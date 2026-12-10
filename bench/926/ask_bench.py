@@ -5,10 +5,14 @@ already said is COMMON GROUND; the fault is the reveal, never the name).
 The frame is the repo's own `ContextAssembler` over the repo's `prompts/`,
 its live blocks read from a THROWAWAY store in a temp dir seeded with
 t55029's shape (subject, standing text, notes, and the robot's heard Runa
-offer of an hour before with his question back). Nothing reads or writes the
-live store. Every turn and the call carry the BENCH session id
+offer of an hour before with his question back). Nothing writes the live
+store; it is read only for the reply's `turn.*` knob rows, opened read-only
+(`--db ''` skips it). Every turn and the call carry the BENCH session id
 (`BENCH_SESSION`), never the robot's. One call per case through the repo's
-gateway client (`brain.gateway.ModelGateway`, tier a, the speaking sampling).
+gateway client (`brain.gateway.ModelGateway`, tier a) with the SPEAKING
+sampling as the engine builds it (`speaking`: `RunEngine._sampling_for`'s
+env default with the console's reply knobs over it, read-only, and the
+engine's thinking setting).
 
 The four cases, each printed with whether the ask block rode and the reply
 verbatim:
@@ -44,6 +48,7 @@ for sub in ("brain/src", "mind/src", "body/src", "perception/src", "."):
 
 BENCH_SESSION = "bench-926"
 ENV_FILE = pathlib.Path.home() / ".config/hexapod/brain.env"
+DB = pathlib.Path.home() / ".local/share/hexapod/hexapod.db"
 NAME = "a new name for itself, since thousands of kits are called Reachy"
 WHAT = "I actually don't have one picked out. I was wondering if you might think about it."
 STANDING = ("Runa stays first on its own merits, a real given name, Old Norse run "
@@ -97,13 +102,66 @@ def seed(store: Any, now: float, *, changed: bool) -> None:
         store._conn.execute("UPDATE turns SET ts = ? WHERE id = ?", (iso(at), ident))
 
 
-async def reply(gw: Any, messages: list[dict[str, Any]]) -> str:
-    from brain.gateway.types import CompletionRequest
+def speaking(env_file: pathlib.Path, db: str | None) -> dict[str, Any]:
+    """The reply's sampling and thinking as `RunEngine._sampling_for` gives a
+    run that SPEAKS: the env default (`TurnSampling.from_env` over the brain
+    env file's `BRAIN_TURN_*`, each read ONE NAME, no value printed) with the
+    console's reply setting over it (`sampling.overlay`, `console_from_rows`
+    over the `turn.*` knob rows, read from `db` READ-ONLY when given), and the
+    engine's `thinking`/`thinking_budget` (`BRAIN_THINKING*`, app.py's
+    defaults). The fields a `CompletionRequest` carries; the knob names it
+    could not carry (min_p, seed) are returned under `dropped`."""
+    from brain.app import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, _flag
+    from brain.console.turn_sampling import read_rows
     from brain.turn import sampling
+
+    from tools.catch_up_859e_standing import env_value
+
+    env = {name: env_value(env_file, name) for name in sampling.KNOBS.values()}
+    base = sampling.TurnSampling.from_env({k: v for k, v in env.items() if v})
+    console: dict[str, Any] = {}
+    if db:
+        from brain.store import Store
+
+        with Store.open_read_only(db) as store:
+            console = sampling.console_from_rows(read_rows(store))
+    kw = sampling.overlay(base, console).as_request_kwargs()
+    think = env_value(env_file, "BRAIN_THINKING") or None
+    budget = env_value(env_file, "BRAIN_THINKING_BUDGET") or str(DEFAULT_THINKING_BUDGET)
+    carried = ("temperature", "top_p", "top_k", "presence_penalty")
+    return {"sampling": {k: v for k, v in kw.items() if k in carried},
+            "dropped": sorted(k for k in kw if k not in carried),
+            "thinking": _flag(think, DEFAULT_THINKING), "thinking_budget": int(budget)}
+
+
+def lexicon_rows(db: str | None) -> dict[str, Any]:
+    """THE ONE MATCHER's lexicon rows (`mind.goals`, `mind.interests`) out of
+    `db`, READ-ONLY, so the throwaway store judges "on the subject" with the
+    live box's distinctive words; {} without a db (or one that cannot be
+    read: the empty lexicon, where only two shared words join)."""
+    if not db:
+        return {}
+    from brain.store import Store
+    from mind.common import read_state
+
+    from mind import subject
+
+    try:
+        with Store.open_read_only(db) as store:
+            return {n: r for n in (subject.GOALS_STATE, subject.INTERESTS_STATE)
+                    if (r := read_state(store, n))}
+    except Exception as exc:  # noqa: BLE001 - the bench says which lexicon it used
+        print(f"lexicon: {db} not read ({type(exc).__name__}); the empty lexicon")
+        return {}
+
+
+async def reply(gw: Any, messages: list[dict[str, Any]], speak: dict[str, Any]) -> str:
+    from brain.gateway.types import CompletionRequest
 
     request = CompletionRequest(
         tier="a", priority=2, deadline_s=120.0, messages=messages, max_tokens=400,
-        **sampling.request_kwargs(sampling.SPEAKING),
+        thinking=speak["thinking"], thinking_budget=speak["thinking_budget"],
+        **speak["sampling"],
         tags={"consumer": "bench.926", "session_id": BENCH_SESSION})
     got = await gw.complete(request)
     return str(getattr(got, "text", "") or "")
@@ -114,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     from brain.context.history import HistorySource
     from brain.gateway import GatewayConfig, ModelGateway, TierConfig
     from brain.store import Store
+    from mind.common import write_state
 
     from tools.catch_up_859e_standing import env_value
 
@@ -121,15 +180,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tier-a-url", default=None)
     ap.add_argument("--model", default=None)
     ap.add_argument("--env-file", default=str(ENV_FILE))
+    ap.add_argument("--db", default=str(DB),
+                    help="the store whose turn.* console knobs the reply's sampling reads, "
+                         "READ-ONLY ('' for the env default alone)")
     ap.add_argument("--frames-only", action="store_true",
                     help="print each case's ask block and make no call")
     args = ap.parse_args(argv)
     now = time.time()
+    lex = lexicon_rows(args.db or None)
     frames = []
     for label, words, changed in CASES:
         with tempfile.TemporaryDirectory(prefix="bench-926-") as tmp, \
                 Store.open(pathlib.Path(tmp) / "bench-926.db") as store:
             seed(store, now, changed=changed)
+            for name, row in lex.items():
+                write_state(store, name, row, writer="bench-926")
             built = ContextAssembler(REPO / "prompts", live=LiveBlockSource(store),
                                      history=HistorySource(store))
             ctx = built.build(words, session_id=BENCH_SESSION,
@@ -137,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                                                      pending=words))
             block = next((b.text for b in ctx.slots if b.name == "ask_working"), "")
             frames.append((label, words, block, list(ctx.messages)))
+    print(f"lexicon rows from {args.db or '(none)'}: {sorted(lex) or 'none'}\n")
     if args.frames_only:
         for label, words, block, _m in frames:
             print(f"== {label}\nhis turn: {words}\nask block:\n{block or '(none)'}\n")
@@ -147,10 +213,13 @@ def main(argv: list[str] | None = None) -> int:
     if not url:
         raise SystemExit("no Tier A url: pass --tier-a-url")
     tier = TierConfig(base_url=url, served_model_name=model)
+    speak = speaking(env, args.db or None)
+    print(f"speaking sampling: {speak['sampling']} thinking={speak['thinking']} "
+          f"budget={speak['thinking_budget']} not carried={speak['dropped']}\n")
 
     async def calls() -> list[str]:
-        gw = ModelGateway(GatewayConfig(a=tier, b=tier))
-        return [await reply(gw, m) for _l, _w, _b, m in frames]
+        async with ModelGateway(GatewayConfig(a=tier, b=tier)) as gw:
+            return [await reply(gw, m, speak) for _l, _w, _b, m in frames]
 
     for (label, words, block, _m), said in zip(frames, asyncio.run(calls()), strict=True):
         print(f"== {label}")
