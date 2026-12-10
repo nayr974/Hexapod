@@ -175,8 +175,9 @@ def test_the_pages_list_carries_the_links_proposed_kept_and_refused(store) -> No
     assert len(H.run_cards(store, at, Scripted(*[any_card] * 5))["written"]) == 5
     now = H.night_now(at)
     a, b, c = (pages.load_page(store, pid) for pid in ("allison", "bruno", "chloe"))
+    #: BRIEF 935: a link is the writer's keep (`judged`); a shared row only proposes.
     page_links.keep_pair(store, a, b, why="they came together", refs=[], source="shared",
-                         now=now)
+                         now=now, judged=True)
     page_links.refuse_pair(store, a, c, why="not the same thing", now=now)
     for p in (a, b, c):
         pages.save_page(store, p, now=now)
