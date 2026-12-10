@@ -38,11 +38,13 @@ before 935a are cleared by `tools/catch_up_935a_links.py` (`settle_pair`).
 BRIEF 935: A LINK EXISTS ONLY WHEN IT HAS BEEN JUDGED. A shared kept row and
 a goal under a broad interest no longer link two pages: each PROPOSES the
 pair (`shared`, `propose_held`) to the same writer the vector route uses
-(`rule`), which keeps it only with a reason and a cited ground ABOUT BOTH
-pages' subjects (`about_both`: a row on both, or a row on one that names the
-other's subject). Hub pages get no special rule. A judged link (`judged`)
-is the writer's whatever its route: its ground is a cited row on either page
-(`ground_left`).
+(`rule`), which keeps it only with a reason and a cited ground. BRIEF 935b:
+the writer is asked whether the two pages' SUBJECTS connect, so that one
+would naturally lead to the other; code checks only that the support it
+cites exists (`keep_cites`, `judge_verdict`), never a word test the writer
+was not told of (item #31). Hub pages get no special rule. A judged link
+(`judged`) is the writer's whatever its route: its ground is a cited row on
+either page (`ground_left`).
 
 A kept link has a STRENGTH: set when kept, raised when another row is shared
 or the writer keeps it again, halving over thirty days. No count: a faded
@@ -104,8 +106,8 @@ GROUND_GONE_RULE = "ground_unfiled"
 RULINGS_MAX = 8
 #: BRIEF 935: the bound on a ruling's cites (`LINKS_SCHEMA`, `JUDGE_SCHEMA`).
 CITES_MAX = 4
-#: BRIEF 935: why a keep is refused when no cited row is about both pages.
-NOT_ABOUT_BOTH_WHY = "no cited row is about both pages' subjects"
+#: BRIEF 935b: the one ground a judged keep can lack: a row shown that exists.
+NO_SUPPORT_WHY = "no cited ground is a row either page holds"
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -460,25 +462,6 @@ def names_subject(text: object, page: Mapping[str, Any]) -> bool:
     return False
 
 
-def about_both(page: Mapping[str, Any], other: Mapping[str, Any], refs: Sequence[str],
-               text_of: Any) -> bool:
-    """BRIEF 935: is one of these cited rows ABOUT BOTH pages' subjects: a
-    row (not a roll-up) on both pages, or a row on one whose text names the
-    other's subject? `text_of(member)` gives a member's words. Pure given
-    `text_of`."""
-    for ref in refs:
-        if rollup(ref, page, other):
-            continue
-        mine, theirs = pages.member(page, ref), pages.member(other, ref)
-        if mine is not None and theirs is not None:
-            return True
-        if mine is not None and names_subject(text_of(mine), other):
-            return True
-        if theirs is not None and names_subject(text_of(theirs), page):
-            return True
-    return False
-
-
 def drop_forgotten(held: Mapping[str, dict[str, Any]], forgotten: set[str]) -> set[str]:
     """BRIEF 548, 3.5: forgetting is durable, and a forgotten page's tombstone
     holds no content, but the draft left its name on every page linked to it
@@ -783,13 +766,16 @@ LINKS_SCHEMA: dict[str, Any] = {"type": "array", "maxItems": RULINGS_MAX, "items
                    "refs": {"type": "array", "maxItems": CITES_MAX,
                             "items": {"type": "string", "maxLength": 12}}},
     "required": ["to", "keep", "why"]}}
-#: BRIEF 588: a keep cites a row about both pages, or it is refused. BRIEF
-#: 935: about both: on both pages, or naming the other page's subject.
-RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`: keep it "
-                 "only when the two subjects are truly related, with a reason in one short "
-                 "clause, citing in refs a row shown above that is about BOTH pages' subjects "
-                 "(a row both pages hold, or one that names the other page's subject; a day's "
-                 "digest is not), or refuse it. A row the two merely share is not enough:")
+#: BRIEF 588: a keep cites a row shown, or it is refused. BRIEF 935b: the
+#: writer is asked what the bar measures, whether the two SUBJECTS connect,
+#: with the row it cites as the support it names.
+RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`: do this "
+                 "page's subject and the other page's subject connect, so that one would "
+                 "naturally lead to the other? Keep it only if the subjects connect, naming "
+                 "the connection in one short clause and citing in refs the row shown above "
+                 "that supports it (a day's digest is not support); otherwise refuse it. "
+                 "Rule: a shared surface word, a hub page or a third subject in the row is "
+                 "not a connection:")
 
 
 def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
@@ -909,10 +895,9 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
             if not why:
                 out["links_unruled"] += 1
                 continue
+            #: BRIEF 935b: the writer judged the connection; `keep_cites`
+            #: checks only that the support it cites exists.
             refs, unfit = keep_cites(page, item, cited)
-            if not unfit and not about_both(page, other, refs, _text_of(store)):
-                #: BRIEF 935: the ground must be about both pages' subjects.
-                unfit = NOT_ABOUT_BOTH_WHY
             if unfit:
                 #: BRIEF 588: a keep on no row, or only a roll-up, is refused.
                 done = refuse_pair(store, page, other, why=unfit, now=now)
@@ -940,12 +925,13 @@ JUDGE_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
     "refs": {"type": "array", "maxItems": CITES_MAX,
              "items": {"type": "string", "maxLength": 12}}},
     "required": ["keep", "why", "refs"]}
-JUDGE_SYSTEM = ("You keep the topic pages of a robot's memory. Two pages are linked only "
-                "when their subjects are truly related. Rule on the pair: keep it only with "
-                "a reason in one short clause, citing in refs a ground shown below that is "
-                "about BOTH subjects (a row both pages hold, or a row on one that names the "
-                "other's subject); a row the two merely share, or a day's digest, is not "
-                "enough. Otherwise refuse it (keep false). Reply as JSON.")
+JUDGE_SYSTEM = ("You keep the topic pages of a robot's memory. Rule on one question: do "
+                "the two pages' subjects connect, so that one would naturally lead to the "
+                "other? Keep the pair only if the subjects connect, naming the connection in "
+                "one short clause and citing in refs the ground shown below that supports "
+                "it (a day's digest is not support). Rule: a shared surface word, a hub page "
+                "or a third subject in the ground is not a connection. Otherwise refuse it "
+                "(keep false). Reply as JSON.")
 GROUND_CHARS = 300
 
 
@@ -997,9 +983,10 @@ def judge_messages(a: Mapping[str, Any], b: Mapping[str, Any],
 def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
                   grounds: Sequence[Mapping[str, Any]]) -> tuple[bool, str, list[str]]:
     """The pair judgement's reply read by the writer's rule: `(survives, why,
-    refs)`. It survives only when kept WITH A REASON and a cited ground about
-    BOTH (on both pages, or on one and naming the other's subject; never a
-    roll-up). Pure."""
+    refs)`. It survives when kept WITH A REASON on a cited ground shown that
+    either page holds (never a roll-up): the judge ruled on whether the
+    subjects connect, and code checks only that the support exists (935b).
+    Pure."""
     from . import page_cards
 
     if not isinstance(reply, Mapping):
@@ -1017,13 +1004,13 @@ def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
         return False, f"kept ({why}) citing no ground shown", []
     ida, idb = str(a.get("id")), str(b.get("id"))
     for g in cited:
-        on = {str(p) for p in g.get("on") or ()}
-        if g.get("rollup"):
-            continue
-        if {ida, idb} <= on or (ida in on and names_subject(g.get("text"), b)) \
-                or (idb in on and names_subject(g.get("text"), a)):
+        #: BRIEF 935b: the writer judged that the subjects connect; the code
+        #: checks only that the support it cites exists (a row held by
+        #: either page, not a day's digest). Item #31: a keep on a ground of
+        #: one page was dropped here by a word test the writer was not told of.
+        if not g.get("rollup") and {str(p) for p in g.get("on") or ()} & {ida, idb}:
             return True, why, [str(g["ref"]) for g in cited]
-    return False, f"kept ({why}) but {NOT_ABOUT_BOTH_WHY}", [str(g["ref"]) for g in cited]
+    return False, f"kept ({why}) but {NO_SUPPORT_WHY}", [str(g["ref"]) for g in cited]
 
 
 @interests.one_writer
@@ -1097,7 +1084,7 @@ __all__ = [
     "withdraw_from", "NOT_LIVE_RULE", "withdraw_not_live",
     "GROUND_GONE_RULE", "ground_gone", "ground_left", "settle_pair", "still_linked",
     "twin_withdrawn", "unjudged_shared",
-    "CITES_MAX", "JUDGE_SCHEMA", "NOT_ABOUT_BOTH_WHY", "RULINGS_MAX",
-    "about_both", "judge_grounds", "judge_messages", "judge_verdict",
+    "CITES_MAX", "JUDGE_SCHEMA", "NO_SUPPORT_WHY", "RULINGS_MAX",
+    "judge_grounds", "judge_messages", "judge_verdict",
     "names_subject", "propose_held",
 ]
