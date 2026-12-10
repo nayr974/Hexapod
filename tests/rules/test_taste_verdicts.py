@@ -23,6 +23,7 @@ import asyncio
 import datetime as _dt
 import inspect
 import pathlib
+import re
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -170,6 +171,15 @@ def gateway_stub(engine) -> object:
             self.requests: list[object] = []
 
         async def complete_json(self, req):
+            if req.schema_name != q.VERDICT.kind:
+                #: BRIEF 930: the origin judgement the loop asks before it
+                #: writes a liking: `own`, citing the robot's own earlier
+                #: line shown (its arms here are about the verdict, not the
+                #: origin, which `test_930_a_taste_is_its_own` drives).
+                own = re.findall(r"^\[(E\d+)\] \((own_line|taste|opinion)\) ",
+                                 req.messages[-1]["content"], re.M)
+                return {"origin": "own", "cites": [{"row": t, "kind": k} for t, k in own[:1]],
+                        "why": "it said so before"}
             self.requests.append(req)
             state = req.messages[-1]["content"]
             return engine(state)
@@ -888,6 +898,9 @@ async def test_THE_TICK_READS_THE_ROOMS_OBJECTS_AND_WRITES_ONE_COUNTABLE_ROW(sto
     """Rule 123's `objects` comes from `state.room_now`, read through
     `turn/gates.read_room`; and brief 300 step 1's "writes one countable row".
     """
+    #: BRIEF 930: an earlier line of its own about the mug (never voiced, so
+    #: never scanned), which the origin judgement cites to write the liking.
+    seed_turn(store, "the blue mug is the one I like best", outcome=None)
     seed_turn(store)
     store.set("state", "room_now",
               {"json": {"objects": [{"key": "mug", "label": "blue mug"}]}},

@@ -188,8 +188,34 @@ def _row_charge(row: Mapping[str, Any]) -> float:
     return as_float(row.get("charge"))
 
 
+#: BRIEF 930: the mark on a taste row (and an opinion) the cull retired: a
+#: liking caught from him with nothing of its own behind it. The row stays,
+#: with its history; every reader reads it through `gated`, which is 0 for it.
+RETIRED = "retired"
+#: BRIEF 930: the ledger event of a verdict the origin judgement did not let
+#: be written (`taste` source: `taste.declined`), and of a cull's retirement.
+DECLINED_EVENT = "declined"
+RETIRED_EVENT = "retired"
+#: BRIEF 930: the origins a written taste carries (`taste_origin`).
+ORIGIN_OWN = "own"
+ORIGIN_SHARED = "shared"
+ORIGIN_CAUGHT = "caught"
+WRITTEN_ORIGINS = frozenset({ORIGIN_OWN, ORIGIN_SHARED})
+
+
+def retired(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 930: the row was retired by the cull (its origin was caught)."""
+    return isinstance(row, Mapping) and bool(row.get(RETIRED))
+
+
 def gated(row: Mapping[str, Any]) -> float:
-    """Rule 112's `_gated`: the charge a consumer is allowed to feel."""
+    """Rule 112's `_gated`: the charge a consumer is allowed to feel.
+
+    BRIEF 930: 0 for a retired row, so no reader feels it (the gate's gain
+    through `resolve`, the relief prompt's and the project slot's
+    `taste_line`, music's `_taste_match`)."""
+    if retired(row):
+        return 0.0
     charge, conf = _row_charge(row), _row_conf(row)
     if charge >= 0 and conf >= TAU_POS:
         return charge
@@ -318,6 +344,7 @@ def lookup(state: Mapping[str, Any], key: str) -> tuple[str, dict[str, Any]] | N
     ]
     if not found:
         return None
+    found = [(k, r) for k, r in found if not retired(r)]  # BRIEF 930
     gated_rows = [(k, r) for k, r in found if gated(r) != 0.0]
     pool = gated_rows or found
     return max(pool, key=lambda item: abs(_row_charge(item[1])))
@@ -441,6 +468,8 @@ def decay_and_prune_concepts(
         if not key.startswith(CONCEPT_PREFIX):
             continue
         row = dict(targets[key])
+        if retired(row):
+            continue  # BRIEF 930: a retired row keeps its history, unpruned
         last_decay = str(row.get("last_decay") or today)
         elapsed = max(0.0, day_index(today) - day_index(last_decay))
         row["charge"] = as_float(row.get("charge")) * half_life_scale(CONCEPT_HL_D, elapsed)
@@ -724,6 +753,7 @@ def tick(
     objects: Sequence[str] = (),
     primed: Sequence[str] = (),
     limit: int = VERDICT_BATCH,
+    judge: Callable[[Mapping[str, Any], str, Verdict], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The verdict miner's scan. Cadence: every 15 min, 06:00-23:00 (`jobs.yaml:53`).
 
@@ -752,7 +782,16 @@ def tick(
         except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
             failed(plan)
             break
-        judged(plan, row, text, verdict, primed=primed, now=now)
+        #: BRIEF 930: a verdict that would be written is judged for its
+        #: origin first (`taste_origin`); no answer is rule 125's stop.
+        origin = None
+        if judge is not None and accept_verdict(verdict, primed=primed):
+            try:
+                origin = judge(row, text, verdict)
+            except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+                failed(plan)
+                break
+        judged(plan, row, text, verdict, primed=primed, now=now, origin=origin)
     return finish(store, plan, now)
 
 
@@ -826,8 +865,15 @@ def failed(plan: dict[str, Any]) -> None:
 
 
 def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Verdict,
-           *, primed: Sequence[str] = (), now: float) -> None:
-    """One line's verdict onto the plan; the cursor moves past the line."""
+           *, primed: Sequence[str] = (), now: float,
+           origin: Mapping[str, Any] | None = None) -> None:
+    """One line's verdict onto the plan; the cursor moves past the line.
+
+    BRIEF 930: `origin` is the origin judgement's checked result
+    (`taste_origin.check`) for a verdict that mints. Only `own` and `shared`
+    are written; `caught` and a refused judgement are declined (one
+    `taste.declined` row each, in `finish`). None: no judgement was asked (the
+    engine's own tests); the production miner always asks one."""
     summary = plan["summary"]
     turn_id = row.get("id")
     summary["classified"] = True
@@ -839,16 +885,24 @@ def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Ver
     #: is why the emptiness of the phrase is asked FIRST and separately
     #: from the other refusals.
     declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
+    declined = None
+    if minted and origin is not None and (
+            origin.get("refused") or origin.get("origin") not in WRITTEN_ORIGINS):
+        declined, minted = dict(origin), False
     in_room = minted and slug(str(verdict.target)) in plan["room"]
     plan["judged"].append({"turn_id": turn_id, "text": text, "verdict": verdict,
                            "minted": minted, "in_room": in_room,
                            "date": _turn_date(row, now),
-                           "declined_pronoun": declined_pronoun})
+                           "declined_pronoun": declined_pronoun,
+                           "origin": dict(origin) if origin is not None else None,
+                           "declined": declined})
     if minted:
         summary["minted"] += 1
         summary["concepts"] += 0 if in_room else 1
     else:
         summary["dropped"] += 1
+    if declined is not None:
+        summary["declined"] = summary.get("declined", 0) + 1
     plan["cursor"] = as_int(turn_id, plan["cursor"])
 
 
@@ -865,6 +919,16 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
     minted_opinions = _verdicts_onto_opinions(store, judged_rows)
     for j in judged_rows:
         verdict = j["verdict"]
+        if j.get("declined") is not None:
+            #: BRIEF 930: ONE `taste.declined` row, with the why, so a liking
+            #: that was not written is traceable.
+            got = j["declined"]
+            append_ledger(store, LEDGER_SOURCE, {
+                "event": DECLINED_EVENT, "id": j["turn_id"], "target": verdict.target,
+                "polarity": verdict.polarity, "spoken": truncate(j["text"], 160),
+                "origin": got.get("origin"), "refused": got.get("refused") or None,
+                "why": got.get("why"), "grounds": list(got.get("grounds") or ()),
+                "ts": now}, writer=WRITER)
         append_ledger(
             store,
             LEDGER_SOURCE,
@@ -913,6 +977,11 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
         #: list is the room PLUS the taste store's own labels (rule 123), so a
         #: label left over from a night the pen was on the desk would send a
         #: target to `note` while the pen is nowhere in frame.
+        origin = j.get("origin")
+        key = slug(str(verdict.target)) if j["in_room"] \
+            else CONCEPT_PREFIX + slug(str(verdict.target))
+        if origin is not None:
+            _unretire(state, key, now=now)
         if j["in_room"]:
             note(state, str(verdict.target), verdict.kind or "topic",
                  verdict.polarity * VERDICT_MAG, "verdict", now=now,
@@ -925,7 +994,32 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
                          felt=verdict.polarity * VERDICT_MAG, moment_id=j["turn_id"],
                          label=str(verdict.target),
                          gloss=truncate(j["text"], OPINION_SUMMARY_CHARS))
+        if origin is not None and key in (state.get("targets") or {}):
+            #: BRIEF 930: the origin and its grounds, on the row it wrote.
+            state["targets"][key] = {**state["targets"][key],
+                                     **origin_fields(origin, j["turn_id"])}
     save(store, state)
+
+
+def origin_fields(origin: Mapping[str, Any], ref: Any) -> dict[str, Any]:
+    """BRIEF 930: what a written taste (and its opinion) carries of its
+    origin judgement: the class, the grounds cited by row, the why."""
+    return {"origin": origin.get("origin"),
+            "grounds": [dict(g) for g in origin.get("grounds") or ()][:EVIDENCE_MAX],
+            "origin_why": str(origin.get("why") or ""), "origin_ref": ref}
+
+
+def _unretire(state: dict[str, Any], key: str, *, now: float) -> None:
+    """BRIEF 930: a retired row takes a new verdict only with grounds of its
+    own (the caller judged it own or shared): it starts afresh, the caught
+    charge does not come back, and the retirement stays in its history."""
+    targets = state.get("targets") or {}
+    row = targets.get(key)
+    if not retired(row):
+        return
+    history = [*(row.get("history") or ()), {**dict(row[RETIRED]), "until": now}]
+    targets[key] = {"label": row.get("label"), "kind": row.get("kind"),
+                    "history": history[-EVIDENCE_MAX:]}
 
 
 @row_writer
@@ -941,14 +1035,32 @@ def _verdicts_onto_opinions(store: StoreLike, judged: Sequence[Mapping[str, Any]
         if not j["minted"]:
             continue
         verdict = j["verdict"]
-        becoming_engine.opinion_add(
+        origin = j.get("origin")
+        history = _unretire_opinion(opinions, slug(str(verdict.target)), date=j["date"]) \
+            if origin is not None else []
+        row = becoming_engine.opinion_add(
             opinions, str(verdict.target), kind="opinion", subject="reachy",
             stance=verdict.polarity * VERDICT_MAG,
             summary=truncate(j["text"], OPINION_SUMMARY_CHARS), source="verdict",
             date=j["date"], ref=j["turn_id"])
+        if origin is not None:
+            row.update(origin_fields(origin, j["turn_id"]))
+        if history:
+            row["history"] = history[-EVIDENCE_MAX:]
         minted += 1
     becoming_engine.opinions_save(store, opinions)
     return minted
+
+
+def _unretire_opinion(opinions: dict[str, Any], key: str, *, date: str) -> list[Any]:
+    """BRIEF 930: `_unretire` for the opinion row: popped so `opinion_add`
+    makes it afresh; returns its history (the retirement kept), or []."""
+    rows = opinions.get("opinions") or {}
+    row = rows.get(key)
+    if not retired(row):
+        return []
+    rows.pop(key)
+    return [*(row.get("history") or ()), {**dict(row[RETIRED]), "until": date}]
 
 
 def _turn_date(row: Mapping[str, Any], now: float) -> str:

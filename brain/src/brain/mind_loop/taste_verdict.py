@@ -386,6 +386,92 @@ class VerdictClassifier:
         return verdict_of(chosen, reply.get(TARGET_KEY))
 
 
+# ------------------------------------------------- BRIEF 930: the origin
+
+
+#: BRIEF 930: the origin judgement's cap, from its schema's bounds (927).
+def _origin_cap() -> int:
+    from mind.position import cap_of
+    from mind.taste_origin import SCHEMA
+
+    return cap_of(SCHEMA)
+
+
+ORIGIN_SCHEMA_NAME = "taste_origin"
+#: Evidence rows make a longer prompt than one line; the reply is bounded.
+ORIGIN_DEADLINE_S = 20.0
+
+
+def origin_request(messages: Sequence[Mapping[str, str]], *, tier: str = TIER,
+                   deadline_s: float = ORIGIN_DEADLINE_S,
+                   tags: Mapping[str, str] | None = None) -> JsonRequest:
+    """BRIEF 930: the one structured Tier A call that decides a liking's
+    origin. Presence 0 is the request type's own (924); `max_tokens` is
+    `cap_of` the schema."""
+    from mind.taste_origin import SCHEMA
+
+    return JsonRequest(
+        tier=tier, priority=PRIORITY, deadline_s=deadline_s,
+        messages=list(messages), schema=SCHEMA, schema_name=ORIGIN_SCHEMA_NAME,
+        max_tokens=_origin_cap(), **_sampling.request_kwargs(_sampling.JUDGING),
+        tags=dict(tags or {"consumer": "mind.taste_origin"}))
+
+
+class OriginJudge:
+    """BRIEF 930 (a): before the miner writes a liking, its origin. `ajudge`
+    gathers the evidence (a store read, off the loop), asks once, and returns
+    `taste_origin.check`'s result; no answer raises `VerdictUnavailable`
+    (rule 125: the scan stops, the cursor stays on the line)."""
+
+    def __init__(self, store: Any, ask: Callable[[Any], Any], *, session_id: str) -> None:
+        self.store = store
+        self._ask = ask
+        self.session_id = session_id
+        self.by_origin: dict[str, int] = {}
+        self.refused = 0
+
+    async def ajudge(self, row: Mapping[str, Any], text: str, verdict: Verdict
+                     ) -> dict[str, Any]:
+        from mind import taste_origin
+
+        evidence = await asyncio.to_thread(
+            taste_origin.gather, self.store, target=str(verdict.target),
+            session_id=self.session_id, ref=row.get("id"))
+        messages = taste_origin.messages(target=str(verdict.target),
+                                         polarity=verdict.polarity, line=text,
+                                         evidence=evidence)
+        try:
+            reply = await self._ask(origin_request(messages))
+        except Exception as exc:  # noqa: BLE001 - every failure is no answer
+            raise VerdictUnavailable(
+                f"the origin was not judged ({type(exc).__name__})") from exc
+        result = taste_origin.check(reply, evidence)
+        key = "refused" if result["refused"] else str(result["origin"])
+        self.by_origin[key] = self.by_origin.get(key, 0) + 1
+        return result
+
+    def counters(self) -> dict[str, Any]:
+        return {"by_origin": dict(self.by_origin)}
+
+
+def gateway_ask_request(gateway: Any, *, hold_bound: Callable[[], float] | None = None
+                        ) -> Callable[[Any], Any]:
+    """BRIEF 930: `gateway_ask_async`'s hold wait, for a built request."""
+    from ..gateway.errors import AmbientHeld
+    from ..scheduler.hold import until_released
+
+    async def ask(request: Any) -> Any:
+        while True:
+            try:
+                return await gateway.complete_json(request)
+            except AmbientHeld:
+                bound = float(hold_bound()) if hold_bound is not None else HOLD_WAIT_S
+                if not await until_released(getattr(gateway, "ambient_hold", None), bound):
+                    raise
+
+    return ask
+
+
 def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
     """Rule 123's `objects`: the labels in `state.room_now.objects`.
 
@@ -417,6 +503,9 @@ def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
 
 __all__ = [
     "DEADLINE_S",
+    "OriginJudge",
+    "gateway_ask_request",
+    "origin_request",
     "MAX_TOKENS",
     "PRIORITY",
     "STATE_CANDIDATES_MAX",

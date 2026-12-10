@@ -832,6 +832,8 @@ class MindLoop:
         self.config = config or MindConfig()
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
+        #: BRIEF 930: the origin judgement, built beside the classifier.
+        self._taste_origin: Any = None
         self.clock = clock or time.time
         #: BRIEF 513: the own-hand task runs in flight, by task id, so a spin
         #: never starts a second reading of one task while the first runs.
@@ -1133,6 +1135,13 @@ class MindLoop:
         self._taste_classifier = VerdictClassifier(
             gateway_ask(self.gateway, loop),
             aask=gateway_ask_async(self.gateway, hold_bound=self._taste_hold_bound))
+        #: BRIEF 930 (a): built with the classifier, so no minted verdict is
+        #: written without its origin judged (`tick_taste`).
+        from .taste_verdict import OriginJudge, gateway_ask_request
+
+        self._taste_origin = OriginJudge(
+            self.store, gateway_ask_request(self.gateway, hold_bound=self._taste_hold_bound),
+            session_id=self.config.session_id)
         log.info(
             "mind: taste verdicts ON (BRAIN_MIND_TASTE_VERDICTS) -- "
             "VerdictClassifier built on the model gateway (TASK 314), "
@@ -1174,10 +1183,16 @@ class MindLoop:
                     break
                 try:
                     verdict = await classifier.ajudge(text, plan["candidates"])
+                    #: BRIEF 930 (a): a verdict that would be written is
+                    #: judged for its origin first; caught is not written.
+                    origin = None
+                    judge = self._taste_origin
+                    if judge is not None and taste_engine.accept_verdict(verdict, primed=()):
+                        origin = await judge.ajudge(row, text, verdict)
                 except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
                     taste_engine.failed(plan)
                     break
-                taste_engine.judged(plan, row, text, verdict, now=now)
+                taste_engine.judged(plan, row, text, verdict, now=now, origin=origin)
         async with self._lock:
             return await asyncio.to_thread(self._taste_finish, now, plan, objects,
                                            classifier)

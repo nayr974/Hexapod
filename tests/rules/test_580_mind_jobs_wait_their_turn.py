@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 
 import httpx
 import pytest
@@ -63,6 +64,13 @@ class OneAtATime:
             await asyncio.sleep(self.call_s)
             self.served += 1
         content = json.dumps({"verdict": q.VERDICT_LIKES, "target": "blue mug"})
+        if b"taste_origin" in request.content:
+            #: BRIEF 930: the origin judgement asked before a liking is
+            #: written: `own`, citing the earlier line of its own shown.
+            shown = json.loads(request.content)["messages"][-1]["content"]
+            own = re.findall(r"^\[(E\d+)\] \(own_line\) ", shown, re.M)
+            content = json.dumps({"origin": "own", "cites": [
+                {"row": t, "kind": "own_line"} for t in own[:1]], "why": "its own"})
         return httpx.Response(200, json={
             "id": f"chatcmpl-{self.served}",
             "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
@@ -95,6 +103,10 @@ def ask(gw: ModelGateway, consumer: str):
 
 
 def seed_voiced(store, n: int) -> list[int]:
+    #: BRIEF 930: an earlier line of its own about the mug, never voiced (so
+    #: never scanned), which the origin judgement cites to write the liking.
+    store.append("turns", {"session_id": SESSION, "role": "assistant",
+                           "text": "the blue mug is the one I like"}, writer="test")
     ids = []
     for i in range(n):
         turn_id = store.append("turns", {"session_id": SESSION, "role": "assistant",

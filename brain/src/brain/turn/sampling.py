@@ -455,6 +455,8 @@ CALLERS: tuple[Caller, ...] = (
     Caller("subconscious", "b", THINKING, "brain.mind_loop.subconscious", "_call",
            why=STRUCTURED_WHY),
     Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
+    #: BRIEF 930: a liking's origin (own / shared / caught), judged.
+    Caller("taste origin", "a", JUDGING, "brain.mind_loop.taste_verdict", "origin_request"),
     Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),
     Caller("social interpret", "b", JUDGING, "brain.social.l4", "interpret_request"),
     Caller("camera detail", "b", DESCRIBING, "brain.tools.camera", "camera"),

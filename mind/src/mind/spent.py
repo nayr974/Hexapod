@@ -299,9 +299,11 @@ def opinion_reading(nearest: tuple[str, float] | None,
 
 
 def opinions_of(row: Mapping[str, Any] | None) -> dict[str, Any]:
-    """`mind.opinions`' held opinions, by key (its `opinions` map). Pure."""
+    """`mind.opinions`' held opinions, by key (its `opinions` map). Pure.
+    BRIEF 930: a retired opinion (the cull's `caught`) is not held."""
     held = (row or {}).get("opinions") if isinstance(row, Mapping) else None
-    return {str(k): v for k, v in held.items() if isinstance(v, Mapping)} \
+    return {str(k): v for k, v in held.items()
+            if isinstance(v, Mapping) and not v.get("retired")} \
         if isinstance(held, Mapping) else {}
 
 
