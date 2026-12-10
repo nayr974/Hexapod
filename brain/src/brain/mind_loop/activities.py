@@ -158,7 +158,12 @@ from ..body.gaze_policy import (
     Policy,
     describe,
 )
-from ..integrations.roon import MUSIC_ZONE_KEY, REASON_PLAY_UNCONFIRMED, ZONE_DEFAULT
+from ..integrations.roon import (
+    MUSIC_ZONE_KEY,
+    OWN_VOLUME_CAP,
+    REASON_PLAY_UNCONFIRMED,
+    ZONE_DEFAULT,
+)
 from ..social import rows as social_rows
 
 
@@ -250,7 +255,10 @@ REASONS: tuple[str, ...] = (REASON_CHOSEN, REASON_CONVERSATION,
 #: this module tests against and the zone `roon.py` resolves against are one
 #: constant, never two spellings.
 MUSIC_ZONE = ZONE_DEFAULT
-MUSIC_VOLUME = 8
+#: BRIEF 929: HIS NUMBER, AND THE ROON TOOL'S OWN CEILING FOR THE ROBOT'S
+#: CALLS (`roon.OWN_VOLUME_CAP`), one constant: its own start sets 10, or
+#: leaves a lower level where it is; it never raises past 10 by itself.
+MUSIC_VOLUME = OWN_VOLUME_CAP
 #: 17:00 to 22:00 IN THE ROBOT'S ZONE, read through `mind.common`'s own
 #: `local_hour_float` on `MindConfig.tz` (`America/Vancouver`). A UTC hour
 #: here would be the 2026-10-17 fault again: the box is UTC, so a wall-clock
@@ -611,6 +619,34 @@ def music_unavailable_why(r: Readings) -> str | None:
     return music_refusal(r)
 
 
+#: BRIEF 929: THE CLAUSE'S NAME, read off the sentence its own clause returns
+#: (the sentence's opening words, in `music_refusal`'s order), so the rule
+#: keeps its seven clauses in one place and the row's `clause` is stable
+#: from tick to tick while the hour's sentence moves by the minute.
+CLAUSE_NAMES: tuple[tuple[str, str], ...] = (
+    ("the music knob is off", "the knob"),
+    ("a conversation is open", "conversation open"),
+    ("the zone is ", "the zone"),
+    ("it is ", "the hour"),
+    ("nobody present", "nobody present"),
+    ("he stopped it at ", "his hand"),
+    ("nothing to play", "nothing to play"),
+    ("the relief deliberation is off", "the reach"),
+)
+
+
+def music_closed(r: Readings) -> dict[str, str] | None:
+    """BRIEF 929: which clause held music out of this tick's choice, or None
+    when music is on offer: `{"clause": name, "why": sentence}`."""
+    if AVAILABLE[MUSIC](r):
+        return None
+    if r.asleep:
+        return {"clause": "asleep", "why": "the robot is asleep"}
+    why = music_unavailable_why(r) or "music is not on offer"
+    name = next((n for p, n in CLAUSE_NAMES if why.startswith(p)), "other")
+    return {"clause": name, "why": why}
+
+
 def damping(name: str, r: Readings, now: float) -> float:
     """The recency damper: `DAMP_FLOOR` just after it ran, 1.0 once recovered.
 
@@ -949,6 +985,8 @@ class Activities:
         self.gaze_read = gaze_read
         self.doze = doze
         self.tool = tool
+        #: BRIEF 929: the clause that held music out on the last tick.
+        self._music_closed: dict[str, str] | None = None
         self.counters: dict[str, int] = {}
         #: The policy this module displaced, held in memory only: a `Policy` is
         #: a dataclass and the row carries `describe()` of it, which is the
@@ -1198,7 +1236,24 @@ class Activities:
     # --------------------------------------------------------------- rows
 
     def _write(self, row: Mapping[str, Any]) -> None:
-        write_state(self.store, STATE, dict(row), writer=WRITER)
+        #: BRIEF 929: every row the tick writes carries the clause that held
+        #: music out on it (None when music was on offer).
+        write_state(self.store, STATE,
+                    {**dict(row), "music_closed": self._music_closed},
+                    writer=WRITER)
+
+    def _note_closed(self, r: Readings, row: Mapping[str, Any]) -> None:
+        """BRIEF 929: this tick's clause, on `/health` and on the EXISTING
+        row -- rewritten only when the clause changes, so a tick that writes
+        nothing else does not rewrite the row every ten seconds."""
+        self._music_closed = music_closed(r)
+        if not row:
+            return
+        had = row.get("music_closed")
+        had = had.get("clause") if isinstance(had, Mapping) else None
+        now = self._music_closed["clause"] if self._music_closed else None
+        if had != now or "music_closed" not in row:
+            self._write(row)
 
     def _ledger(self, event: str, payload: Mapping[str, Any]) -> None:
         append_ledger(self.store, LEDGER_SOURCE, {"event": event, **payload},
@@ -1292,8 +1347,16 @@ class Activities:
             looked = await self._call("roon_now_playing", {"zone": zone})
         before = looked.get("volume") if looked.get("ok") else None
         before = int(before) if isinstance(before, (int, float)) else None
-        set_ok = await self._call("roon_volume", {"zone": zone,
-                                                  "percent": MUSIC_VOLUME})
+        #: BRIEF 929: 10, OR HIS LOWER LEVEL LEFT WHERE IT IS. A zone already
+        #: at or under 10 is not touched -- setting 10 there would RAISE a
+        #: room he keeps quiet -- and an unread level is set to 10.
+        level = MUSIC_VOLUME
+        set_ok: Mapping[str, Any] = {}
+        if before is not None and before <= MUSIC_VOLUME:
+            level = before
+        else:
+            set_ok = await self._call("roon_volume", {"zone": zone,
+                                                      "percent": MUSIC_VOLUME})
         #: 344: WHAT THE DELIBERATION NAMED, and the join's first candidate
         #: only for a caller that reaches `start` without one.
         content = dict(content if content is not None else (r.content or {}))
@@ -1309,7 +1372,7 @@ class Activities:
         #: hand-reading never starts on it (`take_readings`).
         ok = bool(played.get("ok"))
         unconfirmed = (not ok and played.get("reason") == REASON_PLAY_UNCONFIRMED)
-        return {"zone": zone, "volume": MUSIC_VOLUME,
+        return {"zone": zone, "volume": level,
                 "volume_before": before,
                 "volume_set": bool(set_ok.get("ok")),
                 "content": content,
@@ -1317,6 +1380,31 @@ class Activities:
                 "why": None if ok else str(
                     played.get("reason") or played.get("error") or ""),
                 **({} if ok else {"error": str(played.get("error") or "")})}
+
+    async def _restore_level(self, music: Mapping[str, Any],
+                             zone: Any) -> tuple[bool, str | None]:
+        """Put back the level the robot's start changed, when it may.
+
+        **BRIEF 929: NEVER ABOVE 10 BY ITSELF.** The robot changes the level
+        only to bring a louder zone DOWN to 10, so the level it would put back
+        is above 10 -- a call of its own the Roon tool refuses
+        (`roon.OWN_VOLUME_CAP`). It is not sent: the zone stays at 10 and the
+        level above it is his to set. A start that left his lower level alone
+        has nothing to put back, and a restore there could undo his hand.
+        """
+        before = music.get("volume_before")
+        if not isinstance(before, (int, float)):
+            return False, "the zone carried no volume to restore"
+        if not music.get("volume_set", True):
+            return False, "the robot left his level where it was"
+        if int(before) > MUSIC_VOLUME:
+            return False, (f"his level {int(before)} is above the robot's own "
+                           f"{MUSIC_VOLUME}; it is his to set")
+        answer = await self._call("roon_volume", {"zone": zone,
+                                                  "percent": int(before)})
+        restored = bool(answer.get("ok"))
+        return restored, (None if restored else str(
+            answer.get("reason") or answer.get("error") or ""))
 
     async def _stop_music(self, music: Mapping[str, Any], *,
                           transport: bool = True) -> dict[str, Any]:
@@ -1327,8 +1415,8 @@ class Activities:
         the robot's hand on a transport he is holding -- and if he has started
         something else of his own in the seconds since, that stop would take it
         away from him, which is the complaint this brief exists to answer. The
-        LEVEL is still restored, because the 8 the robot set is the robot's to
-        put back, and the row says `transport_sent: false` rather than reporting
+        LEVEL goes through `_restore_level` (929: never above 10 by itself), and
+        the row says `transport_sent: false` rather than reporting
         a stop that was never sent.
         """
         zone = str(music.get("zone") or MUSIC_ZONE)
@@ -1341,14 +1429,7 @@ class Activities:
         else:
             self._bump("music_left_stopped")
         before = music.get("volume_before")
-        restored = False
-        why = "the zone carried no volume to restore"
-        if isinstance(before, (int, float)):
-            answer = await self._call("roon_volume", {"zone": zone,
-                                                      "percent": int(before)})
-            restored = bool(answer.get("ok"))
-            why = None if restored else str(answer.get("reason")
-                                            or answer.get("error") or "")
+        restored, why = await self._restore_level(music, zone)
         return {"zone": zone, "stopped": bool(stopped.get("ok")),
                 "transport_sent": bool(transport),
                 "volume_restored": restored, "volume_before": before,
@@ -1437,8 +1518,8 @@ class Activities:
         So: no activity, no hold written (a live one is carried, as every
         write carries it), no discharge (nothing was done), no `last[music]`
         (the damper is about something that ran), the displaced policy put
-        back, and the level the robot set put back -- the 8 is the robot's to
-        restore whether or not a note followed it.
+        back, and the level through `_restore_level` whether or not a note
+        followed it (929: never above 10 by itself).
 
         The relief refractory `_pass_once` stamped on the run still holds, so
         the next tick's `_relief` declines without asking and the tick falls
@@ -1449,12 +1530,8 @@ class Activities:
         signature = (describe(self._displaced) if self._displaced is not None
                      else None)
         self._displaced = None
-        restored = False
         before = music.get("volume_before")
-        if music.get("volume_set") and isinstance(before, (int, float)):
-            answer = await self._call("roon_volume", {"zone": music.get("zone"),
-                                                      "percent": int(before)})
-            restored = bool(answer.get("ok"))
+        restored, _why = await self._restore_level(music, music.get("zone"))
         refusal = {
             "pick": dict(music.get("content") or {}),
             "reason": music.get("why"),
@@ -1659,6 +1736,8 @@ class Activities:
         r = await self.readings(now)
         row = await asyncio.to_thread(self.state)  # BRIEF 490 (3)
         running = str(row.get("activity") or "") or None
+        if r.enabled:
+            await asyncio.to_thread(self._note_closed, r, row)
         if not r.enabled:
             #: THE KNOB-OFF ARM WRITES NOTHING AT ALL -- not a state row and
             #: not a ledger row -- so a box with the knob off is byte-for-byte
@@ -2282,6 +2361,9 @@ class Activities:
             #: hold is in force -- a lapsed one reads as None here too.
             "music_hold": (hand_clause(hand_at, until, self._tz())
                            if until else None),
+            #: BRIEF 929: which clause left music out of the last tick's
+            #: choice, the same dict the row carries; None when on offer.
+            "music_closed": self._music_closed,
             #: 344: the deliberation's six numbers. `refused` counts every
             #: deliberation with no usable answer -- no answer, a timeout, a
             #: tier that did not answer, an answer naming nothing -- and is
@@ -2351,6 +2433,8 @@ __all__ = [
     "music_candidates",
     "music_refusal",
     "music_unavailable_why",
+    "music_closed",
+    "CLAUSE_NAMES",
     "pressure_of",
     "restless_reach",
     "take_readings",

@@ -278,6 +278,14 @@ EXTENSION_INFO = {
 #: steps can walk past the cap either.
 VOLUME_CAP_KEY = "ROON_VOLUME_CAP"
 VOLUME_CAP_DEFAULT = 70
+#: **BRIEF 929: THE ROBOT'S OWN CEILING, HIS NUMBER** ("Default volume at 10,
+#: I can turn it up if I want to"; "plays with a volume of 10 when it does,
+#: never higher"). A `roon_volume` call that is NOT his own turn's -- an
+#: activity, an inner-life pass, an unprompted run, any caller that names no
+#: turn of his (`his_turn`) -- is refused above this, here at the tool's
+#: boundary, so no path of the robot's own can raise a zone past it. His turn
+#: is held only by `VOLUME_CAP_KEY`, as before.
+OWN_VOLUME_CAP = 10
 
 #: The transport verbs, as DATA and not as a branch, so the schema's enum and
 #: the executor's dispatch cannot drift apart (the `ADDRESSED_SUPPRESSING`
@@ -3922,6 +3930,9 @@ REASON_KEY_OR_PATH = "key_or_path"
 REASON_BAD_PATH = "bad_path"
 REASON_BAD_PERCENT = "bad_percent"
 REASON_OVER_CAP = "over_cap"
+#: BRIEF 929: a volume call of the robot's own above `OWN_VOLUME_CAP`. Its own
+#: slug, so the `tool_calls` row that carries it is countable apart from his.
+REASON_OWN_OVER_CAP = "own_over_cap"
 REASON_BAD_ACTION = "bad_action"
 #: BRIEF 658: `shuffle` on `roon_play_music` was not a boolean, or came with
 #: another verb. Its own slug so a census can see the new argument misused.
@@ -3972,12 +3983,30 @@ NO_ALBUM_TEXT = ("Nothing was played: Roon lists no album by that artist, in "
                  "or a radio from them; start neither unless he says.")
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
-    REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
+    REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_OWN_OVER_CAP,
+    REASON_BAD_ACTION,
     REASON_BAD_SHUFFLE, REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
     REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
     REASON_UNREACHABLE, REASON_NO_ALBUM,
 })
+
+
+#: BRIEF 929: the turn sources that are his (`engine._turn_source`).
+HIS_SOURCES = frozenset({"voice", "web"})
+
+
+def his_turn(ctx: Any) -> bool:
+    """BRIEF 929: is this call his own turn's? The provenance the engine
+    already stamps on every `ToolContext` (406's `turn_source`, 738's
+    `pass_kind`, 177's `read_only`): his voice or web turn, not a pass, not
+    read-only. Anything else -- the activities seam, a pass, no context at
+    all -- is the robot's own initiative: the TIGHT direction."""
+    if ctx is None:
+        return False
+    return (getattr(ctx, "turn_source", None) in HIS_SOURCES
+            and not getattr(ctx, "pass_kind", None)
+            and not getattr(ctx, "read_only", False))
 
 
 def _unreached(why: str) -> dict[str, Any]:
@@ -4325,7 +4354,6 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             return _refusal(exc)
 
     async def roon_volume(args: Mapping[str, Any], ctx: ToolContext) -> Any:
-        del ctx
         try:
             percent = int(args.get("percent"))
         except (TypeError, ValueError):
@@ -4337,6 +4365,12 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         if not 0 <= percent <= volume_cap:
             return {"ok": False, "reason": REASON_OVER_CAP,
                     "error": f"percent must be between 0 and the cap {volume_cap}"}
+        #: BRIEF 929: THE ROBOT'S OWN CALL IS HELD TO 10, a refusal and not a
+        #: clamp for the cap's own reason; the registry's `tool_calls` row
+        #: carries `own_over_cap`. His turn's number passes untouched.
+        if percent > OWN_VOLUME_CAP and not his_turn(ctx):
+            return {"ok": False, "reason": REASON_OWN_OVER_CAP,
+                    "error": f"the robot's own level is at most {OWN_VOLUME_CAP}"}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
@@ -4698,6 +4732,10 @@ __all__ = [
     "RoonAdapter",
     "VOLUME_CAP_KEY",
     "VOLUME_CAP_DEFAULT",
+    "OWN_VOLUME_CAP",
+    "REASON_OWN_OVER_CAP",
+    "HIS_SOURCES",
+    "his_turn",
     "UNPAIRED_LINE",
     "UNPAIRED_DETAIL",
     "TRANSPORT_ACTIONS",

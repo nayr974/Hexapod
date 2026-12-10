@@ -137,7 +137,7 @@ async def test_THE_STATE_ROW_CARRIES_THE_PICK_AND_THE_REASON_AND_NOTHING_IS_DISC
     """Build steps (1) and (4). MUTATION (the pre-351 code): no `play_refused`
     on the row, an `activity.start` ledger row for a play that never sounded,
     the engagement anchor moved by a discharge for nothing done, the zone left
-    at the robot's 8, and no `/health` count."""
+    at the robot's 10, and no `/health` count."""
     task, tools, _sent, core, now, anchor, slug, out = await refused(store, kind)
     when = now + TICK_S
 
@@ -160,9 +160,10 @@ async def test_THE_STATE_ROW_CARRIES_THE_PICK_AND_THE_REASON_AND_NOTHING_IS_DISC
     assert (read_state(store, mood.STATE) or {})["last_engaged_at"] == anchor
     assert act.MUSIC not in (row.get("last") or {})
 
-    #: The level the robot set is put back where the zone had it.
-    assert core.level == 42 and refusal["volume_restored"] is True
-    assert tools.named("roon_volume")[-1]["percent"] == 42
+    #: 929: the robot brought 42 down to 10 and does NOT raise it back by
+    #: itself: 42 is above its own 10 and is his to set.
+    assert core.level == 10 and refusal["volume_restored"] is False
+    assert tools.named("roon_volume")[-1]["percent"] == 10
 
     block = task.health()["relief"]
     assert block["play_refused"] == 1
