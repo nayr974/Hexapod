@@ -661,6 +661,18 @@ PASS_TIMEOUT_RESEARCH_S = 60.0 * math.ceil(PASS_TIMEOUT_MARGIN * (
 #: and so discharges nothing either, which is the same judgement.
 DISCHARGING_STATES = ("FINAL", "SILENT")
 
+
+def mull_yield(filed: Any, counts: Mapping[str, Any], gist: Any) -> str:
+    """BRIEF 919: what a pass yielded, for its share: a sourced line filed
+    (`kept`), a closing line or any effect applied (`wrote`), else `dry`."""
+    from mind import mood
+
+    if filed:
+        return mood.YIELD_KEPT
+    wrote = any(isinstance(v, int) and not isinstance(v, bool) and v > 0
+                for k, v in (counts or {}).items() if k not in ("dropped", "drops"))
+    return mood.YIELD_WROTE if (wrote or gist) else mood.YIELD_DRY
+
 #: BRIEF 859c (a): what a launch the dead engine held returns (`engine_spell`).
 ENGINE_DOWN = "engine_down"
 #: BRIEF 859c (c): a pass whose reply came back empty or errored did not run.
@@ -4955,8 +4967,11 @@ class InnerLife:
         #: own state row and the mood tick runs on the same loop; a write from a
         #: worker thread would race the one writer that owns those fifteen
         #: fields.
+        #: BRIEF 919 (2): the pass eases the needs by its share for what it
+        #: yielded -- a sourced finding filed, a line or an effect written, or
+        #: nothing -- never a full reset (`mood.RELIEF_SHARES`).
         discharged = (str(outcome.state) in DISCHARGING_STATES and not not_run
-                      and self._discharge(now))
+                      and self._discharge(now, mull_yield(filed, counts, gist)))
         #: **THE BUDGET IS ON THE ROW** (258 step 4 reads it). Without it the
         #: week's read cannot tell a pass that had ten calls from one that had
         #: four, so "tool calls per pass went up" would be unattributable to
@@ -5172,20 +5187,22 @@ class InnerLife:
             log.warning("inner_life: the eyes state was not written", exc_info=True)
         return block, row
 
-    def _discharge(self, now: float) -> bool:
-        """The stimulation need, met. Never costs a pass.
+    def _discharge(self, now: float, yielded: str = "") -> bool:
+        """The needs, eased by the pass's share. Never costs a pass.
 
-        `mood.discharge_engagement` moves `last_engaged_at`, which is the anchor
-        `restless_level` ramps from -- so the want that bought this pass is
-        smaller the instant it lands, and no counter anywhere says how many
+        BRIEF 919: `mood.relieve` moves `last_engaged_at` (and growth's and
+        connection's anchors) by the pass's share for what it yielded, so the
+        want that bought this pass is smaller the instant it lands and a dry
+        pass leaves most of it standing; no counter anywhere says how many
         passes an hour may happen (RYAN-DECISIONS 83). `False` means the mood
         has no state row to move, which is a fact about the box and not a
         failure of the pass; it is on the row either way.
         """
         try:
-            from mind.mood import discharge_engagement
+            from mind import mood
 
-            return bool(discharge_engagement(self.store, now))
+            return mood.relieve(self.store, now, mood.ACT_MULL,
+                                yielded or mood.YIELD_DRY) is not None
         except Exception:  # noqa: BLE001 - the discharge never costs a pass
             log.warning("inner_life: the need could not be discharged", exc_info=True)
             return False

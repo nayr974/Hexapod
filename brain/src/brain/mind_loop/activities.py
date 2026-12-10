@@ -200,6 +200,10 @@ LEDGER_SOURCE = social_rows.SOURCE
 EVENT_START = "activity.start"
 EVENT_STOP = "activity.stop"
 #: 344: one row per deliberation that was ASKED, whatever it came to.
+#: BRIEF 919 (2): what starting each activity yields, for its share
+#: (`mood.RELIEF_SHARES[mood.ACT_ACTIVITY]`): music sounding, a reading begun
+#: (its pass carries its own yield), a doze.
+START_YIELD: Mapping[str, str] = {MUSIC: "played", READ: "started", DOZE: "dozed"}
 EVENT_RELIEF = "mind.relief"
 #: **351: A MUSIC START WHOSE PLAY WAS REFUSED IS ITS OWN EVENT, NEVER A
 #: START.** A census counting `activity.start` rows would otherwise count a
@@ -1469,7 +1473,9 @@ class Activities:
         #: THE DISCHARGE IS HERE AND ONLY HERE: an activity began, so the want
         #: that bought it is smaller the instant it lands (4.4). A None tick
         #: never reaches this line.
-        discharged = self._discharge(now)
+        #: BRIEF 919 (2): by the activity's share for what it gave, never a
+        #: full discharge (`mood.RELIEF_SHARES[ACT_ACTIVITY]`).
+        discharged = self._discharge(now, START_YIELD.get(choice.name, "dry"))
         last = dict(r.last)
         last[choice.name] = now
         self._write({
@@ -1644,17 +1650,17 @@ class Activities:
 
     # ------------------------------------------------------------ the doing
 
-    def _discharge(self, now: float) -> bool:
-        """`mood.discharge_engagement`: the EXISTING writer, never a second one.
+    def _discharge(self, now: float, yielded: str = "dry") -> bool:
+        """BRIEF 919: `mood.relieve`, the one writer of the needs' easing.
 
-        It moves `last_engaged_at`, which is the anchor `drives.restless_level`
-        ramps from. False means the mood has no state row to move, which is a
-        fact about the box and is on the row either way.
+        It moves `last_engaged_at` by the activity's share, the anchor
+        `drives.restless_level` ramps from. False means the mood has no state
+        row to move, which is a fact about the box and is on the row either way.
         """
         try:
-            from mind.mood import discharge_engagement
+            from mind import mood
 
-            return bool(discharge_engagement(self.store, now))
+            return mood.relieve(self.store, now, mood.ACT_ACTIVITY, yielded) is not None
         except Exception:  # noqa: BLE001 - the discharge never costs a tick
             log.warning("activities: the need could not be discharged",
                         exc_info=True)

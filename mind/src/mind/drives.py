@@ -530,7 +530,7 @@ class GrowthSources:
         }
 
 
-def read_growth(store: StoreLike) -> GrowthSources:
+def read_growth(store: StoreLike, *, legacy: bool = False) -> GrowthSources:
     """The growth ledger: every goal's progress stamp and the newest resolution.
 
     TASK 338, and ONE READ PER SOURCE per tick: `residents.drives_tick` calls
@@ -601,7 +601,21 @@ def read_growth(store: StoreLike) -> GrowthSources:
         if at is not None:
             resolutions.append(at)
 
-    stamps = (*goal_stamps, *([max(resolutions)] if resolutions else []))
+    #: BRIEF 919 (2): once an act has eased growth by its share, the goals'
+    #: side of the need is the mood row's anchor (`mood.GROWTH_AT_FIELD`),
+    #: not the newest `last_progressed` -- a step stamps its goal at `now`,
+    #: and reading that stamp sent the need to zero on every step. The count
+    #: still says what contributed a stamp. `legacy` is the pre-919 read, the
+    #: one `mood.relieve` seeds the anchor from.
+    side = goal_stamps
+    if not legacy:
+        from .mood import GROWTH_AT_FIELD
+        from .mood import STATE as MOOD_STATE
+
+        anchor = epoch((read_state(store, MOOD_STATE) or {}).get(GROWTH_AT_FIELD))
+        if anchor is not None:
+            side = [anchor]
+    stamps = (*side, *([max(resolutions)] if resolutions else []))
     return GrowthSources(
         timestamps=stamps,
         goals=len(goal_stamps),
@@ -697,14 +711,24 @@ def tick(
     if growth is None:
         growth = read_growth(store)
     mood_state = read_state(store, "mind.mood") or {}
-    return levels(
+    last_exchange = read_last_exchange_ts(store)
+    out = levels(
         now,
         #: BRIEF 705: the caller's one read, as `growth` is, so the count on
         #: the row (`presence_sources`) is of the samples the level was walked from.
         samples=read_presence_samples(store, now) if samples is None else samples,
-        last_exchange_ts=read_last_exchange_ts(store),
+        last_exchange_ts=last_exchange,
         last_engaged_at=epoch(mood_state.get("last_engaged_at")),
         growth_timestamps=growth.timestamps,
         tz=tz,
         circadian=circadian,
     )
+    #: BRIEF 919 (3): absorbing solo work eases connection by its share while
+    #: the ease lasts and never clears it (`mood.CONNECTION_EASE_CAP`); only
+    #: his exchange does, by starting the walk again.
+    from .mood import connection_eased
+
+    eased = connection_eased(mood_state, now, last_exchange)
+    if eased > 0.0:
+        out["social"] = round(out["social"] * (1.0 - eased), 6)
+    return out

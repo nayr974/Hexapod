@@ -795,6 +795,9 @@ def drives_tick(
     chronic = drive_engine.chronic(drive_engine.read_history(store, now), now)
     mult = circadian_mult_at(now, tz=tz) if circadian else 1.0
     row = {"ts": now, "levels": levels, "chronic": chronic, "circadian_mult": mult,
+           #: BRIEF 919 (2): the curve the levels grew under, so an easing
+           #: (`mood.relieve`) reads the level the need actually has.
+           "circadian": bool(circadian), "tz": tz,
            #: **THE DENOMINATOR BESIDE THE LEVEL**, which is the whole reason
            #: this trio exists: `competence` 0.0 means "nothing to read" OR
            #: "progressed just now", and rule 103 makes those two the same
