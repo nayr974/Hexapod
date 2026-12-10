@@ -13,7 +13,8 @@ since, so that talk never reached its thinking.
   HEARD lines on the subject (`speech_outcome` spoken or cut, 921's rule:
   told means heard), newest first, each with its time and his reply to it;
 * (b) `talk_on` never matches against his words already placed on the ask,
-  and a greeting is no turn on any ask: it rides nothing and is not placed;
+  so a greeting, which shares no word with the ask's own texts, rides
+  nothing and is not placed;
 * (c) a `told` ask he has talked on since is worked again, and that pass
   restates the standing text.
 
@@ -126,7 +127,11 @@ def at_words(at: float) -> str:
 
 
 def test_a_greeting_rides_no_ask_block(store):
-    the_ask(store, time.time())
+    now = time.time()
+    the_ask(store, now)
+    #: Its heard line on the subject an hour before is not his greeting's
+    #: exchange.
+    turn(store, "assistant", BACK, now - 3600.0, outcome="spoken")
     assert working(store, "Hey robot.") == ""
 
 
