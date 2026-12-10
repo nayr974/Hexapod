@@ -28,6 +28,17 @@ whose cites resolve to nothing, or only to roll-ups, is a refusal with that
 reason; a link already kept that rests on none is RETRACTED (`retract`):
 moved, never deleted, and it may be proposed and kept again.
 
+BRIEF 935: A LINK EXISTS ONLY WHEN IT HAS BEEN JUDGED. A shared kept row and
+a goal under a broad interest no longer link two pages: each PROPOSES the
+pair (`shared`, `propose_held`) to the same writer the vector route uses
+(`rule`), which keeps it only with a reason and a cited ground ABOUT BOTH
+pages' subjects (`about_both`: a row on both, or a row on one that names the
+other's subject). Hub pages get no special rule. A LINK FOLLOWS ITS GROUND:
+when its ground is unfiled from either page (`pages.unfile` calls
+`ground_gone`), the link is withdrawn by row (moved to `retracted_links`,
+one `page.link_withdrawn` row, nothing deleted), and the other page's twin
+is withdrawn at the next link pass (`retract`).
+
 A kept link has a STRENGTH: set when kept, raised when another row is shared
 or the writer keeps it again, halving over thirty days. No count: a faded
 link is quiet, not gone, and returns on the next shared row.
@@ -37,6 +48,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -80,6 +92,15 @@ LINKED_JUMP_WHY = "a linked page was rewritten"
 #: A linked page's rewrite nudges this one, by a quarter of an event: enough
 #: to bring a revision forward, too little for two pages to keep each other due.
 LINKED_JUMP = 0.25
+#: BRIEF 935: the proposals one write rules on (the rest wait their turn), so
+#: a hub page with a hundred shared rows is asked about a bounded few.
+RULINGS_MAX = 8
+#: BRIEF 935: the bound on a ruling's cites (`LINKS_SCHEMA`, `JUDGE_SCHEMA`).
+CITES_MAX = 4
+#: BRIEF 935: the rule a ground-gone `page.link_withdrawn` row names.
+GROUND_GONE_RULE = "ground_unfiled"
+#: BRIEF 935: why a keep is refused when no cited row is about both pages.
+NOT_ABOUT_BOTH_WHY = "no cited row is about both pages' subjects"
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -150,7 +171,7 @@ def _drop_proposal(page: dict[str, Any], other: str) -> None:
 
 
 def keep_pair(store: StoreLike, a: dict[str, Any], b: dict[str, Any], *, why: str,
-              refs: Sequence[str], source: str, now: float) -> bool:
+              refs: Sequence[str], source: str, now: float, judged: bool = False) -> bool:
     """Keep the link between two pages, on both page dicts (the caller saves
     them): set it at `LINK_STRENGTH`, or raise one already kept. ONE
     `page.link_kept` row when it is new or kept again by the writer. Returns
@@ -161,7 +182,12 @@ def keep_pair(store: StoreLike, a: dict[str, Any], b: dict[str, Any], *, why: st
     new_refs = [str(r) for r in refs if str(r).strip()]
     held = link_of(a, idb)
     fresh = [r for r in new_refs if r not in ((held or {}).get("refs") or ())]
-    if held is not None and source == SOURCE_SHARED and not fresh:
+    #: BRIEF 935: the writer's keep (any route) sets the reason and is judged.
+    writer = judged or source == SOURCE_VECTOR
+    if held is None and not writer:
+        #: BRIEF 935: only the writer makes a link; a shared row only raises one.
+        return False
+    if held is not None and not writer and not fresh:
         return False
     was = strength(held, now) if held is not None else 0.0
     level = LINK_STRENGTH if held is None else min(LINK_MAX, was + LINK_RAISE)
@@ -171,14 +197,16 @@ def keep_pair(store: StoreLike, a: dict[str, Any], b: dict[str, Any], *, why: st
         merged = [*((mine or {}).get("refs") or ()), *fresh][-12:]
         record = {"to": str(other["id"]), "name": str(other.get("name") or other["id"]),
                   #: The writer's reason outlives a later shared row's.
-                  "why": reason if (source == SOURCE_VECTOR or mine is None)
+                  "why": reason if (writer or mine is None)
                   else str(mine.get("why") or reason),
                   "refs": merged, "strength": round(level, 4), "at": iso(now),
                   "source": source if mine is None else str(mine.get("source") or source)}
+        if writer or (mine or {}).get("judged"):
+            record["judged"] = True
         page["links"] = [*(x for x in (page.get("links") or ())
                            if isinstance(x, dict) and x.get("to") != record["to"]), record]
         _drop_proposal(page, record["to"])
-    if held is None or source == SOURCE_VECTOR:
+    if held is None or writer:
         append_ledger(store, pages.LEDGER_SOURCE, {
             "event": pages.EV_LINK_KEPT, "page": ida, "other": idb, "why": reason,
             "refs": new_refs, "via": source, "at": round(float(now), 3), "ts": iso(now)},
@@ -224,6 +252,16 @@ def retract(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float
             continue
         for link in list(page.get("links") or ()):
             oid = str(link.get("to")) if isinstance(link, Mapping) else ""
+            if oid in held and twin_withdrawn(held[oid], pid, link):
+                #: BRIEF 935: the other page's side went with its ground
+                #: (`ground_gone`, which wrote the pair's row): this side follows.
+                gone = held[oid]["retracted_links"]
+                why = next((str(x.get("retracted_why") or "") for x in reversed(gone)
+                            if isinstance(x, Mapping) and str(x.get("to")) == pid), "")
+                _withdraw_side(page, link, why=why, now=now)
+                changed.add(pid)
+        for link in list(page.get("links") or ()):
+            oid = str(link.get("to")) if isinstance(link, Mapping) else ""
             other, pair = held.get(oid), (min(pid, oid), max(pid, oid))
             if other is None or not live(other) or pair in seen:
                 continue
@@ -252,15 +290,19 @@ def retract(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float
 
 
 def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) -> set[str]:
-    """Link every two live pages that hold the same KEPT row (a candidate
-    counts for nothing). `held` is `{page id: page dict}`; the dicts are
-    changed in place and the ids that changed are returned for the caller to
-    save. No model, no vector.
+    """Every two live pages that hold the same KEPT row (a candidate counts
+    for nothing). `held` is `{page id: page dict}`; the dicts are changed in
+    place and the ids that changed are returned for the caller to save.
 
-    BRIEF 588: a ROLL-UP row (a day's digest) links nothing and is put on no
-    link; and first, every kept link that rests on no row about both is
-    retracted (`retract`), so the pages leg's link pass is where 11-22's
-    day-row keeps come off."""
+    BRIEF 935: A SHARED ROW IS A PROPOSAL. A pair neither kept, refused nor
+    pending is PROPOSED on both dicts (`via` shared, its `grounds` the rows),
+    with ONE `page.link_proposed` row, and the writer rules on it at the
+    page's next write (`rule`); a pair already kept is raised by a fresh
+    shared row (`keep_pair`), never made. No model, no vector.
+
+    BRIEF 588: a ROLL-UP row (a day's digest) proposes nothing; and first,
+    every kept link that rests on no row about both is retracted, and one
+    whose twin went with its ground is withdrawn (`retract`)."""
     changed = retract(store, held, now=now)
     by_ref: dict[str, list[str]] = {}
     for pid, page in held.items():
@@ -277,10 +319,131 @@ def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) 
             for b in ids[i + 1:]:
                 pairs.setdefault((a, b), []).append(ref)
     for (a, b), refs in sorted(pairs.items()):
-        if keep_pair(store, held[a], held[b], why=SHARED_WHY, refs=sorted(refs),
-                     source=SOURCE_SHARED, now=now):
+        if propose_held(store, held[a], held[b], via=SOURCE_SHARED, grounds=sorted(refs),
+                        now=now):
+            changed |= {a, b}
+        elif (pair_state(held[a], b) == "kept" and keep_pair(
+                store, held[a], held[b], why=SHARED_WHY, refs=sorted(refs),
+                source=SOURCE_SHARED, now=now)):
             changed |= {a, b}
     return changed
+
+
+def propose_held(store: StoreLike, a: dict[str, Any], b: dict[str, Any], *, via: str,
+                 grounds: Sequence[str], now: float) -> bool:
+    """BRIEF 935: the pair PROPOSED on both page dicts (the caller saves),
+    when both are live and it is neither kept, refused nor pending on either:
+    ONE `page.link_proposed` row with its route and grounds. Returns whether
+    it was proposed."""
+    ida, idb = str(a["id"]), str(b["id"])
+    if ida == idb or not live(a) or not live(b):
+        return False
+    if pair_state(a, idb) or pair_state(b, ida):
+        return False
+    for page, other in ((a, idb), (b, ida)):
+        _add_proposal(page, other, 0.0, now=now, via=via, grounds=grounds)
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_LINK_PROPOSED, "page": ida, "other": idb, "via": via,
+        "refs": [str(g) for g in grounds], "at": round(float(now), 3), "ts": iso(now)},
+        writer=WRITER)
+    return True
+
+
+# ------------------------------------------------ BRIEF 935: a link's ground
+
+
+def _withdraw_side(page: dict[str, Any], link: Mapping[str, Any], *, why: str,
+                   now: float) -> None:
+    """One page's side of a link moved to `retracted_links` (kept whole),
+    and off its `related`. Nothing deleted."""
+    to = str(link.get("to") or "")
+    page["links"] = [x for x in (page.get("links") or ()) if x is not link]
+    page["retracted_links"] = [
+        *(x for x in (page.get("retracted_links") or ()) if isinstance(x, Mapping)),
+        {**link, "retracted_at": iso(now), "retracted_why": why, "rule": GROUND_GONE_RULE}]
+    page["related"] = [r for r in (page.get("related") or ())
+                       if not (isinstance(r, Mapping) and str(r.get("to")) == to)]
+
+
+def twin_withdrawn(other: Mapping[str, Any], pid: str, link: Mapping[str, Any]) -> bool:
+    """BRIEF 935: did `other` withdraw its side of the link to `pid` for its
+    ground (`ground_gone`), after this side was last kept? Pure."""
+    if link_of(other, pid) is not None:
+        return False
+    kept = epoch(link.get("at")) or 0.0
+    return any(isinstance(x, Mapping) and str(x.get("to")) == pid
+               and x.get("rule") == GROUND_GONE_RULE
+               and (epoch(x.get("retracted_at")) or 0.0) >= kept
+               for x in (other.get("retracted_links") or ()))
+
+
+def still_linked(page: Mapping[str, Any], other: Mapping[str, Any] | None) -> bool:
+    """BRIEF 935: this page's link to `other` stands: it is held here and
+    the other side was not withdrawn with its ground. Pure."""
+    pid = str(page.get("id") or "")
+    link = link_of(page, str((other or {}).get("id") or ""))
+    return link is not None and live(other) and not twin_withdrawn(other or {}, pid, link)
+
+
+def ground_gone(store: StoreLike, page: dict[str, Any], ref: str, *, why: str,
+                now: float) -> int:
+    """BRIEF 935: A LINK FOLLOWS ITS GROUND. `ref` was unfiled from `page`:
+    each of its links citing it loses it, and one left resting on no row
+    about both (`unfounded`) is WITHDRAWN from this page by row: moved to
+    `retracted_links` (nothing deleted), ONE `page.link_withdrawn` row with
+    `GROUND_GONE_RULE`. The other page's twin follows at the next link pass
+    (`retract`). The caller saves. Returns the links withdrawn."""
+    out = 0
+    for link in list(page.get("links") or ()):
+        if not isinstance(link, Mapping) or ref not in (link.get("refs") or ()):
+            continue
+        left = [str(r) for r in link.get("refs") or () if str(r) != ref
+                and str(r) not in (page.get("unfiled") or {})]
+        if not unfounded(left, page):
+            page["links"] = [{**x, "refs": left} if x is link else x
+                             for x in (page.get("links") or ())]
+            continue
+        reason = truncate(f"its ground {ref} was unfiled: {' '.join(str(why).split())}", 200)
+        _withdraw_side(page, link, why=reason, now=now)
+        append_ledger(store, pages.LEDGER_SOURCE, {
+            "event": pages.EV_LINK_WITHDRAWN, "page": str(page.get("id")),
+            "other": str(link.get("to")), "refs": [str(r) for r in link.get("refs") or ()],
+            "why": reason, "rule": GROUND_GONE_RULE, "via": str(link.get("source") or ""),
+            "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+        out += 1
+    return out
+
+
+def names_subject(text: object, page: Mapping[str, Any]) -> bool:
+    """BRIEF 935: does this row's text name the page's subject (its name or
+    one of its names, as words)? Pure."""
+    words = " ".join(str(text or "").split()).casefold()
+    if not words:
+        return False
+    for name in [page.get("name"), *(page.get("names") or ())]:
+        said = " ".join(str(name or "").split()).casefold()
+        if said and re.search(rf"(?<!\w){re.escape(said)}(?!\w)", words):
+            return True
+    return False
+
+
+def about_both(page: Mapping[str, Any], other: Mapping[str, Any], refs: Sequence[str],
+               text_of: Any) -> bool:
+    """BRIEF 935: is one of these cited rows ABOUT BOTH pages' subjects: a
+    row (not a roll-up) on both pages, or a row on one whose text names the
+    other's subject? `text_of(member)` gives a member's words. Pure given
+    `text_of`."""
+    for ref in refs:
+        if rollup(ref, page, other):
+            continue
+        mine, theirs = pages.member(page, ref), pages.member(other, ref)
+        if mine is not None and theirs is not None:
+            return True
+        if mine is not None and names_subject(text_of(mine), other):
+            return True
+        if theirs is not None and names_subject(text_of(theirs), page):
+            return True
+    return False
 
 
 def drop_forgotten(held: Mapping[str, dict[str, Any]], forgotten: set[str]) -> set[str]:
@@ -324,6 +487,8 @@ def refresh_related(held: Mapping[str, dict[str, Any]], *, now: float) -> set[st
             level = strength(link, now) if other is not None else 0.0
             if other is None or not live(other) or level < LINK_QUIET_UNDER:
                 continue
+            if twin_withdrawn(other, pid, link):
+                continue
             rows.append({"to": link["to"], "name": str(other.get("name") or link["to"]),
                          "why": str(link.get("why") or ""), "gist": page_cards.gist_of(other),
                          "strength": round(level, 4)})
@@ -342,7 +507,8 @@ def _pending(page: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [p for p in (page.get("proposals") or ()) if isinstance(p, Mapping) and p.get("to")]
 
 
-def _add_proposal(page: dict[str, Any], other: str, score: float, *, now: float) -> None:
+def _add_proposal(page: dict[str, Any], other: str, score: float, *, now: float,
+                  via: str = SOURCE_VECTOR, grounds: Sequence[str] = ()) -> None:
     """One proposal on one page dict, with its OWN NUMBER (`link_seq`): the
     token the writer cites it by (`l<n>`) names the proposal, never its place
     among the pending ones, which moves when another is ruled on meanwhile."""
@@ -350,8 +516,11 @@ def _add_proposal(page: dict[str, Any], other: str, score: float, *, now: float)
 
     seq = int(page.get("link_seq") or 0) + 1
     page["link_seq"] = seq
-    page["proposals"] = [*_pending(page), {"to": other, "score": round(score, 4),
-                                           "at": iso(now), "n": seq}]
+    made: dict[str, Any] = {"to": other, "score": round(score, 4), "at": iso(now), "n": seq}
+    if via != SOURCE_VECTOR:
+        #: BRIEF 935: a shared row or a goal proposes; the rows it rests on.
+        made["via"], made["grounds"] = via, [str(g) for g in grounds][-12:]
+    page["proposals"] = [*_pending(page), made]
     page_cards.jump(page, PROPOSED_JUMP_WHY, now=now, weight=PROPOSED_JUMP)
 
 
@@ -573,16 +742,21 @@ def propose(store: StoreLike, vectors: Mapping[str, Sequence[float]], *, now: fl
 
 # ------------------------------------------------- the writer rules on them
 
-LINKS_SCHEMA: dict[str, Any] = {"type": "array", "items": {
+#: BRIEF 935: every field bounded (927's way, `position.cap_of`).
+LINKS_SCHEMA: dict[str, Any] = {"type": "array", "maxItems": RULINGS_MAX, "items": {
     "type": "object",
-    "properties": {"to": {"type": "string"}, "keep": {"type": "boolean"},
-                   "why": {"type": "string"},
-                   "refs": {"type": "array", "items": {"type": "string"}}},
+    "properties": {"to": {"type": "string", "maxLength": 12}, "keep": {"type": "boolean"},
+                   "why": {"type": "string", "maxLength": 200},
+                   "refs": {"type": "array", "maxItems": CITES_MAX,
+                            "items": {"type": "string", "maxLength": 12}}},
     "required": ["to", "keep", "why"]}}
-#: BRIEF 588: a keep cites a row about both pages, or it is refused.
+#: BRIEF 588: a keep cites a row about both pages, or it is refused. BRIEF
+#: 935: about both: on both pages, or naming the other page's subject.
 RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`: keep it "
-                 "with a reason in one short clause, citing in refs a row shown above that "
-                 "is about both pages (a day's digest is not), or refuse it:")
+                 "only when the two subjects are truly related, with a reason in one short "
+                 "clause, citing in refs a row shown above that is about BOTH pages' subjects "
+                 "(a row both pages hold, or one that names the other page's subject; a day's "
+                 "digest is not), or refuse it. A row the two merely share is not enough:")
 
 
 def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
@@ -593,7 +767,8 @@ def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
     moved every later token onto another pair."""
     out: dict[str, str] = {}
     for p in sorted(_pending(page), key=lambda p: (int(p.get("n") or 0), str(p["to"]))):
-        if p.get("n"):
+        if p.get("n") and len(out) < RULINGS_MAX:
+            #: BRIEF 935: a bounded few a write; the rest wait their turn.
             out.setdefault(f"l{int(p['n'])}", str(p["to"]))
     return out
 
@@ -653,6 +828,24 @@ def refused_keeps(page: Mapping[str, Any], reply: Mapping[str, Any], cited: Any
     return out
 
 
+def _via_of(page: Mapping[str, Any], other: str) -> str:
+    """The route that proposed this pair (`via`; vectors by default)."""
+    return next((str(p.get("via") or SOURCE_VECTOR) for p in _pending(page)
+                 if str(p["to"]) == other), SOURCE_VECTOR)
+
+
+def _text_of(store: StoreLike) -> Any:
+    """A member's words: its own row (`pages.member_text`), else the text
+    stored when it was filed."""
+    def text_of(m: Mapping[str, Any]) -> str:
+        try:
+            _when, text = pages.member_text(store, m)
+        except Exception:  # noqa: BLE001 - the stored words stand in
+            text = ""
+        return str(text or m.get("text") or "")
+    return text_of
+
+
 @interests.one_writer
 def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
          cited: Any, *, now: float) -> dict[str, int]:
@@ -684,13 +877,16 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
                 out["links_unruled"] += 1
                 continue
             refs, unfit = keep_cites(page, item, cited)
+            if not unfit and not about_both(page, other, refs, _text_of(store)):
+                #: BRIEF 935: the ground must be about both pages' subjects.
+                unfit = NOT_ABOUT_BOTH_WHY
             if unfit:
                 #: BRIEF 588: a keep on no row, or only a roll-up, is refused.
                 done = refuse_pair(store, page, other, why=unfit, now=now)
                 out["links_refused"] += 1 if done else 0
             else:
                 done = keep_pair(store, page, other, why=why, refs=refs,
-                                 source=SOURCE_VECTOR, now=now)
+                                 source=_via_of(page, other_id), now=now, judged=True)
                 out["links_kept"] += 1 if done else 0
         elif item.get("keep") is False:
             done = refuse_pair(store, page, other, why=why or "refused", now=now)
@@ -701,6 +897,132 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
         if done:
             pages.save_page(store, other, now=now)
     return out
+
+
+# ------------------------------- BRIEF 935: one pair judged (the catch-up)
+
+#: The pair judgement's reply, every field bounded (`position.cap_of`).
+JUDGE_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
+    "keep": {"type": "boolean"}, "why": {"type": "string", "maxLength": 200},
+    "refs": {"type": "array", "maxItems": CITES_MAX,
+             "items": {"type": "string", "maxLength": 12}}},
+    "required": ["keep", "why", "refs"]}
+JUDGE_SYSTEM = ("You keep the topic pages of a robot's memory. Two pages are linked only "
+                "when their subjects are truly related. Rule on the pair: keep it only with "
+                "a reason in one short clause, citing in refs a ground shown below that is "
+                "about BOTH subjects (a row both pages hold, or a row on one that names the "
+                "other's subject); a row the two merely share, or a day's digest, is not "
+                "enough. Otherwise refuse it (keep false). Reply as JSON.")
+GROUND_CHARS = 300
+
+
+def judge_grounds(store: StoreLike, a: Mapping[str, Any], b: Mapping[str, Any],
+                  refs: Sequence[str], *, naming: int = CITES_MAX) -> list[dict[str, Any]]:
+    """The rows a pair's link or proposal rests on, as the judgement is shown
+    them: `{token, ref, text, on: [page ids holding it]}`; then up to
+    `naming` kept rows of each page whose stored words name the other's
+    subject. Reads only."""
+    text_of = _text_of(store)
+    out: list[dict[str, Any]] = []
+    named: list[str] = []
+    for page, other in ((a, b), (b, a)):
+        hits = [str(m["ref"]) for m in pages.members(page, held=pages.HELD_KEPT)
+                if not rollup(m["ref"], page) and names_subject(m.get("text"), other)]
+        named += hits[-naming:] if naming > 0 else []
+    for ref in dict.fromkeys([*(str(r) for r in refs if str(r or "").strip()), *named]):
+        on = [str(p["id"]) for p in (a, b) if pages.member(p, ref) is not None]
+        m = pages.member(a, ref) or pages.member(b, ref)
+        text = text_of(m) if m is not None else ""
+        out.append({"token": f"g{len(out) + 1}", "ref": ref, "on": on,
+                    "rollup": rollup(ref, a, b),
+                    "text": " ".join(str(text).split())[:GROUND_CHARS]})
+    return out
+
+
+def _card_line(page: Mapping[str, Any]) -> str:
+    from . import page_cards
+
+    return (f"{page.get('name') or page.get('id')}: "
+            f"{page_cards.summary_of(page) or page_cards.gist_of(page) or '(no card yet)'}")
+
+
+def judge_messages(a: Mapping[str, Any], b: Mapping[str, Any],
+                   grounds: Sequence[Mapping[str, Any]], *, card_a: str = "",
+                   card_b: str = "") -> list[dict[str, str]]:
+    """The pair judgement's prompt: both pages' cards and the grounds, each
+    marked with the pages that hold it. Pure."""
+    names = {str(a.get("id")): "A", str(b.get("id")): "B"}
+    body = [f"Page A: {card_a or _card_line(a)}", f"Page B: {card_b or _card_line(b)}",
+            "", "Grounds:"]
+    for g in grounds:
+        on = " and ".join(names.get(str(p), str(p)) for p in g.get("on") or ()) or "neither"
+        body.append(f"[{g['token']}] (on {on}) {g.get('text') or '(row gone)'}")
+    return [{"role": "system", "content": JUDGE_SYSTEM},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
+                  grounds: Sequence[Mapping[str, Any]]) -> tuple[bool, str, list[str]]:
+    """The pair judgement's reply read by the writer's rule: `(survives, why,
+    refs)`. It survives only when kept WITH A REASON and a cited ground about
+    BOTH (on both pages, or on one and naming the other's subject; never a
+    roll-up). Pure."""
+    from . import page_cards
+
+    if not isinstance(reply, Mapping):
+        return False, "no reply", []
+    why = " ".join(str(reply.get("why") or "").split())
+    if reply.get("keep") is not True:
+        return False, why or "refused", []
+    if not why:
+        return False, "kept with no reason", []
+    by_token = {str(g["token"]): g for g in grounds}
+    raw = [*page_cards._ref_items(reply.get("refs")), why]
+    cited = [by_token[t] for t in dict.fromkeys(
+        t for i in raw for t in re.findall(r"g\d+", i.lower())) if t in by_token]
+    if not cited:
+        return False, f"kept ({why}) citing no ground shown", []
+    ida, idb = str(a.get("id")), str(b.get("id"))
+    for g in cited:
+        on = {str(p) for p in g.get("on") or ()}
+        if g.get("rollup"):
+            continue
+        if {ida, idb} <= on or (ida in on and names_subject(g.get("text"), b)) \
+                or (idb in on and names_subject(g.get("text"), a)):
+            return True, why, [str(g["ref"]) for g in cited]
+    return False, f"kept ({why}) but {NOT_ABOUT_BOTH_WHY}", [str(g["ref"]) for g in cited]
+
+
+@interests.one_writer
+def settle_pair(store: StoreLike, a: str, b: str, *, keep: bool, why: str,
+                refs: Sequence[str], rule: str, now: float) -> bool:
+    """BRIEF 935 (c): one held link settled by the catch-up's judgement, on
+    both page rows AS THEY ARE NOW. Withdrawn: each side moved to
+    `retracted_links` (nothing deleted) and ONE `page.link_withdrawn` row with
+    `rule`. Kept: each side marked judged with the reason and its cites, and
+    ONE `page.link_kept` row. A pair no longer held on either row is
+    skipped, so a second run changes nothing. Returns whether it changed."""
+    held = {pid: pages.load_page(store, pid) for pid in (a, b)}
+    sides = [(held[x], link_of(held[x], y)) for x, y in ((a, b), (b, a)) if held[x]]
+    sides = [(page, link) for page, link in sides if link is not None]
+    if not sides or (keep and all(link.get("judged") for _, link in sides)):
+        return False
+    reason = truncate(" ".join(str(why or "").split()), WHY_CHARS)
+    for page, link in sides:
+        if keep:
+            page["links"] = [{**x, "judged": True, "why": reason,
+                              "refs": [str(r) for r in refs] or list(x.get("refs") or ())}
+                             if x is link else x for x in (page.get("links") or ())]
+        else:
+            _withdraw_side(page, link, why=reason, now=now)
+            page["retracted_links"][-1]["rule"] = rule
+        pages.save_page(store, page, now=now)
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_LINK_KEPT if keep else pages.EV_LINK_WITHDRAWN, "page": a,
+        "other": b, "why": reason, "refs": [str(r) for r in refs], "rule": rule,
+        "via": str(sides[0][1].get("source") or ""), "at": round(float(now), 3),
+        "ts": iso(now)}, writer=WRITER)
+    return True
 
 
 @interests.one_writer
@@ -714,6 +1036,9 @@ def nudge_linked(store: StoreLike, page: Mapping[str, Any], *, now: float) -> in
         other = pages.load_page(store, str(link.get("to"))) if isinstance(link, Mapping) \
             else None
         if not live(other) or not page_cards.has_card(other):
+            continue
+        #: BRIEF 935: only a page still linked: its side not gone with a ground.
+        if link_of(other, str(page.get("id"))) is None:
             continue
         #: A faded link is quiet (3.4): it does not keep the other page due.
         if strength(link, now) < LINK_QUIET_UNDER:
@@ -737,4 +1062,7 @@ __all__ = [
     "rule", "ruling_lines", "ruling_tokens", "shared", "strength", "unfounded",
     "STANDS_OUT_RULE", "drop_proposal_jump", "nearest", "rescreen", "stands_out",
     "withdraw_from", "NOT_LIVE_RULE", "withdraw_not_live",
+    "CITES_MAX", "GROUND_GONE_RULE", "JUDGE_SCHEMA", "NOT_ABOUT_BOTH_WHY", "RULINGS_MAX",
+    "about_both", "ground_gone", "judge_grounds", "judge_messages", "judge_verdict",
+    "names_subject", "propose_held", "still_linked", "twin_withdrawn",
 ]

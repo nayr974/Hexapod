@@ -69,9 +69,10 @@ def test_two_pages_sharing_only_a_day_row_are_not_linked(store) -> None:
     assert H.events(store, pages.EV_LINK_KEPT) == []
 
 
-def test_two_pages_sharing_a_turn_are_linked_on_the_turn_alone(store) -> None:
-    """The same pair also shares the day's row: the link stands on the turn,
-    and the day row is not put on it."""
+def test_two_pages_sharing_a_turn_are_proposed_on_the_turn_alone(store) -> None:
+    """The same pair also shares the day's row: the proposal rests on the
+    turn, and the day row is not put on it. BRIEF 935: a shared row only
+    PROPOSES; the writer keeps it or not."""
     at = H.wall(store)
     day = _day_ref(at)
     turn = f"t{H.his_turn(store, 'Allison made a spreadsheet for work')}"
@@ -82,11 +83,11 @@ def test_two_pages_sharing_a_turn_are_linked_on_the_turn_alone(store) -> None:
 
     assert page_links.shared(store, held, now=at) == {"allison", "work"}
 
-    link = page_links.link_of(held["allison"], "work")
-    assert link is not None and link["source"] == page_links.SOURCE_SHARED
-    assert link["refs"] == [turn]
-    (kept,) = H.events(store, pages.EV_LINK_KEPT)
-    assert kept["refs"] == [turn]
+    assert page_links.link_of(held["allison"], "work") is None
+    (proposal,) = held["allison"]["proposals"]
+    assert proposal["via"] == page_links.SOURCE_SHARED and proposal["grounds"] == [turn]
+    (made,) = H.events(store, pages.EV_LINK_PROPOSED)
+    assert made["refs"] == [turn] and H.events(store, pages.EV_LINK_KEPT) == []
 
 
 def test_an_existing_day_row_keep_is_retracted_and_its_ledger_row_says_why(store) -> None:
