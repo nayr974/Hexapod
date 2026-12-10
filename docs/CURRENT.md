@@ -5367,7 +5367,21 @@ its standing answer is fine, announcing it again is the fault). 923 BUILT (35ed6
 section into the room left AFTER the late tail, so with memory in hand nothing rode, from 12-07 17:38Z.
 QUEUED LAST: 925 (Cactus-Compute/mirage, a very small vision model, scored on the yardstick as the gist's
 reader). His other link (google/magenta-realtime-3, a music model) is a later maybe. Recorded 2026-12-10 16:02Z.
-Next: 923 (pages ride again; the view's price) -> 926 (the ask knows what it already told him) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
+LANDED 12-10, 923 154f0cc04 (GREEN), LIVE 16:27:18Z (1 WARNING from the old brain, 0 ERROR): THE PAGE SECTION
+HAS ITS OWN ROOM AGAIN. CAUSE: 876 sized the section into the room left AFTER the late tail's plain part, so
+with memory in hand nothing rode; pages per 100 turns of his: 5.9 on 12-07 before 876, then 2 of 324 after.
+FIX: the section's own room (240 tokens, `blocks.py`), sized into it, protected, the budget widened by its
+cost; if a tail still cuts it, it yields whole; `pages_matched` on the `late_context` row with the reason a
+matched page did not ride (`matches_on_turn`, `stale_on_turn`). THE VIEW'S PRICE: `position.tell_value` with a
+fade halving every 2 days; console setting `price.base.position` 8.0, level with `price.base.interest`.
+TO WATCH: 868's replay had the matcher drawing a page on one turn in three, half of them wrong, and its "1
+lean in 120" was read when sections mostly did not ride; with the room restored those draws now reach the
+prompt, views with them. OWED: pages matched and ridden per 100 turns, the first `views_rode`, and whether a
+wrong page's view leans a reply. THE WARNING: the Runa page's re-weigh runs away at ONE argument (18 "too long"
+since 12-09 15:17Z, about 40 s of Tier A each; 907's halving stops at 1): brief 927. 926 BUILT (0e93d40d6),
+held for its first bench case ("Any new thoughts on the name?" rode no block: "name" is not distinctive in
+the lexicon); the ask's own subject words are to match. Recorded 2026-12-10 16:29Z.
+Next: 926 (the ask knows what it already told him; five bench lines first) -> 927 (a re-weigh cannot run away) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

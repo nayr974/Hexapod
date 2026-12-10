@@ -1677,7 +1677,7 @@ and half a summary (27 of 155 page sections in a week); 876 then sized it into w
 lookups left, and from 12-07 17:38Z only 2 of 324 turns of his drew a page section, against
 7 of 119 that day before (923). Where a view arrives
 beside a remembered item it rides whole or not at all, and a reply's row names a view only
-when its whole line was in the prompt (877). A view changes only
+when its whole line was in the prompt (877). 876's own sizing then left the page no room whenever late memory was in hand, and for three days almost no page rode; since 923 the section has room of its own, and a page his turn matched that does not ride writes why. A view changes only
 by reasoning, never in a reply (O2): when a talk has ended, the next pass reads it once, one
 call for each tested view the talk touched, and sorts what he said: a new argument of his is
 kept on the view as not yet weighed and raises the one want that works positions; his
