@@ -74,7 +74,10 @@ TOPIC_CAP = "price.topic.cap"
 BASE: dict[str, str] = {"found": "price.base.found", "feed": "price.base.feed",
                         "followup": "price.base.followup", "inner": "price.base.inner",
                         #: BRIEF 752: the interest producer (`interests.agenda_items`).
-                        "interest": "price.base.interest"}
+                        "interest": "price.base.interest",
+                        #: BRIEF 923 (d): a view it formed or changed lately
+                        #: (`position.agenda_items`).
+                        "position": "price.base.position"}
 
 SETTINGS: tuple[Setting, ...] = (
     Setting(NOTICE, 12.0, 0.0, 30.0,
@@ -110,6 +113,18 @@ SETTINGS: tuple[Setting, ...] = (
             "BASE of something it has been into: a top interest or strong taste of its "
             "own with evidence this week (value = BASE x interest x fresh x new x "
             "grounded x link). Read each tick."),
+    #: BRIEF 923 (d): STARTS AT 8.0, LEVEL WITH `price.base.interest`: a view
+    #: it worked out is a finding grown from its own interest (decision 331:
+    #: its own opinions are what it brings up), so its interest term is 1 and
+    #: a view formed today is 8 x new x link, over a quiet moment's floor
+    #: (rung 4's 5 and the said-pressure's tail, about 6). It fades with the
+    #: view's age (`position.VIEW_HL_S`, 2 days, no floor), so the old views
+    #: do not crowd in: two weeks old it is 8 x 2^-7, about 0.06. Before 923
+    #: a view ran at 1.26 to 7.39 (median 3.61) against floors of 6 to 11.
+    Setting(BASE["position"], 8.0, 0.0, 16.0,
+            "BASE of a view it formed or changed lately, told as something it wants "
+            "to share (value = BASE x fade x new x grounded x link; fade halves every "
+            "2 days). Starts at 8, level with an interest of its own. Read each tick."),
     Setting(COLD_ASK, 5.0, 0.0, 12.0,
             "Base of a question only he can answer, asked cold: times its consequence "
             "(1.0 his told line, plan, person or project; 0.6 found or thought; "

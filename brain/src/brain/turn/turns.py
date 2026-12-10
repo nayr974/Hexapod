@@ -534,6 +534,9 @@ class Run:
     views_rode: list[str] = dataclasses.field(default_factory=list)
     #: BRIEF 867: the pages whose card rode (`AssembledContext.pages_rode`).
     pages_rode: list[str] = dataclasses.field(default_factory=list)
+    #: BRIEF 923 (c): every page his turn matched and why one did not ride
+    #: (`AssembledContext.pages_matched`, the last build's), on the row.
+    pages_matched: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     #: BRIEF 724 (2): the message keys of this run's last recorded request
     #: (`rows.tail_record`), so the next row keeps only what is new.
     request_keys: list[str] = dataclasses.field(default_factory=list)

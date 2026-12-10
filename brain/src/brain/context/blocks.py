@@ -2629,6 +2629,21 @@ PAGES_INDEX_BUDGET_TOKENS = 300
 #: budget rule (`render_page_on_turn`).
 PAGE_ON_TURN_HEADER = "## What I know about {name}"
 PAGE_MISSING_PREFIX = "Not known yet: "
+#: BRIEF 923 (b): THE PAGE SECTION'S OWN ROOM. The section is paid for by
+#: widening the tail's budget by its own cost (`assembly`), so it is sized
+#: into this, never into what the tail has left: twice a card's short form
+#: (`page_cards.SHORT_TOKENS` 120), which holds the short form whole by
+#: construction with its header, its view and a related line or two. Live
+#: 12-07 17:38Z to 12-09: sized into what the late tail left (876), the
+#: section had no room on 322 of 324 turns of his.
+PAGE_ON_TURN_ROOM_TOKENS = 240
+#: BRIEF 923 (c): why a page his turn matched did not ride (`pages_matched`).
+PAGE_NO_ROOM = "no_room"
+PAGE_STALE_LIST = "stale_list"
+PAGE_OWN_LINE = "own_line"
+PAGE_NOT_SUBJECT = "not_subject"
+PAGE_DECLINES: tuple[str, ...] = (PAGE_NO_ROOM, PAGE_STALE_LIST, PAGE_OWN_LINE,
+                                  PAGE_NOT_SUBJECT)
 
 
 def _page_live(page: Mapping[str, Any]) -> bool:
@@ -2753,21 +2768,58 @@ def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | 
     12-02 15:11:36Z "I literally have no idea what you're talking about"
     answered a question about "designed for C" and was handed the page
     "Literally Wonderful pistachios quality" on "literally" alone."""
+    best = next((m for m in matches_on_turn(entries, turn, lexicon=lexicon, line=line)
+                 if not m.get("own_line_off")), None)
+    return best
+
+
+def matches_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
+                    lexicon: Any = None, line: str = "") -> list[dict[str, Any]]:
+    """BRIEF 923 (c): EVERY page his turn matched, by the one matcher, in the
+    order `match_page_on_turn` ranks them (most words, then the lower id);
+    the first not marked `own_line_off` is the ONE page. A page matched on
+    his words whose name the robot's own line (`line`) is not on carries
+    `own_line_off` (733's rule refused it). Pure: the same calls the one
+    page's match made, on the in-memory list."""
     if not entries or not turn:
-        return None
-    best: tuple[int, str, dict[str, Any]] | None = None
+        return []
+    ranked: list[tuple[tuple[int, str], dict[str, Any]]] = []
     for entry in entries:
+        off: dict[str, Any] | None = None
         for name in entry.get("names") or ():
             found = _subject.turn_on(turn, name, lexicon=lexicon)
             if not found:
                 continue
             if line and not _subject.turn_on(line, name, lexicon=lexicon):
+                if off is None:
+                    off = {**entry, "matched": found.record(), "own_line_off": True}
+                    off_key = (-len(found.words), str(entry.get("id")))
                 continue
-            key = (-len(found.words), str(entry.get("id")))
-            if best is None or key < (best[0], best[1]):
-                best = (key[0], key[1], {**entry, "matched": found.record()})
+            ranked.append(((-len(found.words), str(entry.get("id"))),
+                           {**entry, "matched": found.record()}))
+            off = None
             break
-    return best[2] if best is not None else None
+        if off is not None:
+            ranked.append((off_key, off))
+    ranked.sort(key=lambda r: r[0])
+    return [m for _k, m in ranked]
+
+
+def stale_on_turn(written: Iterable[str], entries: Sequence[Mapping[str, Any]] | None,
+                  turn: str | None, *, lexicon: Any = None) -> list[str]:
+    """BRIEF 923 (c): the pages written since the in-memory list was built
+    (`written`, page ids off the store's write hook, never a read) that the
+    list does not hold and his turn is on by the id's own words: a page his
+    turn matched that a stale list could not hand it. Pure."""
+    held = {str(e.get("id")) for e in (entries or ())}
+    out = []
+    for pid in written:
+        pid = str(pid)
+        if not pid or pid in held or not turn:
+            continue
+        if _subject.turn_on(turn, pid.replace("-", " "), lexicon=lexicon):
+            out.append(pid)
+    return sorted(out)
 
 
 def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
