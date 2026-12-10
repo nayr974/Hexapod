@@ -5473,7 +5473,19 @@ DISABLE_CRASHDUMP_COLLECTION=1, HUB_EVENTS_BASE_URL on loopback, ZOO_INTERNET_CH
 919 BUILT (a226e56d4), four tests red (test_318, test_351, test_inner_life, test_rearm_sequence), being sorted
 into code faults and tests pinning the old full reset. 932's bar is marked (200 memberships: 93 belong, 98 do
 not, 9 cannot tell). Recorded 2026-12-10 20:38Z.
-Next: 919 (four reds being sorted) -> 932 (what goes on a page is judged by meaning; bar marked) -> 930 (tastes) -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4 to prove its address holds; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED 12-10, 919 1d1e62944 (GREEN, all clock arms; with `bench/933/`), LIVE 20:56:24Z (0/0): ALONE AND BORED,
+ITS WORK RELIEVES IT BY A SHARE (decision 387). THE RESET BUG: episodes carry `RAISED_AT` and
+`engaged_recently` reads it, so a decaying episode re-stamped each tick is no engagement and boredom builds.
+RELIEF: `mood.relieve(store, now, act, yield)` with `mood.RELIEF_SHARES` (stimulation / growth / connection):
+mull kept .45/.15/.06, wrote .35/0/.04, dry .1/0/0; goal step kept .3/.3/.06, wrote .2/.2/.04, done .6/.6/.06;
+project step kept .4/.3/.06, wrote .35/.25/.05, dry .08/.03/0; a stage done .5/.5/.06; a project done
+.7/.8/.06; an activity played .3/0/.03, reading started .1, doze .1, dry .05. No act zeroes a need. CONNECTION
+is eased by solo work up to 0.35, the ease halving hourly, and cleared only by his exchange; what it kept
+while lonely raises its telling's want (`lonely_mark`, `kept_lonely`). The night curve is written on the
+drives row. The four reds were tests pinning the old full reset (318, 351, inner_life, rearm_sequence); no
+code fault. OWED over the first day: the needs by hour with the room empty, passes and steps by day and
+night, bored and frustrated minutes against the week before. Recorded 2026-12-10 20:58Z.
+Next: 932 (what goes on a page is judged by meaning; bar held blind) -> 930 (tastes) -> 928 (sources of its own) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4 to prove its address holds; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
