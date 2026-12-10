@@ -5536,7 +5536,21 @@ withdrew 1,936 of 2,743 (shared 1,837 of 2,322; vector 97 of 417; goal 2 of 4). 
 linked pages, median 12, p90 61 (Ryan 144, the hard-manager lyric 116, the unread-offer reflection 110);
 after: 199 linked pages, median 5, p90 16 (Ryan 120, his feedback on its persona 56, someone 49, Work 38).
 Recorded 2026-12-10 23:02Z.
-Next: the taste cull's dry run to him -> 935b (links judged on whether the subjects connect; one rework, the same bar) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+HIS REPORT 12-10 (Alec's page shown related to unrelated pages; then: "they are marked as refused - but the
+links diagram and other lists still shows them"). READ: none of his eight was a kept link of either Alec page
+(alec: kept 17, refused 45, withdrawn 27; alec-alex: kept 30, refused 47, withdrawn 33); the console's diagram
+drew kept solid, proposed dashed and REFUSED dotted, and every count added the three.
+LANDED 12-10, 937 3eeadf116 (GREEN 23:31:14Z; `node --check` passed on the planning box), LIVE 23:31:39Z (5
+WARNING, gaze-feed stale lines while perception caught up; 0 ERROR): THE CONSOLE DRAWS KEPT LINKS ONLY.
+`pages_views.standing` gives each pair one state (kept, refused, withdrawn, proposed); the diagram, glance,
+bar, list and counts read kept only; the rest sit in one collapsed list ("not links, not drawn") with state,
+why, rule and time; `link_totals` gains `withdrawn`.
+THE STOP OVERRAN AGAIN at this restart, and 930's rider named it: "awaiting 3 thread(s) in flight:
+mind_curiosity_decay (decay_curiosities, 24.2s), mind_inner_life (BgeSmallEmbedder.encode, 22.2s),
+mind_residents (_pursue, 0.2s)"; abandoned with `mind_curiosity_decay` at 27.1 s: brief 938.
+936 BUILT (0f5bfbf8d): `catch_up_932_one_word_members.py --all-words` judges the matched-route memberships on
+more than one word; its dry run comes to the planner first. Recorded 2026-12-10 23:33Z.
+Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 938 (a long mind job stops between batches; why a decay pass takes 27 s) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
