@@ -1650,7 +1650,8 @@ def ruled_subject(item: Mapping[str, Any]) -> tuple[str, bool]:
 def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
              m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
              lexicon: Any, ops: Ops | None = None,
-             kind: str = interests.KIND_SUBJECT) -> tuple[dict[str, Any] | None, bool]:
+             kind: str = interests.KIND_SUBJECT,
+             seats: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any] | None, bool]:
     """The interest entry a ruled-out row is said to belong to: an existing
     page's, an entry wrongly merged into this page (un-merged: that is the
     one way a wrong merge is undone, 3.5), or a new one minted under the
@@ -1687,9 +1688,26 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
                 ops.append(unmerge)
             return entry, True
     entry = pages.resolve_entry(state, subject=belongs, lexicon=lexicon)
+    if entry is not None and entry.get(pages.HELD_FIELD):
+        #: BRIEF 922: a page set back to a candidate, named again: made a
+        #: page when this row is an independent mention, else filed nowhere.
+        cand = pages.candidate_for(store, entry_id=str(entry.get(interests.ID_FIELD) or ""))
+        return _second(store, state, cand, m, now=now, forgotten=forgotten, ops=ops,
+                       seats=seats)
     if entry is not None:
         return (None, False) if str(entry.get(interests.ID_FIELD) or "") == here \
             else (entry, False)
+    if pages.is_read_ref(m.get("ref")):
+        #: BRIEF 922: ONE STRAY READ DOES NOT START A SUBJECT. A page this
+        #: read alone would start is held as a candidate (the read filed
+        #: nowhere); a second, independent mention makes it the page.
+        cand = pages.candidate_for(store, belongs, lexicon=lexicon)
+        if cand is None:
+            pages.hold_candidate(store, belongs, kind=kind, member_=m, from_page=here,
+                                 now=now)
+            return None, False
+        return _second(store, state, cand, m, now=now, forgotten=forgotten, ops=ops,
+                       seats=seats)
     made = pages.mint(store, state, belongs, kind=kind,
                       ref=str(m.get("ref")), now=now, standing=str(m.get("standing")),
                       forgotten=forgotten)
@@ -1704,6 +1722,27 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
                                 ident=ident, kind=kind)
         ops.append(remint)
     return made, made is not None
+
+
+def _second(store: StoreLike, state: dict[str, Any], cand: Mapping[str, Any] | None,
+            m: Mapping[str, Any], *, now: float, forgotten: set[str], ops: Ops | None,
+            seats: list[dict[str, Any]] | None) -> tuple[dict[str, Any] | None, bool]:
+    """BRIEF 922: `m` names an open candidate: when it is an independent
+    mention, the candidate is made a page (`pages.revive`; appended to
+    `seats`, for `refile_ruled` to seat its read on the page beside `m`) and
+    its entry returned for `m` to be filed on; else `(None, False)`, `m`
+    filed nowhere."""
+    if cand is None or not pages.independent(store, cand, m):
+        return None, False
+    ref = str(m.get("ref") or "")
+    entry = pages.revive(store, state, cand, now=now, by_ref=ref, forgotten=forgotten)
+    if entry is None:
+        return None, False
+    if ops is not None:
+        ops.append(pages.revive_op(entry, ref=ref, now=now))
+    if seats is not None:
+        seats.append(dict(cand))
+    return entry, True
 
 
 def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
@@ -1722,9 +1761,11 @@ def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any
     if not belongs:
         return "", None, False
     ref = str(m.get("ref") or "")
+    seats: list[dict[str, Any]] = []
     entry, changed = _belongs(store, state, page, m, belongs, now=now, forgotten=forgotten,
                               lexicon=lexicon, ops=ops,
-                              kind=interests.KIND_PERSON if person else interests.KIND_SUBJECT)
+                              kind=interests.KIND_PERSON if person else interests.KIND_SUBJECT,
+                              seats=seats)
     ident = str((entry or {}).get(interests.ID_FIELD) or "")
     if not ident or ident in forgotten:
         return "", None, changed
@@ -1733,6 +1774,11 @@ def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any
     other["name"] = str(entry.get("topic") or "")
     other["kind"] = interests.kind_of(entry)
     other["merged_into"] = ""
+    for cand in seats:
+        #: BRIEF 922: the candidate this row made a page: its read is filed
+        #: on it first (the caller saves the page with `m` on it).
+        if pages.seat(store, other, cand, now=now, by_ref=ref):
+            moved = other
     if pages.file(store, other, ref, kind=str(m.get("kind")), via=pages.VIA_MATCHED,
                   standing=str(m.get("standing")), now=now, of=m.get("at"),
                   text=str(m.get("text") or ""), moved_from=str(page["id"])):
