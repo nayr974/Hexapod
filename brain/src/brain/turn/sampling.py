@@ -280,7 +280,9 @@ def overlay(base: TurnSampling, console: Mapping[str, Any]) -> TurnSampling:
 #   THINKING    the inner voice's passes; the reflective faculties (loom,
 #               reverie, preoccupation, predict, goal_propose, goal_step,
 #               relief, replay, say); the subconscious; deep_think's salvage.
-#               The card's non-thinking values, 0.7 / 0.8 / 20, presence 1.5.
+#               The card's non-thinking values, 0.7 / 0.8 / 20, presence 1.5;
+#               a structured (JSON) pass sends presence 0 (BRIEF 924 rider,
+#               `JsonRequest`).
 #   JUDGING     judging and filing: the after-reply check, both appraisals,
 #               the answer judgement, late_context, ask_worth, the intent
 #               extraction, social.interpret, the taste verdict, the nightly's
@@ -416,6 +418,11 @@ class Caller:
     why: str = ""
 
 
+#: BRIEF 924 (rider): a `complete_json` request never sends a presence
+#: penalty (`brain.gateway.types.JsonRequest` sends 0 for any it is given).
+STRUCTURED_WHY = ("structured (BRIEF 924 rider): its group's fields less the "
+                  "presence penalty, sent as 0 by `JsonRequest`")
+
 #: EVERY REQUEST SITE IN THE TREE. `module`/`function` are where the request
 #: is constructed (the census matches them against the source); `sites` is
 #: how many constructions that function holds.
@@ -439,13 +446,14 @@ CALLERS: tuple[Caller, ...] = (
            "goal_step, relief, replay, say, project_step, project_judge, project_plan)",
            "b", THINKING, "brain.mind_loop.reflective", "_complete",
            why="the pass's own tier: BRIEF 911's project_plan asks Tier A "
-               "(`projects.PLAN_TIER`), every other faculty Tier B"),
+               "(`projects.PLAN_TIER`), every other faculty Tier B; " + STRUCTURED_WHY),
     Caller("preoccupation's resolved check", "b", JUDGING,
            "brain.mind_loop.reflective", "_recheck_call"),
     Caller("intent extraction", "b", JUDGING, "brain.mind_loop.residents", "extract_intents"),
     Caller("his ask's subject", "b", JUDGING, "brain.mind_loop.residents",
            "derive_asked_subjects"),
-    Caller("subconscious", "b", THINKING, "brain.mind_loop.subconscious", "_call"),
+    Caller("subconscious", "b", THINKING, "brain.mind_loop.subconscious", "_call",
+           why=STRUCTURED_WHY),
     Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
     Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),
     Caller("social interpret", "b", JUDGING, "brain.social.l4", "interpret_request"),
@@ -476,7 +484,7 @@ CALLERS: tuple[Caller, ...] = (
     #: PERCEPTION's two raw clients, through the mirror (`perception/sampling.py`).
     #: BRIEF 762: a position on a page, its two Tier A calls (form, test).
     Caller("a position on a page (position_pass)", "a", THINKING,
-           "brain.mind_loop.position_pass", "ask"),
+           "brain.mind_loop.position_pass", "ask", why=STRUCTURED_WHY),
     Caller("a read filed to its page (page_reads, 863b2)", "b", JUDGING,
            "brain.context.page_reads", "judge"),
     Caller("a page's first card by day (page_reads, 869)", "a", JUDGING,

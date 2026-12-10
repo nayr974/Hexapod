@@ -146,6 +146,13 @@ def test_the_nightly_prompt_shows_the_project_slot_with_its_interests_first_and_
         store):
     turn, at = _turn(store, "I spent the whole evening playing Slay the Spire again")
     _interest(store, SUBJECT, at)
+    #: BRIEF 924 (planning's binding definition): the slot shows an interest
+    #: only when it has WORKED it; one read of its own kept on its page.
+    entry = interests.find(interests.load(store), SUBJECT)
+    page = pages.load_page(store, entry[interests.ID_FIELD])
+    assert pages.file(store, page, "tool_calls:916", kind=pages.K_READ, via=pages.VIA_KEY,
+                      standing=pages.FOUND, now=at)
+    pages.save_page(store, page, now=at)
     gateway = Gateway({"new": [], "update": [], SLOT: []})
     _night(store, gateway, _day(at))
     system, user = (m["content"] for m in gateway.messages[0])

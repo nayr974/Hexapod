@@ -1834,129 +1834,219 @@ OWN_QUESTIONS = 5
 
 #: **BRIEF 924 (a), decision 385: THE SLOT'S GROUND IS ITS OWN.** 12-10
 #: 08:51Z the slot was shown questions it held FOR him ("To ask him about
-#: ...") and findings about his job, and offered nothing of its own. What is
-#: his is decided by STRUCTURE, never by a word list:
+#: ...") and findings about his job, and offered nothing of its own. Planning's
+#: definition (binding, 12-10), decided on the store's own fields, never a word
+#: list, and read against the live store's shapes (`slot_diag_924`: 354 pages,
+#: 175 of them sharing a row with his page, so a link to him is no test):
 #:
-#: * a question is its own about the world when its route is one the robot
-#:   takes itself (`OWN_ROUTES`: none yet, or a web lookup), it names no one
-#:   (`about` is empty: a person page's question, a people ask, an activity
-#:   or a rhythm arm each name theirs), its origin is not a reader of him
-#:   (`HIS_ORIGINS`), and it is not filed to a page of his;
-#: * a finding is its own when it closed on its own lookup (`resolve_via` in
-#:   `OWN_ROUTES`: not `asked`, not the night's integrator of his day), from no
-#:   turn of his (`resolved_source` not `turn:`/`told:`), names no one, and is
-#:   not filed to a page of his;
-#: * a page of his is a person page (his own included) or a page with a kept
-#:   link to his page (`pages.PRIMARY`): the subject a fact about him shares.
+#: * an INTEREST it has WORKED: its own reads kept on the interest's page
+#:   (members `read`/`found`), its findings kept there (`finding`/`curiosity`
+#:   standing `found`), a goal step of a goal of its own that fed it (a
+#:   `goals.lookup` row naming it), or a liking it voiced (a taste row of its
+#:   own `opinion` or `verdict` with a positive charge). Ranked by that work,
+#:   then by its newest. A person interest, one about its own workings, and
+#:   one whose page holds more of his rows (`told`, `heard`, his turns) than
+#:   of its own finding are not its ground.
+#: * an OPEN QUESTION of its own reading or thinking about the WORLD: a
+#:   question (`kind`), on its own route (`OWN_ROUTES`), naming no one
+#:   (`about`), never born of the camera or of reading him (`NOTICE_ORIGINS`:
+#:   the subconscious's noticings cite perception's rows), and filed only to
+#:   pages of the world (`world_page`). A question on no page cannot be
+#:   vouched for and is left out ("About Alec/Alex", "About Notification
+#:   System Architecture" stood on none).
+#: * a FINDING it kept from its own lookups (`resolve_via` on its own route,
+#:   no turn of his behind it) under the same page test.
 #:
-#: Its interests are ranked by ITS OWN ENGAGEMENT with each, read off the
-#: pages in ONE read (`pages.pages_one_read`): what it looked up and kept on
-#: the page (members standing `found`: its web reads, its findings, the
-#: questions it researched) and a position it formed there; the charge breaks
-#: ties. A person interest or a page of his is not its ground.
+#: A page of the world is a subject page with at least one row it found
+#: itself and no row of his (`told`, `heard`, a turn, a person), none the
+#: camera saw (`seen`), and no goal on it but one of its own. An empty ground
+#: is a true answer.
 SLOT_PAGE = "slot_page"
 SLOT_ENTRY_KIND = "slot_entry_kind"
 SLOT_ROW = "slot_row"
 SLOT_ROW_FIELDS: tuple[str, ...] = ("resolve_via", "resolved_source", "about", "origin")
 OWN_ROUTES: tuple[str, ...] = ("", "search")
-HIS_ORIGINS: tuple[str, ...] = ("people", "rhythm", "activity")
+#: The camera's noticings (`subconscious`), its sightings of his activity and
+#: rhythm, and its asks about his people: none is a question about the world.
+NOTICE_ORIGINS: tuple[str, ...] = ("subconscious", "activity", "rhythm", "people")
 HIS_SOURCE_PREFIXES: tuple[str, ...] = ("turn:", "told:")
-#: The position field on a page (`mind.position.FIELD`, respelled: the slot
-#: reads it and nothing more).
-POSITION_FIELD = "position"
+#: A page member that is his: his words (`told`), what it overheard
+#: (`heard`), a turn, a person.
+HIS_STANDINGS: tuple[str, ...] = ("told", "heard")
+HIS_MEMBER_KINDS: tuple[str, ...] = ("turn", "person")
+CAMERA_STANDINGS: tuple[str, ...] = ("seen",)
+#: The members that are its own work on a page.
+WORK_KINDS: tuple[str, ...] = ("read", "finding", "curiosity")
+#: A liking it voiced (`taste.note`'s sources from its own lines).
+VOICED_SOURCES: tuple[str, ...] = ("opinion", "verdict")
+#: How many interests the slot shows.
+OWN_INTERESTS = 6
 
 
-def _his_pages(all_pages: Sequence[Mapping[str, Any]]) -> tuple[set[str], set[str]]:
-    """BRIEF 924 (a): the ids of his pages and the refs filed to them. Pure."""
+def page_tally(page: Mapping[str, Any] | None) -> dict[str, Any]:
+    """BRIEF 924 (a): a page's members by whose they are. Pure."""
     from . import pages
 
-    ids: set[str] = set()
-    refs: set[str] = set()
-    for page in all_pages:
-        linked = any(isinstance(x, Mapping) and str(x.get("to") or "") == pages.PRIMARY
-                     for x in (page.get("links") or ()))
-        if pages.is_person_page(page) or linked:
-            ids.add(str(page.get("id") or ""))
-            refs.update(str(m.get("ref") or "") for m in pages.members(page))
-    return ids, refs
+    out: dict[str, Any] = {"his": 0, "seen": 0, "found": 0, "work": 0, "goals": [],
+                           "last": 0.0}
+    for m in pages.members(page or {}, held=pages.HELD_KEPT):
+        kind, standing = str(m.get("kind") or ""), str(m.get("standing") or "")
+        if standing in HIS_STANDINGS or kind in HIS_MEMBER_KINDS:
+            out["his"] += 1
+        if standing in CAMERA_STANDINGS:
+            out["seen"] += 1
+        if standing == pages.FOUND:
+            out["found"] += 1
+            if kind in WORK_KINDS:
+                out["work"] += 1
+                out["last"] = max(out["last"], epoch(m.get("at")) or 0.0)
+        if kind == pages.K_GOAL:
+            out["goals"].append(str(m.get("ref") or ""))
+    return out
 
 
-def engagement(page: Mapping[str, Any] | None) -> int:
-    """BRIEF 924 (a): its own engagement with a page: the rows it looked up
-    and kept there (standing `found`), and one for a position it formed. Pure."""
-    from . import pages
+def _own_goal(goal: Mapping[str, Any] | None) -> bool:
+    """A goal of its own: grown from its own grounds, not about him."""
+    from . import projects
 
-    if not page:
-        return 0
-    found = sum(1 for m in pages.members(page, held=pages.HELD_KEPT)
-                if str(m.get("standing") or "") == pages.FOUND)
-    view = page.get(POSITION_FIELD)
-    return found + int(isinstance(view, Mapping) and bool(str(view.get("claim") or "")))
+    return (isinstance(goal, Mapping) and projects.own_grown(goal)
+            and str(goal.get(ABOUT_FIELD) or "") != "him")
 
 
-def own_question(key: str, row: Mapping[str, Any], his_refs: set[str]) -> bool:
+def world_page(page: Mapping[str, Any] | None,
+               goals_by_id: Mapping[str, Mapping[str, Any]]) -> bool:
+    """BRIEF 924 (a): a subject page of the world it found itself. Pure."""
+    from . import interests, pages
+
+    if not page or page.get("forgotten") or str(page.get("id") or "") == pages.PRIMARY \
+            or str(page.get("kind") or interests.KIND_SUBJECT) != interests.KIND_SUBJECT:
+        return False
+    tally = page_tally(page)
+    return (tally["found"] > 0 and not tally["his"] and not tally["seen"]
+            and all(_own_goal(goals_by_id.get(g)) for g in tally["goals"]))
+
+
+def own_question(key: str, row: Mapping[str, Any], filed: Mapping[str, Sequence[str]],
+                 world: set[str]) -> bool:
     """BRIEF 924 (a): an open question of its own about the world. Pure."""
-    return (str(row.get("resolve_via") or "") in OWN_ROUTES
+    on = list(filed.get(str(key)) or ())
+    return (str(row.get("kind") or "question") == "question"
+            and str(row.get("resolve_via") or "") in OWN_ROUTES
             and not str(row.get("about") or "").strip()
-            and str(row.get("origin") or "") not in HIS_ORIGINS
-            and str(key) not in his_refs)
+            and str(row.get("origin") or "") not in NOTICE_ORIGINS
+            and bool(on) and all(p in world for p in on))
 
 
-def own_finding(source: Mapping[str, Any], his_refs: set[str]) -> bool:
+def own_finding(source: Mapping[str, Any], filed: Mapping[str, Sequence[str]],
+                world: set[str]) -> bool:
     """BRIEF 924 (a): a resolved curiosity it found out itself. Pure."""
     row = source.get(SLOT_ROW) if isinstance(source.get(SLOT_ROW), Mapping) else {}
+    on = list(filed.get(str(source.get("ref") or "")) or ())
     return (str(row.get("resolve_via") or "") in OWN_ROUTES
             and not str(row.get("resolved_source") or "").startswith(HIS_SOURCE_PREFIXES)
             and not str(row.get("about") or "").strip()
-            and str(row.get("origin") or "") not in HIS_ORIGINS
-            and str(source.get("ref") or "") not in his_refs)
+            and str(row.get("origin") or "") not in NOTICE_ORIGINS
+            and bool(on) and all(p in world for p in on))
+
+
+def _lookups_by_interest(store: StoreLike, goals_by_id: Mapping[str, Mapping[str, Any]]
+                         ) -> dict[str, list[float]]:
+    """Each interest's goal steps of its own (`goals.lookup` rows of a goal of
+    its own naming it), as their times. One read."""
+    out: dict[str, list[float]] = {}
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE, "event": EVENT_LOOKUP},
+                       order="id")
+    for r in rows:
+        j = r.get("json") if isinstance(r.get("json"), Mapping) else {}
+        topic = slug(str(j.get("interest") or ""))
+        if topic and int(j.get("found") or 0) > 0 \
+                and _own_goal(goals_by_id.get(str(j.get("goal") or ""))):
+            out.setdefault(topic, []).append(float(j.get("at") or 0.0))
+    return out
+
+
+def interest_work(source: Mapping[str, Any], page: Mapping[str, Any] | None,
+                  steps: Mapping[str, Sequence[float]],
+                  targets: Mapping[str, Mapping[str, Any]]) -> tuple[int, float]:
+    """BRIEF 924 (a): `(work, newest)` of its own on one interest. Pure."""
+    from . import taste
+
+    topic = slug(str(source.get("text") or ""))
+    tally = page_tally(page)
+    mine = list(steps.get(topic) or ())
+    liked = [as_float(r.get("last")) for k, r in targets.items()
+             if isinstance(r, Mapping) and str(r.get("src") or "") in VOICED_SOURCES
+             and as_float(r.get("charge")) > 0.0 and taste.matches(topic, str(k), r)]
+    work = tally["work"] + len(mine) + len(liked)
+    return work, max([tally["last"], *mine, *liked, 0.0])
 
 
 def own_ground(store: StoreLike | None,
                sources: Mapping[str, Mapping[str, Any]] | None = None
                ) -> dict[str, Any]:
     """BRIEF 916 (a), 924 (a): what the `project` slot is shown, ITS OWN:
-    its interests (tokens) ranked by its own engagement, its own findings
-    (tokens), its tastes (`taste.taste_line`: lines of its own voice) and its
-    open questions about the world. The nightly pass and the idle propose
-    both call this with their `mint_sources`. `left_out` counts what was his.
-    Reads only, off the loop; each leg fail-soft."""
+    its worked interests (tokens) ranked by its work and its newest, its own
+    findings (tokens), its tastes (`taste.taste_line`: lines of its own
+    voice) and its open questions about the world. The nightly pass and the
+    idle propose both call this with their `mint_sources`. Batched reads
+    (the pages in one row, the goals row, the lookups, the taste row, the
+    open questions), off the loop. `left_out` counts what was not its own.
+    Each leg fail-soft."""
     sources = sources or {}
     out: dict[str, Any] = {"tastes": [], "questions": [], "interests": [], "findings": [],
                            "left_out": {"interests": 0, "questions": 0, "findings": 0}}
     if store is None:
         return out
+    from . import interests, pages, taste
+
     all_pages: list[dict[str, Any]] = []
     try:
-        from . import pages
-
         all_pages = pages.pages_one_read(store)
-    except Exception:  # noqa: BLE001 - no page read is no ranking and no page test
+    except Exception:  # noqa: BLE001 - no page read: nothing can be vouched for
         log.warning("goals: the pages could not be read for the slot", exc_info=True)
+    state = load(store)
+    goals_by_id = {str(g.get("id") or ""): g
+                   for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
+                   if isinstance(g, Mapping)}
     by_id = {str(p.get("id") or ""): p for p in all_pages}
-    his_ids, his_refs = _his_pages(all_pages)
-    ranked: list[tuple[int, int, str]] = []
+    world = {pid for pid, p in by_id.items() if world_page(p, goals_by_id)}
+    filed: dict[str, list[str]] = {}
+    for pid, p in by_id.items():
+        for m in pages.members(p):
+            filed.setdefault(str(m.get("ref") or ""), []).append(pid)
+    try:
+        steps = _lookups_by_interest(store, goals_by_id)
+    except Exception:  # noqa: BLE001 - no lookup read is no step counted
+        log.warning("goals: the lookups could not be read for the slot", exc_info=True)
+        steps = {}
+    try:
+        tstate = taste.load(store)
+    except Exception:  # noqa: BLE001 - no taste read is no liking and no line
+        log.warning("goals: the tastes could not be read", exc_info=True)
+        tstate = {}
+    targets = tstate.get("targets") if isinstance(tstate.get("targets"), Mapping) else {}
+    ranked: list[tuple[int, float, int, str]] = []
     for n, (token, s) in enumerate(sources.items()):
         if s.get("kind") == CITE_INTEREST:
-            pid = str(s.get(SLOT_PAGE) or "")
-            if str(s.get(SLOT_ENTRY_KIND) or "") == "person" or pid in his_ids:
+            page = by_id.get(str(s.get(SLOT_PAGE) or ""))
+            tally = page_tally(page)
+            work, last = interest_work(s, page, steps, targets)
+            if str(s.get(SLOT_ENTRY_KIND) or "") == interests.KIND_PERSON \
+                    or (page is not None and pages.is_person_page(page)) \
+                    or interests.is_workings(str(s.get("text") or "")) \
+                    or tally["his"] > tally["found"] or work <= 0:
                 out["left_out"]["interests"] += 1
                 continue
-            ranked.append((-engagement(by_id.get(pid)), n, token))
+            ranked.append((-work, -last, n, token))
         elif s.get("kind") == CITE_RESOLVED:
-            if own_finding(s, his_refs):
+            if own_finding(s, filed, world):
                 out["findings"].append(token)
             else:
                 out["left_out"]["findings"] += 1
-    out["interests"] = [t for _e, _n, t in sorted(ranked)]
-    try:
-        from . import taste
-
-        line = taste.taste_line(taste.load(store))
-        if line:
-            out["tastes"].append(truncate(line, 2 * SOURCE_CHARS))
-    except Exception:  # noqa: BLE001 - no taste read is no line
-        log.warning("goals: the tastes could not be read", exc_info=True)
+    out["interests"] = [t for *_k, t in sorted(ranked)][:OWN_INTERESTS]
+    line = taste.taste_line(tstate) if tstate else ""
+    if line:
+        out["tastes"].append(truncate(line, 2 * SOURCE_CHARS))
     try:
         from . import curiosity
 
@@ -1964,7 +2054,7 @@ def own_ground(store: StoreLike | None,
             q = " ".join(str(row.get("question") or "").split())
             if not q:
                 continue
-            if not own_question(key, row, his_refs):
+            if not own_question(key, row, filed, world):
                 out["left_out"]["questions"] += 1
                 continue
             if len(out["questions"]) < OWN_QUESTIONS:
