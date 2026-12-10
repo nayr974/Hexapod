@@ -5446,7 +5446,19 @@ HIS WORD (decision 391): a taste is its own or shared with grounds of its own, o
 list held now is culled the same way (brief 930: a structured Tier A judgement citing rows; a dry run to the
 planner and to him before any apply; the caught ones retired by row). Order: after 919, before 928.
 Recorded 2026-12-10 18:08Z.
-Next: 922 (landing) -> 919 -> 930 (tastes: its own or not recorded; the cull's dry run first) -> 928 (sources of its own) -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED 12-10, 922 547878851 (GREEN 18:18:41Z), LIVE 18:19:00Z (0/0; the catch-up applied between stop and
+start): ONE STRAY READ DOES NOT START A SUBJECT. A page proposed by a card writer's `not_about` re-file of a
+single search read is held as a candidate (`pages.hold_candidate`; rows `page.candidate`,
+`page.candidate_made`), the read filed nowhere, and becomes a page on a second independent mention (another
+ref, run or query; his turn; the meaning leg), a set-back page waking only on a mention made after it. DATA
+(rows, nothing deleted): against-the-day-novel set back with 74 members unfiled and 3 curiosities withdrawn;
+sara-lewis-hartley and storygirl-sarah set back. The novel's page had soaked up 59 reads, five turns of his
+(on the word "against") and four facts. After the unfile, his turn t58423 ("I laid it up against my other
+blanket.") is filed NOWHERE, having had no subject of its own; the other four turns and the four facts remain
+on their other pages, several of those filings loose too (a staffing fact on island-game, a settling fact on
+mofi-records): the same word-match soak in how turns and facts are filed, the third instance (the name ask's
+placed lines, this page): a read is asked before any patch. Recorded 2026-12-10 18:20Z.
+Next: 919 (building) -> 930 (tastes: its own or not recorded; the cull's dry run first) -> 928 (sources of its own) -> 917 -> 925 (last); the read on how turns and facts are filed to pages; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
