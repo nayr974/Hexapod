@@ -242,7 +242,10 @@ def test_THE_HAPPY_PATH_OF_EACH_TOOL():
     assert call(t["roon_play"], zone="Kitchen",
                 path=["Library", "Artists", "Neil Young"])["ok"]
     assert call(t["roon_transport"], zone="Kitchen", action="pause")["ok"]
-    assert call(t["roon_volume"], zone="Kitchen", percent=40)["ok"]
+    #: 929: 40 is above the robot's own 10, so it is HIS turn's call here.
+    from brain.tools.registry import ToolContext
+    assert asyncio.run(t["roon_volume"].executor(
+        {"zone": "Kitchen", "percent": 40}, ToolContext(turn_source="voice")))["ok"]
     assert ("play_key", "Kitchen", "search:k0") in a.calls
     assert ("play_path", "Kitchen", ["Library", "Artists", "Neil Young"]) in a.calls
 

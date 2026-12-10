@@ -417,6 +417,10 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
      "interpolated from the bound the executor refuses past (`MIND_TOPIC_CHARS`)"),
     ("brain/src/brain/integrations/roon.py", r"0 to \{volume_cap\} percent",
      "interpolated from the cap the executor refuses past (`volume_cap`)"),
+    #: BRIEF 929: the robot's own ceiling, interpolated from the constant
+    #: `roon_volume` refuses its own calls past.
+    ("brain/src/brain/integrations/roon.py", r"at most \{OWN_VOLUME_CAP\}",
+     "interpolated from the ceiling the executor refuses past (`OWN_VOLUME_CAP`)"),
     #: BRIEF 617: perception's package is scanned whole; these strings are
     #: never sent to a model.
     ("perception/src/perception/objects.py", r"size ratio <= \{OBJECT_MATCH_SIZE_RATIO\}",

@@ -561,15 +561,16 @@ def test_a_zone_quiet_on_two_ticks_past_the_settle_is_his_hand(store):
     assert second["reason"] == act.REASON_HIS_HAND
     assert act.REASON_HIS_HAND in act.REASONS
 
-    #: **NO TRANSPORT, AND THE LEVEL BACK.** A stop on top of his own would be
+    #: **NO TRANSPORT, AND NO LEVEL RAISED BY ITSELF (929).** A stop on top of his own would be
     #: the robot taking away whatever he started in the seconds since.
     assert len(tools.named("roon_transport")) == sent_before, (
         "his hand's stop sent a transport of its own")
     assert second["music"]["transport_sent"] is False
-    assert second["music"]["volume_restored"] is True
+    #: 929: the level stays at the robot's 10; his 42 is his to set again.
+    assert second["music"]["volume_restored"] is False
     assert second["music"]["volume_before"] == 42
-    assert tools.named("roon_volume")[-1] == {"zone": act.MUSIC_ZONE, "percent": 42}
-    assert tools.core.level == 42
+    assert tools.named("roon_volume")[-1] == {"zone": act.MUSIC_ZONE, "percent": 10}
+    assert tools.core.level == 10
 
     #: **THE HOLD, ON THE ROW**, ending when his window ends.
     row = read_state(store, act.STATE) or {}
