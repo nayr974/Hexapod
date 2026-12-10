@@ -1294,7 +1294,7 @@ says them and the reply is shown the ask's working: the standing text, the kept 
 his last words on it, with one line that what is already put forward is not presented as
 new (888; decision 378). No list of candidates with his verdict on each is kept: the
 small model could not tell a candidate from a word on the real talk, so his words reach
-the standing text through the ask's own passes. What the ask came to is one agenda item kept until told (3.4).
+the standing text through the ask's own passes. The block ends with what he already knows of it (926; decision 388): when it told him where it stood and what he answered, his words quoted and none of its own, since a line of its own listed there was copied back out as the next reply; from that it speaks of where it stands and what is new, and does not announce again what he has heard. A turn matches an ask by the ask's own subject and question, never by words of his that were placed on it, and an ask already told is thought over again when he has talked on it since. What the ask came to is one agenda item kept until told (3.4).
 Nothing of the inner life starts while the engine-down spell is open (3.6's voice
 paragraph, 842): the mull, the scene pass and the ask's backstop start nothing and
 spend nothing until the engine answers, and a pass whose reply came back empty or

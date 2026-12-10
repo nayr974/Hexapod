@@ -5381,7 +5381,20 @@ wrong page's view leans a reply. THE WARNING: the Runa page's re-weigh runs away
 since 12-09 15:17Z, about 40 s of Tier A each; 907's halving stops at 1): brief 927. 926 BUILT (0e93d40d6),
 held for its first bench case ("Any new thoughts on the name?" rode no block: "name" is not distinctive in
 the lexicon); the ask's own subject words are to match. Recorded 2026-12-10 16:29Z.
-Next: 926 (the ask knows what it already told him; five bench lines first) -> 927 (a re-weigh cannot run away) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
+LANDED 12-10, 926 9d07d2330 (GREEN), LIVE 16:42:07Z (0/0; the brain down about 2 s for the catch-up): THE ASK
+KNOWS WHAT IT ALREADY TOLD HIM (decision 388). `mind/asked.py`: the working block ends with what he already
+knows, built in code and quoting NO line of its own (for the newest two heard lines: when it told him where it
+stood, the count since the first, at most three content words naming the offer, his answer verbatim; then: I
+speak from there and do not give it again as news), because with its own words listed verbatim the model
+copied them (the bench's case 4 repeated the seeded offer word for word over a changed standing).
+`talk_on` matches the ask's subject, question, standing text and notes, its own subject words whatever the
+lexicon says of them, and NEVER his placed words; an unwritten turn takes the robot's line before it only
+within 120 s. A `told` ask he has talked on since is worked again (`told_since`). No greeting list. BENCH (live
+Tier A, the real frame): "Any new thoughts on the name?" no reveal in 3 of 3; "So where are you at on the
+name now?" says what changed in 3 of 3; "Hey robot." rides no block; a song's name rides the block and stays
+off the subject. DATA (`tools/catch_up_926_ask_talk.py`, rows 9473879-82, nothing deleted): three lines on
+t55029 marked off_subject, his moon question placed. UNPROVEN until he talks about the name. Recorded 2026-12-10 16:43Z.
+Next: 927 (a re-weigh cannot run away) -> 924 (the project slot's own ground) -> 921 -> 922 -> 919 -> 917 -> 925 (last); the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
