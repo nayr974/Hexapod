@@ -262,8 +262,10 @@ def test_the_want_is_219s_three_cases_and_a_keyed_miss_is_empty_never_the_key(st
     assert act["delivered"] is True
     assert act["want"] == ""
     assert key not in str(act) and decision["subject"] not in act["want"]
-    assert l4.words_frame(subject=decision["subject"], note="", store_key=key) \
-        .endswith(l4.NO_WANT_FRAME)
+    #: BRIEF 921 (rider 1): the refusal, then the choice (`WORDS_FRAME`) as
+    #: the frame's last lines.
+    frame = l4.words_frame(subject=decision["subject"], note="", store_key=key)
+    assert frame.startswith(l4.NO_WANT_FRAME) and frame.endswith(l4.WORDS_FRAME)
     #: An empty want keeps nothing: the earlier delivered want stands.
     assert last_bid.read(store) == before
 
