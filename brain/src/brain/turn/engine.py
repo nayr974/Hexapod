@@ -6676,6 +6676,10 @@ class RunEngine:
             other = _other_reading_of(run)
             if other:
                 own_tail["other_reading"] = other
+            #: BRIEF 959 (a): his TYPED turn's last line says so, named only
+            #: when true, so an assembler double that predates it builds.
+            if _turn_source(run.turn) == "web":
+                own_tail["typed"] = True
             build_t0 = time.perf_counter()
             built = self.assembler.build(
                 user_text,
