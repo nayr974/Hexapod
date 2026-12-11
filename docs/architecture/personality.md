@@ -1436,8 +1436,9 @@ this kind that is to research or go deeper reads: its reading steps are handed t
 inner life's reading pass under the quiet-room budget, and what it read is kept on the
 goal with its sources (372); one left untouched for three days is set aside, never
 deleted. His rule
-(the office zone, low volume, early evening, someone present, never during a
-conversation; 26.4) is the bounds, not the push. An activity is chosen by
+(the office zone, low volume, early evening, never during a conversation; 26.4;
+an empty room is no bar to its own music since decision 406, "The robot may play
+music in an empty room") is the bounds, not the push. An activity is chosen by
 pressure (weight, recency damping, availability), never by a rotation; each has
 a body signature (an absorbed gaze pattern with its own tempo) so a watching
 robot and a reading robot look different; its residue becomes agenda items;
