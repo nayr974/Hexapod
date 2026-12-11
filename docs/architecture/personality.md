@@ -2129,7 +2129,11 @@ known and the day of its newest row. A card says only what its rows can hold: a 
 resting only on overheard or thought rows is refused, a reply that does not parse, is
 empty or cites lines that are not there is asked again once, told why, and is never
 stored, so the old card stands, and a page with nothing known says so wherever its gist
-is shown (553, 575, 576, 607). A row the writer rules is not about the page is unfiled
+is shown (553, 575, 576, 607). Talk the microphone overheard is never part of what a page
+knows: the writer is not shown it, the summary is written from the other members alone,
+and it sits in a section of its own on the page, marked "overheard in the room,
+unconfirmed" wherever it is read; it founds no link, and a card that rested only on it
+is retired with its old version kept (961; decision 410). A row the writer rules is not about the page is unfiled
 and re-filed under the subject it names, which starts that subject's page when the row
 was told, found or seen and never when it was overheard or thought (734); the two
 subjects are held apart from then on (560). A goal's findings are filed under the
