@@ -178,7 +178,8 @@ def test_an_unknown_speakers_baby_card_never_becomes_his_news(store, source) -> 
     gateway = Gateway(lambda _m, _i: empty(
         day_summary={"text": "He said hi.", "cites": [f"t{hello}"]},
         events=[{"text": "Ryan is making John a baby card.", "cites": [f"t{card}"]},
-                {"text": "He is making a baby card for John.", "cites": [f"t{card}"]}],
+                {"text": "He is making a baby card for John.", "cites": [f"t{card}"],
+                 "subjects": ["Ryan"]}],
         people=[{"name": "John", "note": "Ryan's friend, a baby on the way",
                  "cites": [f"t{card}"]}],
         subjects=[{"text": "baby card", "cites": [f"t{card}"]}],
@@ -186,6 +187,42 @@ def test_an_unknown_speakers_baby_card_never_becomes_his_news(store, source) -> 
     digest = run(store, day, gateway)
     said = told(digest)
     assert "baby" not in said and "John" not in said, said
+
+
+# ------------- who a claim is about is the call's own answer, not a word list
+
+
+def test_a_claim_about_alec_saying_he_is_not_about_ryan(store) -> None:
+    """Planning's change (decision 371: no hand-kept word list): "he" in a
+    claim whose `subjects` name Alec, citing Alec's own words to it, stands."""
+    seed = Seeder(store)
+    seed.turn(role="user", source="voice", speaker="Ryan", text="This is Alec.")
+    alec = seed.turn(role="user", source="voice", speaker="Alec",
+                     text="Hi Reachy, I'm moving to Calgary next month.")
+    day = seed.done()
+    gateway = Gateway(lambda _m, _i: empty(events=[
+        {"text": "Alec said he is moving to Calgary next month.", "cites": [f"t{alec}"],
+         "subjects": ["Alec"]}]))
+    digest = run(store, day, gateway)
+    assert digest["events"] == ["Alec said he is moving to Calgary next month."], digest
+
+
+def test_a_claim_whose_subjects_name_ryan_without_his_turn_is_dropped(store) -> None:
+    seed = Seeder(store)
+    seed.turn(role="user", source="voice", speaker="Ryan", text="Morning.")
+    other = seed.turn(role="user", source="voice", speaker="speaker_4",
+                      text="Moving house is exhausting.")
+    day = seed.done()
+    gateway = Gateway(lambda _m, _i: empty(events=[
+        {"text": "Moving house is exhausting.", "cites": [f"t{other}"],
+         "subjects": ["Ryan"]}]))
+    sections = becoming.gather_corpus(store, day)
+    payload, _why, asked = becoming.comprehend(
+        Context(target_date=day, data={}, gateway=gateway), sections, day)
+    assert payload is not None and payload["events"] == [], payload
+    (dropped,) = [d for d in asked["dropped_claims"] if d["field"] == "events"]
+    assert dropped["text"] == "Moving house is exhausting."
+    assert dropped["reason"] == "about him without his turn"
 
 
 # ------------------------------- (d, e) the card writer's rows and instruction
@@ -240,7 +277,9 @@ def test_the_dry_run_tool_writes_each_claim_with_its_rows_and_stores_nothing(
         day = seed.done()
     before = db.read_bytes()
     gateway = Gateway(lambda _m, _i: empty(
-        events=[{"text": "Ryan fixed the bin lid.", "cites": [f"t{his}"]}],
+        events=[{"text": "Ryan fixed the bin lid.", "cites": [f"t{his}"]},
+                {"text": "Ryan has quarterly numbers due.", "cites": [f"t{heard}"]},
+                {"text": "It rained.", "cites": []}],
         overheard=[{"text": "Talk of quarterly numbers.", "cites": [f"t{heard}"]}]))
     tool = _tool()
     assert tool.SESSION != LIVE
@@ -256,6 +295,10 @@ def test_the_dry_run_tool_writes_each_claim_with_its_rows_and_stores_nothing(
     (over,) = made["overheard"]
     assert over["cites"][0]["overheard"] is True
     assert made["episode"]["claims"] and "Overheard in the room" in made["episode"]["digest_text"]
+    #: Planning's change: the dropped claims, verbatim, each with its reason.
+    assert {(d["text"], d["reason"]) for d in made["dropped"]} == {
+        ("Ryan has quarterly numbers due.", "overheard only, outside the overheard section"),
+        ("It rained.", "uncited")}
     again = tool.run(str(db), [day], Gateway(lambda _m, _i: {}), journal=str(journal))
     assert again[0]["claims"] == made["claims"]
 

@@ -15,7 +15,11 @@ The output JSON (`--out`) is one object per day: `date`, `ok`/`why`, `asked`
 (calls, parts, joined, the drops by reason), `digest` (its plain fields),
 `episode`, and `claims` and `overheard`, each claim `{field, name?, text,
 cites: [{token, table, id, who, at (local), text (whole), overheard}]}` so a
-reader judges each claim blind against the rows it CITES.
+reader judges each claim blind against the rows it CITES; and `dropped`,
+every claim the Checker refused, `{field, name?, text (verbatim), reason,
+cites_given}`, reason one of: uncited / cite not shown / about him without
+his turn / person without ground / overheard only, outside the overheard
+section (`mind.cited.DROP_*`).
 
 THE JOURNAL (`--journal PATH`): each finished day is appended as one JSON
 line; a rerun with the same journal skips the days it holds.
@@ -150,8 +154,12 @@ def remake(store: Any, gateway: Any, day: _dt.date) -> dict[str, Any]:
     rows = (sections.get("log") or {}).get("rows") or {}
     ctx = Context(target_date=day, data={}, gateway=gateway)
     payload, why, asked = becoming.comprehend(ctx, sections, day, becoming.persona_note())
+    asked = dict(asked)
     out: dict[str, Any] = {"date": day.isoformat(), "ok": payload is not None, "why": why,
-                           "asked": dict(asked)}
+                           "asked": {k: v for k, v in asked.items() if k != "dropped_claims"},
+                           #: Planning's change: every claim the Checker dropped,
+                           #: verbatim, with its reason and the cites it wrote.
+                           "dropped": list(asked.get("dropped_claims") or ())}
     if payload is None:
         return out
     digest = Digest.coerce(payload, date=day.isoformat())
