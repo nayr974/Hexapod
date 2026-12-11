@@ -145,6 +145,55 @@ def test_the_sign_cap_is_from_its_schema_indented() -> None:
     assert req.schema is tv.SIGN_SCHEMA
 
 
+# ---------------------------------- the cap holds a reply at every bound
+
+
+#: The replay's fault (37 of 40 "BadJson ... Expecting ',' delimiter: line 3
+#: column 1"): the reply cut after its one field at an 11-token cap. A
+#: small reply is mostly punctuation and whitespace, so it is priced here as
+#: the engine can spend it: each word, whitespace run and punctuation mark a
+#: token, plus the engine's fixed per-reply tokens (end of sequence, an
+#: empty reasoning wrapper), none of which a chars-per-token cap counts.
+ENGINE_OVERHEAD = 8
+TOKEN = re.compile(r"\w+|\s+|[^\w\s]")
+
+
+class CuttingEngine:
+    """Writes the widest reply the schema allows (each value at its bound),
+    indented as the engine does, and cuts it at `max_tokens`."""
+
+    def __init__(self) -> None:
+        self.replies: list[str] = []
+
+    async def complete_json(self, req):
+        props = req.schema["properties"]
+        value = {k: max(p["enum"], key=len) for k, p in props.items()}
+        text = json.dumps(value, indent=taste_origin.INDENT)
+        tokens = TOKEN.findall(text)
+        room = req.max_tokens - ENGINE_OVERHEAD
+        cut = "".join(tokens[:max(room, 0)])
+        self.replies.append(cut)
+        return json.loads(cut)  # a cut reply raises, as BadJson does
+
+
+@pytest.mark.asyncio
+async def test_the_sign_cap_holds_an_indented_reply_at_every_bound() -> None:
+    engine = CuttingEngine()
+    got = await tv.read_sign(engine.complete_json, target="the butter plan",
+                             exchange=[{"role": "assistant", "text": ROBOT[1]}])
+    assert got == "disliking", engine.replies
+
+
+def test_the_sign_replay_parses_a_max_size_indented_reply(tmp_path) -> None:
+    mod = tool()
+    items = [{"item": f"m{n}", "target": "the butter plan",
+              "exchange": [{"who": "robot", "text": t} for t in ROBOT]} for n in range(3)]
+    path = tmp_path / "bar.json"
+    path.write_text(json.dumps(items))
+    got = mod.asyncio.run(mod.sign_replay(CuttingEngine(), mod.read_sign_replay(path)))
+    assert got == [{"item": f"m{n}", "shown_sign": "disliking"} for n in range(3)], got
+
+
 # ------------------------------------------------- (2) the shown sign wins
 
 
