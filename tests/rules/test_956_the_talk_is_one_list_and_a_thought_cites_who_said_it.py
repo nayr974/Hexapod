@@ -9,15 +9,16 @@ small misread 16, not in the turns 17 (camera clauses riding a turn cite).
 
 (a) ONE LIST IN ORDER: both sides cut together, oldest first, each line
     labelled with who spoke it FROM THE ROW and how it came; a cut line says
-    so and holds a sentence; his turn that started the pass is pointed at,
-    not rendered twice.
-(b) A THOUGHT CITES THE TURNS IT RESTS ON (`heard`, each with who): a cite to
-    a turn not shown is dropped; a thought naming a turn's speaker other than
-    the row's is dropped whole.
+    so and holds a sentence; a turn that started the pass is pointed at, not
+    rendered twice.
+(b) A THOUGHT CITES THE LINES IT RESTS ON (since the rework: by number, under
+    whose line it is): a number not shown is dropped; a line filed under a
+    speaker other than its row's drops the thought.
 (c) WHAT IT SEES IS CITED APART (`seen`): a camera clause cites its scene,
     never a turn.
 Caps: the derived cap still fits the longest valid line, cites at their bound.
 The bar tool (`tools/remake_956_moments.py`): its pure parts, stub gateway.
+The rework's own tests: `test_956r_counts_order_and_speaker_come_from_code.py`.
 
 Every instant is derived from a row this file seeds; no date literal. The
 Tier B client is faked; no model is called.
@@ -32,7 +33,7 @@ import pathlib
 import sys
 
 import pytest
-from mind.common import append_ledger, epoch, read_state
+from mind.common import HIS_NAME, append_ledger, epoch, read_state
 
 from tests.rules.test_457_the_subconscious_notices import (
     SESSION,
@@ -71,7 +72,7 @@ def talk_block(text: str) -> list[str]:
     block = text.split("\nTHE TALK\n", 1)[1]
     out = []
     for line in block.splitlines():
-        if not line.startswith("["):
+        if not line[:1].isdigit():
             break
         out.append(line)
     return out
@@ -82,12 +83,10 @@ def now_of(store, turn_id: int) -> float:  # noqa: F811
     return float(epoch(row["ts"]))
 
 
-def cite(turn: int, who: str) -> dict[str, str]:
-    return {"turn": f"t{turn}", "who": who}
-
-
-def cited(kind: str, strength: int = 6, *, heard=(), seen=(), text="he says my line back"):
-    return {**thought(kind, strength, text=text), "heard": list(heard), "seen": list(seen)}
+def cited(kind: str, strength: int = 6, *, his_lines=(), my_lines=(), other_lines=(),
+          seen=(), text="he says my line back"):
+    return {**thought(kind, strength, text=text), "his_lines": list(his_lines),
+            "my_lines": list(my_lines), "other_lines": list(other_lines), "seen": list(seen)}
 
 
 async def one_pass(fac) -> None:
@@ -102,12 +101,12 @@ async def one_pass(fac) -> None:
 @pytest.mark.asyncio
 async def test_the_robots_line_before_his_reply_is_shown_labelled_in_one_ordered_list(store):  # noqa: F811
     fac, gw, _box = bench(store, [thought("nothing", 0, text="")])
-    mine = unasked(store, "That blue mug again!", run_id="r1")
-    turn = his(store, "Yes, the blue one.", run_id="r2")
+    unasked(store, "That blue mug again!", run_id="r1")
+    his(store, "Yes, the blue one.", run_id="r2")
     await one_pass(fac)
     lines = talk_block(user_text(gw.calls[0]))
-    assert lines == [f"[t{mine}] just now, me (unasked): That blue mug again!",
-                     f"[t{turn}] just now, he (spoken): Yes, the blue one."]
+    assert lines == ["1. just now, me (unasked): That blue mug again!",
+                     f"2. just now, {HIS_NAME} (spoken): Yes, the blue one."]
     assert "\nHE SAID\n" not in user_text(gw.calls[0])
 
 
@@ -128,15 +127,14 @@ def test_who_and_how_come_from_the_row(store):  # noqa: F811
     store.set("speaker_bindings", "ep1:10:speaker_1",
               {"name": "Allison", "face_id": "f", "confidence": 0.9, "bound_by": "face",
                "seq_floor": 10}, writer="test")
-    bound = his(store, "is the kettle on?", speaker="speaker_1", speaker_epoch="ep1",
-                turn_seq=10)
-    tagged = his(store, "and the lights", speaker="speaker_2", speaker_epoch="ep1",
-                 turn_seq=11)
+    his(store, "is the kettle on?", speaker="speaker_1", speaker_epoch="ep1", turn_seq=10)
+    his(store, "and the lights", speaker="speaker_2", speaker_epoch="ep1", turn_seq=11)
     typed = his(store, "typed this one", source="web")
-    lines = [s.line for s in mod.exchange(store, now_of(store, typed), session=SESSION)]
-    assert lines == [f"[t{bound}] just now, Allison (spoken): is the kettle on?",
-                     f"[t{tagged}] just now, speaker_2 (spoken): and the lights",
-                     f"[t{typed}] just now, he (typed): typed this one"]
+    lines = [s.line for s in mod.number_talk(
+        mod.exchange(store, now_of(store, typed), session=SESSION))]
+    assert lines == ["1. just now, Allison (spoken): is the kettle on?",
+                     "2. just now, speaker_2 (spoken): and the lights",
+                     f"3. just now, {HIS_NAME} (typed): typed this one"]
 
 
 def test_a_cut_line_says_it_is_cut_and_a_sentence_is_whole(store):  # noqa: F811
@@ -158,12 +156,12 @@ def test_a_cut_line_says_it_is_cut_and_a_sentence_is_whole(store):  # noqa: F811
 @pytest.mark.asyncio
 async def test_his_turn_that_started_the_pass_is_shown_once(store):  # noqa: F811
     fac, gw, _box = bench(store, [thought("nothing", 0, text="")])
-    turn = his(store, "the green notebook is full")
+    his(store, "the green notebook is full")
     await one_pass(fac)
     text = user_text(gw.calls[0])
     assert text.count("the green notebook is full") == 1
     events = text.split("\nEVENTS\n", 1)[1].split("\n", 1)[0]
-    assert events == f"- [t{turn}] {sc().IN_TALK}"
+    assert events == f"- line 1, {sc().IN_TALK}"
 
 
 # ----------------------------------------- (b) a thought cites who said it
@@ -173,11 +171,11 @@ async def test_his_turn_that_started_the_pass_is_shown_once(store):  # noqa: F81
 async def test_a_thought_citing_a_turn_of_the_robots_as_his_is_dropped(store):  # noqa: F811
     mod = sc()
     fac, gw, _box = bench(store, [])
-    mine = reply(store, "That's the blue mug again.", run_id="r1")
-    turn = his(store, "The blue mug again.", run_id="r2")
-    #: The swap: its own line named as his, his named as its own.
+    reply(store, "That's the blue mug again.", run_id="r1")
+    his(store, "The blue mug again.", run_id="r2")
+    #: The swap: its own line filed as his, his filed as its own.
     gw.replies = [cited("notice", 6, text="I say his words about the blue mug back to him",
-                        heard=[cite(mine, "Ryan"), cite(turn, "me")])]
+                        his_lines=[1], my_lines=[2])]
     await one_pass(fac)
     (row,) = rows(store)
     assert (row["kind"], row["filed"], row["feeling"]) == ("nothing", mod.FILED_WHO, "")
@@ -193,12 +191,13 @@ async def test_the_right_speakers_keep_the_thought(store):  # noqa: F811
     mine = reply(store, "That's the blue mug again.", run_id="r1")
     turn = his(store, "The blue mug again.", run_id="r2")
     gw.replies = [cited("notice", 6, text="he says my words about the blue mug back to me",
-                        heard=[cite(mine, "me"), cite(turn, "he")])]
+                        his_lines=[2], my_lines=[1])]
     await one_pass(fac)
     (row,) = rows(store)
     assert (row["kind"], row["filed"]) == ("notice", None)
-    assert row["turn_ids"] == [mine, turn]
-    assert [h["side"] for h in row["heard"]] == [mod.SIDE_MINE, mod.SIDE_HIS]
+    assert sorted(row["turn_ids"]) == [mine, turn]
+    assert {(h["line"], h["side"]) for h in row["heard"]} == {(1, mod.SIDE_MINE),
+                                                             (2, mod.SIDE_HIS)}
     surface = read_state(store, mod.SUBCONSCIOUS_SURFACE_KEY) or {}
     assert surface["recent"][-1][mod.NOTICED_SOURCE] == mod.NOTICED_FROM_HIS
 
@@ -209,43 +208,43 @@ async def test_a_cite_to_a_turn_not_shown_is_dropped(store):  # noqa: F811
     fac, gw, _box = bench(store, [])
     turn = his(store, "Good morning again.")
     gw.replies = [cited("notice", 6, text="the same greeting a second time",
-                        heard=[cite(turn + 500, "he"), cite(turn, "he")])]
+                        his_lines=[9, 1])]
     await one_pass(fac)
     (row,) = rows(store)
     assert row["kind"] == "notice"
     assert [h["turn"] for h in row["heard"]] == [f"t{turn}"]
-    assert row["dropped"] == [{"heard": cite(turn + 500, "he"), "why": mod.DROP_NOT_SHOWN}]
+    assert row["dropped"] == [{"heard": {"line": 9, "side": mod.SIDE_HIS},
+                               "why": mod.DROP_NOT_SHOWN}]
 
 
-def test_a_cite_names_a_speaker_by_the_rows_side_never_the_words():
+def test_a_cite_is_filed_by_the_rows_side_never_the_words():
     mod = sc()
-    his_line = mod.Speaker("Ryan", mod.SIDE_HIS)
-    mine = mod.Speaker(mod.ME, mod.SIDE_MINE)
-    heard = mod.Speaker("someone else", mod.SIDE_OVERHEARD)
-    assert mod.names_speaker("Ryan", his_line) and mod.names_speaker("he", his_line)
-    assert not mod.names_speaker("me", his_line) and not mod.names_speaker("Allison", his_line)
-    assert mod.names_speaker("me", mine) and not mod.names_speaker("Ryan", mine)
-    assert not mod.names_speaker("he", mine)
-    assert mod.names_speaker("someone else", heard) and not mod.names_speaker("me", heard)
-    t = mod.validate(cited("notice", heard=[{"turn": "12", "who": " Ryan "}]))
-    assert t.heard == [{"turn": "t12", "who": "Ryan"}]
-    #: `nothing` cites nothing.
-    assert mod.validate(cited("nothing", 0, heard=[cite(1, "he")], text="")).heard == []
+    shown = {1: mod.Speaker(HIS_NAME, mod.SIDE_HIS, 11), 2: mod.Speaker(mod.ME, mod.SIDE_MINE, 12),
+             3: mod.Speaker("speaker_2", mod.SIDE_OTHER, 13)}
+    ok = mod.check_cites(mod.validate(cited("notice", his_lines=[1], my_lines=[2],
+                                            other_lines=[3])), shown, [])
+    assert not ok.filed and [h["turn"] for h in ok.heard] == ["t11", "t12", "t13"]
+    for wrong in ({"his_lines": [2]}, {"my_lines": [1]}, {"his_lines": [3]},
+                  {"other_lines": [1]}):
+        got = mod.check_cites(mod.validate(cited("notice", **wrong)), shown, [])
+        assert got.filed == mod.FILED_WHO, wrong
+    #: `nothing` cites nothing; a number that is no integer is no cite.
+    assert mod.validate(cited("nothing", 0, his_lines=[1], text="")).heard == []
+    assert mod.validate(cited("notice", his_lines=["1", True])).heard == []
 
 
-def test_the_instruction_asks_for_the_earlier_turn_too():
+def test_the_instruction_asks_for_the_earlier_line_too():
     mod = sc()
     flat = " ".join(mod.load_prompt(str(REPO / "prompts")).split())
     rule = flat.split("CITE WHAT THE THOUGHT RESTS ON", 1)[1].split("KIND:", 1)[0]
     assert '"again", a count' in rule and '"after"' in rule
-    assert "cite the earlier turn too" in rule
-    assert "the name on that line" in rule and '"me" for a line of your own' in rule
-    assert "never a turn" in rule
-    #: Every worked line carries both cite fields.
+    assert "cite the earlier line too" in rule
+    assert "never a line of the talk" in rule
+    #: Every worked line carries every cite field.
     examples = mod.load_prompt(str(REPO / "prompts")).split("EXAMPLES.", 1)[1]
     lines = [json.loads(x[x.index("{"):]) for x in examples.splitlines()
              if x.startswith(("{", "BAD: {"))]
-    assert lines and all({"heard", "seen"} <= set(x) for x in lines)
+    assert lines and all(set(mod.CITE_FIELDS) <= set(x) for x in lines)
 
 
 # ----------------------------- (c) what it sees and hears are cited apart
@@ -288,11 +287,10 @@ def test_the_cap_fits_the_longest_valid_line_with_every_cite_at_its_bound():
 
     mod = sc()
     schema = mod.schema()
-    assert schema["properties"]["heard"]["maxItems"] == mod.CITES_MAX
     assert schema["properties"]["seen"]["maxItems"] == mod.CITES_MAX
     assert mod.LINE_INDENT == P.REPLY_INDENT
     longest = json.loads(mod.longest_line())
-    assert len(longest["heard"]) == len(longest["seen"]) == mod.CITES_MAX
+    assert all(len(longest[f]) == mod.CITES_MAX for f in mod.CITE_FIELDS)
     assert list(longest) == schema["required"]
     text = json.dumps(longest, indent=P.REPLY_INDENT)
     #: 942r's room: the cap less the engine's own tokens, at its ratio.
@@ -347,13 +345,12 @@ def test_the_bar_tool_rebuilds_the_pass_as_at_its_moment_and_stores_nothing(
             writer="test")
         #: A turn said a minute after the pass: not in the talk it was shown.
         monkeypatch.setattr(store_mod, "utcnow", lambda: iso(at + 60.0))
-        later = w.append("turns", {"session_id": "reachy", "role": "user",
-                                   "source": "voice", "text": "said after the pass"},
-                         writer="test")
+        w.append("turns", {"session_id": "reachy", "role": "user", "source": "voice",
+                           "text": "said after the pass"}, writer="test")
         monkeypatch.undo()
         counts = {t: len(w.query(t, limit=10000)) for t in ("turns", "ledger")}
     gw = StubGateway([cited("notice", 6, text="he says my words back to me",
-                            heard=[cite(mine, "me"), cite(turn, "he"), cite(later, "he")])])
+                            his_lines=[2, 3], my_lines=[1])])
     with Store.open_read_only(path) as ro:
         out = asyncio.run(R.remake(ro, gw, [{"item": 1, "ledger_id": lid, "at": "x"}]))
     (got,) = out
@@ -361,12 +358,15 @@ def test_the_bar_tool_rebuilds_the_pass_as_at_its_moment_and_stores_nothing(
     assert req.tier == "b" and req.tags["session_id"] == R.SESSION != "reachy"
     assert req.schema == mod.schema() and req.max_tokens == mod.MAX_TOKENS
     talk = talk_block(got["input"])
-    assert talk == [f"[t{mine}] just now, me (my reply): That's the blue mug again.",
-                    f"[t{turn}] just now, he (spoken): The blue mug again."]
-    assert f"- [t{turn}] {mod.IN_TALK}" in got["input"]
+    assert talk == ["1. just now, me (my reply): That's the blue mug again.",
+                    f"2. just now, {HIS_NAME} (spoken): The blue mug again. "
+                    f"[{mod.SAME_MARK} 1]"]
+    assert "- line 2, in THE TALK below" in got["input"]
+    assert [s["turn_id"] for s in got["shown_lines"]] == [mine, turn]
     (kept,) = got["kept"]
-    assert [h["turn"] for h in kept["heard"]] == [f"t{mine}", f"t{turn}"]
-    assert got["dropped"] == [{"heard": cite(later, "he"), "why": mod.DROP_NOT_SHOWN}]
+    assert sorted(h["turn"] for h in kept["heard"]) == sorted([f"t{mine}", f"t{turn}"])
+    assert got["dropped"] == [{"heard": {"line": 3, "side": mod.SIDE_HIS},
+                               "why": mod.DROP_NOT_SHOWN}]
     assert got["not_rebuilt"] and "ms" in got
     with Store.open(path) as again:
         assert {t: len(again.query(t, limit=10000)) for t in ("turns", "ledger")} == counts
@@ -375,11 +375,11 @@ def test_the_bar_tool_rebuilds_the_pass_as_at_its_moment_and_stores_nothing(
 def test_the_bar_tool_judges_a_swapped_cite_as_dropped():
     R = _tool()
     mod = sc()
-    built = {"touchable": ["Ryan"], "events": [],
-             "shown": {"t1": mod.Speaker(mod.ME, mod.SIDE_MINE),
-                       "t2": mod.Speaker("Ryan", mod.SIDE_HIS)},
+    built = {"touchable": [HIS_NAME], "events": [],
+             "shown": {1: mod.Speaker(mod.ME, mod.SIDE_MINE, 1),
+                       2: mod.Speaker(HIS_NAME, mod.SIDE_HIS, 2)},
              "scenes": []}
-    got = R.judge(cited("notice", heard=[cite(1, "Ryan"), cite(2, "me")]), built)
+    got = R.judge(cited("notice", his_lines=[1], my_lines=[2]), built)
     assert got["kept"] == [] and got["filed"] == mod.FILED_WHO
-    ok = R.judge(cited("notice", heard=[cite(1, "me"), cite(2, "Ryan")]), built)
+    ok = R.judge(cited("notice", his_lines=[2], my_lines=[1]), built)
     assert ok["kept"][0]["source"] == mod.NOTICED_FROM_HIS

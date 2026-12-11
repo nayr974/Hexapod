@@ -180,7 +180,9 @@ async def test_a_second_event_during_a_pass_waits_and_both_are_taken_by_the_next
     await fac._task
     assert len(gw.calls) == 2
     events = user_text(gw.calls[1]).split("EVENTS\n", 1)[1].split("\nROOM", 1)[0]
-    assert "sets the mug down" in events and f"[t{third}]" in events
+    #: BRIEF 956 REWORK: his turn is pointed at by its line in THE TALK.
+    assert "sets the mug down" in events and "- line 1, in THE TALK below" in events
+    assert third
     assert "picks up a green mug" not in events
     cited = [{(c["table"], c["id"]) for c in r["cites"]} for r in rows(store)]
     assert cited == [{("ledger", first)}, {("ledger", second), ("turns", third)}]
@@ -562,9 +564,9 @@ def test_the_subconscious_is_outside_the_lived_ground():
 
 def test_the_schema_requires_six_fields_and_meets_is_one():
     schema = sc().schema()
-    #: BRIEF 956: and the two cites, right after the thought.
-    assert schema["required"] == ["thought", "heard", "seen", "kind", "strength", "touches",
-                                  "meets", "feeling"]
+    #: BRIEF 956 (REWORK): and the cites, right after the thought.
+    assert schema["required"] == ["thought", "his_lines", "my_lines", "other_lines", "seen",
+                                  "kind", "strength", "touches", "meets", "feeling"]
     assert schema["properties"]["meets"] == {"type": "string"}
 
 
@@ -620,7 +622,8 @@ async def test_the_parts_carry_the_drafts_headings(store):
     fresh = text.split("## WHAT JUST CHANGED", 1)[1]
     #: BRIEF 956: both sides of the talk under one label.
     assert "\nEVENTS\n" in fresh and "\nTHE TALK\n" in fresh and "\nHERE\n" in fresh
-    assert f"[t{turn}] " in fresh.split("THE TALK", 1)[1]
+    #: BRIEF 956 REWORK: numbered lines, the turn's own words.
+    assert turn and "\n1. just now, Ryan (spoken): I keep forgetting my coffee" in fresh
     assert "FRAME: attached" in fresh
     assert "BUILDER NOTE" not in req.messages[0]["content"]
     assert req.messages[0]["content"].startswith("You are Reachy's SUBCONSCIOUS")

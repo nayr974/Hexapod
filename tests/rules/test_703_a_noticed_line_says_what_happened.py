@@ -67,7 +67,7 @@ def he_said(text: str) -> list[str]:
     block = text.split("\nTHE TALK\n", 1)[1]
     out = []
     for line in block.splitlines():
-        if not line.startswith("["):
+        if not line[:1].isdigit():
             break
         out.append(line)
     return out
@@ -96,11 +96,12 @@ async def test_he_said_carries_no_order_mark(store):  # noqa: F811
     reply(store, "With my little stubby arms, that's how.", run_id="r2")
     await fac.run()
     await fac._task
-    #: BRIEF 956 (a): one list, each line its speaker from the row.
+    #: BRIEF 956 (a) and its rework: one numbered list, each line its
+    #: speaker from the row; the order is the numbers.
     lines = he_said(user_text(gw.calls[0]))
-    assert lines[0] == f"[t{turn}] just now, he (spoken): How do you rub it?"
-    assert lines[1].endswith("just now, me (my reply): With my little stubby arms, that's how.")
-    assert len(lines) == 2
+    assert turn and lines == ["1. just now, Ryan (spoken): How do you rub it?",
+                              "2. just now, me (my reply): With my little stubby arms, "
+                              "that's how."]
     assert not hasattr(mod, "STARTED_MARK") and not hasattr(mod, "he_said")
 
 
@@ -115,14 +116,16 @@ async def test_an_overheard_piece_of_his_turn_is_not_shown_beside_it(store):  # 
     turn = his(store, "Reachy, what's going on, buddy bot?", run_id="r1")
     await fac.run()
     await fac._task
-    shown = events_block(user_text(gw.calls[0]))
-    #: BRIEF 956: the overheard line names its speaker from the row; his turn
-    #: is pointed at in THE TALK, not rendered twice.
-    kettle = [e for e in shown if "kettle" in e]
-    assert len(kettle) == 1 and kettle[0].endswith(
-        'overheard, someone else, not said to you: "the kettle is on downstairs"')
-    assert sorted(shown) == sorted([kettle[0], f"- [t{turn}] new in THE TALK below"])
-    assert "buddy bot" not in " ".join(shown)
+    text = user_text(gw.calls[0])
+    shown = events_block(text)
+    #: BRIEF 956 REWORK: the overheard line and his turn are lines of THE
+    #: TALK, each pointed at, each under its row's speaker; the partials of
+    #: his turn are in neither.
+    assert sorted(shown) == ["- line 1, in THE TALK below", "- line 2, in THE TALK below"]
+    assert he_said(text) == [
+        "1. just now, someone else (overheard, not said to you): the kettle is on downstairs",
+        "2. just now, Ryan (spoken): Reachy, what's going on, buddy bot?"]
+    assert turn and text.count("buddy bot") == 1
 
 
 @pytest.mark.asyncio
