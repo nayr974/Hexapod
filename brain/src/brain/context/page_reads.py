@@ -159,15 +159,25 @@ async def judge_many(gateway: Any, item: Mapping[str, Any],
 async def plan_matched(store: Any, gateway: Any, items: Sequence[Mapping[str, Any]], *,
                        tags: Mapping[str, str] | None = None,
                        on_step: Callable[[int, int], Any] | None = None,
-                       priority: int | None = None) -> dict[str, Any]:
+                       priority: int | None = None,
+                       on_judged: Callable[[Mapping[str, Any], list[tuple[str, str]],
+                                            list[str]], Any] | None = None
+                       ) -> dict[str, Any]:
     """Every row judged, NOTHING WRITTEN: `{filings: [(item, pid, words)],
     judged: [(item, answered ids, candidate ids)], failed: [(item, why)],
-    candidates: {key: ids}, calls, ms}`. The candidates are the
+    candidates: {key: ids}, calls, ms, stopped}`. The candidates are the
     `READ_NEAREST` pages nearest the row (its line and the line it answers)
     by `vectors` plus its nominees, less its barred pages; a row with no
-    candidate is judged onto none with no call. Reads the store only."""
+    candidate is judged onto none with no call. Reads the store only.
+
+    BRIEF 953: `on_judged(item, [(pid, words)], candidate ids)` is awaited
+    the moment each row is judged (the caller writes it there), and the
+    holder's stop (`holders.stopping`) is read before each row: once it
+    began, no further call is made (`stopped`)."""
+    from ..store.holders import stopping
+
     out: dict[str, Any] = {"filings": [], "judged": [], "failed": [], "candidates": {},
-                           "calls": 0, "ms": []}
+                           "calls": 0, "ms": [], "stopped": False}
     if not items:
         return out
     targets = await asyncio.to_thread(mind_pages.match_plan_inputs, store)
@@ -176,6 +186,9 @@ async def plan_matched(store: Any, gateway: Any, items: Sequence[Mapping[str, An
     held = await vectors(gateway, texts)
     page_vecs = {t["id"]: held[t["embed"]] for t in targets if t["embed"] in held}
     for k, item in enumerate(items):
+        if stopping():
+            out["stopped"] = True
+            break
         mine = held.get(mind_pages.match_embed_text(item))
         if mine is None:
             out["failed"].append((item, "no vector"))
@@ -184,19 +197,21 @@ async def plan_matched(store: Any, gateway: Any, items: Sequence[Mapping[str, An
         cands = mind_pages.match_candidates(item, near, by_id)
         ids = [c["id"] for c in cands]
         out["candidates"][str(item["key"])] = ids
-        if not cands:
-            out["judged"].append((item, [], ids))
-            continue
-        if on_step is not None:
-            await on_step(k, len(items))
-        got, why, ms = await judge_many(gateway, item, cands, tags=tags, priority=priority)
-        out["calls"] += 1
-        out["ms"].append(ms)
-        if why:
-            out["failed"].append((item, why))
-            continue
+        got: list[tuple[str, str]] = []
+        if cands:
+            if on_step is not None:
+                await on_step(k, len(items))
+            got, why, ms = await judge_many(gateway, item, cands, tags=tags,
+                                            priority=priority)
+            out["calls"] += 1
+            out["ms"].append(ms)
+            if why:
+                out["failed"].append((item, why))
+                continue
         out["filings"].extend((item, pid, words) for pid, words in got)
         out["judged"].append((item, [pid for pid, _w in got], ids))
+        if on_judged is not None:
+            await on_judged(item, got, ids)
     return out
 
 
@@ -206,16 +221,35 @@ async def file_matched_rows(store: Any, gateway: Any, *, target_date: _date, now
     """BRIEF 932: the rows due a judgement by meaning (`mind.pages.due_matched`)
     judged by `plan_matched`, filed on each answered page (`file_matched`)
     and noted judged (`note_matched`). A failed call writes nothing: the row
-    is due again. The nightly leg's third part, and the day's job's too."""
+    is due again. The nightly leg's third part, and the day's job's too.
+
+    BRIEF 953: EACH ROW IS WRITTEN AS IT IS JUDGED (`on_judged`), its
+    filings and its note in ONE worker-thread call (`write_judged`), so a
+    cancel cannot split them and a run cut by a stop, a restart or the
+    window's end loses at most the call in flight; a judged row is never due
+    again. Live 12-10 to 12-11 the batch was written only at its end and 0 of
+    12,283 judgements reached the store."""
     items = await asyncio.to_thread(mind_pages.due_matched, store, target_date, tz=tz)
-    got = await plan_matched(store, gateway, items, priority=priority, tags=tags)
     filed = 0
-    for item, pid, words in got["filings"]:
-        filed += 1 if await asyncio.to_thread(mind_pages.file_matched, store, item, pid,
-                                              words=words, now=now) else 0
-    for item, answered, ids in got["judged"]:
-        await asyncio.to_thread(mind_pages.note_matched, store, item, answered, ids, now=now)
+
+    async def write(item: Mapping[str, Any], got: list[tuple[str, str]],
+                    ids: list[str]) -> None:
+        nonlocal filed
+        filed += await asyncio.to_thread(write_judged, store, item, got, ids, now=now)
+
+    got = await plan_matched(store, gateway, items, priority=priority, tags=tags,
+                             on_judged=write)
     return {**got, "matched": len(items), "filed": filed}
+
+
+def write_judged(store: Any, item: Mapping[str, Any], got: Sequence[tuple[str, str]],
+                 ids: Sequence[str], *, now: float) -> int:
+    """BRIEF 953: one judged row written: filed on each answered page
+    (`file_matched`), then noted judged (`note_matched`). The pages filed."""
+    filed = sum(1 for pid, words in got
+                if mind_pages.file_matched(store, item, pid, words=words, now=now))
+    mind_pages.note_matched(store, item, [pid for pid, _w in got], list(ids), now=now)
+    return filed
 
 
 async def plan(store: Any, gateway: Any, reads: Sequence[Mapping[str, Any]], *,
@@ -583,5 +617,6 @@ def owe_reseal(brain: Any) -> Callable[[str], None]:
 __all__ = ["CARD_WAIT_S", "CardDayJob", "card_call", "install_cards", "owe_reseal",
            "DayJob", "file_keyed_rows", "install", "kick",
            "MATCH_CONSUMER", "file_matched_rows", "judge_many", "plan_matched",
+           "write_judged",
            "CONSUMER", "DEADLINE_S", "EMBED_CHUNK", "MAX_TOKENS", "file_reads", "judge", "plan",
            "vectors"]

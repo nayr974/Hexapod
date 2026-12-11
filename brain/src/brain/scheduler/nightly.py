@@ -585,11 +585,10 @@ class NightlyWindow:
         #: pool's legs are (`_brain_leg`), so its result outlives a restart.
         payload["page_vectors"] = await self._brain_leg(
             "page_vectors", day, lambda: self._page_vectors(done.timestamp()))
-        #: BRIEF 863b2: the day's web reads filed by their meaning (the
-        #: embedder and ONE Tier B call a read; the code holds the verdict),
-        #: here for the same reason: the children hold neither model.
-        payload["page_reads"] = await self._brain_leg(
-            "page_reads", day, lambda: self._page_reads(day, done.timestamp()))
+        #: BRIEF 953: THE SHORT LEGS FIRST, `page_reads` LAST. Its matched
+        #: part (932) can run to the job's wall cap (12-10: cut at 11:55:01Z
+        #: inside it), and `finding_vectors`, `scene_vectors` and the owed
+        #: dates, ordered after it, never ran; now nothing waits behind it.
         #: BRIEF 566: the findings' backfill, beside the page vectors and for
         #: the same reason (the children do not import the brain): the
         #: questions' DETAILs written as finding rows once, and a vector for
@@ -605,6 +604,12 @@ class NightlyWindow:
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
         payload["owed"] = {} if only else await self._run_owed(day)
+        #: BRIEF 863b2: the day's web reads filed by their meaning (the
+        #: embedder and ONE Tier B call a read; the code holds the verdict),
+        #: here for the same reason: the children hold neither model.
+        #: BRIEF 953: last, after the owed dates (see above).
+        payload["page_reads"] = await self._brain_leg(
+            "page_reads", day, lambda: self._page_reads(day, done.timestamp()))
         #: BRIEF 564: one INFO line a night with the dates a hold carried
         #: over (tonight's and the owed ones): no attempt spent, due next night.
         from mind.nightly import held_names
