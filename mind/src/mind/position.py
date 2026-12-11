@@ -99,7 +99,22 @@ ROW_CHARS = 400
 HITS_MAX = 5
 ARGUMENTS_MAX = 8
 LINE_CHARS = 300
-FORM_MAX_TOKENS = 900
+#: BRIEF 942 (rider): THE FORM CALL'S BOUNDS, so its cap is `cap_of` its
+#: schema (`FORM_MAX_TOKENS`, below `cap_of`) and never typed by hand: the
+#: claim is kept to `LINE_CHARS` (`_line`), the brief to `BRIEF_CHARS`
+#: (`read_brief` refuses longer), the reasons to `REASONS_MAX`; a reason's
+#: text, the case against and what would change it to `FORM_TEXT_CHARS`
+#: (twice the short line the prompt asks for); a reason cites at most
+#: `REFS_MAX` tokens and the case against at most `HITS_MAX` (the hits
+#: shown), each token a letter and a row number (`REF_CHARS`).
+FORM_TEXT_CHARS = 2 * LINE_CHARS
+REFS_MAX = 6
+REF_CHARS = 4
+#: BRIEF 942 (rider): THE TAG CALL'S BOUNDS: at most `TAGS_MAX` tags, each
+#: quote kept to `LINE_CHARS` (`read_tag`'s `_line`), each line mark a
+#: letter and a number (`TAG_TURN_CHARS`).
+TAGS_MAX = ARGUMENTS_MAX
+TAG_TURN_CHARS = 8
 #: BRIEF 907 (a), RE-SIZED BY BRIEF 909: HOW MANY ARGUMENTS ONE TEST CALL
 #: WEIGHS. 2-argument live calls took 172-241 completion tokens (12-09
 #: 05:05-05:08Z); the 5-argument call was cut at 900 (`TEST_MAX_TOKENS`), so a
@@ -155,9 +170,11 @@ RESTING_WHYS: frozenset[str] = frozenset({TOO_LONG, NOT_JSON, OVER_BOUND})
 #: weighing stamp and lists the rows it weighed, so none is weighed twice.
 ROWS_WEIGHED = "rows_weighed"
 #: BRIEF 864 (rider): a reason, the case against and what would change it are
-#: STORED WHOLE: the most the form call can write (`FORM_MAX_TOKENS`, at a
-#: generous six characters a token); past that, cut at a sentence's end.
-WHOLE_CHARS = FORM_MAX_TOKENS * 6
+#: STORED WHOLE: the most the form call could write (900 tokens, its cap
+#: then, at a generous six characters a token); past that, cut at a
+#: sentence's end. BRIEF 942 (rider): the schema now holds each to
+#: `FORM_TEXT_CHARS`, under this.
+WHOLE_CHARS = 900 * 6
 #: BRIEF 864 (rider): the other side's search is built from the page's short
 #: subject, at most this many words (`short_subject`).
 SHORT_WORDS = 6
@@ -229,10 +246,9 @@ CONCEDED_FIELD = "conceded"
 #: that tags nothing leaves the position as it was.
 TAGGED_STATE = "mind.position.tagged"
 TAGGED_KEEP = 64
-#: WORKING VALUES: the most positions one talk is tagged against, the tag
-#: call's reply bound.
+#: WORKING VALUES: the most positions one talk is tagged against. (The tag
+#: call's reply bound, `TAG_MAX_TOKENS`, is `cap_of(TAG_SCHEMA)` since 942.)
 TALK_POSITIONS_MAX = 3
-TAG_MAX_TOKENS = 600
 #: BRIEF O2: "fair point" is not a concession. A quoted sentence made only of
 #: these words is a courtesy, never a concession.
 COURTESY_WORDS = frozenset({
@@ -643,18 +659,21 @@ FORM_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
     "properties": {
         "verdict": {"type": "string", "enum": list(VERDICTS)},
-        "claim": {"type": "string"},
-        "reasons": {"type": "array", "items": {
+        "claim": {"type": "string", "maxLength": LINE_CHARS},
+        "reasons": {"type": "array", "maxItems": REASONS_MAX, "items": {
             "type": "object",
-            "properties": {"text": {"type": "string"},
-                           "refs": {"type": "array", "items": {"type": "string"}}},
+            "properties": {"text": {"type": "string", "maxLength": FORM_TEXT_CHARS},
+                           "refs": {"type": "array", "maxItems": REFS_MAX,
+                                    "items": {"type": "string", "maxLength": REF_CHARS}}},
             "required": ["text", "refs"]}},
         "against": {"type": "object",
-                    "properties": {"text": {"type": "string"},
-                                   "refs": {"type": "array", "items": {"type": "string"}}},
+                    "properties": {"text": {"type": "string", "maxLength": FORM_TEXT_CHARS},
+                                   "refs": {"type": "array", "maxItems": HITS_MAX,
+                                            "items": {"type": "string",
+                                                      "maxLength": REF_CHARS}}},
                     "required": ["text", "refs"]},
-        "would_change": {"type": "string"},
-        "brief": {"type": "string"},
+        "would_change": {"type": "string", "maxLength": FORM_TEXT_CHARS},
+        "brief": {"type": "string", "maxLength": BRIEF_CHARS},
     },
     "required": ["verdict", "claim", "reasons", "against", "would_change", "brief"],
 }
@@ -792,6 +811,9 @@ def cap_of(schema: Mapping[str, Any], *, indent: int | None = REPLY_INDENT) -> i
 #: BRIEF 927: was 900 by hand; now from the bounds. BRIEF 930b: 725 when
 #: reckoned compact; now indented.
 TEST_MAX_TOKENS = cap_of(TEST_SCHEMA)
+#: BRIEF 942 (rider): was 900 by hand (the form call) and 600 (the tag
+#: call); now from their bounds, indented.
+FORM_MAX_TOKENS = cap_of(FORM_SCHEMA)
 
 
 def _row_line(row: Mapping[str, Any]) -> str:
@@ -1931,17 +1953,19 @@ TAG_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "tags": {"type": "array", "items": {
+        "tags": {"type": "array", "maxItems": TAGS_MAX, "items": {
             "type": "object",
             "properties": {"kind": {"type": "string", "enum": list(TAG_KINDS)},
-                           "turn": {"type": "string"},
-                           "quote": {"type": "string"}},
+                           "turn": {"type": "string", "maxLength": TAG_TURN_CHARS},
+                           "quote": {"type": "string", "maxLength": LINE_CHARS}},
             "required": ["kind", "turn", "quote"]}},
         #: BRIEF 867 (c): whether its view was stated aloud in the talk.
         "stated": {"type": "boolean"},
     },
     "required": ["tags", "stated"],
 }
+#: BRIEF 942 (rider): was 600 by hand; now from `TAG_SCHEMA`'s bounds.
+TAG_MAX_TOKENS = cap_of(TAG_SCHEMA)
 
 
 def read_stated(reply: Mapping[str, Any] | None) -> bool:
