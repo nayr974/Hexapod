@@ -249,25 +249,27 @@ def test_a_second_night_files_no_candidate_twice(store) -> None:
 
 
 def test_the_matcher_is_the_one_matcher(store, monkeypatch) -> None:
-    """MUTATION: match with anything but `subject.turn_on`. Every candidate
-    goes through it, and what it refuses is not filed."""
+    """MUTATION: match with anything but the one matcher's turn mode
+    (`subject.turn_on_words`, `turn_on` over words; BRIEF 954 prepares the
+    words once per run and calls it directly). Every candidate goes through
+    it, and what it refuses is not filed."""
     from mind import subject
 
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner")
     turn = H.his_turn(store, "Allison and I are off to Tofino next month")
-    asked: list[str] = []
-    real = subject.turn_on
+    asked: list[frozenset[str]] = []
+    real = subject.turn_on_words
 
-    def refusing(text, *subjects, lexicon=None):
-        asked.append(str(text))
+    def refusing(said, about, lexicon=None):
+        asked.append(frozenset(said))
         return subject.Match()
 
-    monkeypatch.setattr(subject, "turn_on", refusing)
+    monkeypatch.setattr(subject, "turn_on_words", refusing)
     H.run_pages(store, at)
-    monkeypatch.setattr(subject, "turn_on", real)
+    monkeypatch.setattr(subject, "turn_on_words", real)
 
-    assert any("Tofino" in t for t in asked)
+    assert any("tofino" in said for said in asked)
     assert f"t{turn}" not in H.refs(pages.load_page(store, "allison"))
 
 

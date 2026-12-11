@@ -217,7 +217,8 @@ async def plan_matched(store: Any, gateway: Any, items: Sequence[Mapping[str, An
 
 async def file_matched_rows(store: Any, gateway: Any, *, target_date: _date, now: float,
                             tz: str = DEFAULT_TZ, priority: int | None = None,
-                            tags: Mapping[str, str] | None = None) -> dict[str, Any]:
+                            tags: Mapping[str, str] | None = None,
+                            memo: mind_pages.MatchMemo | None = None) -> dict[str, Any]:
     """BRIEF 932: the rows due a judgement by meaning (`mind.pages.due_matched`)
     judged by `plan_matched`, filed on each answered page (`file_matched`)
     and noted judged (`note_matched`). A failed call writes nothing: the row
@@ -228,8 +229,12 @@ async def file_matched_rows(store: Any, gateway: Any, *, target_date: _date, now
     cancel cannot split them and a run cut by a stop, a restart or the
     window's end loses at most the call in flight; a judged row is never due
     again. Live 12-10 to 12-11 the batch was written only at its end and 0 of
-    12,283 judgements reached the store."""
-    items = await asyncio.to_thread(mind_pages.due_matched, store, target_date, tz=tz)
+    12,283 judgements reached the store.
+
+    BRIEF 954: `memo` (the day's job's) keeps the word match of the last run,
+    so a row already matched under unchanged pages is not matched again."""
+    items = await asyncio.to_thread(mind_pages.due_matched, store, target_date, tz=tz,
+                                    memo=memo)
     filed = 0
 
     async def write(item: Mapping[str, Any], got: list[tuple[str, str]],
@@ -364,6 +369,9 @@ class DayJob:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._due: asyncio.Event | None = None
         self.runs = 0
+        #: BRIEF 954: the word match of the last run (`mind.pages.MatchMemo`):
+        #: a kick with no new row and no changed page matches nothing again.
+        self.matched_memo = mind_pages.MatchMemo()
         #: Set after each run (a test's seam; nothing waits on it in the brain).
         self.ran: asyncio.Event | None = None
 
@@ -386,7 +394,7 @@ class DayJob:
         #: BRIEF 932: the day's rows due a judgement by meaning, the same run.
         got["matched_rows"] = await file_matched_rows(
             self.store, self.gateway, target_date=day, now=now, tz=self.tz,
-            priority=AMBIENT_PRIORITY, tags={"component": "day"})
+            priority=AMBIENT_PRIORITY, tags={"component": "day"}, memo=self.matched_memo)
         self.runs += 1
         return got
 

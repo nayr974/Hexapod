@@ -2849,10 +2849,43 @@ def match_page(text: object, entry: Mapping[str, Any], lexicon: Any = None) -> A
     """Is a text on this page's subject? THE ONE MATCHER's turn mode
     (`subject.turn_on`) against each name the page goes by, one name at a
     time. The `subject.Match` (falsy: not on it). Pure."""
+    return match_prepared(prepare_text(text), prepare_page(entry), lexicon)
+
+
+#: **BRIEF 954: A TEXT'S WORDS ARE READ ONCE PER RUN.** `collect_matched`
+#: matched every row against every page by `match_page`, which spelled the
+#: row's words (`subject.words`: stems, initials, runs) again for each page
+#: and each page's names again for each row: live 12-11, 3,906 rows due, 1.1
+#: million `match_page` calls, 2.8 million `subject.words`, 66 s of held GIL
+#: beside his turn in the day's job. Now each row is prepared once
+#: (`prepare_text`) and each page once (`prepare_page`), then matched
+#: (`match_prepared`), the same rule on the same word sets: `turn_on` is
+#: `turn_on_words(words(text), union(words(name)))` and the union of one set
+#: is that set, its initials and runs kept.
+
+
+def prepare_text(text: object) -> Any:
+    """A row's words (`subject.words`), spelled once per run. Pure."""
     from . import subject as _subject
 
-    for name in page_names(entry):
-        found = _subject.turn_on(text, name, lexicon=lexicon)
+    return _subject.words(text)
+
+
+def prepare_page(entry: Mapping[str, Any]) -> tuple[Any, ...]:
+    """The words of each name a page goes by (`page_names`, in order),
+    spelled once per run. Pure."""
+    from . import subject as _subject
+
+    return tuple(_subject.words(name) for name in page_names(entry))
+
+
+def match_prepared(said: Any, names: Sequence[Any], lexicon: Any = None) -> Any:
+    """`match_page` over prepared words: the row's (`prepare_text`) against
+    each of the page's names (`prepare_page`), one at a time. Pure."""
+    from . import subject as _subject
+
+    for about in names:
+        found = _subject.turn_on_words(said, about, lexicon)
         if found:
             return found
     return _subject.Match()
@@ -2892,22 +2925,48 @@ def match_page_without(text: object, gone: frozenset[str], entry: Mapping[str, A
     """`match_page` with the words in `gone` taken out of the text first (its
     initials and runs that rest on them too): is the text on the page by its
     OWN words, not a forgotten fact's? Pure."""
+    return match_prepared_without(prepare_text(text), gone, prepare_page(entry), lexicon)
+
+
+def match_prepared_without(said: Any, gone: frozenset[str], names: Sequence[Any],
+                           lexicon: Any = None) -> Any:
+    """BRIEF 954: `match_page_without` over prepared words. Pure."""
     from . import subject as _subject
 
-    said = _subject.words(text)
     left = _subject.Words(
         frozenset(said) - gone, said.initials - gone,
         {k: v for k, v in said.phrases.items() if k not in gone and not set(v) & gone})
-    for name in page_names(entry):
-        found = _subject.turn_on_words(left, _subject.words(name), lexicon)
-        if found:
-            return found
-    return _subject.Match()
+    return match_prepared(left, names, lexicon)
+
+
+class MatchMemo:
+    """BRIEF 954: what one `collect_matched` run found, kept for the next
+    (the day's job holds one, `page_reads.DayJob`). `pages`: what the match
+    read of the pages (`_pages_key`: the lexicon, every entry's id, topic,
+    names and merge, the held-apart pairs); `rows`: `{row key: [(pid,
+    words)]}` for each row matched under it. A row whose key is held is not
+    matched again while the pages are unchanged; a changed page clears it.
+    One run at a time (the day's job runs one)."""
+
+    def __init__(self) -> None:
+        self.pages: Any = None
+        self.rows: dict[tuple[Any, ...], list[tuple[str, tuple[str, ...]]]] = {}
+
+
+def _pages_key(state: Mapping[str, Any], lex: Any) -> tuple[Any, ...]:
+    """BRIEF 954: everything `collect_matched` reads of the pages, compared
+    whole (`MatchMemo`). Pure."""
+    held = tuple((str(e.get(interests.ID_FIELD) or ""), str(e.get("topic") or ""),
+                  repr(e.get(interests.NAMES_FIELD)),
+                  str(e.get(interests.MERGED_INTO_FIELD) or ""))
+                 for e in interests.entries(state, status=None))
+    return (lex, held, repr(state.get(interests.APART_MEMBER)))
 
 
 def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
                     target_date: _date, *, tz: str = DEFAULT_TZ,
-                    texts: Sequence[Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
+                    texts: Sequence[Mapping[str, Any]] | None = None,
+                    memo: MatchMemo | None = None) -> list[dict[str, Any]]:
     """Route 3: the day's rows the one matcher puts on a page, as CANDIDATES
     (`via: matched`, the words matched on the row). A candidate is listed and
     counts for nothing until the nightly card writer keeps it; it never mints
@@ -2928,27 +2987,46 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
     #: has since had forgotten is no candidate for it, so the card writer
     #: cannot bring the fact back through its turn. Nothing is unfiled.
     told = forgotten_told(store)
+    #: BRIEF 954: the memo holds while the pages are what it was made under.
+    memo = memo if memo is not None else MatchMemo()
+    key = _pages_key(state, lex)
+    if memo.pages != key:
+        memo.pages, memo.rows = key, {}
+    kept: dict[tuple[Any, ...], list[tuple[str, tuple[str, ...]]]] = {}
+    #: Each page's names prepared once, the first time a row is matched.
+    prepared: list[tuple[str, Mapping[str, Any], tuple[Any, ...]]] | None = None
     out: list[dict[str, Any]] = []
     for row in texts:
-        for entry in live:
-            pid = str(entry[interests.ID_FIELD])
-            if pid == row["own"]:
-                continue
-            found = match_page(row["text"], entry, lex)
-            if found and row["kind"] == K_TURN and row["ref"] in told:
-                found = match_page_without(row["text"], told[row["ref"]], entry, lex)
-            if found and interests.parted(state, row["text"], entry):
-                #: BRIEF 560: a row on the side of a held-apart pair it names
-                #: is no candidate for the other side.
-                continue
-            if found:
-                #: 542: a day's episode is rewritten each night and pruned
-                #: after 21 days, so its filing keeps the text it matched
-                #: (as a goal's finding does); every other row is read back.
-                out.append(_filing(ref=row["ref"], kind=row["kind"], standing=row["standing"],
-                                   of=row["of"], pid=pid, via=VIA_MATCHED,
-                                   words=found.words,
-                                   text=row["text"] if row["kind"] == K_DAY else ""))
+        gone = told.get(row["ref"]) if row["kind"] == K_TURN else None
+        row_key = (row["ref"], row["kind"], row["text"], row["own"], gone)
+        found_on = memo.rows.get(row_key)
+        if found_on is None:
+            if prepared is None:
+                prepared = [(str(e[interests.ID_FIELD]), e, prepare_page(e)) for e in live]
+            found_on = []
+            said = prepare_text(row["text"])
+            for pid, entry, names in prepared:
+                if pid == row["own"]:
+                    continue
+                found = match_prepared(said, names, lex)
+                if found and gone is not None:
+                    found = match_prepared_without(said, gone, names, lex)
+                if found and interests.parted(state, row["text"], entry):
+                    #: BRIEF 560: a row on the side of a held-apart pair it
+                    #: names is no candidate for the other side.
+                    continue
+                if found:
+                    found_on.append((pid, tuple(found.words)))
+        kept[row_key] = found_on
+        for pid, words in found_on:
+            #: 542: a day's episode is rewritten each night and pruned after
+            #: 21 days, so its filing keeps the text it matched (as a goal's
+            #: finding does); every other row is read back.
+            out.append(_filing(ref=row["ref"], kind=row["kind"], standing=row["standing"],
+                               of=row["of"], pid=pid, via=VIA_MATCHED, words=words,
+                               text=row["text"] if row["kind"] == K_DAY else ""))
+    #: Only this run's rows are held (a judged row is never due again).
+    memo.rows = kept
     return out
 
 
@@ -3077,7 +3155,7 @@ def judged_keys(store: StoreLike) -> set[str]:
 
 
 def due_matched(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
-                session: str = "") -> list[dict[str, Any]]:
+                session: str = "", memo: MatchMemo | None = None) -> list[dict[str, Any]]:
     """The rows due a judgement by meaning, never judged (`judged_keys`): the
     day's route-3 rows (`day_texts`, the target note-day and the
     `READ_LOOKBACK_DAYS - 1` before: a failed call writes nothing, so its row
@@ -3097,7 +3175,8 @@ def due_matched(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     rows = [r for r in texts.values() if r["ref"] not in done and r["kind"] in MATCH_KINDS]
     nominated: dict[str, list[tuple[int, str]]] = {}
     said_by: dict[str, dict[str, list[str]]] = {}
-    for f in collect_matched(store, state, digest, target_date, tz=tz, texts=rows):
+    for f in collect_matched(store, state, digest, target_date, tz=tz, texts=rows,
+                             memo=memo):
         nominated.setdefault(str(f["ref"]), []).append((-len(f.get("words") or ()), f["pid"]))
         said_by.setdefault(str(f["ref"]), {})[f["pid"]] = [str(w) for w in f.get("words") or ()]
     for row in rows:
@@ -3560,7 +3639,8 @@ __all__ = [
     "file_matched", "is_match_target", "match_candidates", "match_embed_text", "match_item",
     "match_messages", "match_plan_inputs", "match_schema", "match_targets", "match_verdict",
     "note_matched", "note_refile_due", "turn_context",
-    "match_page", "moment_standing", "page_names", "withdraw",
+    "MatchMemo", "match_page", "match_prepared", "match_prepared_without",
+    "moment_standing", "prepare_page", "prepare_text", "page_names", "withdraw",
     "keep", "member_text", "FACT_FORGOTTEN", "forgotten_told", "match_page_without",
     "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
     "is_page_id", "ledger_standing", "load_page", "lookup", "member", "members",
