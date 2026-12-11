@@ -10,9 +10,12 @@ THREE STEPS, each where the night already does its kind of work:
 1. CANDIDATES, in the `pages` leg (no model call, `candidates`): two live
    pages of one kind whose names are near in text, or one contained in the
    other word by word ("John" in "Jon Funk": john and jon are near), or
-   whose cards cite one same row. Not his own page; not a pair the record
-   already settled (`due_why`). A pair 560 held apart (the card writer
-   ruled a row of one is the other's) is settled as different.
+   whose cards cite one same row, or (BRIEF 950) who share a member; and a
+   person's page with a subject page named for that person ("Alec" and
+   "Alec Alex"). Not his own page; not a pair the record already settled
+   (`due_why`). A pair 560 held apart (the card writer ruled a row of one
+   is the other's) is settled as different until either page changes (a
+   new member, a re-cut card).
 2. ONE JUDGEMENT A PAIR, in the `page_cards` leg (ORDER 62, Tier A, its
    `ask`, its hold and its deferral: a call no model answered leaves the
    pair due, and the night is offered again). No count bounds them: a pair
@@ -194,6 +197,13 @@ def card_refs(page: Mapping[str, Any]) -> set[str]:
             if isinstance(k, Mapping) for r in (k.get("refs") or ())}
 
 
+def member_refs(page: Mapping[str, Any]) -> set[str]:
+    """BRIEF 950 (b): the rows a page holds as kept members, an overheard
+    row excepted (961: never part of what a page knows). Pure."""
+    return {str(m["ref"]) for m in pages.members(page, held=pages.HELD_KEPT)
+            if m.get("ref") and str(m.get("standing") or "") != pages.HEARD}
+
+
 def pair_key(a: str, b: str) -> str:
     x, y = sorted((str(a), str(b)))
     return f"{x}|{y}"
@@ -309,16 +319,41 @@ def settled(rec: Mapping[str, Any] | None) -> str:
     return verdict if verdict in VERDICTS else CANNOT_TELL
 
 
+def changed_since_hold(rec: Mapping[str, Any], pid: str, page: Mapping[str, Any],
+                       later: Later | None = None) -> str:
+    """BRIEF 950 (c): how a page has changed since a 560 hold
+    (`page.apart`) was set, or "": a member filed after it (any standing
+    but heard, 961; a row MOVED from another page is no new member, 766
+    (3)), or its card cut again after it. Pure."""
+    since = int(rec.get("_id") or 0)
+    held = member_refs(page)
+    if any(ref in held and at > since and standing != pages.HEARD
+           for ref, (at, standing) in ((later or {}).get(pid) or {}).items()):
+        return "a new member"
+    cut = _stamp(page.get("card_at"))
+    if cut and cut > _stamp(rec.get("at") or rec.get("ts")):
+        return "a re-cut card"
+    return ""
+
+
 def due_why(rec: Mapping[str, Any] | None, a: Mapping[str, Any],
             b: Mapping[str, Any], later: Later | None = None) -> str:
     """Why a pair is due a judgement, or "" when the record settles it.
     Never judged: due. Different: due only once either page gains a told or
     found row. Cannot tell: once either gains a told, found or seen row.
-    Pure."""
+    BRIEF 950 (c): a 560 hold (`page.apart`, the card writer's ruling on a
+    row, no judgement of the pair): once either page has changed since it
+    was set (`changed_since_hold`). Pure."""
     state = settled(rec)
     if not state:
         return "never judged"
     if state == "merged" or rec is None:
+        return ""
+    if rec.get("event") == pages.EV_APART:
+        for page in (a, b):
+            how = changed_since_hold(rec, str(page["id"]), page, later)
+            if how:
+                return f"{page.get('name') or page['id']} changed since it was held apart ({how})"
         return ""
     kinds = ("tf",) if state == DIFFERENT else ("tf", "seen")
     for page in (a, b):
@@ -342,13 +377,12 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
                held: Mapping[str, Mapping[str, Any]],
                recs: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The `pages` leg's pairs due a judgement, NO MODEL CALL: two live pages
-    of one kind whose names are near or contained (`how_near`), or whose
-    cards cite one same row (a roll-up excepted, `page_links.rollup`), that
-    the record does not settle (`due_why`). People first, then names and
-    cards both, names alone, cards alone; by id within each. Reads the
-    ledger once."""
-    from . import page_links
-
+    of one kind (or, BRIEF 950, a person's page and a subject page named for
+    that person) whose names are near or contained (`how_near`), or whose
+    cards cite one same row or who share a member (a roll-up excepted,
+    `page_links.rollup`), that the record does not settle (`due_why`); each
+    pair's rule is `offer`. People first, then names and rows both, names
+    alone, rows alone; by id within each. Reads the ledger once."""
     recs = records(store) if recs is None else recs
     later = filed_since(store, recs)
     live = []
@@ -356,38 +390,79 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
         page = held[pid]
         entry = interests.by_id(state, pid)
         if _live(page, entry):
-            live.append((page, entry, names_of(page, entry), card_refs(page)))
+            live.append(side_of(page, entry))
     out: list[dict[str, Any]] = []
-    for i, (pa, ea, na, ca) in enumerate(live):
-        for pb, eb, nb, cb in live[i + 1:]:
-            if interests.kind_of(ea) != interests.kind_of(eb):
-                continue
-            how = []
-            shared = sorted(r for r in ca & cb if not page_links.rollup(r, pa, pb))
-            if shared:
-                how.append("cards cite " + ", ".join(shared[:3]))
-            near = how_near(na, nb)
-            if near:
-                how.append(f"names {near}")
-            if not how:
-                continue
-            rec = recs.get(pair_key(pa["id"], pb["id"]))
-            why = due_why(rec, pa, pb, later)
-            if why:
-                #: BRIEF 771: `last`, the ledger row of the pair's last
-                #: ruling (0: never judged), so `note_due` carries a pair's
-                #: `since` on only while no judgement came between.
-                out.append({"a": str(pa["id"]), "b": str(pb["id"]),
-                            "names": [str(pa.get("name") or ""), str(pb.get("name") or "")],
-                            "kind": interests.kind_of(ea), "how": how, "why": why,
-                            "last": int((rec or {}).get("_id") or 0)})
+    for i, sa in enumerate(live):
+        for sb in live[i + 1:]:
+            got = offer(sa, sb, recs.get(pair_key(sa[0]["id"], sb[0]["id"])), later)
+            if got["due"]:
+                out.append({k: got[k] for k in ("a", "b", "names", "kind", "how", "why",
+                                                "last")})
     #: People first (Ryan's "John" is the case that asked for this), then a
-    #: pair whose names AND cards meet, then names alone, then cards alone.
+    #: pair whose names AND rows meet, then names alone, then rows alone.
     out.sort(key=lambda c: (c["kind"] != interests.KIND_PERSON,
                             not any(h.startswith("names") for h in c["how"]),
-                            not any(h.startswith("cards") for h in c["how"]),
+                            not any(h.startswith(("cards", "members")) for h in c["how"]),
                             c["a"], c["b"]))
     return out
+
+
+#: One side of a pair as `offer` reads it: `(page, entry, names, card refs,
+#: member refs)` (`side_of`).
+Side = tuple[Mapping[str, Any], Mapping[str, Any], list[str], set[str], set[str]]
+
+NOT_KIND = ("kind gate: a person's page and a subject page whose names are not "
+            "one person's")
+NOT_MET = "no name near and no row shared"
+
+
+def side_of(page: Mapping[str, Any], entry: Mapping[str, Any]) -> Side:
+    return (page, entry, names_of(page, entry), card_refs(page), member_refs(page))
+
+
+def offer(sa: Side, sb: Side, rec: Mapping[str, Any] | None,
+          later: Later | None = None) -> dict[str, Any]:
+    """Is this pair of live pages offered for a judgement, and why. Pure.
+
+    `{a, b, names, kind, cross, how, shared_cards, shared_members, settled,
+    why, due, refused, last}`: `how` is what brings them together; `why` the
+    record's `due_why`; `refused` why the pair is not offered ("" when it
+    is). BRIEF 950 (a): a person's page and a subject page CROSS THE KIND
+    GATE when their names are one person's (`how_near`: "alec" in "alec
+    alex"); `kind` is then person. (b): two pages sharing MEMBERS (kept, a
+    roll-up and an overheard row excepted), not only rows their cards cite,
+    are candidates."""
+    from . import page_links
+
+    pa, ea, na, ca, ma = sa
+    pb, eb, nb, cb, mb = sb
+    ka, kb = interests.kind_of(ea), interests.kind_of(eb)
+    near = how_near(na, nb)
+    cards = sorted(r for r in ca & cb if not page_links.rollup(r, pa, pb))
+    shared = sorted(r for r in (ma & mb) - set(cards) if not page_links.rollup(r, pa, pb))
+    how: list[str] = []
+    if cards:
+        how.append("cards cite " + ", ".join(cards[:3]))
+    if shared:
+        how.append("members shared " + ", ".join(shared[:3]))
+    if near:
+        how.append(f"names {near}")
+    cross = ka != kb
+    if cross and near:
+        how.append("kind crossed")
+    refused = NOT_KIND if cross and not near else "" if how else NOT_MET
+    why = due_why(rec, pa, pb, later) if not refused else ""
+    if not refused and not why:
+        refused = f"settled: {settled(rec)}"
+    #: BRIEF 771: `last`, the ledger row of the pair's last ruling (0: never
+    #: judged), so `note_due` carries a pair's `since` on only while no
+    #: judgement came between.
+    return {"a": str(pa["id"]), "b": str(pb["id"]),
+            "names": [str(pa.get("name") or ""), str(pb.get("name") or "")],
+            "kind": interests.KIND_PERSON if interests.KIND_PERSON in (ka, kb) else ka,
+            "cross": cross, "how": how, "shared_cards": cards, "shared_members": shared,
+            "settled": settled(rec), "why": why, "due": not refused, "refused": refused,
+            "last": int((rec or {}).get("_id") or 0)}
 
 
 def note_due(row: dict[str, Any], due: Sequence[Mapping[str, Any]], *, now: float) -> None:
@@ -627,12 +702,30 @@ def chain_refusal(state: Mapping[str, Any], recs: Mapping[str, Mapping[str, Any]
     return ""
 
 
+def refusal(state: Mapping[str, Any], recs: Mapping[str, Mapping[str, Any]],
+            pa: Mapping[str, Any] | None, pb: Mapping[str, Any] | None,
+            ea: Mapping[str, Any] | None, eb: Mapping[str, Any] | None) -> str:
+    """Why a pair judged same is NOT made one (`merge`'s gate), or "": the
+    two are no longer two live pages, or a chain forbids it
+    (`chain_refusal`). BRIEF 950 (a): two kinds are no refusal; the
+    judgement is the gate. Pure."""
+    if not (_live(pa, ea) and _live(pb, eb)):
+        return "not two live pages"
+    assert pa is not None and pb is not None
+    return chain_refusal(state, recs, str(pa["id"]), str(pb["id"]))
+
+
 def keeper(pa: Mapping[str, Any], pb: Mapping[str, Any], ea: Mapping[str, Any],
            eb: Mapping[str, Any], *, now: float) -> tuple[str, str]:
     """`(kept, gone)`: the page with more told and found rows keeps its key;
-    on a tie the stronger interest, then the older page. Pure."""
+    on a tie the stronger interest, then the older page. BRIEF 950 (a): of a
+    person's page and a subject page, the person's keeps its key (a subject
+    named for a person is that person). Pure."""
+    crossed = interests.kind_of(ea) != interests.kind_of(eb)
+
     def rank(page: Mapping[str, Any], entry: Mapping[str, Any]) -> tuple[Any, ...]:
-        return (-len(standing_refs(page)["tf"]),
+        return (crossed and interests.kind_of(entry) != interests.KIND_PERSON,
+                -len(standing_refs(page)["tf"]),
                 -abs(interests.decayed_charge(entry, now)),
                 str(entry.get("created") or entry.get("last") or ""), str(page["id"]))
 
@@ -647,26 +740,30 @@ def merge(store: StoreLike, a: str, b: str, *, cites: Sequence[str], judged: int
     `page.merged` row first, naming every ref it moves and what the entries
     held, then the re-filings, the entry retired into the keeper, the name,
     and the two page rows. `{"refused": why}` with nothing written when the
-    two are no longer two live pages of one kind, or a chain forbids it.
+    two are no longer two live pages, or a chain forbids it (`refusal`).
+    BRIEF 950 (a): a person's page and a subject page judged one are made
+    one, the person's keeping its key (`keeper`); a thought fact of the
+    subject's stays on its own page (738: no fact about a person).
     Nothing is deleted."""
     from . import page_cards
 
     state = interests.load(store)
     ea, eb = interests.by_id(state, a), interests.by_id(state, b)
     pa, pb = pages.load_page(store, a), pages.load_page(store, b)
-    if not (_live(pa, ea) and _live(pb, eb)) or interests.kind_of(ea) != interests.kind_of(eb):
-        return {"refused": "not two live pages of one kind"}
+    why = refusal(state, records(store), pa, pb, ea, eb)
+    if why:
+        return {"refused": why}
     assert pa is not None and pb is not None and ea is not None and eb is not None
-    chain = chain_refusal(state, records(store), a, b)
-    if chain:
-        return {"refused": chain}
     kept, gone = keeper(pa, pb, ea, eb, now=now)
     pk, pg = (pa, pb) if kept == a else (pb, pa)
     ek, eg = (ea, eb) if kept == a else (eb, ea)
     ruled = pk.get("unfiled") or {}
     have = {str(m["ref"]) for m in pages.members(pk)}
+    person = interests.kind_of(ek) == interests.KIND_PERSON
     moving = [m for m in pages.members(pg) if str(m["ref"]) not in have
-              and (str(m["ref"]) not in ruled or ruled[str(m["ref"])] in pages.REFILED_AFTER)]
+              and (str(m["ref"]) not in ruled or ruled[str(m["ref"])] in pages.REFILED_AFTER)
+              and not (person and m.get("kind") == pages.K_FACT
+                       and m.get("standing") in pages.NOT_ABOUT_A_PERSON)]
     name = str(eg.get("topic") or pg.get("name") or gone)
     added_names = [n for n in names_of(pg, eg)
                    if n.lower() not in [x.lower() for x in names_of(pk, ek)]]
@@ -979,7 +1076,7 @@ __all__ = [
     "EV_UNMERGED", "REFUSED_NAMES_ONLY", "REFUSED_OLD_EVIDENCE", "REFUSED_NO_CITE", "SAME",
     "SCHEMA", "VERDICTS", "apply_verdict", "candidates", "chain_refusal", "due_why",
     "evidence", "how_near", "judge", "keeper", "load_due", "merge", "messages", "name_alike",
-    "newer", "filed_since",
+    "newer", "filed_since", "changed_since_hold", "member_refs", "offer", "refusal", "side_of",
     "names_both", "names_of", "note_due", "read_verdict", "records", "settled",
     "standing_refs", "tonight_merged", "unmerge", "words",
 ]
