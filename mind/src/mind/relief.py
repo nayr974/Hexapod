@@ -109,11 +109,13 @@ CURIOSITY = "curiosity"
 REMEMBER = "remember"
 CONVERSE = "converse"
 MAKE = "make"
+#: BRIEF 928 (a): explore -- read outward from its own ground (`mind.explore`).
+EXPLORE = "explore"
 #: The whole set of answers, music among them. "nothing" is a real answer --
 #: the robot can conclude that nothing would help -- and it is never music.
-#: 344's five first, in 344's order; 354's after them.
+#: 344's five first, in 344's order; 354's after them; 928's last.
 CHOICES: tuple[str, ...] = (MUSIC, READ, WATCH, DOZE, NOTHING,
-                            RESEARCH, CURIOSITY, REMEMBER, CONVERSE, MAKE)
+                            RESEARCH, CURIOSITY, REMEMBER, CONVERSE, MAKE, EXPLORE)
 #: 344's four that are not music, which the prompt's "instead" line lists.
 BASIC: tuple[str, ...] = (READ, WATCH, DOZE, NOTHING)
 #: The choices whose answer must carry a `topic`, and why each needs one.
@@ -354,6 +356,9 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
                  if context.get("last_made") else ""),
         CONVERSE: "converse -- note that you would like to talk about something; "
                   "you will not speak now",
+        #: BRIEF 928 (a): offered only with a ground of its own to read from.
+        EXPLORE: "explore -- read outward from something of your own: "
+                 + truncate(str(context.get("explore") or ""), TOPIC_CHARS),
     }
     lines = [
         _line("The hour", context.get("hour")),
@@ -373,7 +378,8 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
         _line("What you could do instead", ", ".join(o for o in offered if o in BASIC)),
         _line("If you read, it would be about", interest),
         *(f"You could also: {own[o]}" for o in offered if o in own
-          and (o != CURIOSITY or curiosities)),
+          and (o != CURIOSITY or curiosities)
+          and (o != EXPLORE or str(context.get("explore") or "").strip())),
     ]
     open_goal = context.get("open_goal") if isinstance(
         context.get("open_goal"), Mapping) else None
@@ -388,6 +394,8 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
             + " goes back to it.")
     if CURIOSITY in offered and not curiosities and not open_goal:
         offered = tuple(o for o in offered if o != CURIOSITY)
+    if EXPLORE in offered and not str(context.get("explore") or "").strip():
+        offered = tuple(o for o in offered if o != EXPLORE)
     user = "\n".join(line for line in lines if line) + (
         "\nWhat might relieve the restlessness now?")
     return Pass(system=SYSTEM, user=user, schema=schema_for(offered),

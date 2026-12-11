@@ -1747,7 +1747,11 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
             #: BRIEF 924 (a): its page and its kind, which the project
             #: slot's ground reads (`own_ground`); never shown or matched.
             SLOT_PAGE: str(entry.get("id") or ""),
-            SLOT_ENTRY_KIND: str(entry.get("kind") or "")}
+            SLOT_ENTRY_KIND: str(entry.get("kind") or ""),
+            #: BRIEF 928 (b): an interest it chose by exploring, with its
+            #: first finding, is work of its own (`interest_work`).
+            SLOT_CHOSEN: bool(str(entry.get("origin") or "") == "own"
+                           and entry.get("first_finding"))}
         #: TOPIC PAGES (3.6): beside the interest, what its page says is
         #: known and what is missing, so a new goal aims at a gap. A member
         #: of its own: `text` is what a citation is matched against (479).
@@ -1955,6 +1959,7 @@ OWN_QUESTIONS = 5
 SLOT_PAGE = "slot_page"
 SLOT_ENTRY_KIND = "slot_entry_kind"
 SLOT_ROW = "slot_row"
+SLOT_CHOSEN = "slot_chosen"
 SLOT_ROW_FIELDS: tuple[str, ...] = ("resolve_via", "resolved_source", "about", "origin")
 OWN_ROUTES: tuple[str, ...] = ("", "search")
 #: The camera's noticings (`subconscious`), its sightings of his activity and
@@ -2068,7 +2073,9 @@ def interest_work(source: Mapping[str, Any], page: Mapping[str, Any] | None,
     liked = [as_float(r.get("last")) for k, r in targets.items()
              if isinstance(r, Mapping) and str(r.get("src") or "") in VOICED_SOURCES
              and as_float(r.get("charge")) > 0.0 and taste.matches(topic, str(k), r)]
-    work = tally["work"] + len(mine) + len(liked)
+    #: BRIEF 928 (b): its exploring found it and kept its first finding.
+    own = 1 if source.get(SLOT_CHOSEN) else 0
+    work = tally["work"] + len(mine) + len(liked) + own
     return work, max([tally["last"], *mine, *liked, 0.0])
 
 

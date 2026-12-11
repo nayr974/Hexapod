@@ -5218,22 +5218,34 @@ class InnerLife:
         try:
             from mind import mood
 
-            return mood.relieve(self.store, now, mood.ACT_MULL,
+            #: BRIEF 928 (d): an exploring pass eases by exploring's share.
+            act = mood.ACT_EXPLORE if getattr(self, "_exploring", None) else mood.ACT_MULL
+            return mood.relieve(self.store, now, act,
                                 yielded or mood.YIELD_DRY) is not None
         except Exception:  # noqa: BLE001 - the discharge never costs a pass
             log.warning("inner_life: the need could not be discharged", exc_info=True)
             return False
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = "", wants: Any = (), goal: str = "") -> dict[str, Any]:
+                   topic: str = "", wants: Any = (), goal: str = "",
+                   exploring: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """BRIEF 481: `_mull`, and the mull's own row (4) and its spending (1).
 
-        `wants` are the keys of what raised the want (`moment._mull_candidates`'
-        meta). A goal want is worked FIRST: the step faculty on that goal. The
-        row is written by the OUTERMOST call only (a goal's reading step calls
-        back in here, and that is one mull). A held want is spent only when
-        the mull ran.
+        BRIEF 928 (a): with `exploring` (`{plan, opened}`, `explore.pick`'s
+        plan and its opened source) the mull is an EXPLORING pass on `topic`:
+        its card carries `explore.frame`, it eases by `ACT_EXPLORE`'s share,
+        and once it has run (a reply coming aborts and reruns it, as every
+        mull) `explore.take` keeps what it found in place of `feed_finding`.
         """
+        if exploring and getattr(self, "_exploring", None) is not exploring:
+            return await self._explore_mull(why, now=now, topic=topic, wants=wants,
+                                            goal=goal, exploring=exploring)
+        #: BRIEF 481: `_mull`, and the mull's own row (4) and its spending (1).
+        #: `wants` are the keys of what raised the want (`moment._mull_candidates`'
+        #: meta). A goal want is worked FIRST: the step faculty on that goal. The
+        #: row is written by the OUTERMOST call only (a goal's reading step calls
+        #: back in here, and that is one mull). A held want is spent only when
+        #: the mull ran.
         outer = not getattr(self, "_mulling", False)
         if not outer:
             got, _goal = await self._mull_attempt(why, now=now, topic=topic, wants=wants,
@@ -5297,7 +5309,8 @@ class InnerLife:
                 log.warning("inner_life: the mull row was not written", exc_info=True)
             if row["left"] == MULL_LEFT_QUESTION and question_for_him(row["detail"]):
                 offer_question(self.store, row["detail"], now=at)
-            if row["left"] == MULL_LEFT_FINDING and not goal:
+            if row["left"] == MULL_LEFT_FINDING and not goal \
+                    and not getattr(self, "_exploring", None):
                 #: BRIEF 497 (3): a finding with no goal behind it feeds too.
                 #: BRIEF 798 (5): on a worker thread (`interests.feed` is a
                 #: one-writer under `interests.LOCK`, never on the loop): its
@@ -5306,6 +5319,26 @@ class InnerLife:
                                         topic=str(topic or ""), now=at)
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
+        return got
+
+    async def _explore_mull(self, why: str, *, now: float | None, topic: str, wants: Any,
+                            goal: str, exploring: Mapping[str, Any]) -> dict[str, Any]:
+        """BRIEF 928: the mull as an exploring pass (`mull` itself, run with
+        `_exploring` set), then what it took."""
+        self._exploring = exploring
+        try:
+            got = await self.mull(why, now=now, topic=topic, wants=wants, goal=goal,
+                                  exploring=exploring)
+        finally:
+            self._exploring = None
+        if got.get("run_id") and not got.get("not_run"):
+            from mind import explore
+
+            took = await asyncio.to_thread(
+                explore.take, self.store, exploring.get("plan") or {}, got,
+                now=self.now(), tz=mind_tz(self.mind),
+                opened=list(exploring.get("opened") or ()))
+            got = {**got, "explored": took}
         return got
 
     async def _mull_attempt(self, why: str, *, now: float | None, topic: str,
@@ -5515,6 +5548,16 @@ class InnerLife:
             from mind import page_cards
 
             card = await asyncio.to_thread(page_cards.card_for, store, str(topic).strip())
+            exploring = getattr(self, "_exploring", None)
+            if exploring:
+                #: BRIEF 928 (a): what it explores from, the FOUND mark, and
+                #: its own source's text fenced as data.
+                from mind import explore
+
+                lines = explore.frame(exploring.get("plan") or {},
+                                      [r for r in exploring.get("opened") or ()
+                                       if r.get("ok")])
+                card = f"{lines}\n{card}" if card else lines
             #: BRIEF 920 (c): A GOAL STEP'S READING PASS HAS ITS READING BUDGET
             #: (4.2: sixteen lookups and ten minutes), whatever the room: 6 of
             #: 46 were cut at the plain 120 s. It still yields to his voice

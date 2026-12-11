@@ -1938,6 +1938,8 @@ ACT_PROJECT_STEP = "project_step"
 ACT_PROJECT_STAGE = "project_stage"
 ACT_PROJECT = "project"
 ACT_ACTIVITY = "activity"
+#: BRIEF 928 (d): an exploring read outward from its own ground.
+ACT_EXPLORE = "explore"
 YIELD_KEPT = "kept"
 YIELD_WROTE = "wrote"
 YIELD_DONE = "done"
@@ -1989,6 +1991,15 @@ RELIEF_SHARES: Mapping[str, Mapping[str, Share]] = {
         YIELD_DOZED: Share(0.1, 0.0, 0.0,
                            "a doze: rest passes time, it does not feed the mind"),
         YIELD_DRY: Share(0.05, 0.0, 0.0, "an activity that gave nothing"),
+    },
+    ACT_EXPLORE: {
+        YIELD_KEPT: Share(0.45, 0.25, 0.06,
+                          "an exploring read that found something of its own: "
+                          "boredom and growth eased by its share"),
+        YIELD_WROTE: Share(0.3, 0.05, 0.03,
+                           "an exploring read that came to a thought or a question"),
+        YIELD_DRY: Share(0.08, 0.0, 0.0,
+                         "an exploring read that found nothing: little"),
     },
 }
 #: An act or yield not in the table eases nothing: a share is written down

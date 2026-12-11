@@ -390,7 +390,7 @@ class _Muller:
         self.calls: list = []
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = "", wants=(), goal: str = ""):
+                   topic: str = "", wants=(), goal: str = "", exploring=None):
         #: 354: `topic` mirrors the real method's (the subject a relief
         #: deliberation chose); `perform` never passes it. BRIEF 481: `wants`,
         #: the keys of what raised the mull, passed when the candidate has any.

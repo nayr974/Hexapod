@@ -228,7 +228,9 @@ def test_THE_ENUM_PER_TICK_IS_PINNED_TO_THE_SET():
     (pre-354): the set is 344's five and there is no `schema_for`."""
     assert relief.SCHEMA["properties"]["choice"]["enum"] == list(relief.CHOICES) == [
         "music", "read", "watch", "doze", "nothing",
-        "research", "curiosity", "remember", "converse", "make"]
+        "research", "curiosity", "remember", "converse", "make",
+        #: BRIEF 928: exploring, last.
+        "explore"]
     assert relief.schema_for(relief.CHOICES) == relief.SCHEMA
     closed = relief.schema_for([c for c in relief.CHOICES if c != relief.MUSIC])
     assert closed["properties"]["choice"]["enum"] == [

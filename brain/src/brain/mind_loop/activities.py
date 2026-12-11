@@ -232,6 +232,8 @@ RELIEF_DOERS: Mapping[str, str] = {
     #: BRIEF 370: the four that are goals share one doer.
     **{c: ENRICH_DOER for c in relief_engine.GOAL_CHOICES},
     relief_engine.CONVERSE: "agenda.add, origin relief (a bid; no speech)",
+    #: BRIEF 928 (a): the reading activity, exploring from its own ground.
+    relief_engine.EXPLORE: "InnerLife.mull, exploring (mind.explore.pick / take)",
 }
 #: 354: the faculties `remember` may run, in the order it tries them.
 REMEMBER_FACULTIES: tuple[str, ...] = ("replay", "reverie")
@@ -1008,6 +1010,11 @@ class Activities:
         #: The reading pass in flight, or None. HELD so the event loop cannot
         #: collect a task nobody references (see `_read`).
         self._reading: Any = None
+        #: BRIEF 928 (a): the exploring plan the last relief prompt offered.
+        self._explore_plan: dict[str, Any] | None = None
+        #: BRIEF 928 (c): the reader of its own sources (`feed.read_article`,
+        #: the guarded deferrable web read); a test's stand-in replaces it.
+        self.source_read: Callable[[str], Any] | None = None
         #: 343: HOW MANY CONSECUTIVE TICKS HIS ZONE HAS READ QUIET. In memory
         #: on purpose, and the HOLD is not: a counter on the row would have to
         #: be written every tick (a state row every ten seconds for a robot
@@ -1684,7 +1691,36 @@ class Activities:
             log.warning("activities: the doze raised", exc_info=True)
             return False
 
-    async def _read(self, topic: str = "", why: str = "") -> dict[str, Any]:
+    async def _explore(self, faculty: Any, topic: str, why: str,
+                       plan: Mapping[str, Any]) -> dict[str, Any]:
+        """BRIEF 928 (a), (c): one exploring pass. A listed source of its own
+        near the ground is opened first (fetched as web text, by
+        `source_read` or the feed's guarded read) and handed to the pass,
+        which shows it fenced as data; the pass is the mull on `topic`, which
+        his voice turn aborts and reruns after (598), and which keeps what it
+        found (`explore.take`)."""
+        opened: list[dict[str, Any]] = []
+        source = plan.get("open") if isinstance(plan.get("open"), Mapping) else None
+        if source and str(source.get("url") or ""):
+            url = str(source["url"])
+            try:
+                if self.source_read is not None:
+                    page = await self.source_read(url)
+                else:
+                    from .feed import read_article
+
+                    page = await read_article(getattr(self.mind, "gateway", None), url)
+            except Exception as exc:  # noqa: BLE001 - an unread source is a fact
+                page = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+            page = page if isinstance(page, Mapping) else {}
+            opened.append({"ok": bool(page.get("ok")), "url": url,
+                           "source": str(source.get("host") or url),
+                           "text": str(page.get("text") or "")})
+        return await faculty.mull(why=why or topic, topic=topic,
+                                  exploring={"plan": dict(plan), "opened": opened})
+
+    async def _read(self, topic: str = "", why: str = "",
+                    explore: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Start the inner life's EXISTING research pass. **NOT AWAITED HERE.**
 
         `InnerLife.mull` is the entry the social gate already uses; it picks
@@ -1723,14 +1759,18 @@ class Activities:
             return {"read": False, "why": "the inner life is not wired"}
         try:
             self._reading = asyncio.ensure_future(
-                faculty.mull(why=why or topic, topic=topic) if topic
+                self._explore(faculty, topic, why, explore) if topic and explore
+                else faculty.mull(why=why or topic, topic=topic) if topic
                 else faculty.mull(why="its own reading"))
         except Exception as exc:  # noqa: BLE001 - a pass never costs the tick
             log.warning("activities: the reading pass could not be started",
                         exc_info=True)
             return {"read": False, "why": f"{type(exc).__name__}: {exc}"}
         self._reading.add_done_callback(self._reading_done)
-        return {"read": True, "awaited": False, **({"topic": topic} if topic else {})}
+        return {"read": True, "awaited": False, **({"topic": topic} if topic else {}),
+                **({"exploring": {"via": explore.get("via"),
+                                  "ground": dict(explore.get("ground") or {})}}
+                   if topic and explore else {})}
 
     def _reading_done(self, task: Any) -> None:
         """Read the pass's outcome so a failure is a line and not a silence."""
@@ -1987,6 +2027,20 @@ class Activities:
             acted, declined = self._enrich(chosen, got, now)
         elif decided and chosen == relief_engine.CONVERSE:
             acted, declined = self._converse(got, now)
+        elif decided and chosen == relief_engine.EXPLORE:
+            #: BRIEF 928 (a): one reading pass outward from its own ground,
+            #: on the plan `explore.pick` made when it was asked.
+            plan = self._explore_plan
+            if plan and AVAILABLE[READ](r):
+                act = {"act": "start", "choice": Activity(
+                    READ, SIGNATURES[READ], pressure_of(READ, r, now), why),
+                    "reading": {"topic": str(plan.get("topic") or ""),
+                                "why": str(plan.get("why") or ""), "explore": plan}}
+                acted = f"started exploring: {plan.get('topic')}"
+            else:
+                acted = ("nothing of its own to explore from" if not plan
+                         else "reading is not available")
+                declined = acted
         elif decided and chosen in SIGNATURES and AVAILABLE[chosen](r):
             act = {"act": "start", "choice": Activity(
                 chosen, SIGNATURES[chosen], pressure_of(chosen, r, now), why)}
@@ -2060,6 +2114,7 @@ class Activities:
 
     def _relief_context(self, r: Readings, now: float) -> dict[str, Any]:
         """What the robot deliberates over: this tick's readings, and its rows."""
+        from mind import explore as explore_engine
         from mind import interests as interests_engine
         from mind import mood as mood_engine
         from mind import music as music_engine
@@ -2102,6 +2157,13 @@ class Activities:
         if safe(lambda: self._remember_due(now), None):
             options.append(relief_engine.REMEMBER)
         options += [relief_engine.CONVERSE, relief_engine.MAKE]
+        #: BRIEF 928 (a): exploring, offered while reading is, from a ground
+        #: of its own (`explore.pick`, by pressure); the plan is kept for the
+        #: landing so it acts on what the prompt named.
+        self._explore_plan = (safe(lambda: explore_engine.pick(self.store, now), None)
+                              if reading_ok else None)
+        if self._explore_plan:
+            options.append(relief_engine.EXPLORE)
         closed = None if music_ok else (music_refusal(r) or music_unavailable_why(r)
                                         or "music is not on offer")
         return {
@@ -2131,6 +2193,8 @@ class Activities:
             #: evidence, read only while reading is available.
             "interest": (safe(lambda: interests_engine.top_interest(self.store), "")
                          if reading_ok else ""),
+            "explore": (f"{self._explore_plan['why']} ({self._explore_plan['topic']})"
+                        if self._explore_plan else ""),
         }
 
     # ------------------------------------------------- 354: the new doers

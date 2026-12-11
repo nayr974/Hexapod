@@ -157,6 +157,18 @@ INCREMENTS: dict[str, float] = {
 #: unless it returns). The ref is the filed row's own name.
 SOURCE_FILED = "filed"
 INCREMENTS[SOURCE_FILED] = INCREMENTS[SOURCE_THEME]
+#: BRIEF 928 (b): AN INTEREST IT CHOSE. Something an exploring pass read and
+#: wanted more of (`explore.take`) is minted at the theme increment and marked
+#: by its ORIGIN, `own` (it chose it, nobody asked); the existing `source`
+#: values keep their meaning. Its first finding and that finding's source
+#: are kept under it (`FIRST_FINDING_FIELD`: `{text, source, ground, at}`).
+SOURCE_EXPLORE = "explore"
+INCREMENTS[SOURCE_EXPLORE] = INCREMENTS[SOURCE_THEME]
+ORIGIN_FIELD = "origin"
+ORIGIN_OWN = "own"
+FIRST_FINDING_FIELD = "first_finding"
+OWN_EVENT = "interests.own"
+FINDING_CHARS = 600
 #: TOPIC PAGES (3.1): every entry carries a stable `id` (its page is
 #: `state.mind.page.<id>`) and a `kind`. A person entry's id is the person's
 #: slug as `fact.<who>` spells it (`pages.person_id`). `names` are the other
@@ -933,6 +945,47 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
         return {"result": REFUSED, "topic": topic}
 
 
+@one_writer
+def mint_own(store: StoreLike, topic: object, *, finding: str, source: str, ground: str,
+             ref: object, now: float) -> dict[str, Any]:
+    """BRIEF 928 (b): something an exploring pass read and wants more of. A
+    topic no entry holds is minted (`touch`, `SOURCE_EXPLORE`) with origin
+    `own` and its first finding and source; an entry already held (from his
+    talk, a goal) is reinforced and keeps its own origin. A topic that is no
+    subject is refused (`minted_refusal`). One `interests.own` row. Never
+    raises."""
+    topic = truncate(" ".join(str(topic or "").split()), TOPIC_CHARS)
+    try:
+        state = load(store)
+        held = find(state, topic) if topic else None
+        why = "" if held is not None else minted_refusal(topic, store)
+        if not topic or why:
+            out = {"result": REFUSED, "topic": topic, "why": why or "no topic"}
+        else:
+            result = touch(state, topic, source=SOURCE_EXPLORE, ref=ref, now=now)
+            entry = find(state, topic) or {}
+            if result == ADDED:
+                entry[ORIGIN_FIELD] = ORIGIN_OWN
+            if entry.get(ORIGIN_FIELD) == ORIGIN_OWN and not entry.get(FIRST_FINDING_FIELD):
+                entry[FIRST_FINDING_FIELD] = {
+                    "text": truncate(" ".join(str(finding or "").split()), FINDING_CHARS),
+                    "source": str(source or "")[:300], "ground": str(ground or ""),
+                    "at": iso(now)}
+            save(store, state, now=now)
+            out = {"result": result, "topic": str(entry.get("topic") or topic),
+                   "origin": str(entry.get(ORIGIN_FIELD) or ""),
+                   "charge": round(as_float(entry.get("charge")), 4)}
+        append_ledger(store, LEDGER_SOURCE, {"event": OWN_EVENT, "at": round(float(now), 3),
+                                             "ts": iso(now), "ref": str(ref or ""), **out},
+                      writer=WRITER)
+        return out
+    except RowMoved:  # BRIEF 551: `one_writer` runs it again from its read
+        return {"result": REFUSED, "topic": topic}
+    except Exception:  # noqa: BLE001 - minting never costs the pass
+        log.warning("interests: the own interest was not minted", exc_info=True)
+        return {"result": REFUSED, "topic": topic}
+
+
 # ------------------------------------------------------------- the readers
 
 
@@ -1430,15 +1483,23 @@ def producer_entries(store: StoreLike, *, now: float, tastes: bool = True
     out: list[dict[str, Any]] = []
     try:
         state = load(store)
-        for e in top(state, PRODUCER_TOP):
+        #: BRIEF 928 (e): an interest of its own choosing with its first
+        #: finding is told as its own reading whether or not it is a top one.
+        mine = [e for e in top(state, None) if e.get(ORIGIN_FIELD) == ORIGIN_OWN
+                and isinstance(e.get(FIRST_FINDING_FIELD), Mapping)]
+        listed = top(state, PRODUCER_TOP)
+        for e in listed + [e for e in mine if e not in listed]:
             at = epoch(e.get(RISEN_AT_FIELD))
             refs = [str(r) for r in (e.get("evidence") or ()) if str(r or "").strip()]
             if not refs or at is None or not 0 <= now - at <= EVIDENCE_WINDOW_S:
                 continue
+            first = e.get(FIRST_FINDING_FIELD)
+            own = e.get(ORIGIN_FIELD) == ORIGIN_OWN and isinstance(first, Mapping)
             out.append({"id": str(e.get(ID_FIELD) or id_slug(e.get("topic"))),
-                        "kind": "interest", "topic": str(e.get("topic") or ""),
+                        "kind": ORIGIN_OWN if own else "interest",
+                        "topic": str(e.get("topic") or ""),
                         "charge": min(1.0, as_float(e.get("charge"))), "at": at,
-                        "evidence": refs})
+                        "evidence": refs, **({"first": dict(first)} if own else {})})
     except Exception:  # noqa: BLE001 - a read never costs the agenda
         log.warning("interests: the producer's interests could not be read", exc_info=True)
     try:
@@ -1462,6 +1523,15 @@ def note_of(entry: Mapping[str, Any]) -> str:
         summary = str(entry.get("summary") or "").strip()
         tail = f": {summary}" if summary else ""
         return truncate(f"Something I've been into lately, a taste of my own: {topic}{tail}",
+                        NOTE_CHARS)
+    if entry.get("kind") == ORIGIN_OWN:
+        #: BRIEF 928 (e): its own reading, never dressed as his interest.
+        first = entry.get("first") if isinstance(entry.get("first"), Mapping) else {}
+        ground = str(first.get("ground") or "").strip()
+        found = " ".join(str(first.get("text") or "").split())
+        return truncate("Something I found exploring on my own"
+                        + (f", reading out from {ground}" if ground else "")
+                        + f": {topic}" + (f". What I read: {found}" if found else ""),
                         NOTE_CHARS)
     return truncate(f"Something I've been into lately: {topic}", NOTE_CHARS)
 
@@ -1520,7 +1590,19 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
     if not entry:
         return []
     out = []
+    first = entry.get("first") if isinstance(entry.get("first"), Mapping) else None
+    if first and str(first.get("text") or "").strip():
+        #: BRIEF 928 (e): the first finding of an interest it chose, read by it.
+        from . import telling
+
+        source = str(first.get("source") or "")
+        out.append(telling.Ground(
+            standing=telling.source_standing(source) if source else telling.THOUGHT,
+            text=str(first["text"]), source=source, at=epoch(first.get("at")),
+            ref=f"{KEY_PREFIX}{entry['id']}"))
     for ref in reversed(entry["evidence"]):
+        if ref.startswith(f"{SOURCE_EXPLORE}:"):
+            continue
         try:
             g = ref_ground(store, ref, entry["topic"])
         except Exception:  # noqa: BLE001 - one unreadable ref is left out
@@ -1616,4 +1698,6 @@ __all__ = [
     "EVIDENCE_WINDOW_S", "KEY_PREFIX", "ORIGIN", "STRONG_TASTE", "TOLD_STATE", "agenda_items",
     "by_key", "grounds", "item_for", "note", "note_of", "producer_entries", "ref_ground",
     "told",
+    "FIRST_FINDING_FIELD", "ORIGIN_FIELD", "ORIGIN_OWN", "OWN_EVENT", "SOURCE_EXPLORE",
+    "mint_own",
 ]
