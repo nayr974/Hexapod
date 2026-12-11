@@ -677,12 +677,105 @@ def retire(store: StoreLike, judged: Iterable[Mapping[str, Any]], *,
     return counts
 
 
+# ------------------------------------------- DECISION 401: a sign corrected
+
+#: DECISION 401 (Ryan, on the 945 full pass's table): a sign corrected BY
+#: NAME. No route wrote a taste's sign or an opinion's stance outside the
+#: miner, so this is the minimal reversible one: the old value kept on the
+#: row (`SIGN_WAS`), one `taste.sign_corrected` ledger row per row.
+SIGN_WAS = "sign_was"
+SIGN_CORRECTED_EVENT = "sign_corrected"
+#: Only so a zero charge or stance carries the corrected sign; below every gate.
+SIGN_FLOOR = 0.01
+
+
+def row_sign(what: str, row: Mapping[str, Any]) -> int:
+    """A taste row's or an opinion's sign, as `held` reads it. Pure."""
+    value = row.get("charge") if what == "taste" else row.get("stance")
+    try:
+        return 1 if float(value or 0.0) >= 0 else -1
+    except (TypeError, ValueError):
+        return 1
+
+
+def _signed(value: Any, sign: int) -> float:
+    try:
+        size = abs(float(value or 0.0))
+    except (TypeError, ValueError):
+        size = 0.0
+    return sign * (size or SIGN_FLOOR)
+
+
+@row_writer
+def correct_sign(store: StoreLike, wanted: Iterable[Mapping[str, Any]], *,
+                 now: float) -> list[dict[str, Any]]:
+    """DECISION 401: each `{what, key, sign}` row given its sign BY ROW: a
+    taste row's `charge` (and a concept row's receipts, so its next receipt's
+    mean keeps it), an opinion's `stance`, the magnitude kept; the old values
+    on the row under `SIGN_WAS`; nothing else touched (a retired or moved mark
+    stays); the gated lines rebuilt. Idempotent: a row already of its sign is
+    not touched. Returns the corrections made (`sign_rows` writes their
+    ledger rows, outside this guarded run)."""
+    from . import becoming
+    from . import taste as taste_engine
+
+    state = taste_engine.load(store)
+    opinions = becoming.opinions_load(store)
+    targets = dict(state.get("targets") or {})
+    rows = dict(opinions.get("opinions") or {})
+    done: list[dict[str, Any]] = []
+    for want in wanted:
+        what, key, sign = want["what"], str(want["key"]), 1 if int(want["sign"]) > 0 else -1
+        held_rows = targets if what == "taste" else rows
+        row = held_rows.get(key)
+        if not isinstance(row, Mapping) or row_sign(what, row) == sign:
+            continue
+        new = dict(row)
+        if what == "taste":
+            was: dict[str, Any] = {"charge": row.get("charge")}
+            new["charge"] = _signed(row.get("charge"), sign)
+            if row.get("receipts"):
+                was["receipts_felt"] = [r.get("felt") for r in row["receipts"]
+                                        if isinstance(r, Mapping)]
+                new["receipts"] = [{**r, "felt": _signed(r.get("felt"), sign)}
+                                   if isinstance(r, Mapping) else r for r in row["receipts"]]
+        else:
+            was = {"stance": row.get("stance")}
+            new["stance"] = _signed(row.get("stance"), sign)
+        new[SIGN_WAS] = {**was, "at": iso(now), "by": "decision 401"}
+        held_rows[key] = new
+        done.append({"what": what, "key": key, "sign": sign, "was": was,
+                     "target": str(row.get("label") or row.get("target") or key)})
+    if any(d["what"] == "taste" for d in done):
+        state["targets"] = targets
+        state["updated_at"] = now
+        taste_engine.refresh_lines(state)
+        taste_engine.save(store, state)
+    if any(d["what"] == "opinion" for d in done):
+        opinions["opinions"] = rows
+        becoming.opinions_save(store, opinions)
+    return done
+
+
+def sign_rows(store: StoreLike, done: Sequence[Mapping[str, Any]], *, now: float) -> None:
+    """One `taste.sign_corrected` ledger row per correction (a side effect,
+    outside `correct_sign`'s guarded run)."""
+    from . import taste as taste_engine
+
+    for d in done:
+        append_ledger(store, taste_engine.LEDGER_SOURCE, {
+            "event": SIGN_CORRECTED_EVENT, "what": d["what"], "key": d["key"],
+            "target": d["target"], "sign": d["sign"], "was": dict(d["was"]),
+            "ts": now}, writer=taste_engine.WRITER)
+
+
 __all__ = [
     "CITES_MAX", "CITE_RULE", "GROUND_FIELD", "GROUND_RULE", "HIS_KINDS", "INDENT",
     "KINDS", "NAMED_CHARS", "NAMED_FIELD", "NAMES", "NAMES_ASK", "NAMES_FIELD",
     "ORIGINS", "OWN_KINDS", "SCHEMA", "SYSTEM", "TARGETS", "TARGET_ASK",
     "TARGET_FIELD", "TARGET_STATE", "TARGET_THING", "TARGET_UNCLEAR", "TOOL_SCHEMA",
     "UNCLEAR_REASON", "WHY_CHARS", "YES_NO", "SIGN_FIELD", "SIGNS", "NO_SIGN_REASON",
-    "KIND_OWN_REPLY", "check", "gather", "held", "messages",
-    "retire", "stands", "subject_evidence", "target_kind",
+    "KIND_OWN_REPLY", "SIGN_CORRECTED_EVENT", "SIGN_WAS", "check", "correct_sign",
+    "gather", "held", "messages", "retire", "row_sign", "sign_rows", "stands",
+    "subject_evidence", "target_kind",
 ]

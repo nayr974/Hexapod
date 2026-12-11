@@ -63,7 +63,21 @@ exactly as they are, reported by count with 40 by name (`unclear_left`).
 `{key, kind, target_named}` line printed per key. `--deadline SECONDS`
 (default 60) is every Tier A call's deadline, in every mode.
 
+DECISION 401, `--apply-pass JOURNAL` (the 945 full pass's journal): NO MODEL
+CALL. Per field: `origin: caught` RETIRED (`taste_origin.retire`); `target_is:
+state` MOVED (`circumstance.move`), a row both caught and a state retired, not
+moved; the five targets in `FIVE` CORRECTED BY NAME on every row (taste,
+`concept::` twin, opinion; `taste_origin.correct_sign`: the old value kept as
+`sign_was`, a `taste.sign_corrected` ledger row) and never retired, a five
+that is a state corrected and moved; the rest left exactly as they are. A dry
+run by default (read-only): the counts by kind and the five's rows before.
+`--apply --expect DRY.json`: refused while `brain.service` is active and when
+the plan's counts differ from the dry run's (before the first write); prints
+the five's rows after. Idempotent: a second dry run shows zeros.
+
 USAGE
+    tools/catch_up_930_taste_cull.py --apply-pass full.jsonl [--db PATH] > dry.json
+    tools/catch_up_930_taste_cull.py --apply-pass full.jsonl --apply --expect dry.json
     tools/catch_up_930_taste_cull.py [--db PATH] [--env PATH] [--url URL] [--limit N]
         [--journal PATH] [--deadline S]
     tools/catch_up_930_taste_cull.py --apply [--db PATH] [--env PATH] [--url URL]
@@ -496,6 +510,182 @@ def brain_active() -> str:
     return (got.stdout or "").strip() or "unknown"
 
 
+# ------------------------------- DECISION 401: the full pass's journal applied
+
+#: DECISION 401 (c): the five signs corrected BY NAME (the slug of the target
+#: text, so case and `concept::` do not matter): -1 disliked, +1 liked.
+FIVE: Mapping[str, int] = {
+    "being called richie": -1,
+    "the heat": -1,
+    "being called a state": -1,
+    "being talked to": 1,
+    "salt makes both of them taste less like punishment": 1,
+}
+#: The kinds the apply's counts are by (a concept twin is its own kind here).
+APPLY_KINDS = ("ungated", "gated-", "gated+", "concept", "opinion")
+
+
+def apply_kind(item: Mapping[str, Any]) -> str:
+    """DECISION 401: `kind_of`, with a taste's `concept::` twin its own kind."""
+    from mind import taste
+
+    if item["what"] == "taste" and str(item["key"]).startswith(taste.CONCEPT_PREFIX):
+        return "concept"
+    return kind_of(item)
+
+
+def five_sign(what: str, key: str, row: Mapping[str, Any]) -> int | None:
+    """The corrected sign when the row is one of `FIVE`'s targets, else None."""
+    from mind import common, taste
+
+    names = {common.slug(str(key).removeprefix(taste.CONCEPT_PREFIX)),
+             common.slug(str(row.get("label" if what == "taste" else "target") or "")
+                         .removeprefix(taste.CONCEPT_PREFIX))}
+    got = {FIVE[n] for n in names if n in FIVE}
+    return got.pop() if len(got) == 1 else None
+
+
+def five_rows(store: Any) -> list[dict[str, Any]]:
+    """Every row of the five targets in the store (the taste row, its concept
+    twin, the opinion): its sign, retired mark and kind."""
+    from mind import becoming, taste, taste_origin
+
+    out = []
+    stores = (("taste", taste.load(store).get("targets") or {}),
+              ("opinion", becoming.opinions_load(store).get("opinions") or {}))
+    for what, rows in stores:
+        for key, row in rows.items():
+            if not isinstance(row, Mapping) or five_sign(what, key, row) is None:
+                continue
+            mark = row.get(taste.RETIRED)
+            value = row.get("charge") if what == "taste" else row.get("stance")
+            out.append({"what": what, "key": str(key),
+                        "kind": apply_kind({"what": what, "key": key,
+                                            "gated": taste.gated(row) if what == "taste"
+                                            else 0.0}),
+                        "sign": "+" if taste_origin.row_sign(what, row) > 0 else "-",
+                        "value": value, "want": "+" if five_sign(what, key, row) > 0 else "-",
+                        "retired": (mark.get("moved_to") and f"moved:{mark['moved_to']}"
+                                    or f"retired:{mark.get('origin')}")
+                        if isinstance(mark, Mapping) else bool(mark),
+                        "status": row.get("status") if what == "opinion" else None,
+                        "sign_was": row.get(taste_origin.SIGN_WAS)})
+    return sorted(out, key=lambda r: (r["what"], r["key"]))
+
+
+def pass_plan(store: Any, journal: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """DECISION 401's plan from the store and the full pass's journal, read
+    only, NO MODEL CALL. Per field: CAUGHT retired; a STATE of its own moved
+    (a row both caught and a state is retired, not moved); the five corrected
+    by name on every row and never retired (a five that is a state is
+    corrected AND moved); everything else left exactly as it is. A row
+    already retired or moved is done (`held_all` leaves a moved row out, and
+    its retired mark is read here), so a second plan after the apply is
+    zeros."""
+    from mind import becoming, taste, taste_origin
+
+    targets = taste.load(store).get("targets") or {}
+    opinions = becoming.opinions_load(store).get("opinions") or {}
+    held = {journal_key(i): i for i in taste_origin.held_all(store)}
+    zero = {k: 0 for k in APPLY_KINDS}
+    counts = {"retire": dict(zero), "move": dict(zero), "correct": dict(zero)}
+    retire, move, correct = [], [], []
+    not_held = 0
+    for key, result in journal.items():
+        item = held.get(key)
+        if item is None:
+            not_held += 1
+            continue
+        row = (targets if item["what"] == "taste" else opinions).get(item["key"])
+        if not isinstance(row, Mapping) or row.get(taste.RETIRED):
+            continue
+        five = five_sign(item["what"], item["key"], row)
+        judged = {**item, "result": result}
+        if five is not None:
+            judged["polarity"] = five
+        if class_of(result) == "caught" and five is None:
+            retire.append(judged)
+            counts["retire"][apply_kind(item)] += 1
+        elif target_of(result) == "state" and not result.get("refused"):
+            move.append(judged)
+            counts["move"][apply_kind(item)] += 1
+    for what, rows in (("taste", targets), ("opinion", opinions)):
+        for key, row in rows.items():
+            sign = five_sign(what, key, row) if isinstance(row, Mapping) else None
+            if sign is None or taste_origin.row_sign(what, row) == sign:
+                continue
+            correct.append({"what": what, "key": str(key), "sign": sign})
+            gated = taste.gated(row) if what == "taste" else 0.0
+            counts["correct"][apply_kind({"what": what, "key": key, "gated": gated})] += 1
+    return {"counts": counts, "not_held": not_held,
+            "retire": retire, "move": move, "correct": correct}
+
+
+def journal_summary(journal: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    """The journal alone, by the brief's fields."""
+    out = {"lines": len(journal), "caught": 0, "state": 0, "caught_and_state": 0,
+           "none_shown": 0, "unclear": 0}
+    for r in journal.values():
+        caught, state = class_of(r) == "caught", target_of(r) == "state"
+        out["caught"] += caught
+        out["state"] += state
+        out["caught_and_state"] += caught and state
+        out["none_shown"] += r.get("shown_sign") == "none"
+        out["unclear"] += target_of(r) == "unclear"
+    return out
+
+
+def run_apply_pass(db: str, journal_path: str, *, apply: bool, now: float,
+                   expect: str | None = None, active: Any = brain_active) -> dict[str, Any]:
+    """DECISION 401: `--apply-pass JOURNAL`. A DRY RUN by default (the store
+    read-only): the counts to retire / move / correct by kind and every row
+    of the five before. `--apply --expect DRY.json` (the dry run's output):
+    refused while the brain is active; the plan computed again on the store
+    it writes and ASSERTED equal to the dry run's before the first write;
+    then the sign corrections, the retirements and the moves, by row; the
+    five's rows after. No model is called in any mode."""
+    from brain.store import Store
+
+    from mind import circumstance, taste_origin
+
+    journal = read_journal(journal_path)
+    if not journal:
+        raise SystemExit(f"refused: no journal lines read from {journal_path}")
+    with Store.open_read_only(db) as store:
+        plan = pass_plan(store, journal)
+        out = {"dry_run": not apply, "mode": "401-apply-pass", "journal": str(journal_path),
+               "journal_counts": journal_summary(journal), "counts": plan["counts"],
+               "not_held": plan["not_held"], "five_before": five_rows(store)}
+    if not apply:
+        return out
+    if not expect:
+        raise SystemExit("refused: --apply needs --expect, the dry run's output")
+    expected = json.loads(Path(expect).read_text(encoding="utf-8")).get("counts")
+    if expected != plan["counts"]:
+        raise SystemExit(f"refused: the plan's counts {plan['counts']} differ from the "
+                         f"dry run's {expected}")
+    word = active()
+    if word not in ("inactive", "failed"):
+        raise SystemExit(f"refused: {BRAIN_UNIT} is {word!r}; stop the brain first: it "
+                         "holds the taste and opinion rows and would write over this")
+    with Store.open(db) as store:
+        plan = pass_plan(store, journal)
+        if plan["counts"] != expected:
+            raise SystemExit(f"refused: the plan's counts {plan['counts']} on the open "
+                             f"store differ from the dry run's {expected}")
+        corrected = taste_origin.correct_sign(store, plan["correct"], now=now)
+        taste_origin.sign_rows(store, corrected, now=now)
+        retired = taste_origin.retire(store, plan["retire"], now=now)
+        moved = circumstance.move(store, plan["move"], now=now)
+        out["applied"] = {"corrected": len(corrected), "retired": retired, "moved": moved}
+        out["applied_equal"] = (
+            len(corrected) == sum(plan["counts"]["correct"].values())
+            and retired["taste"] + retired["opinion"] == sum(plan["counts"]["retire"].values())
+            and moved["taste"] + moved["opinion"] == sum(plan["counts"]["move"].values()))
+        out["five_after"] = five_rows(store)
+    return out
+
+
 async def _run(store: Any, gateway: Any, *, apply: bool, now: float, session_id: str,
                limit: int | None, examples: int,
                journal: str | Path | None = None, deadline_s: float = DEADLINE_S,
@@ -579,7 +769,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--replay", default="",
                     help="brief 945's bar: a JSONL of {key, target}; prints one "
                     "{key, kind, target_named} line per key (read-only)")
+    ap.add_argument("--apply-pass", default="",
+                    help="decision 401: the 945 full pass's JOURNAL applied with no "
+                    "model call (caught retired, states moved, the five signs "
+                    "corrected); a dry run unless --apply --expect DRY.json")
+    ap.add_argument("--expect", default="",
+                    help="with --apply-pass --apply: the dry run's printed output; the "
+                    "apply is refused when its counts differ")
     args = ap.parse_args(argv)
+    if args.apply_pass:
+        print(json.dumps(run_apply_pass(args.db, args.apply_pass, apply=args.apply,
+                                        now=time.time(), expect=args.expect or None),
+                         indent=1, ensure_ascii=False))
+        return 0
     if args.replay:
         from brain.store import Store
 
