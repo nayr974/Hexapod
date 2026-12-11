@@ -812,6 +812,26 @@ def _recall_findings(store: Any, query: str, vector: Sequence[float] | None,
     return out
 
 
+def _recall_feelings(store: Any, query: str, since: str | None,
+                     counts: dict[str, int]) -> list[str]:
+    """BRIEF 945 (b): its feelings about its own circumstances
+    (`mind.circumstance`, one row), by the query's words. Not tastes: recall
+    and the mulling are where they are read. `since` keeps a feeling last
+    felt on or after it."""
+    from mind import circumstance
+
+    out: list[str] = []
+    rows = circumstance.load(store)["feelings"]
+    by_line = {circumstance.line_of(r): r for r in rows.values() if isinstance(r, Mapping)}
+    for line in circumstance.recall(store, query):
+        row = by_line.get(line) or {}
+        if not _since_ok(row.get("last_at"), since):
+            continue
+        out.append(line)
+        counts["feeling"] = counts.get("feeling", 0) + 1
+    return out
+
+
 def _with_heading(lines: list[str], found: Sequence[str]) -> list[str]:
     """BRIEF 566: the findings' heading, once, above the first finding line."""
     from ..context import findings
@@ -3730,11 +3750,16 @@ def build(config: ToolsConfig) -> list[Tool]:
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
             counts = {"fact": 0, "moment": 0, "conversation": 0,
-                      "day": 0, "week": 0, "thread": 0, "made": 0, "finding": 0}
+                      "day": 0, "week": 0, "thread": 0, "made": 0, "finding": 0,
+                      "feeling": 0}
             if kind in ("fact", "any"):
                 lines += _recall_facts(ctx.store, query, about, since, counts)
             if kind in ("moment", "any"):
                 lines += _recall_moments(ctx.store, source, query, since, counts)
+            #: BRIEF 945 (b): its feelings about its own circumstances, where
+            #: its own notes are read; only on a query (no query, no leg).
+            if kind in ("moment", "any") and query:
+                lines += _recall_feelings(ctx.store, query, since, counts)
             if kind in ("made", "any"):
                 lines += _recall_made(ctx.store, query, since, counts)
             #: BRIEF 566: what it looked up itself, ranked with the other

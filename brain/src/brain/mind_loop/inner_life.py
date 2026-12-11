@@ -2370,6 +2370,23 @@ def last_step_goal(store: Any) -> str:
     return ""
 
 
+#: BRIEF 945 (b): the head of the mulling's own feelings about its
+#: circumstances (`mind.circumstance`). They are not tastes: no taste reader
+#: takes them, and the turn's blocks do not carry them.
+OWN_FEELINGS_HEAD = ("How you have said you feel about your own circumstances "
+                     "(your own record, not tastes):")
+
+
+def own_feelings_block(store: Any) -> str:
+    """BRIEF 945 (b): the mulling's own material, its feelings about its own
+    circumstances (`circumstance.mull_lines`, the newest few); "" when none.
+    Never raises."""
+    from mind import circumstance
+
+    lines = [f"- {str(r)[:300]}" for r in circumstance.mull_lines(store)]
+    return "\n".join([OWN_FEELINGS_HEAD, *lines]) if lines else ""
+
+
 def recent_mulls_block(recent: Any) -> str:
     """The frame's block of what recent mulls left; "" when none. Pure."""
     lines = [f"- {str(r)[:300]}" for r in (recent or ()) if str(r or "").strip()]
@@ -5972,6 +5989,12 @@ class InnerLife:
                   if getattr(self, "_mulling", False) else "")
         if recent:
             text = f"{text}\n\n{recent}"
+        #: BRIEF 945 (b): a mull is handed its own feelings about its own
+        #: circumstances, its own material. Only on a mull with one: every
+        #: other pass keeps its frame byte for byte.
+        feelings = own_feelings_block(self.store) if getattr(self, "_mulling", False) else ""
+        if feelings:
+            text = f"{text}\n\n{feelings}"
         if trigger.kind != TRIGGER_ENDED:
             return text
         try:

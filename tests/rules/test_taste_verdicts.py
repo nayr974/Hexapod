@@ -178,7 +178,8 @@ def gateway_stub(engine) -> object:
                 #: origin, which `test_930_a_taste_is_its_own` drives).
                 own = re.findall(r"^\[(E\d+)\] \((own_line|taste|opinion)\) ",
                                  req.messages[-1]["content"], re.M)
-                return {"origin": "own", "cites": [{"row": t, "kind": k} for t, k in own[:1]],
+                return {"target_is": "thing", "own_ground_found": "yes",  # BRIEF 945
+                        "origin": "own", "cites": [{"row": t, "kind": k} for t, k in own[:1]],
                         "why": "it said so before"}
             self.requests.append(req)
             state = req.messages[-1]["content"]

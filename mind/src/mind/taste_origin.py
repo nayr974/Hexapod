@@ -58,11 +58,16 @@ KIND_OWN_LINE = "own_line"
 KIND_FINDING = "finding"
 KIND_POSITION = "position"
 KIND_SOUL = "soul"
+#: BRIEF 945 RIDER (decision 396): the line judged itself, shown as a row of
+#: its own, so a reaction to what was said or done TO the robot (a name he
+#: gives it, a plan for its body) can be its own ground whoever raised it.
+KIND_OWN_REPLY = "own_reply"
 HIS_KINDS = frozenset({KIND_HIS_TURN, KIND_HIS_FACT})
 OWN_KINDS = frozenset({KIND_TASTE, KIND_OPINION, KIND_OWN_LINE, KIND_FINDING,
-                       KIND_POSITION, KIND_SOUL})
+                       KIND_POSITION, KIND_SOUL, KIND_OWN_REPLY})
 KINDS: tuple[str, ...] = (KIND_HIS_TURN, KIND_HIS_FACT, KIND_TASTE, KIND_OPINION,
-                          KIND_OWN_LINE, KIND_FINDING, KIND_POSITION, KIND_SOUL)
+                          KIND_OWN_LINE, KIND_FINDING, KIND_POSITION, KIND_SOUL,
+                          KIND_OWN_REPLY)
 
 #: Each kind's most rows shown, and a row's text cut: a bounded prompt.
 EACH_MAX = 6
@@ -77,7 +82,41 @@ OWN_LINES_SCAN = 400
 CITES_MAX = 8
 TOKEN_CHARS = 6
 WHY_CHARS = 300
-SCHEMA: Mapping[str, Any] = {
+
+#: BRIEF 945 (amendment): WHAT THE TARGET IS, one question with three
+#: answers, judged by reading (no word list): a thing in the world (a work, a
+#: food, an activity, a person, a way of being addressed), a state or
+#: situation of the robot ITSELF (written as a feeling about its
+#: circumstances, `mind.circumstance`, never a taste), or UNCLEAR (read alone
+#: it does not say what is liked, or is neither). Replaces 930b's
+#: `names_a_thing` at the write.
+TARGET_FIELD = "target_is"
+TARGET_THING = "thing"
+TARGET_STATE = "state"
+TARGET_UNCLEAR = "unclear"
+TARGETS: tuple[str, ...] = (TARGET_THING, TARGET_STATE, TARGET_UNCLEAR)
+#: BRIEF 945 (amendment): an unclear target the cited evidence plainly names
+#: ("that drink" where the turn names the drink): its standing name, written
+#: as a thing under it. Optional; bounded.
+NAMED_FIELD = "target_named"
+NAMED_CHARS = 80
+#: BRIEF 945 (rider): does a cited row of its OWN show the leaning. Ordered
+#: before the class, so the judge answers it before it chooses; own or shared
+#: with "no" is refused in code (asked again once, then undecided).
+GROUND_FIELD = "own_ground_found"
+YES_NO: tuple[str, ...] = ("yes", "no")
+#: BRIEF 946 (2): the reaction the cited rows of its OWN show. At write the
+#: shown sign wins; mixed or none is declined (`NO_SIGN_REASON`).
+SIGN_FIELD = "shown_sign"
+SIGN_LIKING = "liking"
+SIGN_DISLIKING = "disliking"
+SIGNS: tuple[str, ...] = (SIGN_LIKING, SIGN_DISLIKING, "mixed", "none")
+NO_SIGN_REASON = "no_sign"
+#: The declined row's reason for an unclear target with no name.
+UNCLEAR_REASON = "unclear_target"
+
+#: 930/930b's schema: the cull tool's 930b mode (`TOOL_SCHEMA`) is built on it.
+_SCHEMA_930: Mapping[str, Any] = {
     "type": "object",
     "properties": {
         "origin": {"type": "string", "enum": list(ORIGINS)},
@@ -98,6 +137,20 @@ SCHEMA: Mapping[str, Any] = {
     "required": ["origin", "cites", "why"],
     "additionalProperties": False,
 }
+#: BRIEF 945: the write path's schema. The target's kind first, then
+#: `own_ground_found` BEFORE the class (the rider), then 930's fields, then
+#: the optional name. Every field bounded; the cap is `position.cap_of` of it.
+SCHEMA: Mapping[str, Any] = {
+    **_SCHEMA_930,
+    "properties": {
+        TARGET_FIELD: {"type": "string", "enum": list(TARGETS)},
+        GROUND_FIELD: {"type": "string", "enum": list(YES_NO)},
+        SIGN_FIELD: {"type": "string", "enum": list(SIGNS)},
+        **_SCHEMA_930["properties"],
+        NAMED_FIELD: {"type": "string", "maxLength": NAMED_CHARS},
+    },
+    "required": [TARGET_FIELD, GROUND_FIELD, SIGN_FIELD, *_SCHEMA_930["required"]],
+}
 #: BRIEF 930b: the engine writes its reply INDENTED by 2 (the 930 dry run's
 #: 30 cuts: "Unterminated string starting at: line ~33-37 column 10", the
 #: `why` opening after ~400 characters of indented cites), so the cap is
@@ -110,10 +163,10 @@ INDENT = 2
 NAMES_FIELD = "names_a_thing"
 NAMES: tuple[str, ...] = ("yes", "no")
 TOOL_SCHEMA: Mapping[str, Any] = {
-    **SCHEMA,
-    "properties": {**SCHEMA["properties"],
+    **_SCHEMA_930,
+    "properties": {**_SCHEMA_930["properties"],
                    NAMES_FIELD: {"type": "string", "enum": list(NAMES)}},
-    "required": [*SCHEMA["required"], NAMES_FIELD],
+    "required": [*_SCHEMA_930["required"], NAMES_FIELD],
 }
 
 SYSTEM = (
@@ -124,11 +177,16 @@ SYSTEM = (
     "CAUGHT when it was said in agreement with him with nothing of its own "
     "behind it. Overlap with him is never a mark against a taste, and "
     "differing from him is never a mark for one: what decides is whether the "
-    "robot's own record has grounds for it. Cite every row you rely on by its "
+    "robot's own record has grounds for it. A liking or disliking of something "
+    "said or done TO the robot (a name or label he gives it, how he addresses "
+    "it, a joke at its expense, a plan for its body) is the robot's OWN "
+    "reaction, whoever raised the subject. CAUGHT is taking on his preference "
+    "about some third thing (a work, a food, a place, a person) with no ground "
+    "of its own beyond agreeing. Cite every row you rely on by its "
     "token and its kind exactly as shown; cite only rows that are shown. OWN "
     "and SHARED must cite a row of the robot's own (taste, "
-    "opinion, own_line, finding, position, soul); SHARED also cites one of "
-    "his (his_turn, his_fact). Give the why plainly."
+    "opinion, own_line, own_reply, finding, position, soul); SHARED also cites "
+    "one of his (his_turn, his_fact). Give the why plainly."
 )
 #: BRIEF 930b: the tool's one more question, in the same call.
 NAMES_ASK = (
@@ -137,6 +195,32 @@ NAMES_ASK = (
     "thing, a kind of thing or an idea; no when it only points at something "
     "the talk supplied (such as 'that', 'that one', 'you', 'last Tuesday', "
     "'the best option')."
+)
+#: BRIEF 945: the write path's questions on the target and on its own
+#: ground, in the same call (the 930b tool mode asks `NAMES_ASK` instead).
+TARGET_ASK = (
+    " First answer target_is, reading the target ALONE with no conversation "
+    "around it: thing when it names a thing in the world (a work, a food, an "
+    "activity, a place, a person, an idea, a way of being addressed); state "
+    "when it names a state or situation of the robot ITSELF (how it is left, "
+    "kept, treated or placed: being in the dark, being left alone, being in a "
+    "loop, being handed old words); unclear when, read alone, it does not say "
+    "what is liked or disliked, or is neither. When it is unclear and the "
+    "evidence rows plainly name what it refers to, give that standing name in "
+    "target_named; otherwise leave target_named out. Then answer "
+    "own_ground_found: yes only when a row of the robot's OWN that you cite "
+    "shows it leaning this way; no otherwise. OWN and SHARED need "
+    "own_ground_found yes. Then answer shown_sign: the reaction the robot's own "
+    "rows you cite show toward the target, read across all of them: liking, "
+    "disliking, mixed, or none (a joke, a turn of phrase, losing the thread)."
+)
+#: BRIEF 945 (rider): the ground rule, restated when own or shared came with
+#: `own_ground_found` "no".
+GROUND_RULE = (
+    "Your last answer was refused: {reason}. The rule: own_ground_found is yes "
+    "only when a cited row of the robot's own shows the leaning, and OWN or "
+    "SHARED need own_ground_found yes; with no such row the answer is CAUGHT. "
+    "Answer again."
 )
 #: BRIEF 930b: the cite rule, restated when a judgement's cite was refused.
 CITE_RULE = (
@@ -237,6 +321,15 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
             if _about(str(t.get("text") or ""), words):
                 add(KIND_OWN_LINE, f"turn:{t.get('id')}", t.get("text"))
 
+    def own_reply() -> None:
+        #: BRIEF 945 RIDER: the line judged (`ref`), when it is its own.
+        if before is None:
+            return
+        got = store.query("turns", where={"session_id": session_id, "role": "assistant",
+                                          "id": before}, limit=1)
+        for t in got or ():
+            add(KIND_OWN_REPLY, f"turn:{t.get('id')}", t.get("text"))
+
     def findings() -> None:
         from . import residents
 
@@ -267,6 +360,7 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
         leg("taste row", taste_rows)
         leg("opinion", opinion_rows)
     leg("own lines", own_lines)
+    leg("own reply", own_reply)
     leg("findings", findings)
     leg("positions", positions)
     leg("soul", soul)
@@ -275,42 +369,64 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
 
 def messages(*, target: str, polarity: int, line: str,
              evidence: Sequence[Mapping[str, Any]], names: bool = False,
-             refused: str = "") -> list[dict[str, str]]:
+             refused: str = "", ground: bool = False) -> list[dict[str, str]]:
     """The judgement's messages. Pure. BRIEF 930b: `names` (the tool's
     `TOOL_SCHEMA`) asks `names_a_thing` too; `refused` (the retry) restates
-    the cite rule with what was refused."""
+    the cite rule with what was refused. BRIEF 945: the write path's call
+    asks `target_is`, `own_ground_found` and `target_named` (`TARGET_ASK`);
+    `ground` True restates the ground rule instead of the cite rule."""
     leaning = "likes" if polarity > 0 else "dislikes"
     shown = "\n".join(f"[{r['token']}] ({r['kind']}) {r['text']}" for r in evidence) \
         or "(no rows)"
-    again = f"\n\n{CITE_RULE.format(reason=refused)}" if refused else ""
-    return [{"role": "system", "content": SYSTEM + (NAMES_ASK if names else "")},
+    rule = GROUND_RULE if ground else CITE_RULE
+    again = f"\n\n{rule.format(reason=refused)}" if refused else ""
+    return [{"role": "system", "content": SYSTEM + (NAMES_ASK if names else TARGET_ASK)},
             {"role": "user", "content": (
                 f"The robot {leaning}: {target}\n"
                 f"What it said: {truncate(line, TEXT_CHARS)}\n"
                 f"Evidence rows:\n{shown}{again}")}]
 
 
-def check(reply: Any, evidence: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def check(reply: Any, evidence: Sequence[Mapping[str, Any]], *,
+          whole: bool = True) -> dict[str, Any]:
     """The judgement held in code. `{origin, grounds, why, refused}`:
     `refused` is "" when it stands, else the reason it does not (then
     nothing is written). Pure.
 
     BRIEF 930b: `cite_fault` is True when the refusal is a cite's (a row not
     shown, or the wrong kind): the one refusal asked again once. A reply
-    with `names_a_thing` (the tool's) carries it through, yes/no or None."""
+    with `names_a_thing` (the tool's) carries it through, yes/no or None.
+
+    BRIEF 945 (`whole`, the write path's `SCHEMA`; False for 930b's
+    `TOOL_SCHEMA`): `target_is` must be one of the three (else refused);
+    `target_named` is carried, cut to its bound, "" when absent; and own or
+    shared without `own_ground_found` "yes" is refused with `ground_fault`
+    True (THE RIDER: asked again once, then undecided)."""
     out: dict[str, Any] = {"origin": None, "grounds": [], "why": "", "refused": "",
-                           "cite_fault": False}
+                           "cite_fault": False, "ground_fault": False}
     if not isinstance(reply, Mapping):
         out["refused"] = "the reply was not an object"
         return out
     if NAMES_FIELD in reply:
         named = str(reply.get(NAMES_FIELD) or "").strip().lower()
         out[NAMES_FIELD] = named if named in NAMES else None
+    if whole:
+        target_is = str(reply.get(TARGET_FIELD) or "").strip().lower()
+        ground = str(reply.get(GROUND_FIELD) or "").strip().lower()
+        out[TARGET_FIELD] = target_is if target_is in TARGETS else None
+        out[GROUND_FIELD] = ground if ground in YES_NO else None
+        sign = str(reply.get(SIGN_FIELD) or "").strip().lower()
+        out[SIGN_FIELD] = sign if sign in SIGNS else None
+        out[NAMED_FIELD] = truncate(" ".join(str(reply.get(NAMED_FIELD) or "").split()),
+                                    NAMED_CHARS)
     origin = str(reply.get("origin") or "").strip().lower()
     out["origin"] = origin or None
     out["why"] = truncate(str(reply.get("why") or ""), WHY_CHARS)
     if origin not in ORIGINS:
         out["refused"] = f"no origin of the three ({origin!r})"
+        return out
+    if whole and out[TARGET_FIELD] is None:
+        out["refused"] = f"no target kind of the three ({reply.get(TARGET_FIELD)!r})"
         return out
     cites = reply.get("cites")
     if not isinstance(cites, list) or len(cites) > CITES_MAX:
@@ -334,11 +450,23 @@ def check(reply: Any, evidence: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                         "text": truncate(str(row["text"]), 120)})
     out["grounds"] = grounds
     kinds = {g["kind"] for g in grounds}
-    if origin in ("own", "shared") and not kinds & OWN_KINDS:
+    if whole and origin in ("own", "shared") and out[GROUND_FIELD] != "yes":
+        #: THE RIDER: the verdict cannot contradict its own answer that no
+        #: row of its own shows the leaning. No pattern over the why.
+        out["refused"] = f"{origin} with own_ground_found {out[GROUND_FIELD] or 'missing'}"
+        out["ground_fault"] = True
+    elif origin in ("own", "shared") and not kinds & OWN_KINDS:
         out["refused"] = f"{origin} with no row of its own cited"
     elif origin == "shared" and not kinds & HIS_KINDS:
         out["refused"] = "shared with no row of his cited"
     return out
+
+
+def target_kind(result: Mapping[str, Any] | None) -> str:
+    """BRIEF 945: what a checked judgement says the target is. A result with
+    no `target_is` (930's, or an engine test's) is a thing, as before. Pure."""
+    got = (result or {}).get(TARGET_FIELD)
+    return str(got) if got in TARGETS else TARGET_THING
 
 
 def stands(result: Mapping[str, Any] | None) -> bool:
@@ -350,15 +478,29 @@ def stands(result: Mapping[str, Any] | None) -> bool:
 # ---------------------------------------------------------------- the cull
 
 
-def held(store: StoreLike) -> list[dict[str, Any]]:
+def held_all(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 945 RIDER: `held` plus the rows the cull retired as CAUGHT (the
+    re-judge's subjects; a row moved to `mind.circumstance` is not one)."""
+    return held(store, caught_too=True)
+
+
+def _caught_mark(row: Mapping[str, Any]) -> bool:
+    mark = row.get("retired")
+    return isinstance(mark, Mapping) and mark.get("origin") == "caught" \
+        and not mark.get("moved_to")
+
+
+def held(store: StoreLike, *, caught_too: bool = False) -> list[dict[str, Any]]:
     """BRIEF 930 (b): the tastes held now, each one judgement's subject:
     every `mind.taste` target not retired, and every active `mind.opinions`
-    row not retired. `{what, key, target, polarity, line, ref, gated}`."""
+    row not retired. `{what, key, target, polarity, line, ref, gated}`.
+    `caught_too` (945 RIDER's re-judge): the cull's caught ones as well."""
     from . import taste
 
     out: list[dict[str, Any]] = []
     for key, row in (taste.load(store).get("targets") or {}).items():
-        if not isinstance(row, Mapping) or taste.retired(row):
+        if not isinstance(row, Mapping) or (
+                taste.retired(row) and not (caught_too and _caught_mark(row))):
             continue
         charge = float(row.get("charge") or 0.0)
         refs = [*(row.get("evidence") or ()),
@@ -373,8 +515,9 @@ def held(store: StoreLike) -> list[dict[str, Any]]:
                     "gated": taste.gated(row)})
     opinions = (read_state(store, "mind.opinions") or {}).get("opinions") or {}
     for key, row in opinions.items() if isinstance(opinions, Mapping) else ():
-        if not isinstance(row, Mapping) or row.get("retired") \
-                or str(row.get("status") or "active") != "active":
+        caught = caught_too and isinstance(row, Mapping) and _caught_mark(row)
+        if not isinstance(row, Mapping) or (row.get("retired") and not caught) \
+                or (str(row.get("status") or "active") != "active" and not caught):
             continue
         refs = [r for r in row.get("evidence") or () if _int(r) is not None]
         out.append({"what": "opinion", "key": str(key),
@@ -443,8 +586,11 @@ def retire(store: StoreLike, judged: Iterable[Mapping[str, Any]], *,
 
 
 __all__ = [
-    "CITES_MAX", "CITE_RULE", "HIS_KINDS", "INDENT", "KINDS", "NAMES", "NAMES_ASK",
-    "NAMES_FIELD", "ORIGINS", "OWN_KINDS", "SCHEMA", "SYSTEM", "TOOL_SCHEMA",
-    "WHY_CHARS", "check", "gather", "held", "messages", "retire", "stands",
-    "subject_evidence",
+    "CITES_MAX", "CITE_RULE", "GROUND_FIELD", "GROUND_RULE", "HIS_KINDS", "INDENT",
+    "KINDS", "NAMED_CHARS", "NAMED_FIELD", "NAMES", "NAMES_ASK", "NAMES_FIELD",
+    "ORIGINS", "OWN_KINDS", "SCHEMA", "SYSTEM", "TARGETS", "TARGET_ASK",
+    "TARGET_FIELD", "TARGET_STATE", "TARGET_THING", "TARGET_UNCLEAR", "TOOL_SCHEMA",
+    "UNCLEAR_REASON", "WHY_CHARS", "YES_NO", "SIGN_FIELD", "SIGNS", "NO_SIGN_REASON",
+    "KIND_OWN_REPLY", "check", "gather", "held", "messages",
+    "retire", "stands", "subject_evidence", "target_kind",
 ]

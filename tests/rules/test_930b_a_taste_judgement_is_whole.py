@@ -95,7 +95,9 @@ def scripted(*answers):
 
     def origin(rows):
         seen.append(len(seen))
-        return answers[min(len(seen), len(answers)) - 1](rows)
+        #: BRIEF 945: the write path's two more required answers.
+        return {"target_is": "thing", "own_ground_found": "yes",
+                **answers[min(len(seen), len(answers)) - 1](rows)}
 
     return origin, seen
 
