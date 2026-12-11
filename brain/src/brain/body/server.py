@@ -149,14 +149,14 @@ def _validate_out(frame: dict[str, Any]) -> None:
 LARGE_FRAME_CHARS = 64 * 1024
 
 
-async def _receive_frame(websocket: Any) -> Any:
+async def _receive_frame(websocket: Any) -> tuple[Any, bool]:
     """BRIEF 917 (2): `websocket.receive_json()`, its decode off the loop
-    for a large frame. Same frames, same errors (`receive_json` is
-    `json.loads` of the text message)."""
+    for a large frame; the frame, and whether it was large. Same frames,
+    same errors (`receive_json` is `json.loads` of the text message)."""
     text = await websocket.receive_text()
     if len(text) >= LARGE_FRAME_CHARS:
-        return await asyncio.to_thread(json.loads, text)
-    return json.loads(text)
+        return await asyncio.to_thread(json.loads, text), True
+    return json.loads(text), False
 
 
 def _warm_validators() -> None:
@@ -488,7 +488,7 @@ def build_app(
         close_code: int | None = None
         try:
             while True:
-                frame = await _receive_frame(websocket)
+                frame, large = await _receive_frame(websocket)
                 if debug_frames and isinstance(frame, dict):
                     # An inbound frame that fails the schema is the *body's*
                     # bug, and the contract's rule for it is "ignore, no
@@ -498,8 +498,17 @@ def build_app(
                     # frame that fails raises, because that one is ours.
                     try:
                         #: BRIEF 917 (2): the check walks the whole frame;
-                        #: on a worker, so a large one costs the loop nothing.
-                        await asyncio.to_thread(frames.validate_in, frame)
+                        #: a large one on a worker, so it costs the loop
+                        #: nothing. BRIEF 917b: a small one stays on the loop
+                        #: (its checker is built at connect, the walk is
+                        #: microseconds), so a received frame reaches
+                        #: `dispatch` with no hop between: a hop per frame
+                        #: let a close cancel a frame already read (the
+                        #: touch lost in `test_body_telemetry`'s socket test).
+                        if large:
+                            await asyncio.to_thread(frames.validate_in, frame)
+                        else:
+                            frames.validate_in(frame)
                     except frames.FrameSchemaError as exc:
                         log.warning("inbound frame failed the protocol schema: %s", exc)
                 await dispatch(engine, session_id, frame, telemetry=telemetry,

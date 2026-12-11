@@ -1380,11 +1380,14 @@ class Activities:
             #: 929: THE RECORD THE ROON BOUNDARY'S ONE RESTORE IS CHECKED
             #: AGAINST (`roon.LEVEL_FOUND_STATE`), written when the level is
             #: changed and never by the caller of the restore.
+            #: BRIEF 917b: awaited on a worker (490 (3)'s route), so the
+            #: record is made before the start goes on and off the loop.
             if set_ok.get("ok") and before is not None:
-                write_state(self.store, LEVEL_FOUND_STATE,
-                            {"zone": zone, "found": before,
-                             "set": MUSIC_VOLUME, "at": self.now()},
-                            writer=WRITER)
+                await asyncio.to_thread(
+                    write_state, self.store, LEVEL_FOUND_STATE,
+                    {"zone": zone, "found": before,
+                     "set": MUSIC_VOLUME, "at": self.now()},
+                    writer=WRITER)
         #: 344: WHAT THE DELIBERATION NAMED, and the join's first candidate
         #: only for a caller that reaches `start` without one.
         content = dict(content if content is not None else (r.content or {}))
