@@ -250,7 +250,7 @@ async def test_an_exploring_pass_is_cancelled_by_his_turn_and_resumes(store, mon
                            reflective=None, config=SimpleNamespace(session_id="bench-928"),
                            asleep=lambda: False)
     faculty = inner_life.InnerLife(mind)
-    first, second = asyncio.Event(), asyncio.Event()
+    first, second, in_flight = asyncio.Event(), asyncio.Event(), asyncio.Event()
     calls: list[str] = []
     eased: list[str] = []
 
@@ -265,6 +265,7 @@ async def test_an_exploring_pass_is_cancelled_by_his_turn_and_resumes(store, mon
         calls.append(topic)
         if len(calls) == 1:
             deferrable.current().track(Call())
+            in_flight.set()
             await first.wait()
             return {"run_id": None}
         await second.wait()
@@ -278,8 +279,13 @@ async def test_an_exploring_pass_is_cancelled_by_his_turn_and_resumes(store, mon
             "ground": {"kind": explore.GROUND_TASTE, "label": TASTE, "weight": 0.8}}
     task = asyncio.ensure_future(faculty.mull(
         "exploring", topic=plan["topic"], exploring={"plan": plan, "opened": []}))
-    for _ in range(20):
-        await asyncio.sleep(0)
+    #: BRIEF 917b: his turn comes once the pass's Tier B call is IN FLIGHT,
+    #: the event the stand-in sets, not after a count of loop yields: the
+    #: mull's opening reads run on a worker (917 (1)), so its call starts
+    #: after thread hops no yield count can promise. (A reply that rises
+    #: before the call reaches the wire is BRIEF 600's: the gateway aborts it
+    #: there, before a byte is sent.)
+    await asyncio.wait_for(in_flight.wait(), 10.0)
     assert deferrable.abort("his voice turn") == ["tier b"]
     first.set()
     for _ in range(500):
