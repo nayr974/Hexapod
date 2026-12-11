@@ -113,7 +113,10 @@ def test_an_empty_card_reply_is_refused_the_old_card_stays_and_the_page_stays_du
     assert page["rev"] == before["rev"] and page["card_at"] == before["card_at"]
     assert len(revisions(store)) == rows, "no page.revised for a reply that is not a card"
     assert out["written"] == [] and page_cards.EMPTY_CARD in out["failed"]["allison"]
-    assert page_cards.wants_card(page, H.night_now(at)), "the page stays due"
+    #: BRIEF 955: refused on these members, it is not asked again on them;
+    #: a member it did not hold makes it due (test_955).
+    assert page[page_cards.REFUSED_ON] == sorted(H.refs(page))
+    assert not page_cards.wants_card(page, H.night_now(at)), "not again on the same rows"
     assert page.get("card_failed_at") and page["card_try"]["outcome"] == "failed"
     assert [t["error"] for t in page["card_try"]["tries"]] == [page_cards.EMPTY_CARD] * 2
     warned = [r for r in caplog.records

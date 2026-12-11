@@ -1980,20 +1980,68 @@ def empty_card(page: Mapping[str, Any]) -> bool:
                                    and str(page.get("summary") or "").strip())
 
 
+#: BRIEF 955: the card attempt the cite check refused keeps the members it
+#: was asked over (`card_failed`); the page is not asked again until it holds
+#: a member that set did not. Cleared by the card a later call writes.
+REFUSED_ON = "card_refused_on"
+#: BRIEF 955: the events on an unchanged page that only its writer answers:
+#: a proposed link to rule on (`page_links.PROPOSED_JUMP_WHY`, 772) and a
+#: goal on the page closing (`pages._note_closed_goals`). Every other jump (a
+#: cited row withdrawn, a row under a digest leaving, a linked page rewritten)
+#: is answered in code or is no news to this page, and makes nothing due.
+_GOAL_CLOSED_RE = re.compile(r"^goal .+ closed$")
+
+
+def owed_answer(page: Mapping[str, Any]) -> bool:
+    """BRIEF 955: does the page hold an event only its writer answers. Pure."""
+    from .page_links import PROPOSED_JUMP_WHY
+
+    for j in page.get("jumps") or ():
+        why = str(j.get("why") or "") if isinstance(j, Mapping) else ""
+        if why == PROPOSED_JUMP_WHY or _GOAL_CLOSED_RE.match(why):
+            return True
+    return False
+
+
+def refused_unchanged(page: Mapping[str, Any]) -> bool:
+    """BRIEF 955: the cite check refused this page's card on members it
+    still holds, and it has gained none since. Pure."""
+    on = page.get(REFUSED_ON)
+    if not isinstance(on, list):
+        return False
+    return {str(m.get("ref")) for m in pages.members(page)} <= {str(r) for r in on}
+
+
 def wants_card(page: Mapping[str, Any], now: float | None = None) -> bool:
     """Is this page due a write tonight: live (not forgotten, not merged
-    away), holding rows, and never written, touched since its card (3.3), or
-    -- when `now` is given -- its want to be revised clears its bar (3.9)."""
+    away), holding rows, and never written (or an empty card, 575), or its
+    page CHANGED since its card (BRIEF 955): it gained a member (`dirty`,
+    3.3) or holds an event its writer answers (`owed_answer`).
+
+    BRIEF 955: A CARD IS DUE ONLY WHEN ITS PAGE CHANGED. Two arms that cut a
+    card again from the same members are gone: `digest_due` (547: the live
+    nights of 12-09 to 12-11 cut a large page's card after every digest, 65
+    rewrites of 18 pages in one window with no row filed between) is a
+    digest owed, done without the card (`digest_owed`); and the want against
+    its bar (546) was a schedule over unchanged members. A card the cite
+    check refused is not asked again on the members it was refused on
+    (`refused_unchanged`). `now` is kept for the callers' signature."""
     if page.get("forgotten") or page.get("merged_into") or not pages.members(page):
         return False
-    if not has_card(page) or bool(page.get("dirty")) or empty_card(page):
+    if refused_unchanged(page):
+        return False
+    if not has_card(page) or empty_card(page):
         return True
-    #: BRIEF 547: a page still over the bound after a night's one digest
-    #: (or with a lower layer distilled again and the longer one left) is due
-    #: the next night too, until its digests are done (`write_digest`).
-    if page.get("digest_due"):
-        return True
-    return now is not None and want(page, now) >= bar(page, now)
+    return bool(page.get("dirty")) or owed_answer(page)
+
+
+def digest_owed(page: Mapping[str, Any]) -> bool:
+    """BRIEF 955: a carded page still over its bound (547's `digest_due`)
+    and not due a card: its next span is distilled tonight, its card is not
+    cut again. Pure."""
+    return (bool(page.get("digest_due")) and not page.get("forgotten")
+            and not page.get("merged_into") and bool(pages.members(page))
+            and not wants_card(page))
 
 
 def due_pages(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
@@ -2071,6 +2119,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                        (prior.get("replies") or {}).items()},
                            "passes": int(prior.get("passes") or 0) + 1,
                            "due_ids": [],
+                           #: BRIEF 955: the pages distilled without a card.
+                           "digested": list(dict.fromkeys(prior.get("digested") or ())),
                            "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
     stop = ""
     deferred = False
@@ -2227,7 +2277,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             gone = deferrable_why({"why": why}) or why.startswith("no gateway")
             #: The page is as it was; a reply that did not parse twice (or
             #: once, with no time left to ask again) goes first tomorrow.
-            card_failed(store, pid, tries, now=now, first=bool(tries[-1].get("parse")))
+            card_failed(store, pid, tries, now=now, first=bool(tries[-1].get("parse")),
+                        asked=asked)
             if gone:
                 #: Nothing answered: stop starting calls; the rest stay due.
                 stop = why
@@ -2249,7 +2300,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 {"call": len(tries), "why": why, "reply": reply, "at_write": True})
             card_failed(store, pid, [*tries, {"why": why, "error": EMPTY_CARD,
                                               "finish_reason": None, "reply_chars": None}],
-                        now=now, first=True)
+                        now=now, first=True, asked=asked)
         elif run is not None and run.get("gone"):
             #: BRIEF 603: a row it rested on left the page. Never a failure:
             #: asked again, after the others, from what remains -- a page is
@@ -2264,6 +2315,45 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 due.append(pid)
         elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
+    #: BRIEF 955: a carded page still over its bound and not due a card has
+    #: its next span distilled, once a night (`digested` is carried over the
+    #: window's passes), WITHOUT its card being cut again: 547's progress
+    #: kept, the card left for the night its page changes. After the cards,
+    #: inside the same turn and window; what it does not reach waits.
+    for pid in [str(p["id"]) for p in pages.all_pages(store) if digest_owed(p)]:
+        #: A page due a card tonight had its one digest before its card.
+        if pid in out["digested"] or pid in out["due_ids"] or pid in tried \
+                or stop or turned or closed() \
+                or turn_clock() - started > turn_s():
+            continue
+        page = pages.load_page(store, pid)
+        if page is None or not digest_owed(page):
+            continue
+        out["digested"].append(pid)
+        plan = digest_span(page, all_rows(store, page, day=day))
+        for _ in range(len(page.get("digests") or ()) + 1):
+            if plan is None or plan.get("kind") != PLAN_RETIRE:
+                break
+            write_digest(store, pid, None, plan, now=now, day=day)
+            page = pages.load_page(store, pid)
+            if page is None:
+                break
+            plan = digest_span(page, all_rows(store, page, day=day))
+        if page is None:
+            continue
+        if plan is None or plan.get("kind") == PLAN_RETIRE:
+            write_digest(store, pid, None, None, now=now, day=day)
+            continue
+        made, why, tries = ask_digest(digest, page, plan, pid=pid, started=started)
+        out["calls"] += len(tries)
+        waited(tries, pid)
+        if made is None:
+            out["failed"][f"{pid}#digest"] = why
+            if why == HELD_WHY or deferrable_why({"why": why}) or why.startswith("no gateway"):
+                stop = why
+                deferred = deferred or why == HELD_WHY or bool(deferrable_why({"why": why}))
+            continue
+        write_digest(store, pid, made, plan, now=now, day=day)
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.
@@ -2471,14 +2561,15 @@ def first_card(store: StoreLike, digest: Any, pid: str, *, now: float,
     if reply is None:
         out["why"] = "cancelled" if _stopped(digest) else why
         if why != HELD_WHY and not _stopped(digest):
-            card_failed(store, pid, tries, now=now, first=bool(tries and tries[-1].get("parse")))
+            card_failed(store, pid, tries, now=now,
+                        first=bool(tries and tries[-1].get("parse")), asked=asked)
         return out
     run = write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex, tries=tries)
     if run is not None and run.get("refused"):
         out["why"] = str(run["refused"])
         card_failed(store, pid, [*tries, {"why": out["why"], "error": EMPTY_CARD,
                                           "finish_reason": None, "reply_chars": None}],
-                    now=now, first=True)
+                    now=now, first=True, asked=asked)
     elif run is not None and run.get("gone"):
         out["why"] = f"gone: {run['gone']}"
     elif run is not None:
@@ -2533,7 +2624,7 @@ def attempt_of(tries: Sequence[Mapping[str, Any]], outcome: str, *, now: float
 
 @interests.one_writer
 def card_failed(store: StoreLike, pid: str, tries: Sequence[Mapping[str, Any]], *,
-                now: float, first: bool) -> None:
+                now: float, first: bool, asked: frozenset[str] | None = None) -> None:
     """BRIEF 553: a card call that wrote no card. NOTHING OF THE CARD MOVES:
     not its lines, its version, `card_at`, `dirty` or the jumps, so the want
     is unspent and the page stays due. The attempt is kept for the review
@@ -2546,6 +2637,10 @@ def card_failed(store: StoreLike, pid: str, tries: Sequence[Mapping[str, Any]], 
     page["card_try"] = attempt_of(tries, "failed", now=now)
     if first:
         page["card_failed_at"] = iso(now)
+    if asked is not None and tries and tries[-1].get("error") == EMPTY_CARD:
+        #: BRIEF 955: the cite check refused it over these members: not
+        #: asked again until the page holds one they did not (`wants_card`).
+        page[REFUSED_ON] = sorted(asked)
     pages.save_page(store, page, now=now)
 
 
@@ -2648,6 +2743,7 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     #: answers a failed night's mark.
     page["card_try"] = attempt_of(tries, "written", now=now)
     page.pop("card_failed_at", None)
+    page.pop(REFUSED_ON, None)
     pages.save_page(store, page, now=now)
     if changed:
         #: BRIEF 551: the page row and the reply's ledger rows have landed, so
@@ -3197,6 +3293,7 @@ __all__ = [
     "cut_short", "due_pages", "gist_of", "has_card", "keyed_to", "kid", "known_line",
     "nightly", "open_and_doing", "read_reply", "record_version", "render_card",
     "rows_shown", "settle", "stamp", "strike", "summary_of", "versions", "wants_card",
+    "REFUSED_ON", "digest_owed", "owed_answer", "refused_unchanged",
     "write_card",
     "PARSE_RETRIES", "REFS_SIZED", "ask", "attempt_of", "card_ceiling",
     "card_failed", "digest_ceiling", "fullest_card", "retry_note",

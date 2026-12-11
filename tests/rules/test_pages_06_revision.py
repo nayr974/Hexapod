@@ -75,27 +75,23 @@ def test_a_rewrite_raises_the_bar_and_the_raise_halves(store) -> None:
         page_cards.BAR_BASE + page_cards.BAR_RAISE / 2, abs=1e-3)
 
 
-def test_a_page_is_revised_when_its_want_clears_its_bar_and_not_before(store) -> None:
-    """No count and no weekly job: the night before, no call is made for it;
-    the night the want clears the bar, one is."""
+def test_an_untouched_page_is_not_revised_when_its_want_clears_its_bar(store) -> None:
+    """BRIEF 955 (it was 546's "revised when its want clears its bar"): the
+    want against its bar was a schedule over the same members, so a page
+    nothing reached is not cut again on that night or any later one; a row
+    filed on it is what makes it due."""
     carded(store)
     page = pages.load_page(store, "allison")
     wrote = page_cards.epoch(page["card_at"])
     due = first_due_day(page, wrote)
     assert due > 2, "a page just rewritten is not due at once"
 
-    before = H.run_cards(store, wrote + (due - 1) * DAY - 120, H.NoCalls())
-    gateway = H.Gateway(card())
-    on = H.run_cards(store, wrote + due * DAY, gateway)
+    on = H.run_cards(store, wrote + due * DAY, H.NoCalls())
+    later = H.run_cards(store, wrote + (due + 30) * DAY, H.NoCalls())
 
-    assert before["due"] == 0 and before["calls"] == 0
-    assert on["written"] == ["allison"] and len(gateway.calls) == 1
-    again = pages.load_page(store, "allison")
-    assert page_cards.epoch(again["card_at"]) > wrote
-    assert again["run"]["want"] >= again["run"]["bar"]
-    assert again["jumps"] == []
-    after = H.run_cards(store, wrote + (due + 1) * DAY, H.NoCalls())
-    assert after["calls"] == 0, "the rewrite raised the bar"
+    assert on["due"] == 0 and on["calls"] == 0
+    assert later["due"] == 0 and later["calls"] == 0
+    assert pages.load_page(store, "allison")["card_at"] == page["card_at"]
 
 
 def test_a_cited_row_withdrawn_raises_the_want(store) -> None:
@@ -235,10 +231,11 @@ def test_a_new_row_brings_an_earlier_line_back(store) -> None:
     seen = page_cards.epoch(page["known"][0]["as_of"])
     later = seen + 44 * DAY
 
-    aged = H.run_cards(store, later, H.Gateway(H.card_reply(**reply)))
+    aged = H.run_cards(store, later, H.NoCalls())
 
     page = pages.load_page(store, "allison")
-    assert aged["written"] == ["allison"], "due by its want after six weeks"
+    #: BRIEF 955: no row came, so no card is cut; the line is aged in code.
+    assert aged["written"] == [] and aged["calls"] == 0, aged
     assert [k["text"] for k in page["earlier"]] == ["She is tired this week"]
     assert page["known"] == []
     history, _ = page_cards.history_lines(store, page)
@@ -261,7 +258,9 @@ def test_a_new_row_brings_an_earlier_line_back(store) -> None:
 
 def test_a_wrong_candidate_on_an_untouched_page_is_unfiled_at_its_revision(store) -> None:
     """Nobody corrects by hand. A candidate the first write kept is ruled out
-    when the page is next written, here by a revision with no new row."""
+    when the page is next written. BRIEF 955: a page is written again only
+    when it changed, so here a row filed on it brings the write (546 had a
+    revision with no new row)."""
     at = H.wall(store)
     seed = H.his_turn(store, "my work has been busy this week")
     state = interests.load(store)
@@ -276,8 +275,14 @@ def test_a_wrong_candidate_on_an_untouched_page_is_unfiled_at_its_revision(store
     page = pages.load_page(store, pid)
     assert pages.member(page, f"t{wrong}")["held"] == pages.HELD_KEPT
     wrote = page_cards.epoch(page["card_at"])
+    assert not page_cards.wants_card(page, wrote + first_due_day(page, wrote) * DAY)
+    new = H.his_turn(store, "my work ran late again today")
+    assert pages.file(store, page, f"t{new}", kind=pages.K_TURN, via=pages.VIA_KEY,
+                      standing=pages.TOLD, now=H.night_now(at))
+    pages.save_page(store, page, now=H.night_now(at))
+    assert page_cards.wants_card(pages.load_page(store, pid))
 
-    H.run_cards(store, wrote + first_due_day(page, wrote) * DAY, H.Gateway(H.card_reply(
+    H.run_cards(store, wrote + DAY, H.Gateway(H.card_reply(
         **base, not_about=[("work out the answer", "solving something, not his job", "")])))
 
     page = pages.load_page(store, pid)
