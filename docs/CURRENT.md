@@ -5789,7 +5789,19 @@ new matches nothing. On gx10-1, niced, 3,908 rows due: 66.77 s -> 15.55 s, and 0
 same sha256 over every item's nominees in all four runs.
 953 STILL UNPROVEN: 0 `match_judged` rows; the day job has not been kicked since 14:38Z (0 `pages.matched`
 calls); its first write comes at the next kick or in tonight's window. Recorded 2026-12-11 15:14Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 955 (a card is due only when its page changed) -> 952's one rework (claims held to their cites by a second read) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 955 bb5109f86 (GREEN 15:33:02Z, 20,019 tests; test_673 load-flaky, owed a fix), LIVE 12-11
+15:33:19Z (1 WARNING, a 241 ms hold in `probe_http`; 0 ERROR): A CARD IS DUE ONLY WHEN ITS PAGE CHANGED:
+`wants_card` reads a gained member or an event only the writer answers; the want-against-bar schedule and
+`digest_due` no longer make one due; an oversized page gets one digest a night; a card refused by the cite
+check stores `card_refused_on` and is not asked again on unchanged members. UNPROVEN until two nights' due
+and written counts are read from the stamps.
+THE CAUSE FOUND: within a night `digest_due` rewrote 18 pages 65 times; across nights the change is real:
+the night files the day's rows (1,466 on 12-10, onto 97 and 84 pages) and the card writer then UNFILES
+1,003 of them: over-filing upstream, which 953's written judgements should now cut: read after tonight.
+HIS REPORT 12-11: the console's noticed lines are "often slightly incorrect" ("he said my name, Runa, after
+I corrected him": he corrected himself; it swaps him and the robot): brief 956, a blind measure of 80 first.
+Recorded 2026-12-11 15:35Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 952's one rework (claims held to their cites by a second read) -> 956 (a noticing pass sees the exchange and who spoke) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
