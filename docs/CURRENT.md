@@ -5832,7 +5832,17 @@ it judged, 1,617 onto a page (2,227 pairs); due 3,908 -> 1,257; the stop lost no
 since 932: belongs 18, loose 10, wrong 2; overheard rows 3 / 5 / 1 (the loosest); in 5 of 30 the page's
 summary tells overheard talk as told to it. DECISION 410: overheard talk sits apart on a page, marked
 unconfirmed: brief 961. Recorded 2026-12-11 17:05Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 960 (a briefing spoken on any turn is marked given), 917b (the last on-loop store calls), 952c (the summaries' parts that passed), 956's one rework (a noticing pass sees the exchange and who spoke) -> 959 (the reply knows a typed line from a heard one) -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
+962 LANDED b0065afdf (published 18:39:16Z, first minute 0 W / 0 E): the social frame's choice survives the
+tail cut (`blocks.cut_units`, `l4.frame_units`: whole units dropped in order: what recall knew, what he
+knows of it, the standing rule, the grounds; the urge and the choice never); a frame without its choice is
+not sent (ERROR, the floor goes); `turn_request.choice_present`. Cause: 921's rider put the choice last,
+where `fit_tail` cut (39 of 54 frames withheld from 12-10 ~17:17Z; incident; the planner's). The withheld
+lines of 12-11 went back to open, none spent. LANDED, UNPROVEN until the next social turns' `choice_present`
+and outcomes are read. HIS REPORT 12-11: the briefing task cannot be closed (960 carries a "given" close).
+956c CLOSED: who swapped 4 of 38 on the third run of one sample (marks: right 24, swapped 4, small misread
+5, not in turns 5); 956r2's parts land as 956land without the model-written repeat and order fields. In the
+gate after 962, in order: 956land, 917b2 (c53b60e3a, review/917b2), 952c, 960 (357f0f819). Recorded 2026-12-11 18:42Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 956land (956r2's parts: the noticing pass sees the lines in order with who spoke; 956 and 956c closed), 917b2 (the last on-loop store calls), 952c (the summaries' parts that passed), 960 (a briefing spoken on any turn is marked given; a "given" close; a restart settles today); 962's first read (`choice_present` and outcomes of the next social turns) -> 959 (the reply knows a typed line from a heard one) -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
