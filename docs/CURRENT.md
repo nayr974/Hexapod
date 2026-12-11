@@ -5691,7 +5691,20 @@ mood at once), 399 (neither built without limit nor un-liked by disuse: depth is
 THE TASTES-AND-MOOD READ (7 days): the exchange appraisal landed 212 of 797 (one move of 3.65 from an
 unbounded trace multiplier of 58: brief 948); a track playing 0; a seen object 273; rule 57 has no caller;
 no path from a taste raised in talk to the mood. Recorded 2026-12-11 06:29Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> 946 (a taste's sign is read from the exchange) -> 948 (the appraisal's trace multiplier cannot run away) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 948 912ef507 (GREEN on the second try; test_703_b pinned the old multiplier), LIVE 12-11 06:51:31Z
+(0/0): THE APPRAISAL'S TRACE MULTIPLIER CANNOT RUN AWAY. WHAT MADE 58 on 12-06: one trace,
+"speaker_1:talking with me", at about 57 (a renewal added its full size, so renewals faster than the 30-min
+fade had no bound), inferred to be engagement's lively pushes under the same key (not confirmed). THE SHAPE:
+a renewal takes the trace to 4 - (4 - |t|)·e^(-s/4), limit 4; a push the other way takes off the whole s;
+the multiplier is 1 + 2(1 - e^(-x/2)), limit 3; one exchange moves valence at most 0.36. Replayed over the
+7 days: multiplier median 3.05 -> 2.28, p90 5.59 -> 2.80, max 60.9 -> 3.0; 63 of 212 moves change by more
+than 0.05. Named, not fixed: engagement pushing under the appraisal's cause key; the fast offset clamped,
+not shaped.
+946 BUILT (5db447426), NOT LANDED: its bar measured a fault: 37 of 40 sign reads came back cut-off JSON
+(`SIGN_MAX_TOKENS` too small for the indented reply); back to its builder.
+THE TASTE DESIGN: `docs/research/taste-depth-design-2026-12-11.md`, written, reviewed independently (four
+blockers, all taken: section 7) and accepted by him (decision 400). Recorded 2026-12-11 06:53Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> 946 (a taste's sign is read from the exchange) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
