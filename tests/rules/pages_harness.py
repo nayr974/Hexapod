@@ -202,7 +202,8 @@ def raw_rows(store: Any) -> dict[str, Any]:
     compared by id."""
     import json
 
-    own = (pages.STATE_PREFIX, pages.PASS_STATE, "mind.interests")
+    #: BRIEF 941: a page's index row is the pages' own too (`save_page`).
+    own = (pages.STATE_PREFIX, pages.INDEX_PREFIX, pages.PASS_STATE, "mind.interests")
     state = {r["key"]: json.dumps(r.get("json"), sort_keys=True)
              for r in store.query("state", order="key")
              if not str(r["key"]).startswith(own)}

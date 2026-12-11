@@ -1465,22 +1465,22 @@ HIS_SUBJECT_CARDS = 5
 def his_subject_cards(store: Any, query: str) -> list[str]:
     """BRIEF 669: the gists of the pages that are his life (subject pages with
     a card, not forgotten, not merged), ranked by how many of `query`'s words
-    each holds, else by strength; at most `HIS_SUBJECT_CARDS`. Pure read."""
+    each holds, else by strength; at most `HIS_SUBJECT_CARDS`. Pure read.
+    BRIEF 941: off the pages' INDEX rows (`pages.standing_index`: the card
+    line, the name, the summary), never the page rows with their history."""
     from mind import interests as mind_interests
-    from mind import page_cards
     from mind import pages as mind_pages
 
     want = _terms(query)
     scored: list[tuple[int, float, str]] = []
-    for page in mind_pages.all_pages(store):
-        if (page.get("kind") != mind_interests.KIND_SUBJECT or page.get("forgotten")
-                or page.get("merged_into") or not page_cards.has_card(page)):
+    for row in mind_pages.standing_index(store):
+        gist = str(row.get("card") or "")
+        if row.get("kind") != mind_interests.KIND_SUBJECT or not gist:
             continue
-        gist = page_cards.gist_of(page)
-        score = len(want & _terms(f"{page.get('name')} {gist} {page.get('summary')}"))
+        score = len(want & _terms(f"{row.get('name')} {gist} {row.get('summary')}"))
         if want and not score:
             continue
-        scored.append((score, float(page.get("charge") or 0.0), gist))
+        scored.append((score, float(row.get("charge") or 0.0), gist))
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
     return [gist for _, _, gist in scored[:HIS_SUBJECT_CARDS]]
 
