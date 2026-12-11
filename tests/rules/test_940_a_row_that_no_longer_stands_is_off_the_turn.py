@@ -235,6 +235,17 @@ def test_every_page_is_read_by_its_key_range_not_a_scan(store):
     got = pages.all_pages(counting)
     assert [p["id"] for p in got] == ["lamp"]
     assert all("like" not in (w.get("key") or {}) for w in counting.wheres), counting.wheres
+    #: The plan of the read it actually sent: a SEARCH of the key's index,
+    #: never the whole-table SCAN the case-folding `LIKE` plans as.
+    info = store._table("state")
+    for where in counting.wheres:
+        clauses, params, _m, _k = store._where(info, where, None)
+        sql = "SELECT * FROM state WHERE " + " AND ".join(clauses) + " ORDER BY key"
+        plan = " | ".join(str(r[3]) for r in store.read_sql("EXPLAIN QUERY PLAN " + sql,
+                                                              params))
+        assert "SEARCH state USING INDEX sqlite_autoindex_state_1 (key>? AND key<?)" \
+            in plan, plan
+        assert "SCAN" not in plan, plan
 
 
 # ------------------------------------------------------- the record is kept
