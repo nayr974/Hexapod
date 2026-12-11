@@ -5750,7 +5750,23 @@ rows since nothing cites: supported 60, distorted 21 (invented detail 11, overhe
 time 3, misattributed 2), not found 38; distorted with an overheard source 21.1%, without 12.5%. 12-09's
 episode says "no direct interaction" on a day he spoke to it and it spoke first many times. Brief 952.
 Recorded 2026-12-11 08:31Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 951 (the stop drops a queued job) -> 952 (the day's summaries cite their rows; overheard talk kept apart) -> 950 (near-duplicate pages) -> 928b (the source list by use, not thresholds) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 951 + 951b d72bdb59d (GREEN 14:04:04Z, 20,003 tests), LIVE 12-11 14:04:15Z (0/0): at a stop a QUEUED
+job is dropped (`holders.drop_queued`), a cancelled submission leaves the in-flight book at once, and a
+job's cap counts its own work, not its wait for an executor thread (`_thread_wait`).
+LANDED, 928b 331a2571d (GREEN 14:10:00Z), LIVE 14:10:18Z (0/0): its sources by USE: a read takes use
+u to u + 0.2(1 - u), unread it halves in 10 days; the list is the most used; `OPEN_MAX` 1 is a prompt budget.
+NIGHTLY-VERDICT 12-11 GREEN at head 31ddfe516 (lint, test, overlay, orders, clock all 0).
+THE ROBOT'S 12-10 NIGHT TIMED OUT at 11:55:01Z after 11,400 s: 33 of 34 faculties stamped (digest,
+episode, briefing, goals, tastes all done by 08:48Z); `page_cards` ran 13 passes to 11:45:55Z; `page_reads`
+was cut in its matched part; `finding_vectors`, `scene_vectors` and `_run_owed` never ran.
+932 HAS WRITTEN NO JUDGEMENT SINCE IT LANDED: 12,283 Tier B `pages.matched` calls since 12-10 21:38Z, 0
+`match_judged` rows: `file_matched_rows` writes only after the WHOLE batch and every run was cut first (25
+restarts in 11 h; 9 minutes of the night). 3,906 rows due. Brief 953.
+THE FULL TASTE PASS ENDED 09:27:22Z, a dry run, 1,225 asked: origin own 1,067 / caught 158; target thing
+994 / state 230 / unclear 1; sign shown liking 712 / disliking 336 / none 154 / mixed 23; sign opposed 19.
+Its table by name goes to him; nothing applied. 952's remake of six days started 14:11:09Z (unit
+`remake-952`, read only). Recorded 2026-12-11 14:12Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 953 (a page match is written as it is judged; the night's short legs run first) -> 952 (bar running) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
