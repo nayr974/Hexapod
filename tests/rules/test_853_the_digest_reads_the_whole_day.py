@@ -39,7 +39,7 @@ from mind.common import iso
 from mind.nightly import Digest as Context
 from mind.nightly import GatewayProxy, NightlyPool
 
-from mind import becoming, cited, daynotes, nightly
+from mind import becoming, daynotes, nightly
 
 TZ_NAME = becoming.DEFAULT_TZ
 TZ = ZoneInfo(TZ_NAME)
@@ -78,13 +78,6 @@ class Engine:
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if cited.READ_HEAD in str(body["messages"][0]["content"]):
-            #: BRIEF 952r (1): the second read, each claim kept as written.
-            asked = "\n".join(str(m.get("content") or "") for m in body["messages"]
-                              if m.get("role") == "user")
-            return self.stream(json.dumps({"verdicts": [
-                {"n": int(n), "verdict": "all", "text": ""}
-                for n in re.findall(r"^Claim (\d+) ", asked, re.M)]}))
         self.sent.append(body)
         user = self.user(len(self.sent) - 1)
         talk = [int(n) for n in TALK.findall(_section(user, "## Today, whole"))]

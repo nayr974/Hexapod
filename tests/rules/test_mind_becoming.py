@@ -488,11 +488,7 @@ def test_the_digest_row_is_written_before_integration_and_stamped_after(store):
     """[s4.4] "`{date, generated_at, digest}` written before integration", and
     "a LIVE integrator returning 0 writes `integrated[name] = iso()`"."""
     add_turn(store, "hi", at(14))
-    #: BRIEF 952r (1): the second read keeps every claim ("all").
-    read_all = {"verdicts": [{"n": n, "verdict": "all", "text": ""}
-                             for n in range(1, becoming._cited.READ_BATCH + 1)]}
-    becoming.nightly(store, ctx(Gateway(cited_reply(DIGEST), read_all, read_all, read_all)),
-                     DAY)
+    becoming.nightly(store, ctx(Gateway(cited_reply(DIGEST))), DAY)
     row = becoming.load_row(store)
     assert row["date"] == DAY.isoformat() and row["digest"]["events"] == DIGEST["events"]
     assert row["integrated"] == {}
