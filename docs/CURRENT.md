@@ -5624,7 +5624,20 @@ withdrawn; goal 0 kept, 2 withdrawn. After, by each page's own list: 199 linked 
 5, p90 20. THE RYAN PAGE keeps 113 pairs: the judge keeps a link to him when "Ryan is the subject of both";
 no hub rule is built; put to him (should a page about something of his link to his own page for that alone).
 Recorded 2026-12-11 02:45Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 942 f3a643d12 (GREEN 03:28:26Z; the first land refused at the +30-day arm on test_573's 300 ms
+timing test, which passes alone: load-flaky in the gate), LIVE 12-11 03:28:40Z (2 WARNING, post-boot loop
+holds of 322 and 271 ms; 0 ERROR): QUICK RECALL SEARCHES ONLY WHAT STANDS (decision 393). b1 the warm
+`TurnMatrix` loads standing turns and `drop`s one at `_mark_superseded`; b2 a standing-only side table
+`turn_vectors_standing` (migration 0035; vec0 search is brute force, so a filter column would still read the
+dead) read by `_standing_nearest`; b3 migration 0036's trigger takes a withdrawn fact's `remember_fact` and
+`told_fact` rows out of `ledger_recall_fts` (catch-up removed 95 rows for 47 withdrawals). RIDERS: `FORM` and
+`TAG` schemas bounded and capped by `cap_of` (900 -> 1995, 600 -> 1322); `test_942r` walks every structured
+call; 22 hand-typed caps on unbounded schemas are pinned shrink-only in `UNBOUNDED`; `ground_gone` saves
+both pages' lists in one write. A cut-off reply is recorded nowhere, so the views lost to it cannot be
+counted. LIVE, `mode=ro`, n=20, a busier box: `recall.about` 153.01 -> 18.59 ms; cards 137.33 -> 7.09;
+`turns.nearest` 3.06 -> 2.96 ms and `vec0.nearest` 26.66 -> 28.85 ms (the sample query met no dead turn: no
+gain shown; the removal is proven by its tests); the boot load 806 -> 847 ms. Recorded 2026-12-11 03:29Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (decision 393: `finding_vectors`, `_recall_moments`, the `mind.goals` / `mind.asked` / `mind.taste` split; the flaky 573 timing test) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
