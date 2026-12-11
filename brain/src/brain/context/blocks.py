@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as _dt
+import logging
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
@@ -74,6 +75,8 @@ from ..row_keys import (
 from ..social.last_bid import STATE_KEY as LAST_BID_STATE_KEY
 from . import sighting as _sighting
 from .stamps import when_words
+
+log = logging.getLogger(__name__)
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
@@ -1370,6 +1373,46 @@ class TailBlock:
     name: str
     text: str = ""
     protected: bool = False  # trimmed only after every unprotected slot is gone
+    #: BRIEF 962: the block's own cut, in whole units (`CutUnit`), for a block
+    #: whose last line is an instruction the reply is checked on. None: the
+    #: word cut from the end. `assembly._directive_units` sets it on the
+    #: directive's slot.
+    units: Callable[[str], Sequence[CutUnit] | None] | None = None
+
+
+#: BRIEF 962: a unit the cut never drops (the urge, the choice).
+FLOOR = -1
+
+
+@dataclasses.dataclass(frozen=True)
+class CutUnit:
+    """BRIEF 962: one whole unit of a block cut by units: its text WITH its
+    leading separator ("" before the first), and its rank. `FLOOR` is never
+    dropped; the lowest rank goes first, and among equal ranks the latest."""
+
+    text: str
+    rank: int = FLOOR
+
+
+def cut_units(units: Sequence[CutUnit], keep_tokens: int,
+              count_tokens: TokenCounter = approx_tokens) -> str:
+    """BRIEF 962: the units, whole units dropped until they fit `keep_tokens`
+    or only the floor is left. Never a unit cut inside, so never a line cut
+    mid-sentence, and the floor (the closing instruction) is always there."""
+    kept = list(units)
+
+    def joined() -> str:
+        return "".join(u.text for u in kept).strip("\n")
+
+    text = joined()
+    while count_tokens(text) > keep_tokens:
+        droppable = [i for i, u in enumerate(kept) if u.rank != FLOOR]
+        if not droppable:
+            break
+        least = min(kept[i].rank for i in droppable)
+        kept.pop(max(i for i in droppable if kept[i].rank == least))
+        text = joined()
+    return text
 
 
 def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
@@ -1414,6 +1457,19 @@ def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
         if not block.text:
             continue
         keep_tokens = max(0, counts[i] - over)
+        units = block.units(block.text) if block.units is not None else None
+        if units:
+            #: BRIEF 962: whole units, the closing instruction kept last;
+            #: a floor over its room is sent as it is, and said.
+            block.text = cut_units(units, keep_tokens, count_tokens)
+            left = count_tokens(block.text)
+            if left > keep_tokens:
+                log.warning("tail: %s cut to its floor, %d tokens against %d of room "
+                            "(%d chars)", block.name, left, keep_tokens, len(block.text))
+            if left != counts[i]:
+                truncated.append(block.name)
+            over -= counts[i] - left
+            continue
         if keep_tokens == 0 and not block.protected:
             over -= counts[i]
             block.text = ""

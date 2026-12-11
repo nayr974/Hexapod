@@ -1759,6 +1759,11 @@ once already, in the order a swap meets them.
   (`engine.py:3044`); the abort is the only ceiling (results 69).
 - `TAIL_BUDGET_TOKENS` is a word count (no `count_tokens` on the
   assembler, `app.py:1433-1453`), not the engine's token count (task 70).
+  **2026-12-11 (962):** `fit_tail` cut a protected block by words from its
+  END, so a social frame whose choice is its last line (921) lost it: 39 of
+  54 frames from 12-10 ~17:17Z, withheld as `unchosen`. The directive slot is
+  now cut by whole units (`blocks.cut_units`, `l4.frame_units`), the choice
+  kept last; `turn_request.choice_present` says whether it rode.
 - A bench row is kept only when the engine's queue, prefill and
   inference counters each moved by exactly 1 in its window; a decode or
   brain-path row beside production describes is reported load-annotated

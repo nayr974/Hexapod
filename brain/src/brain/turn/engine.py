@@ -6346,6 +6346,7 @@ class RunEngine:
                 noticed=run.noticed,
                 bid_cause=run.bid_cause,
                 sightings=run.sightings,
+                choice_present=run.choice_present,
                 tail=tail,
             )
             #: BRIEF 724 (2): the prefix and the tools once each by sha.
@@ -6711,6 +6712,8 @@ class RunEngine:
             #: BRIEF 720 (3): and the camera lines it carried.
             seen = getattr(built, "sightings", None)
             run.sightings = dict(seen) if isinstance(seen, Mapping) else None
+            #: BRIEF 962 (b): whether the directive's choice rode, every build's.
+            run.choice_present = getattr(built, "choice_present", None)
             #: BRIEF O2 (rider): and the views that rode, every build's.
             for pid in getattr(built, "views_rode", ()) or ():
                 if str(pid) not in run.views_rode:

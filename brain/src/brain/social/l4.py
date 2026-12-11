@@ -940,6 +940,120 @@ def _choice_last(body: str) -> str:
     return body.rstrip("\n") + "\n\n" + WORDS_FRAME
 
 
+#: BRIEF 962: THE FRAME'S CUT, BY WHOLE LINES. Live 12-10 ~17:17Z on: 39 of 54
+#: social frames lost their choice line to `fit_tail`'s word cut from the end
+#: (r7e1e4d9e97d9 17:26Z ended "...I say as my impression (“it looked like
+#: you…"), the model wrote plain lines and 897's hold withheld every one as
+#: `unchosen`. Ranks: lowest goes first, and among equal ranks the latest.
+#: First the droppable lines (what recall knew, what he knows of it, the
+#: standing rule, the grounds), each whole; then the rest of the body, whole;
+#: never the urge or the choice (`blocks.FLOOR`).
+CUT_KNOWS, CUT_HE_KNOWS, CUT_STANDING, CUT_GROUNDS = 1, 2, 3, 4
+CUT_TOPIC, CUT_ALREADY, CUT_CAUSE, CUT_OVERHEARD = 10, 11, 12, 13
+CUT_NOTE, CUT_SHAPE, CUT_BUSY, CUT_REST = 14, 15, 16, 9
+#: The opening lines of the urge (`WANT_FRAME`, `ASK_WANT_FRAME`): three.
+URGE_LINES = 3
+_GROUNDS_HEAD = GROUNDS_FRAME.strip().split("\n")[0]
+_KNOWS_HEAD = KNOWS_FRAME.strip().split("\n")[0]
+_BUSY_HEAD = BUSY_FRAME.strip().split("\n")[0]
+_BUSY_ASK = BUSY_FRAME.strip().split("\n")[-1]
+_URGE_HEADS = (WANT_FRAME.strip().split("\n")[0], ASK_WANT_FRAME.strip().split("\n")[0])
+_PARAGRAPH_RANKS = ((RAISED_TODAY_FRAME.strip().split("{")[0], CUT_ALREADY),
+                    (CAUSE_FRAME.strip().split("{")[0], CUT_CAUSE),
+                    (TOPIC_TURN_FRAME.strip(), CUT_TOPIC))
+_LINE_RANKS = {STANDING_RULE_FRAME.strip(): CUT_STANDING,
+               FOLLOWUP_ONLY_FRAME.strip(): CUT_NOTE, NEWS_FRAME.strip(): CUT_NOTE,
+               NEWS_FORM_FRAME.strip(): CUT_SHAPE,
+               **{v.strip(): CUT_SHAPE for v in FORM_FRAMES.values()}}
+_OVERHEARD_HEAD = OVERHEARD_FRAME.strip().split("{")[0]
+_AFTERTHOUGHT_HEAD = AFTERTHOUGHT_FRAME.split("{")[0][:60]
+
+
+def frame_closing(text: str) -> str | None:
+    """BRIEF 962: the closing instruction a frame's reply is checked on, as it
+    stands at the frame's end: `WORDS_FRAME` and what follows it (`RETRY_FRAME`
+    on the retry) for a speak-first frame (and `NO_WANT_FRAME`'s), the whole
+    frame for an afterthought (its `STAY_SILENT` ask and its subject), and an
+    inner-voice delivery's shape directive (`deliver.DIRECTIVES`, each a
+    `STAY_SILENT` ask). None for any other text."""
+    text = str(text or "").strip()
+    at = text.rfind(WORDS_FRAME)
+    if at >= 0:
+        return text[at:]
+    if text.startswith(_AFTERTHOUGHT_HEAD):
+        return text
+    from ..mind_loop.deliver import DIRECTIVES
+
+    for directive in DIRECTIVES.values():
+        if text.endswith(directive):
+            return directive
+    return None
+
+
+def _p1_units(lines: Sequence[str]) -> list[tuple[str, int]]:
+    """The first paragraph's lines after the urge, as (unit, rank): a list's
+    header with its `- ` items, the busy clause whole, every other line one."""
+    out: list[tuple[str, int]] = []
+    head_rank: int | None = None
+    busy = False
+    for line in lines:
+        if busy:
+            out[-1] = (out[-1][0] + "\n" + line, CUT_BUSY)
+            busy = not line.startswith(_BUSY_ASK[:30])
+            continue
+        if line.startswith("- ") and head_rank is not None:
+            out.append(("\n" + line, head_rank))
+            continue
+        head_rank = None
+        if line == _GROUNDS_HEAD:
+            head_rank = CUT_GROUNDS
+            out.append(("\n" + line, head_rank))
+        elif line == _KNOWS_HEAD:
+            head_rank = CUT_KNOWS
+            out.append(("\n" + line, head_rank))
+        elif line == _BUSY_HEAD:
+            busy = True
+            out.append(("\n" + line, CUT_BUSY))
+        elif line.startswith(_OVERHEARD_HEAD):
+            out.append(("\n" + line, CUT_OVERHEARD))
+        elif line in _LINE_RANKS:
+            out.append(("\n" + line, _LINE_RANKS[line]))
+        else:
+            #: BRIEF 921's lines on what he knows of it (`telling.HE_KNOWS_WORDS`).
+            out.append(("\n" + line, CUT_HE_KNOWS))
+    return out
+
+
+def frame_units(text: str) -> list[Any] | None:
+    """BRIEF 962: a frame as `blocks.CutUnit`s for `blocks.fit_tail`, so a cut
+    takes whole lines and the closing instruction (`frame_closing`) is kept,
+    last, in every case; with the urge it is the floor. None for text with
+    no closing instruction (the word cut stands for it)."""
+    from ..context.blocks import CutUnit
+
+    text = str(text or "").strip()
+    closing = frame_closing(text)
+    if closing is None:
+        return None
+    body = text[: len(text) - len(closing)].rstrip("\n")
+    sep = text[len(body): len(text) - len(closing)]
+    if not body:
+        return [CutUnit(closing)]
+    if text.rfind(WORDS_FRAME) < 0:
+        #: an afterthought or a delivery: nothing in it is droppable.
+        return [CutUnit(body), CutUnit(sep + closing)]
+    paragraphs = body.split("\n\n")
+    first = paragraphs[0].split("\n")
+    head = URGE_LINES if first[0] in _URGE_HEADS else len(first)
+    units = [CutUnit("\n".join(first[:head]))]
+    units += [CutUnit(t, r) for t, r in _p1_units(first[head:])]
+    for para in paragraphs[1:]:
+        rank = next((r for p, r in _PARAGRAPH_RANKS if para.startswith(p)), CUT_REST)
+        units.append(CutUnit("\n\n" + para, rank))
+    units.append(CutUnit(sep + closing))
+    return units
+
+
 def _listed(frame: str, lines: Sequence[str]) -> str:
     """BRIEF 728: a frame's list of lines, "" when there are none."""
     kept = [" ".join(str(x).split()) for x in lines or () if str(x or "").strip()]

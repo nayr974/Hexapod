@@ -94,6 +94,7 @@ from .blocks import (
     TokenCounter,
     approx_tokens,
     as_epoch,
+    cut_units,
     fit_tail,
     last_thought_on,
     matches_on_turn,
@@ -266,6 +267,21 @@ async def build_ambient(assembler: Any, text: str, *, session_id: str,
     (`read_ambient`) and the build on the loop from them."""
     ahead = await read_ambient(assembler, text, session_id=session_id)
     return assembler.build(text, session_id=session_id, **kwargs, **ahead)
+
+
+def _directive_units(text: str) -> Any:
+    """BRIEF 962: the directive's whole units for `fit_tail` (`l4.frame_units`),
+    None for a directive with no closing instruction."""
+    from ..social.l4 import frame_units
+
+    return frame_units(text)
+
+
+def _directive_closing(text: str) -> str | None:
+    """BRIEF 962: the directive's closing instruction (`l4.frame_closing`)."""
+    from ..social.l4 import frame_closing
+
+    return frame_closing(text) if str(text or "").strip() else None
 
 
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
@@ -1143,6 +1159,11 @@ class AssembledContext:
     #: "reason"}`, the reason one did not ride (`blocks.PAGE_DECLINES`) or
     #: None; on the `late_context` row as `pages_matched`.
     pages_matched: tuple[Mapping[str, Any], ...] = ()
+    #: BRIEF 962: whether the directive's closing instruction (the choice a
+    #: social frame's reply is checked on, `l4.frame_closing`) is the fitted
+    #: directive's end; None when the directive carries none. On the
+    #: `turn_request` row as `choice_present`.
+    choice_present: bool | None = None
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -2089,6 +2110,8 @@ class ContextAssembler:
         bid_cause: dict[str, Any] | None = None
         #: BRIEF 720 (3): the camera lines the fitted room block carried.
         sightings: dict[str, Any] | None = None
+        #: BRIEF 962 (b): the directive's choice as the fitted tail carried it.
+        choice_present: bool | None = None
         rendered_room = False
         #: BRIEF 641: the invited section's item, as the fitted tail carried it.
         asked: dict[str, Any] | None = None
@@ -2143,7 +2166,9 @@ class ContextAssembler:
                 TailBlock("self", self_block or ""),
                 TailBlock("recall", recall),
                 TailBlock("user", user, protected=True),
-                TailBlock(SYSTEM_CONTEXT_SLOT, (system_context or "").strip(), protected=True),
+                #: BRIEF 962: cut by whole lines, its choice kept last.
+                TailBlock(SYSTEM_CONTEXT_SLOT, (system_context or "").strip(), protected=True,
+                          units=_directive_units),
             ]
             #: BRIEF 779: when the two listens differed in words, the reading
             #: that did not stand, as one line just after his words. In the
@@ -2477,6 +2502,21 @@ class ContextAssembler:
                            "ledger_id": picked["ledger_id"], "key": picked["key"],
                            "rule": picked["rule"]}
             directive = next((b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT), "")
+            #: BRIEF 962 (b): A FRAME WITHOUT ITS CHOICE IS NEVER SENT. The
+            #: unit cut keeps it by construction; this is the assertion, and
+            #: a fitted directive that lost it is put back to its floor.
+            whole = (system_context or "").strip()
+            closing = None if inner_life else _directive_closing(whole)
+            if closing is not None:
+                choice_present = directive.endswith(closing)
+                if not choice_present:
+                    _LOG.error("assembly: the directive's choice was lost in the fit "
+                              "(%d chars); its floor is sent", len(directive))
+                    directive = cut_units(_directive_units(whole) or (), 0,
+                                          self.count_tokens)
+                    fitted = [dataclasses.replace(b, text=directive)
+                              if b.name == SYSTEM_CONTEXT_SLOT else b for b in fitted]
+                    choice_present = directive.endswith(closing)
             #: BRIEF 641: the item is the reply's to raise only if the fitted
             #: section still carries its words.
             if asked is not None:
@@ -2597,6 +2637,7 @@ class ContextAssembler:
                 *(p for p in late_views if p and any(
                     b.name == LATE_SLOT and b.text for b in fitted)
                   and LATE_SLOT not in truncated)])),
+            choice_present=choice_present,
             pages_rode=tuple(p for p in page_rode if p)
             if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else (),
             pages_matched=tuple(

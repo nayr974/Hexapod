@@ -373,6 +373,7 @@ __all__ = [
     "TURN_REQUEST_ROOM_BLOCK",
     "TURN_REQUEST_BID_CAUSE",
     "TURN_REQUEST_WORD_BIAS",
+    "TURN_REQUEST_CHOICE_PRESENT",
     "TURN_REQUEST_NOTICED",
     "TURN_REQUEST_SIGHTINGS",
     "PROMPT_TEXT_EVENT",
@@ -602,6 +603,10 @@ _SECRET_PATTERNS = tuple(re.compile(p) for p in (
 #: (`[{"text", "strength"}]`), or None. The ids and strings themselves are in
 #: `sampling` (`logit_bias`, `bad_words`), as sent.
 TURN_REQUEST_WORD_BIAS = "word_bias"
+#: BRIEF 962 (b): whether the directive's closing instruction (a social
+#: frame's choice, `l4.frame_closing`) ended the directive this request
+#: carried: True or False, None when the directive asked for none.
+TURN_REQUEST_CHOICE_PRESENT = "choice_present"
 
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
@@ -632,6 +637,8 @@ TURN_REQUEST_WRITES = frozenset({
     TURN_REQUEST_TAIL, TURN_REQUEST_TOOLS_SHA,
     # BRIEF 722, added 2026-12-01: key presence, None is "no list".
     TURN_REQUEST_WORD_BIAS,
+    # BRIEF 962, added 2026-12-11: key presence; None is "no choice asked".
+    TURN_REQUEST_CHOICE_PRESENT,
 })
 
 
@@ -771,6 +778,8 @@ def build_turn_request_row(
     tail: Mapping[str, Any] | None = None,
     #: BRIEF 722: the word-list entries the request carried, or None.
     word_bias: Sequence[Mapping[str, Any]] | None = None,
+    #: BRIEF 962 (b): `AssembledContext.choice_present`, or None.
+    choice_present: bool | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -891,6 +900,7 @@ def build_turn_request_row(
         TURN_REQUEST_WORD_BIAS: None if not word_bias else [
             {"text": str(e.get("text") or ""), "strength": e.get("strength")}
             for e in word_bias],
+        TURN_REQUEST_CHOICE_PRESENT: None if choice_present is None else bool(choice_present),
     }
 
 

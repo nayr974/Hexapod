@@ -528,6 +528,9 @@ class Run:
     #: BRIEF 720 (3): the camera lines this run's prompt carried
     #: (`AssembledContext.sightings`), or None; recorded on each request's row.
     sightings: dict[str, Any] | None = None
+    #: BRIEF 962 (b): whether the directive's choice rode
+    #: (`AssembledContext.choice_present`); recorded on each request's row.
+    choice_present: bool | None = None
     #: BRIEF O2 (rider): the page ids whose view rode into this run's prompts
     #: (`AssembledContext.views_rode`, every build, each once); written on the
     #: run's `late_context` row as `views_rode`.
