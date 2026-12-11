@@ -56,6 +56,25 @@ DIGEST = {
 MOOD = {"day_offset_v": 0.05, "day_offset_a": 0.02, "why": "a steady day"}
 
 
+def cited_reply(digest: dict, token: str = "t1") -> dict:
+    """BRIEF 952: `digest` as the model answers it now, every item citing
+    `token` (the day's one turn, his) and about him."""
+    out: dict = {"overheard": [], "subjects": []}
+    for key, value in digest.items():
+        if isinstance(value, str):
+            out[key] = {"text": value, "cites": [token], "about": "him"}
+        elif key == "people":
+            out[key] = [{**p, "cites": [token]} for p in value]
+        else:
+            out[key] = [{"text": v, "cites": [token], "about": "him"} for v in value]
+    return out
+
+
+#: BRIEF 952r (1): the second read's reply, every claim "all".
+READ_ALL = {"verdicts": [{"n": n, "verdict": "all", "text": ""}
+                         for n in range(1, becoming._cited.READ_BATCH + 1)]}
+
+
 class AmbientHeld(Exception):
     """The brain gateway's hold, by the name `failure_reply` reads."""
 
@@ -170,18 +189,22 @@ def window(store, script: Script, frees: list[bool]):
 
 def test_a_held_comprehend_waits_and_the_integrators_run_after_it_in_order(store) -> None:
     script = Script(AmbientHeld("tier a: becoming is ambient and the robot is speaking"),
-                    DIGEST, MOOD)
+                    cited_reply(DIGEST), READ_ALL, MOOD)
 
     runs, after, waits, order = window(store, script, frees=[True])
 
     assert runs["becoming"]["state"] == DONE, runs["becoming"]
     assert runs["becoming"]["outcome"].get("ok") is not False
     assert len(waits) == 1 and 0 < waits[0] <= 3600.0, "one wait, bounded by the window"
-    assert script.asked == ["becoming.comprehend", "becoming.comprehend", "becoming.mood"]
+    #: BRIEF 952r (1): the digest's claims are read a second time.
+    assert script.asked == ["becoming.comprehend", "becoming.comprehend",
+                            "becoming.second_read", "becoming.mood"]
     assert runs["mood_integrate"]["state"] == DONE
     assert runs["after"]["state"] == DONE
     assert order == ["wait", "after"], "the integrators run after the held leg"
-    assert after.saw == [DIGEST["day_summary"]], "the integrator read tonight's digest"
+    #: BRIEF 952 (b): the day's counted sentence leads the summary.
+    assert len(after.saw) == 1 and after.saw[0].endswith(DIGEST["day_summary"]), \
+        "the integrator read tonight's digest"
     assert becoming.load_row(store)["digest"]["events"] == DIGEST["events"]
 
 
