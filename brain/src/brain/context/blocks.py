@@ -2791,6 +2791,9 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
                               "known": _known_now(page, short),
                               "missing": str(short.get("missing") or "")},
                     "related": tuple(page.get("related_lines") or ()),
+                    #: BRIEF 961 (b): the overheard section, each line under
+                    #: its mark; rides last, in room left over.
+                    "overheard": tuple(_cards.overheard_lines(page)),
                     #: BRIEF 866 (2): its TESTED view's line, or "".
                     "view": _position.ride_line(page),
                     #: BRIEF 867 (b): no tested view on a page that could
@@ -2908,6 +2911,16 @@ def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
         added += 1
     if not (added and own):
         return ""
+    #: BRIEF 961 (b): what was only overheard rides LAST, after everything
+    #: of the page's own that fit, only in the room left over, each line
+    #: under its mark word for word; the first to yield.
+    heard: list[str] = []
+    if added == len(parts):
+        for line in (str(x) for x in (entry.get("overheard") or ()) if str(x).strip()):
+            item = f"- {line}"
+            if count_tokens("\n".join([*lines, *heard, item])) > room:
+                break
+            heard.append(item)
     #: BRIEF 866 (2): a TESTED view rides beside the card, after the page's
     #: own lines that fit and before its related ones, with the instruction
     #: under the header. Chosen AFTER the card's lines, so it costs none of
@@ -2922,7 +2935,7 @@ def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
         #: lines that fit: chosen after them and paid by widening
         #: (`view_cost`), and the first to yield, so it displaces none.
         lines.append(_position.NO_VIEW_INSTRUCTION)
-    return "\n".join(lines)
+    return "\n".join([*lines, *heard])
 
 
 def view_cost(with_view: str, count_tokens: TokenCounter = approx_tokens) -> int:

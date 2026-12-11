@@ -203,11 +203,19 @@ def test_an_overheard_row_starts_nothing(store) -> None:
     _file_on(store, work, key, kind=pages.K_FINDING, standing=pages.FOUND, at=at,
              text="The first published algorithm ran on the engine.")
 
-    H.run_cards(store, at, H.Gateway(_review(
-        ("shipped late", "About Grace Hopper.", ""),
-        ("first published algorithm", "About Ada Lovelace.", ""))))
+    shown: dict[str, str] = {}
+    review = _review(("first published algorithm", "About Ada Lovelace.", ""))
+
+    def reply(messages):
+        shown.update(H.shown_rows(messages))
+        return review(messages)
+
+    H.run_cards(store, at, H.Gateway(reply))
 
     assert _entry(store, "Ada Lovelace") is not None, "the found row started no page"
+    #: BRIEF 961: the overheard row is not even shown to the writer, so it
+    #: cannot be ruled onto a page of its own.
+    assert not any("shipped late" in line for line in shown.values()), shown
     assert _entry(store, "Grace Hopper") is None, "an overheard row started a page"
 
 

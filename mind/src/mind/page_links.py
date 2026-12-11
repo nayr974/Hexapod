@@ -88,6 +88,8 @@ ROLLUP_KINDS: frozenset[str] = frozenset({pages.K_DAY})
 #: stored ref whose member has since left the page.
 ROLLUP_PREFIXES: tuple[str, ...] = tuple(f"{k}:" for k in sorted(ROLLUP_KINDS))
 ROLLUP_WHY = "a day's digest, filed under every page that day touched"
+#: BRIEF 961: why a link on overheard rows alone does not stand.
+OVERHEARD_WHY = "overheard talk, never what a page knows (961)"
 PROPOSED_JUMP_WHY = "a proposed link"
 #: BRIEF 548: 3.4's "a proposal adds to the page's want to be revised, so it
 #: is ruled on within a night or two". The draft's jump was one event (1.0),
@@ -161,14 +163,29 @@ def rollup(ref: object, *pages_of: Mapping[str, Any]) -> bool:
     return text.startswith(ROLLUP_PREFIXES)
 
 
+def overheard(ref: object, *pages_of: Mapping[str, Any]) -> bool:
+    """BRIEF 961 (decision 410): is this ref an overheard row (`heard`
+    standing) on any page given that holds it? Such a row proposes no link
+    and is no ground for one. Pure."""
+    text = str(ref or "")
+    for page in pages_of:
+        m = pages.member(page, text)
+        if m is not None:
+            return str(m.get("standing") or "") == pages.HEARD
+    return False
+
+
 def unfounded(refs: Sequence[object], *pages_of: Mapping[str, Any]) -> str:
     """BRIEF 588: why a link on these stored refs does not stand, or "" when
-    one of them is a row that is not a roll-up. Pure."""
+    one of them is a row that is not a roll-up. BRIEF 961: nor overheard.
+    Pure."""
     held = [str(r) for r in refs if str(r or "").strip()]
     if not held:
         return "it rests on no stored row"
     if all(rollup(r, *pages_of) for r in held):
         return f"it rests only on {', '.join(held)}: {ROLLUP_WHY}"
+    if all(rollup(r, *pages_of) or overheard(r, *pages_of) for r in held):
+        return f"it rests only on {', '.join(held)}: {OVERHEARD_WHY}"
     return ""
 
 
@@ -318,6 +335,9 @@ def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) 
         for m in pages.members(page, held=pages.HELD_KEPT):
             if str(m.get("kind") or "") in ROLLUP_KINDS or rollup(m["ref"]):
                 continue
+            if str(m.get("standing") or "") == pages.HEARD:
+                #: BRIEF 961 (c): an overheard row proposes no link.
+                continue
             by_ref.setdefault(str(m["ref"]), []).append(pid)
     pairs: dict[tuple[str, str], list[str]] = {}
     for ref, holders in by_ref.items():
@@ -451,7 +471,8 @@ def ground_left(link: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, A
     unfiled = {*(a.get("unfiled") or {}), *(b.get("unfiled") or {})}
     out = []
     for ref in (str(r) for r in link.get("refs") or ()):
-        if ref in unfiled or rollup(ref, a, b):
+        #: BRIEF 961: an overheard row is no ground.
+        if ref in unfiled or rollup(ref, a, b) or overheard(ref, a, b):
             continue
         on = [p for p in (a, b) if pages.member(p, ref) is not None]
         if len(on) == 2 or (on and not unjudged_shared(link)):
@@ -796,6 +817,12 @@ def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
     moved every later token onto another pair."""
     out: dict[str, str] = {}
     for p in sorted(_pending(page), key=lambda p: (int(p.get("n") or 0), str(p["to"]))):
+        grounds = [str(g) for g in (p.get("grounds") or ())]
+        if str(p.get("via") or "") == SOURCE_SHARED and grounds \
+                and all(overheard(g, page) for g in grounds):
+            #: BRIEF 961 (c): a pair proposed before 961 on an overheard row
+            #: alone is never put to the writer (935b's judge is not asked).
+            continue
         if p.get("n") and len(out) < RULINGS_MAX:
             #: BRIEF 935: a bounded few a write; the rest wait their turn.
             out.setdefault(f"l{int(p['n'])}", str(p["to"]))

@@ -386,7 +386,11 @@ HEDGED_GIST = "Allison: he has mentioned her"
 HEDGED_SUMMARY = "I overheard her name; I don't know yet who she is to him."
 
 
-@pytest.mark.parametrize("standings,want", [(RYAN, pages.HEARD), (SPREADSHEET, pages.HEARD),
+#: BRIEF 961 (decision 410): the heard rows are no longer shown to the
+#: writer (they are held in the overheard section), so a card cut from the
+#: rest of these pages rests on thought alone.
+@pytest.mark.parametrize("standings,want", [(RYAN, pages.THOUGHT),
+                                            (SPREADSHEET, pages.THOUGHT),
                                             ({}, pages.THOUGHT)],
                          ids=["ryan", "allison-s-spreadsheet", "thoughts-only"])
 def test_a_card_from_heard_or_thought_rows_is_stored_with_that_standing_and_shown_with_it(
@@ -441,10 +445,11 @@ def test_a_card_with_a_kept_line_carries_no_hearsay_standing(store) -> None:
 
 
 def test_the_prompt_asks_for_hedged_wording_when_no_line_can_be_kept() -> None:
-    assert "he has mentioned" in page_cards.SYSTEM and "I overheard" in page_cards.SYSTEM
+    #: BRIEF 961: no heard row is shown, so the hedge is for thought alone.
+    assert "I wonder whether" in page_cards.SYSTEM and "I overheard" not in page_cards.SYSTEM
     page, shown = shape({("moment", "thought"): 2, ("turn", "heard"): 1})
     note = page_cards.refusal_note(page, reply([], gist_from=[1], summary_from=[]), shown)
-    assert "he has mentioned" in note and "I don't know yet" in note
+    assert "I wonder whether" in note and "I don't know yet" in note
 
 
 def test_a_gist_naming_only_a_known_line_that_does_not_exist_is_refused() -> None:

@@ -207,12 +207,14 @@ FIXED_FIELDS: dict[str, str] = {
 SYSTEM = (
     "You keep one honest page on one subject, for yourself. You are shown the "
     "rows filed under it, each with a token like [r3], how it is known (told: "
-    "he said it to me; found: I looked it up; seen: I saw it; heard: only "
-    "overheard; thought: my own thinking) and whether it is a candidate (matched "
-    "by a word, not yet checked). A said row names who said it and its local time.\n"
-    #: BRIEF 952 (d): what "heard" means, said where the writer reads it.
-    "Heard means talk in the room that was NOT said to me: never his words to "
-    "me, never his news, and a name heard only there is not a person of his. "
+    "he said it to me; found: I looked it up; seen: I saw it; thought: my own "
+    "thinking) and whether it is a candidate (matched by a word, not yet "
+    "checked). A said row names who said it and its local time.\n"
+    #: BRIEF 961 (decision 410): overheard talk is never shown here; it is
+    #: kept apart on the page, in a section of its own, by code.
+    "Talk overheard in the room is not shown to you and is not what this page "
+    "knows: never write that you were told, or that you discussed, anything "
+    "the rows do not show was said to you or found or seen by you. "
     "A line said by someone, or by someone not known, is theirs, not his.\n"
     "Summaries of older rows and of days are shown as frame only: never cite "
     "them; cite rows.\n"
@@ -237,8 +239,8 @@ SYSTEM = (
     "lines it rests on.\n"
     "When no row is told, found or seen, write no known line, leave gist_from and "
     "summary_from empty, and let the gist and summary state nothing as fact: only "
-    "what was heard, thought or is not known, in those terms (\"he has mentioned\", "
-    "\"I overheard\", \"I don't know yet\").\n"
+    "what was thought or is not known, in those terms (\"I wonder whether\", "
+    "\"I don't know yet\").\n"
     "names: other words the rows themselves use for this same subject (a "
     "nickname, a short form), if any. Only words a row uses."
 )
@@ -591,7 +593,76 @@ def has_card(page: Mapping[str, Any]) -> bool:
     return bool(page.get("card_at"))
 
 
-def render_card(page: Mapping[str, Any]) -> list[str]:
+# ------------------------------------ BRIEF 961: what was only overheard
+
+#: **BRIEF 961 (decision 410): AN OVERHEARD ROW IS NEVER PART OF WHAT A PAGE
+#: KNOWS.** Ryan: "yes, unless it it's own section that clearly differentiates
+#: it as unconfirmed and unreliable". 953's blind 30 (12-11): in 5 of 30
+#: filings the summary framed overheard room talk as told to it. A member of
+#: standing `heard` (set from its row's source, `pages.turn_standing` /
+#: `fact_standing`, never from words) stays a member, and is: never shown to
+#: the card writer (`rows_shown`, `digest_span`, the digest lines), so the
+#: gist, summary and lines are cut from the other members alone; held in this
+#: section, cut IN CODE from its rows (`cut_overheard`), newest first, each
+#: item its row's words with its ref; and, wherever the page rides (a reply,
+#: a mull, `recall_memory`), last, in room left over, under `OVERHEARD_MARK`
+#: word for word. It proposes and grounds no link (`page_links`) and is no
+#: independent mention (`pages.independent`).
+OVERHEARD_MARK = "overheard in the room, unconfirmed"
+OVERHEARD_FIELD = "overheard"
+#: The form the section was cut in. A carded page holding a heard member and
+#: no section of this form is due ONE re-cut (`overheard_owed`): the members
+#: filed before 961 move into the section by their tag; nothing is unfiled.
+OVERHEARD_CUT = "overheard_cut"
+OVERHEARD_FORM = 961
+#: "a short list": the newest few, each a short line. A bound on text.
+OVERHEARD_MAX = 3
+OVERHEARD_CHARS = 160
+
+
+def is_heard(m: Mapping[str, Any]) -> bool:
+    """Is this member overheard talk (its standing, from its row's source). Pure."""
+    return str(m.get("standing") or "") == pages.HEARD
+
+
+def heard_refs(page: Mapping[str, Any]) -> set[str]:
+    return {str(m.get("ref")) for m in pages.members(page) if is_heard(m)}
+
+
+def overheard_owed(page: Mapping[str, Any]) -> bool:
+    """BRIEF 961 (d): the page holds a heard member and its section was not
+    cut in this form, or a member was filed since (`dirty`). Pure."""
+    if not heard_refs(page):
+        return False
+    return page.get(OVERHEARD_CUT) != OVERHEARD_FORM or bool(page.get("dirty"))
+
+
+def cut_overheard(store: StoreLike, page: dict[str, Any], *, day: str | None = None) -> None:
+    """BRIEF 961: the section, cut in code from the heard members' own rows
+    (`pages.member_text`), newest first, at most `OVERHEARD_MAX`, each
+    `{ref, when, text}`. Reads only; changes the page dict."""
+    items = []
+    for m in pages.members(page):
+        if not is_heard(m):
+            continue
+        when, text = pages.member_text(store, m, day=day)
+        if text:
+            items.append({"ref": str(m["ref"]), "when": str(when or ""),
+                          "text": truncate(" ".join(text.split()), OVERHEARD_CHARS)})
+    items.sort(key=lambda x: x["when"], reverse=True)
+    page[OVERHEARD_FIELD] = items[:OVERHEARD_MAX]
+    page[OVERHEARD_CUT] = OVERHEARD_FORM
+
+
+def overheard_lines(page: Mapping[str, Any]) -> list[str]:
+    """The section as every level renders it: one line an item, each under
+    the mark word for word. Pure."""
+    return [f"({OVERHEARD_MARK}) {x.get('text')}"
+            for x in (page.get(OVERHEARD_FIELD) or ())
+            if isinstance(x, Mapping) and str(x.get("text") or "").strip()]
+
+
+def render_card(page: Mapping[str, Any], *, overheard: bool = False) -> list[str]:
     """The `card` level as lines: the gist, the summary, each known line with
     how it is known, what is missing, what is unsure, what is open and being
     done. Pure; the card's own stored lines, never recomposed. BRIEF 548: no
@@ -611,7 +682,12 @@ def render_card(page: Mapping[str, Any]) -> list[str]:
               if isinstance(o, Mapping)]
     lines += [f"Doing: {d.get('text')}" for d in (page.get("doing") or ())
               if isinstance(d, Mapping)]
-    return [line for line in lines if line]
+    lines = [line for line in lines if line]
+    if overheard:
+        #: BRIEF 961 (b): its own section, last; never in the card the
+        #: writer or the sameness judge is shown (the default).
+        lines += overheard_lines(page)
+    return lines
 
 
 #: 3.3's ladder: the `history` level is up to about 3,000 tokens.
@@ -666,7 +742,8 @@ def card_for(store: StoreLike, subject: object, *, header: str = CARD_FOR_HEADER
         page = pages.lookup(store, subject)
         if page is None or page.get("forgotten") or not has_card(page):
             return ""
-        return "\n".join([header, *(f"  {line}" for line in render_card(page))])
+        #: BRIEF 961 (b): a mull is handed the overheard section, last.
+        return "\n".join([header, *(f"  {line}" for line in render_card(page, overheard=True))])
     except Exception:  # noqa: BLE001 - a pass is never worth a failed read
         log.warning("page_cards: the card could not be read for a pass", exc_info=True)
         return ""
@@ -681,6 +758,10 @@ def strike(page: dict[str, Any], ref: str, *, now: float | None = None) -> bool:
     with rows left is re-stamped. A gist or summary resting on a retired line
     is marked stale (`gist_of` then falls back to a surviving line). `short`
     is re-cut. Returns whether the card changed. No model call."""
+    heard = [x for x in (page.get(OVERHEARD_FIELD) or ()) if isinstance(x, Mapping)]
+    if any(str(x.get("ref")) == ref for x in heard):
+        #: BRIEF 961: a row that left the page leaves its overheard section.
+        page[OVERHEARD_FIELD] = [dict(x) for x in heard if str(x.get("ref")) != ref]
     if not has_card(page):
         return False
     kept: list[dict[str, Any]] = []
@@ -881,19 +962,30 @@ def digest_tokens(page: Mapping[str, Any]) -> dict[str, list[str]]:
     """`{token: the rows under it}` for every live digest line (`d2.1`): a
     card line that cites a digest line rests on that line's rows. Pure."""
     out: dict[str, list[str]] = {}
+    heard = heard_refs(page)
     for digest in live_digests(page):
         for i, line in enumerate(digest.get("lines") or (), 1):
-            if isinstance(line, Mapping) and line.get("refs"):
+            if _digest_line_told(line, heard):
                 out[_token_of(digest, i)] = [str(r) for r in line["refs"]]
     return out
+
+
+def _digest_line_told(line: object, heard: set[str]) -> bool:
+    """A digest line with rows under it, not every one of them overheard
+    (BRIEF 961: a line distilled only from heard rows before 961 is never
+    shown to the writer nor cited). Pure."""
+    if not isinstance(line, Mapping) or not line.get("refs"):
+        return False
+    return not {str(r) for r in line["refs"]} <= heard
 
 
 def digest_lines_shown(page: Mapping[str, Any]) -> list[str]:
     """The live digests as the card writer is shown them."""
     out: list[str] = []
+    heard = heard_refs(page)
     for digest in live_digests(page):
         for i, line in enumerate(digest.get("lines") or (), 1):
-            if isinstance(line, Mapping) and line.get("refs"):
+            if isinstance(line, Mapping) and _digest_line_told(line, heard):
                 out.append(f"[{_token_of(digest, i)}] (digest, {digest.get('from')} to "
                            f"{digest.get('to')}) {line.get('text')}")
     return out
@@ -996,8 +1088,10 @@ def digest_span(page: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
     cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
              for r in (k.get("refs") or ())}
     held = digested_refs(page)
+    #: BRIEF 961: an overheard row is never distilled for the writer.
     free = sorted((r for r in rows if r["ref"] not in held and r["ref"] not in cited
-                   and r.get("held") != pages.HELD_CANDIDATE),
+                   and r.get("held") != pages.HELD_CANDIDATE
+                   and r.get("standing") != pages.HEARD),
                   key=lambda r: str(r["when"]))
     if sum(_row_cost(r) for r in free) > INPUT_TOKENS:
         span, spent = [], 0
@@ -1122,7 +1216,10 @@ def rows_shown(store: StoreLike, page: Mapping[str, Any], *, day: str
     #: digest holds is shown raw too, inside the same budget (newest first);
     #: a day's episode is a summary and is shown as frame (`card_messages`),
     #: never as a row.
-    rows = [r for r in all_rows(store, page, day=day) if r.get("kind") != pages.K_DAY]
+    #: BRIEF 961 (a): an overheard row is NEVER shown to the writer: the
+    #: card is cut from the other members alone (its section is `cut_overheard`).
+    rows = [r for r in all_rows(store, page, day=day)
+            if r.get("kind") != pages.K_DAY and r.get("standing") != pages.HEARD]
     budget = INPUT_TOKENS
     keep: set[str] = set()
     for row in [r for r in rows if r["ref"] in cited] + sorted(
@@ -1556,8 +1653,8 @@ def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
     else:
         out.append("No row shown for this page is told, found or seen, so no known line can "
                    "be written: write known as [], gist_from and summary_from as [], and let "
-                   "the gist and summary state nothing as fact: only what was heard, thought "
-                   "or is not known, in those terms (\"he has mentioned\", \"I overheard\", "
+                   "the gist and summary state nothing as fact: only what was thought "
+                   "or is not known, in those terms (\"I wonder whether\", "
                    "\"I don't know yet\").")
     #: BRIEF 607: THE ONE RE-ASK STATES THE LINE NUMBERS THAT EXIST. Asked
     #: only when a sentence rested on no real line (`card_refused`); the
@@ -1960,6 +2057,9 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                        if isinstance(k, Mapping) and k.get("id") not in again]
     page["stale"] = {}
     page["short"] = cut_short(page)
+    #: BRIEF 961 (a, d): the heard members held in their own section, cut in
+    #: code at every write (the existing ones move in at the first).
+    cut_overheard(store, page)
     age(page, now=now, seen=seen)
     #: What brought it here, read BEFORE the rewrite spends it: the want, and
     #: the bar it cleared (a page written because it gained a row may not have).
@@ -2078,11 +2178,23 @@ def wants_card(page: Mapping[str, Any], now: float | None = None) -> bool:
     (`refused_unchanged`). `now` is kept for the callers' signature."""
     if page.get("forgotten") or page.get("merged_into") or not pages.members(page):
         return False
+    if not writable(page):
+        #: BRIEF 961: nothing but overheard talk (and day frames): no card
+        #: is cut from it; due only to cut its section (`settle`).
+        return overheard_owed(page)
     if refused_unchanged(page):
         return False
     if not has_card(page) or empty_card(page):
         return True
-    return bool(page.get("dirty")) or owed_answer(page)
+    #: BRIEF 961 (d): the one re-cut that moves the heard members apart.
+    return bool(page.get("dirty")) or owed_answer(page) or overheard_owed(page)
+
+
+def writable(page: Mapping[str, Any]) -> bool:
+    """BRIEF 961: does the page hold a member a card may be cut from: one
+    not overheard and not a day's frame (`rows_shown`'s rule). Pure."""
+    return any(not is_heard(m) and m.get("kind") != pages.K_DAY
+               for m in pages.members(page))
 
 
 def digest_owed(page: Mapping[str, Any]) -> bool:
@@ -2297,7 +2409,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 mark_unreached(store, pid, now=now)
                 continue
         shown = rows_shown(store, page, day=day)
-        if not shown and not live_digests(page):
+        #: BRIEF 961: a digest line of overheard rows alone is no frame.
+        if not shown and not digest_lines_shown(page):
             settle(store, pid, now=now)
             continue
         asked = frozenset(str(m.get("ref")) for m in pages.members(page))
@@ -2598,7 +2711,7 @@ def first_card(store: StoreLike, digest: Any, pid: str, *, now: float,
             out["why"] = "page gone" if page is None else "carded"
             return out
     shown = rows_shown(store, page, day=day)
-    if not shown and not live_digests(page):
+    if not shown and not digest_lines_shown(page):
         out["why"] = "no rows"
         return out
     if _stopped(digest):
@@ -2644,11 +2757,35 @@ def night_counts(out: Mapping[str, Any]) -> dict[str, int]:
 
 @interests.one_writer
 def settle(store: StoreLike, pid: str, *, now: float) -> None:
-    """A due page with no row left to show: no longer due. One writer."""
+    """A due page with no row left to show: no longer due. One writer.
+
+    BRIEF 961: its overheard section is cut here (no model call), and a card
+    on a page holding nothing a card may be cut from (only overheard talk,
+    day frames) no longer stands: it was cut from what was overheard. Its
+    lines are kept on the ledger as a version (`page.revised`), never
+    deleted, and it rides nowhere."""
     page = pages.load_page(store, pid)
-    if page is not None and page.get("dirty"):
+    if page is None:
+        return
+    changed = bool(page.get("dirty")) or overheard_owed(page)
+    if heard_refs(page) or page.get(OVERHEARD_FIELD):
+        cut_overheard(store, page)
+    if has_card(page) and not writable(page):
+        old = card_view(page)
+        page.update({"gist": "", "gist_from": [], "summary": "", "summary_from": [],
+                     "known": [], "missing": [], "unsure": [], "short": {}, "stale": {},
+                     "card_at": None})
+        page.pop(CARD_STANDING, None)
+        record_version(store, page, old, now=now, why=OVERHEARD_RETIRED)
+        changed = True
+    if changed:
         page["dirty"] = False
         pages.save_page(store, page, now=now)
+
+
+#: BRIEF 961: the version's why when a card cut only from overheard talk is
+#: taken down (`settle`).
+OVERHEARD_RETIRED = "rested only on overheard talk (961)"
 
 
 @interests.one_writer
@@ -3364,4 +3501,7 @@ __all__ = [
     "REPLY_CHARS_PER_TOKEN", "reply_tokens",
     "EMPTY_CARD", "card_refused", "empty_card",
     "ROWS_GONE", "not_a_card",
+    "OVERHEARD_CHARS", "OVERHEARD_CUT", "OVERHEARD_FIELD", "OVERHEARD_FORM",
+    "OVERHEARD_MARK", "OVERHEARD_MAX", "OVERHEARD_RETIRED", "cut_overheard", "heard_refs",
+    "is_heard", "overheard_lines", "overheard_owed", "writable",
 ]

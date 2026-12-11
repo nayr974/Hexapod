@@ -1151,9 +1151,14 @@ def candidate_for(store: StoreLike, subject: object = "", *, lexicon: Any = None
 def independent(store: StoreLike, cand: Mapping[str, Any], item: Mapping[str, Any]) -> bool:
     """Is `item` (a member, a read, a route-1 row) a mention of the
     candidate's subject that is not the read it came from: another ref, not
-    of the read's own run, not a read for the same query? Reads only."""
+    of the read's own run, not a read for the same query? Reads only.
+
+    BRIEF 961 (c): an overheard row is no mention: a subject heard only in
+    room talk has no page until something said to it, found or seen names it."""
     ref = str(item.get("ref") or "")
     if not ref or ref == str(cand.get("ref") or ""):
+        return False
+    if str(item.get("standing") or "") == HEARD:
         return False
     facts = read_facts(store, ref) if not item.get("query") else {}
     run = str(item.get("run") or facts.get("run") or "")

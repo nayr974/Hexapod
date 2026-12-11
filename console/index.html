@@ -8607,11 +8607,26 @@ function linkGraph(name, K) {
 const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
   el("li", { class: x.gone ? "dim2" : "" },
     el("code", null, x.ref), " ", x.gone ? "(gone, or no longer in force)" : x.line)));
+//: BRIEF 961 (e): what was only overheard, in its own box APART from the
+//: card (decision 410): never what the page knows; each item with its row.
+const overheardBox = O => {
+  if (!O || !(O.members || (O.items || []).length)) return null;
+  const box = el("div", { class: "blk" },
+    el("h3", null, O.mark + " (" + num(O.members) + " overheard member" + (O.members === 1 ? "" : "s")
+      + (O.cut ? "" : "; not cut yet: moves apart at its next re-cut") + ")"),
+    el("p", { class: "note dim2" }, "not part of the card: never shown to its writer, never a link's ground"));
+  (O.items || []).forEach(x => {
+    box.appendChild(el("p", { class: "dim" }, num(x.when) + ": " + x.text));
+    box.appendChild(pagePath(x.rows));
+  });
+  return box;
+};
 PAGE_PARTS.push(r => {
   const L = r.levels || {};
   const box = el("div");
   if (!L.written) {
     box.appendChild(el("p", { class: "note dim2" }, "no card yet: it is written at night"));
+    box.appendChild(overheardBox(L.overheard) || txt(""));
     return box;
   }
   const g = L.gist || {}, s = L.summary || {};
@@ -8661,6 +8676,7 @@ PAGE_PARTS.push(r => {
   }
   (L.open || []).forEach(o => box.appendChild(el("p", { class: "dim" }, "Open: " + o.text)));
   (L.doing || []).forEach(d => box.appendChild(el("p", { class: "dim" }, "Doing: " + d.text)));
+  box.appendChild(overheardBox(L.overheard) || txt(""));
   // Landing 8: links kept and refused, with reasons; proposals; apart.
   const K = r.links || {};
   box.appendChild(el("h3", null, "links"));

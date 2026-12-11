@@ -113,19 +113,24 @@ def test_a_known_line_citing_no_shown_ref_is_refused_and_counted(store) -> None:
 
 def test_a_line_resting_only_on_overheard_or_thought_rows_is_refused(store) -> None:
     """`heard` never makes a known line on its own, nor does the robot's own
-    thinking (the reflective firewall)."""
+    thinking (the reflective firewall). BRIEF 961 (decision 410): an
+    overheard row is not even shown to the writer."""
     at = H.wall(store)
     H.told_fact(store, "Allison", PARTNER, run_id="run-a")
     H.his_turn(store, "Allison said she is changing jobs", source="overheard")
-    reply = H.card_reply(known=[("She is his partner", [PARTNER]),
-                                ("She is changing jobs", ["changing jobs"])],
-                         gist=GIST, summary="His partner.")
+    shown: dict[str, str] = {}
+    told = H.card_reply(known=[("She is his partner", [PARTNER])],
+                        gist=GIST, summary="His partner.")
+
+    def reply(messages):
+        shown.update(H.shown_rows(messages))
+        return told(messages)
 
     H.night(store, at, H.Gateway(reply))
 
     page = pages.load_page(store, "allison")
     assert [k["text"] for k in page["known"]] == ["She is his partner"]
-    assert page["run"]["lines_unknowable"] == 1
+    assert not any("changing jobs" in line for line in shown.values()), shown
 
 
 def test_a_single_source_line_is_not_confirmed_until_a_second_row_agrees(store) -> None:

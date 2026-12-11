@@ -1553,7 +1553,9 @@ def recall_page_card(store: Any, page: Mapping[str, Any], *, since: str | None
                     lines += [f"Changed {when} ({what}): {text}" for text in value]
                 elif isinstance(value, Mapping):
                     lines.append(f"Changed {when} ({name}): was \"{value.get('was')}\"")
-    return lines
+    #: BRIEF 961 (b): the overheard section LAST, after everything of the
+    #: page's own, each line under its mark word for word.
+    return [*lines, *page_cards.overheard_lines(page)]
 PAGE_FORGOTTEN_NOTE = "nothing is kept about that: it was forgotten on request."
 PAGE_CANDIDATE_MARK = "candidate, not yet kept"
 
@@ -1564,10 +1566,15 @@ def page_member_line(store: Any, member: Mapping[str, Any],
     line (`fact_line`, `residents.note_for_key`, `goals.finding_note`), its
     standing first. ("", "") when the row is gone or not in force: a
     retracted fact is never listed, whatever the page row still holds."""
+    from mind import page_cards
     from mind import pages as mind_pages
 
     ref = str(member.get("ref") or "")
     standing = str(member.get("standing") or "")
+    if standing == mind_pages.HEARD:
+        #: BRIEF 961 (b): an overheard row is returned under the page's
+        #: overheard section's own mark, word for word.
+        standing = page_cards.OVERHEARD_MARK
     if str(member.get("held") or "") == mind_pages.HELD_CANDIDATE:
         standing = f"{standing} ({PAGE_CANDIDATE_MARK})"
     #: THE ONE RESOLVER (`pages.member_text`); the day is the robot's.
@@ -1613,7 +1620,10 @@ def recall_page_rows(store: Any, page: Mapping[str, Any], *, since: str | None,
         if not line or not _since_ok(when, since):
             continue
         candidate = str(member.get("held") or "") == mind_pages.HELD_CANDIDATE
-        rendered.append((int(candidate), order.get(str(member.get("kind")), len(order)),
+        #: BRIEF 961 (b): the page's own rows first; what was only overheard
+        #: last, after the candidates, and the first the budget leaves out.
+        last = 2 if str(member.get("standing") or "") == mind_pages.HEARD else int(candidate)
+        rendered.append((last, order.get(str(member.get("kind")), len(order)),
                          when, str(member.get("kind") or ""), line))
     rendered.sort(key=lambda r: r[2], reverse=True)
     rendered.sort(key=lambda r: (r[0], r[1]))

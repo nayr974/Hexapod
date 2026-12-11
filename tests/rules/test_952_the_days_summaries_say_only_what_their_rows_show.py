@@ -262,7 +262,9 @@ def test_the_card_writers_rows_carry_speaker_and_local_time_and_heard_is_said() 
     assert f"[r1] (heard, {pages.K_TURN}, {local}) someone: I'm making John a baby card." \
         in user, user
     system = body[0]["content"]
-    assert "Heard means talk in the room that was NOT said to me" in system
+    #: BRIEF 961 (decision 410): heard rows are no longer shown; the writer
+    #: is told overheard talk is not what the page knows.
+    assert "Talk overheard in the room is not shown to you" in system
     assert "never cite them" in system
     #: A digest line is frame, never a citable token.
     page = {"digests": [{"id": "g1", "from": "a", "to": "b", "refs": ["t7"],

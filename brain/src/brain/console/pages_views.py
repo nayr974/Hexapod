@@ -310,6 +310,15 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str],
         "asks": [_ask_shown(a, statuses) for a in (page.get("asks") or {}).values()
                  if isinstance(a, Mapping)],
         "card": mind_cards.render_card(page) if mind_cards.has_card(page) else [],
+        #: BRIEF 961 (e): what was only overheard, APART from the card: its
+        #: mark, each item with its row, and how many heard members it holds.
+        "overheard": {"mark": mind_cards.OVERHEARD_MARK,
+                      "members": len(mind_cards.heard_refs(page)),
+                      "cut": page.get(mind_cards.OVERHEARD_CUT) == mind_cards.OVERHEARD_FORM,
+                      "items": [{"text": x.get("text"), "when": x.get("when"),
+                                 "rows": rows_of([x.get("ref")])}
+                                for x in (page.get(mind_cards.OVERHEARD_FIELD) or ())
+                                if isinstance(x, Mapping)]},
         #: Landing 10: the other names the page goes by (the one matcher's
         #: aliases), each with the rows it rests on (struck with them).
         "names": [{"name": str(n), "rows": rows_of((page.get("names_from") or {}).get(n))}

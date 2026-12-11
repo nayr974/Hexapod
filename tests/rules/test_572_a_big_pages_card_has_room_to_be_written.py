@@ -84,7 +84,10 @@ def fullest_reply(messages: Any) -> dict[str, Any]:
     told = next(t for t, line in shown.items() if line.startswith("(told"))
     others = [t for t in shown if t != told]
     refs = [told, *others[:3]]
-    heard = [t for t, line in shown.items() if line.startswith("(heard")]
+    #: BRIEF 961: no overheard row is shown any more; the rulings fall on the
+    #: candidates the writer is shown (its own notes on the live shape).
+    heard = [t for t, line in shown.items() if line.startswith("(heard")
+             or (t != told and ", candidate" in line.split(")", 1)[0])]
     cap = the_cap(messages)
     ruled = heard if cap is None else heard[:cap]
     every = list(range(1, page_cards.KNOWN_MAX + 1))
@@ -182,8 +185,9 @@ def test_a_58_member_page_gets_a_whole_card_at_3_2_characters_a_token(store, loo
 
     assert out["written"] == [pid] and out["failed"] == {} and out["calls"] == 1, out
     (body,) = model.sent
-    assert len(H.shown_rows(body["messages"])) == 58
-    assert body["max_tokens"] == page_cards.card_ceiling(page, sent=58)
+    #: BRIEF 961: the 43 overheard members are held apart, never sent.
+    assert len(H.shown_rows(body["messages"])) == 58 - 43
+    assert body["max_tokens"] == page_cards.card_ceiling(page, sent=58 - 43)
     page = pages.load_page(store, pid)
     assert page["card_try"]["tries"][0]["finish_reason"] == "stop", page["card_try"]
     assert len(page["known"]) == page_cards.KNOWN_MAX, page["known"]
@@ -254,7 +258,9 @@ def test_a_page_of_three_rows_gets_the_ceiling_it_has_today(store, loop, monkeyp
     sent and the small page's ceiling moves."""
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
-    H.his_turn(store, "Allison said the clinic is busy this week", source="overheard")
+    #: BRIEF 961: was an overheard turn, which is no longer sent to the
+    #: writer; a turn of his keeps the page at three rows sent.
+    H.his_turn(store, "Allison said the clinic is busy this week")
     model = Model()
 
     out = H.night(store, at, proxy(model, loop))
