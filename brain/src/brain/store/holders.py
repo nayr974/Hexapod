@@ -51,7 +51,10 @@ class Holder:
         self.refused = 0
         #: BRIEF 930 (rider): each thread in flight, by a serial: the job it
         #: was started under, the call it runs, and when it began.
-        self._work: dict[int, tuple[str, str, float]] = {}
+        #: BRIEF 939 (rider): when it was SUBMITTED and when it STARTED (None
+        #: while it waits in the executor's queue), told apart in the stop's
+        #: lines: a job that queued behind another is not one that ran long.
+        self._work: dict[int, list[Any]] = {}
         self._serial = 0
 
     @property
@@ -67,19 +70,42 @@ class Holder:
         nothing) once stopped. BRIEF 930 (rider): `job` and `what` are kept
         for the stop's line."""
         with self._lock:
-            if self._stopped:
+            if self._stopped or self.stopping.is_set():
                 return None
             self._in_flight += 1
             self._serial += 1
-            self._work[self._serial] = (job or self.name, what or "?", time.monotonic())
+            self._work[self._serial] = [job or self.name, what or "?", time.monotonic(), None]
             return self._serial
 
+    def start(self, serial: int | None) -> bool:
+        """BRIEF 939 (rider): the thread of job `serial` is starting. False
+        (decline it: it does not run) once this holder's stop has begun -- a
+        job queued before the stop and reaching a thread after it would start
+        at 0.0 s and run the stop's budget (live 12-11 00:26:54Z,
+        `WarmMemory.refresh`). True: it runs, its clock read from now."""
+        with self._lock:
+            if self.stopping.is_set():
+                return False
+            work = self._work.get(serial) if serial is not None else None
+            if work is not None:
+                work[3] = time.monotonic()
+            return True
+
     def in_flight_work(self) -> str:
-        """The threads in flight, named: `job (call, N.Ns)`, comma-joined."""
+        """The threads in flight, named: `job (call, queued for N.Ns, running
+        for N.Ns)` (or `not started`), comma-joined. BRIEF 939 (rider): the
+        running clock reads from the job's START, not its submit."""
         now = time.monotonic()
         with self._lock:
-            work = list(self._work.values())
-        return ", ".join(f"{job} ({what}, {now - began:.1f}s)" for job, what, began in work)
+            work = [tuple(w) for w in self._work.values()]
+        said = []
+        for job, what, submitted, started in work:
+            if started is None:
+                said.append(f"{job} ({what}, queued for {now - submitted:.1f}s, not started)")
+            else:
+                said.append(f"{job} ({what}, queued for {started - submitted:.1f}s, "
+                            f"running for {now - started:.1f}s)")
+        return ", ".join(said)
 
     def leave(self, serial: int | None = None) -> None:
         with self._lock:
@@ -93,15 +119,17 @@ class Holder:
                 loop.call_soon_threadsafe(idle.set)
 
     def refuse(self, what: str) -> None:
-        """A call after this holder's stop: refused here, said at WARNING once
-        per `what` (the row's key, or the call's name)."""
+        """A call after this holder's stop began: refused here, said at INFO
+        once per `what` (the row's key, or the call's name). BRIEF 939
+        (rider): INFO, not WARNING -- declining new work is the stop's order
+        working, not a fault."""
         with self._lock:
             self.refused += 1
             first = what not in self._said
             self._said.add(what)
         if first:
-            log.warning("%s: stopped; refused %s (it was never attempted on the "
-                        "store)", self.name, what)
+            log.info("%s: stopping; refused %s (submitted or reaching its thread after "
+                     "the stop began; it was never attempted on the store)", self.name, what)
 
     async def stop(self) -> int:
         """Refuse new work, then wait for the threads in flight to return.
@@ -211,6 +239,11 @@ class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
 
         def held() -> Any:
             try:
+                if not holder.start(serial):
+                    #: BRIEF 939 (rider): queued before the stop, reached a
+                    #: thread after it began: declined, never run.
+                    holder.refuse(what)
+                    raise HolderStopped(f"{holder.name}: stopping; {what} declined")
                 return fn(*args, **kwargs)
             finally:
                 holder.leave(serial)

@@ -100,6 +100,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..store import holders as _holders
+
 log = logging.getLogger("brain.context.warm_memory")
 
 #: The consumer tag of the query's embed and of the items' embeds.
@@ -757,6 +759,8 @@ class WarmMemory:
         changed: dict[tuple[str, str], WarmItem | None] = {}
         pids = set()
         for key in keys:
+            if self._stop_begun("the marked keys"):
+                return 0
             if key == ASKED_STATE:
                 #: BRIEF 859: the whole row again; an ask gone from it goes.
                 row = self.store.get("state", key)
@@ -776,6 +780,8 @@ class WarmMemory:
             elif key.startswith(PAGE_PREFIX):
                 pids.add(key[len(PAGE_PREFIX):])
         for pid in pids:
+            if self._stop_begun("the pages"):
+                return 0
             row = self.store.get("state", PAGE_PREFIX + pid)
             payload = (row or {}).get("json")
             held = (self.store.get("state", VECTOR_PREFIX + pid) or {}).get("json")
@@ -787,6 +793,8 @@ class WarmMemory:
             else:
                 changed[(PAGE, pid)] = None
         last = after
+        if moments and self._stop_begun("the moments"):
+            return 0
         if moments:
             #: BRIEF 799b (a): every moment after the last id held, no cap.
             for row in self.store.query("ledger", {"source": self.moments_source,
@@ -811,6 +819,20 @@ class WarmMemory:
         return len(changed)
 
     # -- the items' vectors ----------------------------------------------------
+
+    @staticmethod
+    def _stop_begun(step: str) -> bool:
+        """BRIEF 939 (rider): has `stop.warm_memory` begun? Read by `refresh`
+        between its steps (each key, each page, the moments' query), so a
+        refresh running at the stop ends at the next step and the stop's
+        wait is one store read, not the whole re-read (live 12-11 00:26:57Z:
+        "stop abandoned ... WarmMemory.refresh, 3.0s"). The holder is the
+        job's (`asyncio.to_thread` copies the context); nobody's work: False.
+        What was marked and not taken is not re-marked: the store closes."""
+        if not _holders.stopping():
+            return False
+        log.info("warm memory: the stop began; the refresh ends before %s", step)
+        return True
 
     def unembedded(self, limit: int = EMBED_BATCH) -> list[tuple[tuple[str, str], str]]:
         """Facts and moments with no vector yet, newest moments first. Pure

@@ -143,7 +143,8 @@ async def test_a_job_thread_after_the_schedulers_stop_is_refused(store, caplog):
 
     sched.add_job(JobSpec(name="t892_late", every_s=3600, quiet=True), job)
     await sched.stop()
-    with caplog.at_level(logging.WARNING, logger="brain.store.holders"):
+    #: BRIEF 939 (rider): the refusal is said at INFO (the stop working).
+    with caplog.at_level(logging.INFO, logger="brain.store.holders"):
         await sched.run_job("t892_late")
     assert ran == []
     assert "refused" in caplog.text and "append" in caplog.text

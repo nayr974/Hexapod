@@ -188,7 +188,8 @@ async def test_a_mind_thread_after_its_stop_is_refused(store, caplog):
     hold = holders.Holder("mind")
     await hold.stop()
     ran: list[str] = []
-    with caplog.at_level(logging.WARNING, logger="brain.store.holders"):
+    #: BRIEF 939 (rider): the refusal is said at INFO (the stop working).
+    with caplog.at_level(logging.INFO, logger="brain.store.holders"):
         with holders.bound(hold):
             with pytest.raises(holders.HolderStopped):
                 await asyncio.to_thread(ran.append, "read")
