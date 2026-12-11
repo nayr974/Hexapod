@@ -5550,7 +5550,17 @@ mind_curiosity_decay (decay_curiosities, 24.2s), mind_inner_life (BgeSmallEmbedd
 mind_residents (_pursue, 0.2s)"; abandoned with `mind_curiosity_decay` at 27.1 s: brief 938.
 936 BUILT (0f5bfbf8d): `catch_up_932_one_word_members.py --all-words` judges the matched-route memberships on
 more than one word; its dry run comes to the planner first. Recorded 2026-12-10 23:33Z.
-Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 938 (a long mind job stops between batches; why a decay pass takes 27 s) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 938 39ad081bb (GREEN, clock arms), LIVE 12-11 00:26:57Z (0/0): A LONG MIND JOB ENDS AT A STOP.
+WHY: `decay_curiosities` read and restamped every one of about 1,400 open rows each tick, one get and one
+`set_if` apiece: 2,807 store calls a pass, 0.12 s quiet and 24 s beside a thread of the same process holding
+the GIL (each sqlite call pays the hand-back). The embedder's 22 s is NOT explained (about 26 texts, 0.55 s
+on the bench; contention or queueing, the holder's clock starting at submit): unproven. FIX:
+`store.set_if_many` (one transaction a chunk); the decay writes only rows whose value moves, in
+`DECAY_BATCH` 50, checking `holders.stopping()` between batches: 14 calls, 0.056 s; the embedder encodes in
+`EMBED_STOP_BATCH` 8 with the same check. THIS RESTART'S STOP (the old code stopping) overran on a third
+job: `WarmMemory.refresh` was submitted as the stop began and ran the whole 3.0 s budget: rider 939.
+Recorded 2026-12-11 00:28Z.
+Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 939 (a stopping holder refuses new work; the embedder's 22 s) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
