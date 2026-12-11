@@ -206,6 +206,29 @@ def _vec0_leg(store, n: int) -> None:
           f"({dead_in(got_new)} of {k} superseded)")
 
 
+def _ledger_leg(store, n: int) -> None:
+    """BRIEF 942 (b3): recall's ledger leg (`recall._ledger_fts_leg`) as it
+    reads now, the index rows a withdrawn fact still holds (what
+    `tools/catch_up_942_withdrawn_facts.py` removes; 0 after it), and how many
+    of the leg's k are a withdrawn fact's or a withdrawal row. The old shape
+    is the same leg before the catch-up: run once before, once after."""
+    from brain.context import recall
+
+    held = store.read_sql(
+        "SELECT count(*) FROM ledger_recall_fts f JOIN ledger l ON l.id = f.rowid "
+        "WHERE f.ledger_recall_fts MATCH 'fact' AND json_extract(l.json, '$.event') IN "
+        "('fact.retracted', 'fact.superseded')")[0][0]
+    query = "what does he drink coffee or tea"
+    took, got = _median_ms(lambda: recall._ledger_fts_leg(store, query, 12), n)
+    ids = [h.source_id for h in got]
+    rows = {int(r["id"]): r.get("json") or {} for r in store.query("ledger", where={"id": ids})} \
+        if ids else {}
+    withdrawn = sum(1 for j in rows.values() if isinstance(j, dict) and j.get("event") in
+                    recall.FACT_WITHDRAWAL_EVENTS)
+    print(f"ledger.leg       {took:8.2f} ms ({len(got)} hits, {withdrawn} withdrawal rows); "
+          f"withdrawal rows still indexed {held}")
+
+
 def _size(got) -> int:
     return got if isinstance(got, int) else len(got or ())
 
@@ -286,6 +309,7 @@ def main() -> int:
         _recall_about(store, n)
         _turn_matrix(store, n)
         _vec0_leg(store, n)
+        _ledger_leg(store, n)
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()

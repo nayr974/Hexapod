@@ -185,6 +185,9 @@ LEDGER_NEVER_EVENTS = (
     "curiosity.refused", "curiosity.rearmed", "recall_memory",
     # integration
     "scrobble_skipped",
+    # BRIEF 942 (b3), migration 0036: a withdrawn fact's filing card
+    # (`FACT_WITHDRAWAL_EVENTS`), never shown, never searched.
+    "fact.retracted", "fact.superseded",
 )
 
 #: BRIEF 496: migration 0024's index of exactly the rows the leg may return.
