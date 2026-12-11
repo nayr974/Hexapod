@@ -5884,7 +5884,19 @@ unchanged); a recurring task's console status is today's occurrence (`intentions
 at 8:30 am"...); the two load flakes fixed for cause in their tests (test_673 holds the judgement past the
 settle; test_779 pins the store's stamps: wall-clock stamps under a manual clock rolled the tail after a
 300 s stall). 957r still building (278 tool calls). Recorded 2026-12-11 22:43Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 957r (its own reply is not ground for a record: a closed ground field checked by code, no word rule; its 60-write dry run to the planner before it lands); 961's re-cut over two nights (163 card calls); 959's read (his next five typed-after-spoken turns verbatim; replies that speak the mark unasked); 962's first read (`choice_present` and outcomes of the next five social turns); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; noted, not briefed: the paused goal "deliver the morning briefing" (11-21, one unrelated finding, a stale next step) still holds an agenda item; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+962 PROVEN FOR THE CHOICE, FAULTY FOR THE ITEM: six social turns 22:59Z to 23:04Z, `choice_present` 6 of 6, 0
+unchosen; but every frame had lost "The point" (the cutter took the first paragraph for the urge; the engine
+puts the note ahead of it): 1 spoken off its want, 1 silent, 4 held (off_item 3, unsupported_recount 1); four
+urges, two asked once more. 962b LANDED 0963d7ae8 (published 23:46:11Z, 0 W / 0 E): the floor is the note, the
+urge with its point and the choice, never cut; droppable least first: knows, he_knows, the standing rule, the
+change-of-subject sentence, the grounds; no point, no frame (`no_point`, the want kept); `turn_request.
+item_present`, `frame_dropped`. UNPROVEN until read. SIZE: floor ~351 tokens of the tail's 500, so grounds
+(~99) ride only on a short item: OPEN, whether a remark turn's tail should be larger. BASE RATE 12-04 to 12-10
+17Z: of chosen lines spoken 76, withheld 32 (off_item 7), errors 6 (41 more in one outage window, 12-06
+02:37Z to 03:11Z). Of 12-11's 16 withheld items 12 are still on the agenda. 957 CLOSED on its one dry run
+(60 writes: refused 41 with the ref in front of the pass; bar 6): the labelling parts land alone (957label).
+Recorded 2026-12-11 23:48Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 957label (the labelling parts alone: "you said (out loud)"; 957's gate closed); 950's 237-pair replay (to the planner, then by name to Ryan before any join); 961's re-cut over two nights (163 card calls); 959's read (his next five typed-after-spoken turns verbatim; replies that speak the mark unasked); 962b's first read (`item_present`, `frame_dropped`, outcomes, each spoken line beside its want); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; noted, not briefed: the paused goal "deliver the morning briefing" (11-21, one unrelated finding, a stale next step) still holds an agenda item; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
