@@ -49,6 +49,9 @@ from mind import becoming, daynotes, nightly
 TZ_NAME = becoming.DEFAULT_TZ
 TZ = ZoneInfo(TZ_NAME)
 TOKEN = re.compile(r"\bw(\d+)x\b")
+#: BRIEF 952: a line's row token and its `wNx`; a joined call's claim line.
+ROW = re.compile(r"\[(t\d+)\][^\n]*?\bw(\d+)x\b")
+JOINED = re.compile(r"^- (\w+):(?: [^\[\n]*)? \[([^\]]*)\] (.*)$", re.MULTILINE)
 
 
 class Engine:
@@ -68,17 +71,38 @@ class Engine:
                          if m.get("role") == "user")
         today = user.split("## Today, whole", 1)[-1].split("\n## ", 1)[0]
         seen = TOKEN.findall(today)
-        digest = {
-            "day_summary": f"A stretch of {len(seen)} lines.",
-            "events": [f"line {n}" for n in seen],
-            "people": [{"name": "Ryan", "note": f"said {len(seen)} things"}],
-            "emotional_texture": "even",
-            "themes": ["talk"],
-            "reactions": [],
-            "questions": [],
-            "intentions": [],
-            "subjects": [],
-        }
+        #: BRIEF 952: every item cites its line's row token; the join call
+        #: (one final call over the parts' cited claims) is answered from them.
+        rows = dict((n, t) for t, n in ROW.findall(today))
+        first = [rows[seen[0]]] if seen else []
+        if "once." in str(body["messages"][0]["content"]).split("\n", 1)[0]:
+            claims = JOINED.findall(user)
+            events = [{"text": text, "cites": [c.strip() for c in cites.split(",")]}
+                      for field, cites, text in claims if field == "events"]
+            first = [c for _f, cs, _t in claims for c in [cs.split(",")[0].strip()]][:1]
+            digest = {
+                "day_summary": {"text": f"A day of {len(events)} lines.", "cites": first},
+                "events": events,
+                "people": [{"name": "Ryan", "note": "talked all day", "cites": first}],
+                "emotional_texture": {"text": "even", "cites": first},
+                "themes": [{"text": "talk", "cites": first}],
+                "reactions": [], "questions": [], "intentions": [], "subjects": [],
+                "overheard": [],
+            }
+        else:
+            digest = {
+                "day_summary": {"text": f"A stretch of {len(seen)} lines.", "cites": first},
+                "events": [{"text": f"line {n}", "cites": [rows[n]]} for n in seen],
+                "people": [{"name": "Ryan", "note": f"said {len(seen)} things",
+                            "cites": first}],
+                "emotional_texture": {"text": "even", "cites": first},
+                "themes": [{"text": "talk", "cites": first}],
+                "reactions": [],
+                "questions": [],
+                "intentions": [],
+                "subjects": [],
+                "overheard": [],
+            }
         content = json.dumps(digest)
         finish = "stop"
         if len(seen) > self.limit:
@@ -159,6 +183,17 @@ def seed_day(store, *, spans: int, per_span: int, gap_min: int = 30,
     return nightly.target_date_for(first), n
 
 
+def parts_saw(engine: Engine) -> set[int]:
+    """BRIEF 952: the lines the requests that were answered whole were shown."""
+    out: set[int] = set()
+    for body in engine.sent:
+        user = body["messages"][-1]["content"]
+        seen = TOKEN.findall(user.split("## Today, whole")[-1].split("\n## ")[0])
+        if "## Today, whole" in user and len(seen) <= engine.limit:
+            out |= {int(n) for n in seen}
+    return out
+
+
 def lines_in(digest: dict[str, Any]) -> set[int]:
     return {int(e.split()[-1]) for e in digest.get("events") or ()}
 
@@ -180,14 +215,21 @@ def test_a_reply_cut_at_the_limit_yields_a_digest(store, loop) -> None:
     engine = Engine(limit=total - 1)
     out = becoming.nightly(store, context(engine, loop, day), day)
     assert out.get("ok") is True, out
-    assert len(engine.sent) == 3, [len(TOKEN.findall(str(b))) for b in engine.sent]
+    #: BRIEF 952 (c): the whole day (cut), its two parts, and the one join.
+    assert len(engine.sent) == 4, [len(TOKEN.findall(str(b))) for b in engine.sent]
     row = saved_digest(store)
     assert row.get("date") == day.isoformat(), row
     digest = row.get("digest") or {}
-    assert lines_in(digest) == set(range(total)), digest.get("events")
-    #: Joined, not the last part's alone: both parts' summaries are in it, and
-    #: one person named by both parts is one person.
-    assert digest["day_summary"].count("A stretch of") == 2, digest["day_summary"]
+    #: BRIEF 952: the digest's events are bounded by its schema, so coverage
+    #: is the lines the parts were shown; the joined events keep day order.
+    assert parts_saw(engine) == set(range(total)), parts_saw(engine)
+    assert lines_in(digest) and sorted(lines_in(digest)) == [
+        int(e.split()[-1]) for e in digest["events"]], digest.get("events")
+    #: Joined, not the last part's alone: BRIEF 952 (c), one final call over
+    #: both parts' cited claims writes the one summary, and one person named
+    #: by both parts is one person.
+    assert "A day of" in digest["day_summary"], digest["day_summary"]
+    assert "A stretch of" not in digest["day_summary"], digest["day_summary"]
     assert [p["name"] for p in digest["people"]] == ["Ryan"], digest["people"]
     assert out.get("cut") is True and out.get("parts") == 2, out
     #: The parts were split at a span boundary (30 minutes of quiet), not
@@ -211,10 +253,13 @@ def test_a_day_twice_the_limits_size_yields_one(store, loop) -> None:
     out = becoming.nightly(store, context(engine, loop, day), day)
     assert out.get("ok") is True, out
     digest = saved_digest(store).get("digest") or {}
-    assert lines_in(digest) == set(range(total)), digest.get("events")
+    #: BRIEF 952: coverage is what the parts were shown (the digest's events
+    #: are bounded by its schema).
+    assert parts_saw(engine) == set(range(total)), parts_saw(engine)
     assert out.get("parts") == 4, out
     #: Events come back in the day's order: the parts are joined in order.
-    assert [int(e.split()[-1]) for e in digest["events"]] == list(range(total))
+    got = [int(e.split()[-1]) for e in digest["events"]]
+    assert got and got == sorted(got), got
 
 
 # ------------------------------------------- (3) the budget fits the request
@@ -228,7 +273,8 @@ def test_the_output_budget_is_sized_from_the_request(store, loop) -> None:
     engine = Engine(limit=10_000)
     assert becoming.nightly(store, context(engine, loop, day), day).get("ok") is True
     small = engine.sent[-1]["max_tokens"]
-    assert small == becoming.COMPREHEND_MAX_TOKENS, small
+    #: BRIEF 952: the budget is the bounded schema's cap (942r), not sized.
+    assert small == becoming.COMPREHEND_CAP, small
 
 
 def test_a_long_requests_budget_grows_to_its_cap(tmp_path, loop) -> None:
