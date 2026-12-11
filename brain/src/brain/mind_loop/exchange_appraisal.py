@@ -199,8 +199,12 @@ def validate(reply: Any) -> Verdict | None:
     strength = max(0, min(mood_engine.EXCHANGE_STRENGTH_MAX, strength))
     if landed == mood_engine.LANDED_NOTHING or strength == 0:
         return Verdict(mood_engine.LANDED_NOTHING, 0, "", "")
-    return Verdict(landed, strength, cause_words(reply.get("cause")) or "something",
-                   str(feeling))
+    from mind.engagement import CAUSE_WORDS
+
+    cause = cause_words(reply.get("cause")) or "something"
+    #: BRIEF 944 (rider): a cause minted in engagement's own words is kept
+    #: under their line words, never on engagement's key.
+    return Verdict(landed, strength, CAUSE_WORDS.get(cause, cause), str(feeling))
 
 
 # ------------------------------------------------------------- the prompt
@@ -208,10 +212,14 @@ def validate(reply: Any) -> Verdict | None:
 
 def standing_causes(state: dict[str, Any] | None, who: str, now: float) -> list[str]:
     """The live traces for this person, most-pressed first, as their words."""
+    from mind.engagement import CAUSE_WORDS
+
     prefix = f"{who}:"
     held = []
     for cause in ((state or {}).get("traces") or {}):
-        if str(cause).startswith(prefix):
+        #: BRIEF 944 (rider): engagement's own causes are not the appraisal's
+        #: to copy; shown, their words were minted back onto one shared key.
+        if str(cause).startswith(prefix) and str(cause)[len(prefix):] not in CAUSE_WORDS:
             t = mood_engine.trace_now(state or {}, cause, now)
             if abs(t) >= mood_engine.TRACE_FLOOR:
                 held.append((abs(t), str(cause)[len(prefix):]))

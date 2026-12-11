@@ -874,9 +874,13 @@ def trend(state: Mapping[str, Any], now: float) -> str:
 
 def cause_words(cause: str, t: float) -> str:
     """BRIEF 629: a trace's cause key `"<who>:<what>"` in words."""
+    from .engagement import CAUSE_WORDS
+
     who, _, what = str(cause).partition(":")
     who = who.replace("_", " ").strip() or "someone"
     what = what.replace("_", " ").strip()
+    #: BRIEF 944 (rider): engagement's own keys, in the words they always had.
+    what = CAUSE_WORDS.get(what, what)
     if who == "self":
         #: BRIEF 637: the robot's own doing (`self:rested`) is its what alone.
         words = what or "itself"

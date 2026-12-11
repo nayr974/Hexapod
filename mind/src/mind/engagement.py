@@ -370,9 +370,18 @@ def talk_clause(state: Mapping[str, Any] | None, now: float) -> str:
 #: `mood.FEEL_V_STEP`, the line's word does not move); the cause's trace
 #: compounds, so a run of them sours it and a sustained lively talk builds.
 MOOD_UNIT_SHARE = 0.5
-#: The causes, `"<who>:<what>"` (627's form), in the line's words.
-LIVELY_CAUSE = "talking with me"
-MISS_CAUSE = "leaving me hanging"
+#: The causes, `"<who>:<what>"` (627's form). BRIEF 944 (rider): keys of
+#: engagement's OWN, never the exchange appraisal's: a lively rise was
+#: `"<who>:talking with me"`, the key the appraisal mints for a liked talk, and
+#: on 12-06 260 rises compounded that shared trace before the appraisal's
+#: push met it. The appraisal is not shown these as standing causes and keeps
+#: one it mints in these words under their line words (`exchange_appraisal`);
+#: the mood line still says them in the words they always had (`CAUSE_WORDS`,
+#: read by `mood.cause_words`).
+LIVELY_CAUSE = "lively talk"
+MISS_CAUSE = "left hanging"
+CAUSE_WORDS: dict[str, str] = {LIVELY_CAUSE: "talking with me",
+                               MISS_CAUSE: "leaving me hanging"}
 
 
 def heard(row: Mapping[str, Any]) -> tuple[float, float, str] | None:
