@@ -703,23 +703,47 @@ def _recall_moments(store: Any, source: str, query: str, since: str | None,
     event is in the `where`, so the read is a SEARCH of `ledger_source_event_id`
     newest first, and no count takes the cap's place: the tool's ten lines are
     the bound.
+
+    BRIEF 943 (c2, decision 393): A MOMENT WHOSE MARKED TURN WAS SUPERSEDED
+    FOLLOWS IT OUT. A marked moment is its diary and stands (unfiling it from
+    a page says only the page was wrong); the one exception is the run it was
+    marked in: when his line of that run was talked past (`turns.superseded_by`,
+    the merge's mark, 687), the moment is no line. A query-time join through
+    `turns_run`, only over the moments that matched, so nothing is stored and
+    nothing is caught up. A moment with no run (the mind's own) stands.
     """
     want = [w for w in slug(query).split("-") if len(w) > 2]
-    out: list[str] = []
+    kept: list[tuple[Mapping[str, Any], Mapping[str, Any]]] = []
     for row in store.query("ledger", {"source": source, "event": MOMENT_EVENT},
                            order="id desc"):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("moment") or "")
-        when = payload.get("at")
-        if not text or not _since_ok(when, since):
+        if not text or not _since_ok(payload.get("at"), since):
             continue
         if want and not any(w in text.lower() for w in want):
             continue
+        kept.append((row, payload))
+    gone = _superseded_runs(store, {str(p.get("run_id") or "") for _, p in kept} - {""})
+    out: list[str] = []
+    for row, payload in kept:
+        if str(payload.get("run_id") or "") in gone:
+            continue
+        text, when = str(payload.get("moment") or ""), payload.get("at")
         line = " · ".join(p for p in (str(when or "")[:16], text) if p)
         _note_ref(line, "ledger", row.get("id"), "thought")
         out.append(line)
         counts["moment"] += 1
     return out
+
+
+def _superseded_runs(store: Any, runs: set[str]) -> set[str]:
+    """BRIEF 943 (c2): which of `runs` had his line superseded: one read of
+    `turns` by `turns_run`, his rows of those runs that carry the mark."""
+    if not runs:
+        return set()
+    rows = store.query("turns", {"run_id": sorted(runs), "role": "user",
+                                 "superseded_by": {">": 0}})
+    return {str(r.get("run_id") or "") for r in rows}
 
 
 #: BRIEF 370: where a finished piece lives -- `mind.goals`' completion writes
