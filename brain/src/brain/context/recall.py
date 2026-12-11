@@ -565,7 +565,7 @@ def write_embeddings_for(
     # so the `embeddings` row's `ts` is when the vector was made, not when the
     # source row was. The two differ by however long the embed took; the
     # rendered block takes its timestamp from the source row, not from here.
-    return int(
+    got = int(
         store.append(
             "embeddings",
             {
@@ -577,6 +577,13 @@ def write_embeddings_for(
             writer=writer,
         )
     )
+    #: BRIEF 942 (b2): and in the standing side table (migration 0035) while
+    #: the turn stands, so vec0's k-nearest on the turn reads standing rows
+    #: only. A store double without it keeps `embeddings` alone.
+    stand = getattr(store, "stand_turn_vector", None)
+    if source_table == "turns" and callable(stand):
+        stand(int(source_id), vector, body, writer=writer)
+    return got
 
 
 async def embed_turn(
@@ -604,6 +611,24 @@ class RecallOrderError(RuntimeError):
 # -- the legs -----------------------------------------------------------------
 
 
+#: BRIEF 942 (b2), migration 0035: the standing turns' vec0 index.
+STANDING_VECTORS = "turn_vectors_standing"
+
+
+def _standing_nearest(store: Any, vector: Sequence[float], k: int) -> list[Any]:
+    """BRIEF 942 (b2): vec0's k-nearest over the STANDING turns' side table,
+    so a superseded turn never takes one of the k and the scan never reads
+    one. An empty side table (not yet filled by the catch-up) or a store
+    without it reads `embeddings` as before."""
+    try:
+        rows = store.query(STANDING_VECTORS, where={"embedding": list(vector)}, limit=k)
+    except Exception:  # noqa: BLE001 - a store without 0035 reads the record
+        rows = []
+    if rows:
+        return rows
+    return store.query("embeddings", where={"embedding": list(vector)}, limit=k)
+
+
 def _vector_leg(store: Any, vector: Sequence[float] | None, k: int, min_score: float,
                 turn_matrix: Any = None) -> list[Hit]:
     if vector is None or k <= 0:
@@ -612,7 +637,7 @@ def _vector_leg(store: Any, vector: Sequence[float] | None, k: int, min_score: f
         #: BRIEF 799b (d): the same k-nearest over the warm matrix, no read.
         rows = turn_matrix.nearest(vector, k)
     else:
-        rows = store.query("embeddings", where={"embedding": list(vector)}, limit=k)
+        rows = _standing_nearest(store, vector, k)
     hits: list[Hit] = []
     for row in rows:
         # vec0 with `distance_metric=cosine` returns 1 - cos; both sides of the

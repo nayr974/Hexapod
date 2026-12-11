@@ -69,8 +69,11 @@ log = logging.getLogger("brain.console.danger")
 #: Whole tables: the conversation (`turns`, and `turns_fts` follows by its
 #: delete trigger), its runs and tool calls, recall's `embeddings`, and the
 #: faces and voices (`face_prototypes`, `speaker_bindings`).
+#: BRIEF 942 (b2): and `turn_vectors_standing`, the standing turns' copy of
+#: `embeddings` (migration 0035), which goes with it.
 WIPE_TABLES: tuple[str, ...] = (
-    "turns", "runs", "tool_calls", "embeddings", "face_prototypes", "speaker_bindings",
+    "turns", "runs", "tool_calls", "embeddings", "turn_vectors_standing", "face_prototypes",
+    "speaker_bindings",
 )
 
 #: `entities` rows of this kind: every person, named or not. Objects and
