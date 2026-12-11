@@ -5842,7 +5842,19 @@ and outcomes are read. HIS REPORT 12-11: the briefing task cannot be closed (960
 956c CLOSED: who swapped 4 of 38 on the third run of one sample (marks: right 24, swapped 4, small misread
 5, not in turns 5); 956r2's parts land as 956land without the model-written repeat and order fields. In the
 gate after 962, in order: 956land, 917b2 (c53b60e3a, review/917b2), 952c, 960 (357f0f819). Recorded 2026-12-11 18:42Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 956land (956r2's parts: the noticing pass sees the lines in order with who spoke; 956 and 956c closed), 917b2 (the last on-loop store calls), 952c (the summaries' parts that passed), 960 (a briefing spoken on any turn is marked given; a "given" close; a restart settles today); 962's first read (`choice_present` and outcomes of the next social turns) -> 959 (the reply knows a typed line from a heard one) -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+LANDED 12-11 after 962, each its own restart, first minute 0 E: 956land 468796f91 (18:47:23Z: the noticing pass
+reads one numbered list in order, each line's speaker from its row, scenes cited apart, a line cited under
+the wrong side drops the thought; cap 262, 12 lines; the 80 moments kept under `bench/` for the Qwen4
+checklist), 952c 527442b70 (19:09:36Z: overheard talk its own block and section, the counted opening line,
+one final join, nothing stored cut, card rows carry speaker and local time; no cite drop, no about-him rule,
+no second read), 960 f44cc1a87 (19:32:45Z: a briefing spoken on any turn is given; a "given" close), 917b3
+7aa1953d9 (19:45:09Z: the last on-loop store calls leave the loop; test_928's cancel test waits on the call
+in flight, not a yield count). 960 NOT PROVEN: its start-up settle left today's task open: the read lookup
+scanned 400 ledger rows and found 1 of 3 ok `briefing_read` rows, and the story match read the day's latest
+summary (16:20Z), not the one current when spoken: 960b building. 962 UNPROVEN: 0 social turns and 0 voice or
+web turns of his since 18:39:16Z (initiates refused on cost); a watch for five social turns is armed.
+Recorded 2026-12-11 19:47Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 960b (the settle and the given-mark read the `tool_calls` table; a spoken read is a delivery; a no-tool read-out is matched against the summary current when spoken); 962's first read (`choice_present` and outcomes of the next five social turns); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 959 (the reply knows a typed line from a heard one) -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

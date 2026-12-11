@@ -1493,7 +1493,10 @@ the robot's reply has finished playing (decision 174: "it can be disabled during
 if needed"), and it hears what the robot itself said as text from the saved reply,
 never from the microphone, so the echo cut (8) holds (464). Overheard speech may make
 it feel, wonder or mull and nothing more (decision 175: "Let's go with think only").
-On a visual change one frame goes with the pass, read as above. What it notices reaches
+On a visual change one frame goes with the pass, read as above. The pass reads the talk
+as one numbered list in order, each line labelled from its row with who spoke and how, a
+repeat marked by code; a thought names the lines it rests on by whose they are, and one
+that puts a line under the wrong speaker is dropped (956). What it notices reaches
 the reply: the strongest recent thought rides his next turn as one "Just noticed:"
 line, and a thought a reply has carried is spent (463). Every row it writes is tagged
 reflective.
@@ -1934,8 +1937,9 @@ triggers nothing aimed at a person.
 The morning briefing is a task of his, made each day by the briefing's own job: its
 first summary of a day after the night's window writes one task to give him that day's
 briefing. It rides his good morning, and when he is present and has not spoken it is
-offered in one line; it ends as any task does, when it has been given or raised, or on
-his "skip it", and one still open when the next day's is made is closed as missed
+offered in one line; it ends when a reply that tells it is spoken to him, on any turn
+and whether or not the tool ran, on his saying it was already given, when raised, or on
+his "skip it" (960), and one still open when the next day's is made is closed as missed
 and never read late. "Stop the morning briefing" and "every morning" turn the making
 off and on. Until 2026-11-28 nothing had ever told the robot to give it: it reached him
 only when a reply happened to offer it (678, 678b; Ryan, decisions 192 and 277: "it
@@ -2177,7 +2181,10 @@ a read-only console page; there is no export (decision 201).
 deterministic digest (who was around, what played, what the mood did, which
 replies were actually heard), the robot's own notes from the inner life, and
 the lived record of what Ryan said and planned, in one model call producing a
-neutral digest. Then the faculties integrate from it in a fixed order, each
+neutral digest. Talk in the room that was not said to the robot goes in as a block of
+its own and comes back in a section of its own, and the summary opens with a line
+counted by code: how many things he said to it, how many lines were overheard (952c;
+decision 375). Then the faculties integrate from it in a fixed order, each
 stamped, each with its own deadline, a failed one recorded as a gap its
 dependants can see and retried for the same date: lived capture first, then
 mood carry-over, interests, topic pages (the filing), goals, curiosity, relationships,
