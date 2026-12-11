@@ -67,10 +67,14 @@ class OneAtATime:
         if b"taste_origin" in request.content:
             #: BRIEF 930: the origin judgement asked before a liking is
             #: written: `own`, citing the earlier line of its own shown.
+            #: BRIEF 945/946: answered as a real own taste of a thing is: the
+            #: target a thing, its own ground found, the sign its liking.
             shown = json.loads(request.content)["messages"][-1]["content"]
             own = re.findall(r"^\[(E\d+)\] \(own_line\) ", shown, re.M)
-            content = json.dumps({"origin": "own", "cites": [
-                {"row": t, "kind": "own_line"} for t in own[:1]], "why": "its own"})
+            content = json.dumps({
+                "target_is": "thing", "own_ground_found": "yes",
+                "shown_sign": "liking", "origin": "own", "cites": [
+                    {"row": t, "kind": "own_line"} for t in own[:1]], "why": "its own"})
         return httpx.Response(200, json={
             "id": f"chatcmpl-{self.served}",
             "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
