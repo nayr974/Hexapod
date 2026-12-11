@@ -178,12 +178,21 @@ async def test_a_reissued_judgement_is_never_yielded_twice(store):  # noqa: F811
 
 
 async def test_an_answered_judgement_is_not_reissued(store):  # noqa: F811
-    judge = Judge(hold_first=False)
+    """BRIEF 958 (4): THE LOAD CASE, HELD ON PURPOSE. The judgement reads its
+    lines on a worker thread (`asyncio.to_thread`), so under a loaded shard it
+    answers AFTER the reply's run has written its row and left `_runs`.
+    645's `judgement_done` waits only on the runs still recorded, so it
+    returned at once and the voice yielded a judgement still out (red under
+    the full suite, green alone). Here the judgement is held until the turn
+    has settled, then released, and the wait is on every judgement out."""
+    judge = Judge()
     gateway = Gateway([[TextDelta(text="Hm.")]], judge=judge)
     engine, _sink = engine_for(store, gateway, [web_search_tool([])])
     hub = wired(engine)
     await his_turn(engine, "What do you make of the news today, anything?")
-    await judgement_done(engine)
+    await asyncio.wait_for(judge.asked.wait(), 5)
+    judge.release.set()
+    await judgements_out(engine)
     voice = Voice(judge)
     voice.byte.set()
     await drain(hub.around(voice.stream()))

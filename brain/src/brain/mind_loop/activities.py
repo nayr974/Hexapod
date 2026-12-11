@@ -72,9 +72,10 @@ running to observe).
 132, verbatim): "yes, I want it to be something it reaches for not a rule. I
 want it to deliverate on what might relieve it's own restlesness and choose
 music, and then pick the music to play". Four changes, and his rule is not one
-of them -- the zone, the window, somebody present, no conversation and 343's
-hold stay exactly where they were, as the BOUNDS within which the robot may
-reach, never as the push:
+of them -- the zone, the window, no conversation and 343's hold stay exactly
+where they were, as the BOUNDS within which the robot may reach, never as the
+push (the presence clause that stood beside them is gone: brief 958,
+decision 406, "The robot may play music in an empty room."):
 
   * THE ACTIVITY IN FORCE IS NEVER DAMPED AGAINST ITSELF (`damping`). `start`
     writes `last[name] = now`, so before 344 the activity that had just begun
@@ -366,10 +367,10 @@ class Readings:
     asleep: bool = False
     rest_depth: float = 0.0
     #: `residents.present_now` -- the roster's OWN freshness word. `present`
-    #: fails OPEN on an unreadable row (its own documented bargain), which is
-    #: why the music rule tests the COUNTS as well: a fail-open True with
-    #: zero people is "cannot tell", not "somebody is there", and his rule
-    #: says someone present.
+    #: fails OPEN on an unreadable row (its own documented bargain): a
+    #: fail-open True with zero people is "cannot tell", not "somebody is
+    #: there". BRIEF 958 (decision 406): no music clause reads it any more;
+    #: the row and `/health` still carry who is there.
     present: bool = False
     people: int = 0
     unknowns: int = 0
@@ -562,19 +563,21 @@ def _clock(ts: float, tz: str) -> str:
 def music_refusal(r: Readings) -> str | None:
     """Which clause of his rule refuses music now, or None when it may play.
 
-    **THE REASON IS RETURNED, NOT A BOOL.** SEVEN clauses can close this door
+    **THE REASON IS RETURNED, NOT A BOOL.** SIX clauses can close this door
     and `/health` and the row both have to say which one did; a predicate that
     answered False would make "the zone is wrong" and "it is 3 p.m."
     indistinguishable on the one surface anybody will read.
 
-    **SEVEN, AND THE COUNT IS A FACT ABOUT THE CODE AND NOT ABOUT THIS
+    **SIX, AND THE COUNT IS A FACT ABOUT THE CODE AND NOT ABOUT THIS
     SENTENCE.** This docstring said FIVE while the body already had six: the
     content clause arrived and the sentence did not move, and brief 343
-    inherited the miscount and asked for "the sixth". His hand IS the sixth
-    clause in the ORDER below -- it is tested before "nothing to play" -- and
-    seven is the count. `test_343`'s own arm drives every clause to a distinct
-    refusal and asserts the number this line states, so the eighth cannot
-    arrive quietly either.
+    inherited the miscount and asked for "the sixth". The count was seven
+    until brief 958 removed the presence clause (decision 406: "The robot may
+    play music in an empty room."); his hand is now the fifth clause in the
+    ORDER below -- still tested before "nothing to play" -- and six is the
+    count. `test_343`'s own arm drives every clause to a distinct refusal and
+    asserts the number this line states, so the seventh cannot arrive
+    quietly either.
     """
     if not r.music_enabled:
         return "the music knob is off"
@@ -585,10 +588,11 @@ def music_refusal(r: Readings) -> str | None:
     if not MUSIC_FROM_H <= r.local_hour < MUSIC_TO_H:
         return (f"it is {r.local_hour:.2f} local and his rule is "
                 f"{MUSIC_FROM_H:.0f}:00 to {MUSIC_TO_H:.0f}:00")
-    #: THE COUNTS, not only the word: see `Readings.present`.
-    if not (r.present and (r.people + r.unknowns) > 0):
-        return f"nobody present ({r.presence_why or 'no reading'})"
-    #: **343: HIS HAND, AND IT IS THE SIXTH CLAUSE.** A hold is written by one
+    #: **BRIEF 958, DECISION 406: NO PRESENCE CLAUSE.** Ryan: "The robot may
+    #: play music in an empty room." The clause that stood here refused its
+    #: own music with nobody present; the volume rules are unchanged (its own
+    #: play `MUSIC_VOLUME`, its own initiative `roon.OWN_VOLUME_CAP`).
+    #: **343: HIS HAND, AND IT IS THE FIFTH CLAUSE.** A hold is written by one
     #: stop only (`REASON_HIS_HAND`) and `take_readings` has already compared
     #: it against `now`, so a present `music_held_until` IS a hold still in
     #: force. It is tested before the content clause because "he stopped it at
@@ -627,14 +631,13 @@ def music_unavailable_why(r: Readings) -> str | None:
 
 #: BRIEF 929: THE CLAUSE'S NAME, read off the sentence its own clause returns
 #: (the sentence's opening words, in `music_refusal`'s order), so the rule
-#: keeps its seven clauses in one place and the row's `clause` is stable
+#: keeps its six clauses in one place and the row's `clause` is stable
 #: from tick to tick while the hour's sentence moves by the minute.
 CLAUSE_NAMES: tuple[tuple[str, str], ...] = (
     ("the music knob is off", "the knob"),
     ("a conversation is open", "conversation open"),
     ("the zone is ", "the zone"),
     ("it is ", "the hour"),
-    ("nobody present", "nobody present"),
     ("he stopped it at ", "his hand"),
     ("nothing to play", "nothing to play"),
     ("the relief deliberation is off", "the reach"),

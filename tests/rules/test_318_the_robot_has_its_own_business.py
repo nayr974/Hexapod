@@ -400,21 +400,19 @@ def test_music_is_unavailable_outside_his_window():
         assert act.AVAILABLE[act.MUSIC](r) is False
 
 
-def test_music_is_unavailable_with_nobody_present():
-    """MUTATION: drop the presence clause, or test `present` without the counts.
+def test_music_is_available_with_nobody_present():
+    """BRIEF 958, decision 406 (Ryan: "The robot may play music in an empty
+    room."): the presence clause is gone. MUTATION: restore it.
 
-    The second half matters: `residents.present_now` fails OPEN on an
-    unreadable room row and returns `present=True` with zero people, which is
-    "cannot tell" and not "somebody is there". His rule says someone present.
-    """
+    Nobody present, the fail-open reading (`present=True` with zero people)
+    and somebody present all leave his rule passing."""
     base = dict(music_enabled=True, local_hour=act.MUSIC_FROM_H + 1.0,
                 content={"type": "artist", "query": "x",
                          "from": act.CONTENT_LAST_PLAYED})
-    assert act.music_refusal(readings(present=False, **base)) is not None
+    assert act.music_refusal(readings(present=False, **base)) is None
     fail_open = readings(present=True, people=0, unknowns=0,
                          presence_why="room row unreadable", **base)
-    why = act.music_refusal(fail_open)
-    assert why is not None and "nobody present" in why
+    assert act.music_refusal(fail_open) is None
     assert act.music_refusal(readings(present=True, unknowns=1,
                                       presence_why="present", **base)) is None
 

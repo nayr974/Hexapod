@@ -335,8 +335,10 @@ def test_one_page_shows_its_digests_each_line_with_its_rows(client, seeded,
 # ------------------------------- landing 8: links kept and refused, reasons
 
 
-def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
-    from mind import interests, page_links
+def _linked_allison(seeded) -> str:
+    """Her page linked to a subject (the Tofino trip) and to a person (his
+    page, 669): the shared fact's key."""
+    from mind import interests
 
     at = H.wall(seeded)
     H.told_fact(seeded, "Allison", "Allison is his partner", run_id="run-a")
@@ -362,15 +364,64 @@ def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
     H.night(seeded, at, H.Gateway(reply, reply, reply))
     H.run_pages(seeded, at)
     #: BRIEF 935: the shared row proposes; the writer keeps the pairs.
-    from tests.rules.test_pages_08_links import JUDGED_WHY, judge_shared
+    from tests.rules.test_pages_08_links import judge_shared
 
     judge_shared(seeded, at, key)
+    return key
 
+
+def test_958_a_pages_links_to_PEOPLE_are_listed_apart_and_none_is_withdrawn(
+        client, seeded) -> None:
+    """BRIEF 958 (decision 403, Ryan: "Maybe show person links seperately?"):
+    a page's links to people are their own list beside its links to subjects,
+    each with the same fields, and moving them withdraws nothing: the page's
+    count of links that stand is the two together, and nothing is not drawn.
+
+    MUTATION: the pre-958 view, which put his page among the subjects in
+    `kept` and had no `people` list."""
+    from mind import pages as mind_pages
+
+    _linked_allison(seeded)
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+    links = body["links"]
+    subjects = {x["to"] for x in links["kept"]}
+    people = {x["to"] for x in links.get("people", ())}
+    assert people == {"ryan"}, links
+    assert subjects == {"tofino-trip"}, links
+    assert not subjects & people
+    for x in links["people"]:
+        assert {"to", "why", "source", "strength_now", "refs"} <= set(x), x
+        other = client.get(f"{PAGES_PREFIX}/{x['to']}", headers=auth()).json()
+        assert mind_pages.is_person_page(other["page"]), x
+    #: Nothing withdrawn: the summary's count of links that stand is both.
+    assert body["summary"]["links"]["kept"] == len(subjects) + len(people)
+    assert links["not_drawn"] == []
+
+
+def test_958_the_page_view_draws_subjects_and_lists_people_apart() -> None:
+    """BRIEF 958: the diagram draws the subject links by default and the
+    people as their own group behind a toggle; the lists are two sections.
+
+    MUTATION: the pre-958 bundle, whose graph and table read `kept` alone."""
+    src = SPA.read_text(encoding="utf-8")
+    assert "K.people" in src
+    assert "links to people" in src and "links to subjects" in src
+    assert re.search(r"linkGraph\([^)]*,\s*K,\s*[\w.]+\)", src), "the graph takes the toggle"
+    assert 'type: "checkbox"' in src and "draw the people" in src
+
+
+def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
+    from mind import page_links
+    from tests.rules.test_pages_08_links import JUDGED_WHY
+
+    key = _linked_allison(seeded)
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
-    #: BRIEF 669: the row is on his page too, so she is linked to him as well.
-    assert sorted(x["to"] for x in body["links"]["kept"]) == ["ryan", "tofino-trip"]
-    (link,) = [x for x in body["links"]["kept"] if x["to"] != "ryan"]
+    #: BRIEF 669: the row is on his page too, so she is linked to him as well;
+    #: BRIEF 958: his is a person's page, listed under `people`.
+    assert [x["to"] for x in body["links"]["kept"]] == ["tofino-trip"]
+    assert [x["to"] for x in body["links"]["people"]] == ["ryan"]
+    (link,) = body["links"]["kept"]
     assert link["to"] == "tofino-trip" and link["why"] == JUDGED_WHY
     assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
     assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH

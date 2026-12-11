@@ -1139,7 +1139,8 @@ def test_the_child_pages_draw_through_the_one_bar(script: str) -> None:
     assert recall.index("recallBars(all),") < recall.index("table(")
     assert "mark: lim(j)" in _fn(script, "function recallBars(")
     assert "linkBar(p.links, hi)" in _fn(script, "function linksBody(")
-    assert "linkGraph((r.summary || {}).name || (r.summary || {}).id, K)" in script
+    #: BRIEF 958: the page's graph, the people behind a toggle.
+    assert "linkGraph(who, K, drawPeople.checked)" in script
 
 
 def test_a_day_table_draws_a_strip_over_its_digits(script: str) -> None:
