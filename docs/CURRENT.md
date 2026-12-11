@@ -5860,7 +5860,15 @@ by that fact (a cut reply, what was heard); a reply with no read is matched agai
 listener and the start-up settle share `_delivery`. The settle marked today's task given at start on run
 rb40bc4044e14 (turn 61696, the 15:30Z presence delivery; 5 of 5 stories, done_ts 15:30:57Z). 960 with it is
 proven for the settle; its Self block line and 962's first social turns are owed at his next turn. Recorded 2026-12-11 20:09Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 959 (the reply knows a typed line from a heard one; its eleven replays to the planner before it lands); 962's first read (`choice_present` and outcomes of the next five social turns); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+959 LANDED 60226f1b2 (published 20:32:07Z, first minute 0 W / 0 E): a typed line of his reads "Ryan (typed): ..."
+from `turns.source` (`mind.common.said_head`/`typed_head`: history, the tail, his last line, the subconscious's
+numbered talk); one sentence in the sealed prelude (`TYPED_LINE`). Eleven replays read before the land: the
+typed line read as his fix of what was heard in 2 (t55881, t61699), 8 no clear difference, 1 odd draw (t60587);
+no wording made from them. Warm 27,200 -> 32,000 cached, one dirty warm (the prelude and typed history lines).
+960b's Self line read: "you gave him today's briefing at 08:30 ... Do not offer it again"; the console's task
+view still says "open" for the series (fix rides 958). His two tries (16:51Z, 17:18Z) were the task's `remove`
+refused, not the goal. LANDED, UNPROVEN: 959 and 962 (no turn of his since 18:39Z). Recorded 2026-12-11 20:35Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 961 (overheard rows sit apart on a page, unconfirmed); 959's read (his next five typed-after-spoken turns verbatim; replies that speak the mark unasked); 962's first read (`choice_present` and outcomes of the next five social turns); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; noted, not briefed: the paused goal "deliver the morning briefing" (11-21, one unrelated finding, a stale next step) still holds an agenda item; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

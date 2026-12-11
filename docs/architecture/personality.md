@@ -1981,8 +1981,10 @@ line rendered its stored UTC stamp beside a local Now line and the inner life
 spent a pass on the gap).
 The transcript reads as a conversation, not as a log: his lines carry his name once he
 is bound to a voice, what the microphone only overheard is shown as heard in the room or
-as the music and never under his name (509), the robot's own notes to itself say they
-are not speech, and the
+as the music and never under his name (509), a line he typed is marked typed, exactly
+what he wrote, where a spoken line is a transcript that can be misheard, so a typed line
+straight after a spoken one can be read as his correction of how it was heard (959), the
+robot's own notes to itself say they are not speech, and the
 binding of a voice to him stands while the room holds him present, ten minutes past
 the last sighting, so a closed conversation does not unname him (Ryan, 2026-11-07,
 decision 151: "it should be kept until 'Ryan' expires"; 383). The seal on the prefix
