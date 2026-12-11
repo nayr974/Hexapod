@@ -139,6 +139,16 @@ async def test_mixed_and_none_write_no_taste(store, sign) -> None:
     assert not gw.origin, "no origin is asked for a sign that writes nothing"
 
 
+def test_the_judge_is_asked_the_markers_question() -> None:
+    """THE REWORK: the sign read asks the bar marker's question in its words."""
+    for words in ("What reaction to the TARGET do the ROBOT's lines show across the "
+                  "exchange?", "a closing joke does not undo earlier clear refusals",
+                  "His lines are context only", "a liking of the target",
+                  "a disliking of the habit"):
+        assert words in tv.SIGN_SYSTEM, words
+    assert tv.sign_messages(target="x", exchange=[])[0]["content"] == tv.SIGN_SYSTEM
+
+
 def test_the_sign_cap_is_from_its_schema_indented() -> None:
     req = tv.sign_request(tv.sign_messages(target="x", exchange=[]))
     assert req.max_tokens == cap_of(tv.SIGN_SCHEMA, indent=taste_origin.INDENT)

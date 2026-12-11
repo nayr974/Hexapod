@@ -524,17 +524,23 @@ SIGN_SCHEMA: Mapping[str, Any] = {
 SIGN_MAX_TOKENS = cap_of(SIGN_SCHEMA, indent=_origin.INDENT)
 #: The exchange is longer than one line (at most 16 turns, whole).
 SIGN_DEADLINE_S = 20.0
+#: BRIEF 946 REWORK (planning, after the bar's miss): the marker's question
+#: in its own words, with planning's four clarifications. Not fitted to the
+#: bar's items (never read).
 SIGN_SYSTEM = (
-    "You read one exchange between Ryan and the robot and say what reaction "
-    "the ROBOT shows toward the target across all of its own lines in it, "
-    "read together, not from any one line alone. His lines are there so you "
-    "can follow the talk; his feelings are not the robot's. Answer liking when "
-    "its lines, taken together, show it likes the target; disliking when they "
-    "show it dislikes it (a refusal, a plea, annoyance, a complaint); mixed "
-    "when they plainly show both; none when they show no reaction of its own "
-    "(a joke, a turn of phrase, wordplay, echoing him, losing the thread). A "
-    "last line that turns the subject into a joke does not undo a reaction "
-    "its earlier lines showed."
+    "What reaction to the TARGET do the ROBOT's lines show across the "
+    "exchange? liking; disliking; mixed: clear lines both ways; none: no "
+    "reaction to the target, a joke or turn of phrase, or losing the thread. "
+    "Read the robot's lines in sequence; a closing joke does not undo earlier "
+    "clear refusals. His lines are context only. "
+    "Whose reaction: the robot's, from its own lines; his preference or his "
+    "joke is not the robot's reaction. "
+    "Toward what: the target as named, so preferring the target over "
+    "something else is a liking of the target. "
+    "none also covers a punchline, a turn of phrase, or a report with no "
+    "feeling in it. "
+    "A habit of its own that the robot wants less of is a disliking of the "
+    "habit."
 )
 ROBOT_ROLES = frozenset({"assistant", "robot"})
 
