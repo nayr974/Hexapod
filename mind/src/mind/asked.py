@@ -59,12 +59,13 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
-    cas_update,
     epoch,
     iso,
     read_state,
     truncate,
+    write_state,
 )
+from .common import cas_update as _cas_update_whole
 
 log = logging.getLogger("mind.asked")
 
@@ -349,7 +350,8 @@ def held_lines(store: StoreLike, *, what: object = "", subject: object = "") -> 
     """What the brain embeds before judging a new ask: its lines and every
     held ask's (`embed_lines`)."""
     lines = ask_lines(what, subject)
-    for item in load(store)[ITEMS]:
+    #: BRIEF 943 (d): `think_over` is on the turn: the standing row.
+    for item in load_standing(store)[ITEMS]:
         if item.get("state") in (OPEN, HAS):
             lines.extend(item_lines(item))
     return embed_lines(lines)
@@ -487,6 +489,79 @@ def _shape(row: dict[str, Any] | None) -> dict[str, Any]:
     row = dict(row or {})
     row[ITEMS] = [i for i in (row.get(ITEMS) or ()) if isinstance(i, dict)]
     return row
+
+
+# ------------------------------------------------------- the standing row
+
+#: BRIEF 943 (d) (decision 393, as 941 split the pages): THE TURN READS THE
+#: ASKS BY THEIR STANDING ROW, NEVER WHOLE. The whole row keeps every ask it
+#: ever held (dropped, merged: the archive) and stays the record, read off the
+#: turn (`load`: the pass, the backstop, the merge, the console). The turn-side
+#: readers (the warm memory's ask items, the `ask_which` and working blocks,
+#: `think_over`'s held lines) read `mind.standing.asked`'s face: the asks still
+#: talked about (`TALK_STATES`) and the `ask_which` hold. The row's one writer
+#: (every change is `cas_update` below) writes it after the whole row lands.
+STANDING_STATE = "mind.standing.asked"
+#: The whole row's own stamp, put on by every landing write, so a standing
+#: row from an EARLIER landing never overwrites a later one's.
+WRITTEN_AT = "written_at"
+
+
+def standing_row(state: Mapping[str, Any]) -> dict[str, Any]:
+    """The standing row of a whole asks row: the asks still talked about and
+    the `ask_which` hold, nothing dropped or merged. Pure."""
+    row: dict[str, Any] = {ITEMS: [dict(i) for i in (state.get(ITEMS) or ())
+                                   if isinstance(i, Mapping) and i.get("state") in TALK_STATES],
+                           "row_ts": state.get(WRITTEN_AT)}
+    if isinstance(state.get(ASK_WHICH), Mapping):
+        row[ASK_WHICH] = dict(state[ASK_WHICH])
+    return row
+
+
+def _stamp(row: dict[str, Any]) -> None:
+    row[WRITTEN_AT] = time.time()
+
+
+def cas_update(store: StoreLike, name: str, ops: Sequence[Callable[[dict[str, Any]], Any]],
+               *, writer: str,
+               shape: Callable[[dict[str, Any] | None], dict[str, Any]] | None = None
+               ) -> dict[str, Any] | None:
+    """`common.cas_update` for this row, stamped, and the standing row
+    written from the row as it landed (BRIEF 943 (d))."""
+    wrote = _cas_update_whole(store, name, [*ops, _stamp], writer=writer, shape=shape)
+    if wrote is not None and name == STATE:
+        write_standing_row(store, wrote)
+    return wrote
+
+
+def _later(held: object, mine: object) -> bool:
+    try:
+        return float(held) > float(mine)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
+def write_standing_row(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    """Write the standing row from the whole row as it landed; one from a
+    LATER landing is kept. Never raises."""
+    row = standing_row(state)
+    held = read_state(store, STANDING_STATE)
+    if isinstance(held, Mapping) and _later(held.get("row_ts"), row.get("row_ts")):
+        return False
+    return write_state(store, STANDING_STATE, row, writer=WRITER)
+
+
+def load_standing(store: StoreLike) -> dict[str, Any]:
+    """THE TURN-SIDE READ: the standing row in `load`'s shape. A store whose
+    standing row was never written (before 943 (d)'s catch-up) is read whole
+    once and cut to the standing face. Never raises."""
+    row = read_state(store, STANDING_STATE)
+    if not isinstance(row, Mapping):
+        whole = read_state(store, STATE)
+        row = standing_row(whole) if isinstance(whole, Mapping) else {}
+    return {ITEMS: [dict(i) for i in (row.get(ITEMS) or ()) if isinstance(i, Mapping)],
+            **({ASK_WHICH: dict(row[ASK_WHICH])} if isinstance(row.get(ASK_WHICH), Mapping)
+               else {})}
 
 
 def key_of(item: Mapping[str, Any]) -> str:
@@ -1770,9 +1845,10 @@ def _op_asked_which(turn: int) -> Callable[[dict[str, Any]], Any]:
 def ask_which_block(store: StoreLike) -> str:
     """BRIEF 859b (3): the line his next request carries when his withdrawal
     named no single ask: the open asks by subject, and to ask him which he
-    means; nothing was dropped. "" otherwise. Never raises."""
+    means; nothing was dropped. "" otherwise. Never raises. BRIEF 943 (d):
+    off the standing row."""
     try:
-        state = load(store)
+        state = load_standing(store)
     except Exception:  # noqa: BLE001
         return ""
     held = state.get(ASK_WHICH)
@@ -2152,7 +2228,8 @@ def working_block(store: StoreLike, *, session: str, pending: str = "",
         texts, _row = talk_texts(store, session=session, pending=pending)
         if not texts:
             return ""
-        on = talk_on(load(store), texts, lexicon=lexicon)
+        #: BRIEF 943 (d): the request's block, off the standing row.
+        on = talk_on(load_standing(store), texts, lexicon=lexicon)
         if not on:
             return ""
         #: BRIEF 926 (a): ONE read of the session's talk for every ask on it.

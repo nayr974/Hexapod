@@ -237,11 +237,13 @@ def _standing_reads(store):
     """BRIEF 943 (d): each split row's turn-side read, `(name, whole key,
     standing key, old read, new read)`: old the whole row as the turn read
     it before 943 (d), new the standing row."""
-    from mind import goals
+    from mind import asked, goals
 
     return [
         ("goals", goals.STATE, goals.STANDING_STATE,
          lambda: goals.load(store), lambda: goals.load_standing(store)),
+        ("asked", asked.STATE, asked.STANDING_STATE,
+         lambda: asked.load(store), lambda: asked.load_standing(store)),
     ]
 
 

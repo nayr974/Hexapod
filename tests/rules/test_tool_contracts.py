@@ -633,7 +633,8 @@ PROMISES: dict[str, Promise] = {
     "think_over": Promise(
         clause="'Keep something he asked you to think over' -- one item on "
                "`state.mind.asked`, with its own `asked.opened` ledger row.",
-        state=("mind.asked",),
+        #: BRIEF 943 (d): and its standing row beside it, by the one writer.
+        state=("mind.asked", "mind.standing.asked"),
         own_ledger=True,
     ),
     #: 915: he hands it a project -- 'Only when he hands it to you on this

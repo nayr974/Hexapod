@@ -88,6 +88,8 @@ def the_ask(store: Any, *, standing: str = STANDING,
     held[asked.STANDING_AT] = round(now, 3)
     held["notes"] = [{"at": round(now, 3), "kind": "reflect", "text": t} for t in notes]
     write_state(store, asked.STATE, state, writer=asked.WRITER)
+    #: BRIEF 943 (d): a row seeded around its writer takes its standing row too.
+    asked.write_standing_row(store, state)
     return held
 
 
@@ -177,6 +179,7 @@ def test_two_open_asks_each_ride_only_their_own(store):
     held[asked.STANDING_TEXT] = "Lisbon leads for the light; Porto is the fallback."
     held["notes"] = [{"at": time.time(), "kind": "reflect", "text": "Porto: cheaper flights."}]
     write_state(store, asked.STATE, state, writer=asked.WRITER)
+    asked.write_standing_row(store, state)  # BRIEF 943 (d)
     assert asked.by_key(store, asked.key_of(name))["state"] == asked.OPEN
     on_trip = working(store, "What about Lisbon for the trip?")
     assert "Lisbon leads" in on_trip and "Porto: cheaper" in on_trip and TRIP in on_trip

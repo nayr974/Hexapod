@@ -47,11 +47,13 @@ def brain_active() -> str:
 def rows() -> dict[str, tuple[str, str, Callable[[Any], dict[str, Any]], str, str]]:
     """Each split row: `(whole key, standing key, standing_row, writer, the
     items' list name)`."""
-    from mind import goals
+    from mind import asked, goals
 
     return {
         "goals": (goals.STATE, goals.STANDING_STATE, goals.standing_row, goals.WRITER,
                   goals.ITEMS_MEMBER),
+        "asked": (asked.STATE, asked.STANDING_STATE, asked.standing_row, asked.WRITER,
+                  asked.ITEMS),
     }
 
 

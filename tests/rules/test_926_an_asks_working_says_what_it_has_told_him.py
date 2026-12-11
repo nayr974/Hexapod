@@ -98,6 +98,8 @@ def the_ask(store: Any, now: float, *, state: str = asked.OPEN) -> dict[str, Any
         held["came_to"] = {"at": round(asked_at + 700.0, 3), "text": "Runa, first."}
         held["told_at"] = round(asked_at + 800.0, 3)
     write_state(store, asked.STATE, st, writer=asked.WRITER)
+    #: BRIEF 943 (d): a row seeded around its writer takes its standing row too.
+    asked.write_standing_row(store, st)
     return held
 
 
@@ -207,6 +209,7 @@ async def test_a_greeting_is_not_placed_on_any_ask(store):
     asked.find(st, asked.key_of(trip))[asked.HIS] = [
         {"turn": 57100, "at": round(now - 500.0, 3), "text": "Hello robot, Lisbon maybe."}]
     write_state(store, asked.STATE, st, writer=asked.WRITER)
+    asked.write_standing_row(store, st)  # BRIEF 943 (d)
     app = AnswerJudge(store, TierB(), hold=lambda: None, now=time.time, session_id=SESSION)
     for heard, said in (("Hey robot.", "Hey! Good to see you."),
                         ("Morning, robot.", "Morning! How did you sleep?")):
@@ -239,6 +242,7 @@ def test_a_word_of_one_asks_subject_rides_only_that_ask(store):
     st = asked.load(store)
     asked.find(st, asked.key_of(trip))[asked.STANDING_TEXT] = "Lisbon leads; Porto next."
     write_state(store, asked.STATE, st, writer=asked.WRITER)
+    asked.write_standing_row(store, st)  # BRIEF 943 (d)
     text = working(store, "What's the name of that song that's playing?")
     assert STANDING in text and "Lisbon" not in text, text
     assert OFF_TOPIC_RULE in text, text

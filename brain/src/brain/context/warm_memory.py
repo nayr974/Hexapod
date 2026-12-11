@@ -164,7 +164,9 @@ PAGE, FACT, MOMENT = "page", "fact", "moment"
 #: BRIEF 859 (3): HIS ASKS (`mind.asked`): "did you think about X?" gets the
 #: item's state in the first request. One row, its items each a warm item.
 ASKED = "asked"
-ASKED_STATE = "mind.asked"
+#: BRIEF 943 (d): the asks' STANDING row (`mind.asked.STANDING_STATE`, held
+#: equal by test): the asks still talked about, never the dropped and merged.
+ASKED_STATE = "mind.standing.asked"
 ASKED_LINES = 2
 FACT_PREFIX = "fact."
 PAGE_PREFIX = "mind.page."
