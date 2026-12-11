@@ -308,7 +308,7 @@ def test_the_sealed_on_my_mind_no_longer_carries_the_goal(store):
     on pre-500 code: `## On my mind` carried `Working toward: ...`."""
     at = _robot(store, "Hello.")
     _focus_goal_rows(store, at)
-    payload = {"mind.goals": goals.load(store), "curiosities": {}}
+    payload = {goals.STANDING_STATE: goals.load_standing(store), "curiosities": {}}
 
     assert "Working toward" not in render_on_my_mind(payload, now=at)
 
@@ -318,9 +318,11 @@ def test_an_inner_pass_and_a_turnless_caller_keep_the_goal_line(store):
     keeps the line, and so does a caller that names no turn."""
     at = _robot(store, "Hello.")
     _focus_goal_rows(store, at)
-    rows_ = {"mind.goals": goals.load(store), sb.TURN_TEXT_KEY: "about my forehead"}
+    #: BRIEF 943 (d): the Self block reads the goals' standing row.
+    rows_ = {goals.STANDING_STATE: goals.load_standing(store),
+             sb.TURN_TEXT_KEY: "about my forehead"}
     inner = sb.compose(rows_, now=at, inner=True)
-    plain = sb.compose({"mind.goals": goals.load(store)}, now=at)
+    plain = sb.compose({goals.STANDING_STATE: goals.load_standing(store)}, now=at)
     assert any(ln.startswith("Working toward:") for ln in inner), inner
     assert any(ln.startswith("Working toward:") for ln in plain), plain
 

@@ -1281,7 +1281,8 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     #: the line could not appear without an entry here however `self_block.py`
     #: rendered it, which is the half of task 77 Part B's removal that lived
     #: in this file.
-    ("mind.goals", "Working toward"),     # §6 line 11, `mind.goals`
+    #: BRIEF 943 (d): the goals' standing row, never the whole one.
+    ("mind.standing.goals", "Working toward"),  # §6 line 11, `mind.goals`
     #: BRIEF 449 (4): the render row's resolution counts, for `Questions settled`.
     ("mind.curiosity", "Questions settled"),
     ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
@@ -1965,7 +1966,8 @@ def render_known_people(people: Mapping[str, Any] | None, *,
 ON_MY_MIND_HEADER = "## On my mind"
 PREOCCUPATION_STATE_KEY = "mind.preoccupation"
 INTENTIONS_STATE_KEY = "mind.intentions"
-GOALS_STATE_KEY = "mind.goals"
+#: BRIEF 943 (d): the goals' standing row (`goals.STANDING_STATE`).
+GOALS_STATE_KEY = "mind.standing.goals"
 CURIOSITY_KEY_PREFIX = "curiosity."
 #: `mind.preoccupation.HALF_LIFE_S`, `ALIVE_AT` and `MAX_ALIVE`.
 PREOCCUPATION_HALF_LIFE_S = 86400.0

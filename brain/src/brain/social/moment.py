@@ -6491,7 +6491,10 @@ def tick_state_keys() -> tuple[str, ...]:
             *(state_key(n) for n in (
                 "mind.drives", "mind.mood", activities.STATE, route.STATE,
                 inner_life.STATE, agenda.STATE, motive_gains.STATE, rhythm.NOW_STATE,
-                subject.GOALS_STATE, subject.INTERESTS_STATE, attention.STATE,
+                #: BRIEF 943 (d): the standing goals row beside the whole one
+                #: (an off-turn writer in the tick still loads it whole).
+                subject.GOALS_STATE, subject.GOALS_STANDING_STATE,
+                subject.INTERESTS_STATE, attention.STATE,
                 #: BRIEF 557c: the price's person's record (`receptivity`), and
                 #: the fixed rows `note_for_key` resolves a carried key through.
                 people.STATE, correspond.STATE, intentions.STATE,
@@ -8323,8 +8326,9 @@ class Gate:
             from mind import mood as mood_mod
 
             rows_read: dict[str, Any] = {}
+            #: BRIEF 943 (d): the goals' standing row, never the whole one.
             for name in (mood_mod.STATE, NEED_STATE, agenda.STATE, spent.STATE,
-                         subject.GOALS_STATE, DRIVES_STATE):
+                         subject.GOALS_STANDING_STATE, DRIVES_STATE):
                 try:
                     rows_read[name] = read_state(self._store, name)
                 except Exception:  # noqa: BLE001 - a reading never costs a decision
@@ -8369,7 +8373,7 @@ class Gate:
                 return spent.record_reading(
                     #: BRIEF 809: in the tick, from the held sets (`topics.record_row`).
                     kind, key, read_row=lambda k: topics.record_row(self._store, k),
-                    goals_state=rows_read.get(subject.GOALS_STATE), agenda_state=state,
+                    goals_state=rows_read.get(subject.GOALS_STANDING_STATE), agenda_state=state,
                     family=str((item or {}).get("family") or ""),
                     topic_key=str((item or {}).get("topic_key") or ""), now=self._wall())
             if agenda_id or meta.get("agenda_ref"):

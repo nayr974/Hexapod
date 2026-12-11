@@ -27,6 +27,10 @@ THE READERS:
               and how many of each k are superseded turns.
   vec0        BRIEF 942 (b2): recall's vec0 k-nearest: before, `embeddings`;
               after, the standing side table (`turn_vectors_standing`).
+  goals.*     BRIEF 943 (d): each split row (mind.goals, mind.asked,
+              mind.taste): its bytes whole against standing, and its
+              turn-side read before (the whole row) and after (the standing
+              row, `mind.standing.<row>`), alternating.
   warm       the warm memory's per-turn search over its matrix
               (`WarmMemory.search`): the items before (every fact with words,
               every ask) and after (standing only), and the search's median.
@@ -229,6 +233,45 @@ def _ledger_leg(store, n: int) -> None:
           f"withdrawal rows still indexed {held}")
 
 
+def _standing_reads(store):
+    """BRIEF 943 (d): each split row's turn-side read, `(name, whole key,
+    standing key, old read, new read)`: old the whole row as the turn read
+    it before 943 (d), new the standing row."""
+    from mind import goals
+
+    return [
+        ("goals", goals.STATE, goals.STANDING_STATE,
+         lambda: goals.load(store), lambda: goals.load_standing(store)),
+    ]
+
+
+def _standing_rows(store, n: int) -> None:
+    """BRIEF 943 (d) (the rows split as 941 split the pages): each row's
+    bytes, standing against whole, and its turn-side read old (the whole row)
+    against new (the standing row), alternating, the same store (mode=ro),
+    no engine call."""
+    import json
+
+    from mind.common import read_state
+
+    def size(row) -> int:
+        return len(json.dumps(row, ensure_ascii=False)) if row is not None else 0
+
+    for name, whole_key, standing_key, old_fn, new_fn in _standing_reads(store):
+        whole, standing = read_state(store, whole_key), read_state(store, standing_key)
+        print(f"{name}.bytes{'':<6} whole {size(whole)} standing {size(standing)}"
+              + ("   (none held: run tools/catch_up_943d_standing.py --apply first)"
+                 if standing is None else ""))
+        t_old, t_new = [], []
+        for i in range(2 * n):
+            fn, into = (old_fn, t_old) if i % 2 == 0 else (new_fn, t_new)
+            t0 = time.perf_counter()
+            fn()
+            into.append((time.perf_counter() - t0) * 1e3)
+        print(f"{name + '.read':16} before {statistics.median(t_old):8.2f} ms   "
+              f"after {statistics.median(t_new):8.2f} ms")
+
+
 def _size(got) -> int:
     return got if isinstance(got, int) else len(got or ())
 
@@ -310,6 +353,7 @@ def main() -> int:
         _turn_matrix(store, n)
         _vec0_leg(store, n)
         _ledger_leg(store, n)
+        _standing_rows(store, n)
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()

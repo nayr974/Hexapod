@@ -653,8 +653,10 @@ def test_the_SELF_BLOCKS_LINE_11_carries_the_focus_title(store):
     assert row["goal_line"] == \
         "Working toward: Learn his kettle (next: listen for the second click tonight)"
 
-    assert "mind.goals" in dict(SELF_LINES)
-    lines = self_block.compose({"mind.goals": row}, now=BASE, tz=TZ)
+    #: BRIEF 943 (d): the read set names the goals' STANDING row.
+    assert goals.STANDING_STATE in dict(SELF_LINES)
+    lines = self_block.compose({goals.STANDING_STATE: goals.standing_row(row)}, now=BASE,
+                               tz=TZ)
     assert row["goal_line"] in lines
     #: §6's SUFFIX stays off: since 454 it renders only under `reach_out.hint`'s
     #: five conditions, and this read set carries no room, mood or budget row.

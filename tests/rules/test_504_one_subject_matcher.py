@@ -130,7 +130,8 @@ def test_an_alias_joins_only_when_the_store_holds_it():
 
 def test_the_lexicon_is_read_from_the_store(tmp_path):
     with Store.open(tmp_path / "bench-504.db") as store:
-        write_state(store, subject.GOALS_STATE, GOALS_ROW, writer="test.504")
+        #: BRIEF 943 (d): the lexicon reads the goals' standing row.
+        write_state(store, subject.GOALS_STANDING_STATE, GOALS_ROW, writer="test.504")
         write_state(store, subject.INTERESTS_STATE, ALIASED_ROW, writer="test.504")
         lex = subject.lexicon(store)
     assert lex == _lex(ALIASED_ROW)

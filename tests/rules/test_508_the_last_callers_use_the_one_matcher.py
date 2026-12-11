@@ -173,7 +173,9 @@ def test_the_goal_line_reaches_a_turn_by_the_matcher(store):
     """The focus goal is the tribble card. "card" is carried by three of the
     store's subjects, so a turn on the Common Land card is not on it. RED on
     pre-508: one shared word gave the goal line to that turn."""
-    rows = {"mind.goals": _goal_rows(store, "identify the tribble card in magic gathering"),
+    #: BRIEF 943 (d): the Self block reads the goals' standing row.
+    rows = {"mind.standing.goals": _goal_rows(store,
+                                              "identify the tribble card in magic gathering"),
             "mind.interests": INTERESTS_ROW}
     line = "Working toward: identify the tribble card in magic gathering"
 

@@ -478,7 +478,9 @@ def search(store: Any, query: str, *, vector: Sequence[float] | None = None,
         return []
     payloads = {p["_id"]: p for p in _payloads(store.query("ledger", where={"id": sorted(scores)}))}
     pages = _page_index(store)
-    goals_state = _goals(store)
+    #: BRIEF 943 (d): the turn's search reads the goals' STANDING row; a
+    #: retracted finding is already off the side tables it searched (943 c1).
+    goals_state = _goals(store, standing=True)
     skip = set(carried)
     seen: set[str] = set()
     out: list[Finding] = []
@@ -500,11 +502,13 @@ def search(store: Any, query: str, *, vector: Sequence[float] | None = None,
     return out
 
 
-def _goals(store: Any) -> dict[str, Mapping[str, Any]]:
+def _goals(store: Any, *, standing: bool = False) -> dict[str, Mapping[str, Any]]:
+    """The goals by id: the whole row (open and archived) off the turn, the
+    standing row (open goals only) on it."""
     from mind import goals
 
     try:
-        state = goals.load(store)
+        state = goals.load_standing(store) if standing else goals.load(store)
     except Exception:  # noqa: BLE001 - a goal unread is a finding without its goal
         log.warning("findings: the goals row could not be read", exc_info=True)
         return {}

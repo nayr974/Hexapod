@@ -139,7 +139,9 @@ REST_KEY = "rest"
 #: `mind.taste.line` strike -- so this block reads ONE string and does not
 #: re-derive the focus pick, which would be a second spelling of s12's Focus
 #: rule living in `brain`.
-GOALS_KEY = "mind.goals"
+#: BRIEF 943 (d): the goals' STANDING row (`goals.STANDING_STATE`, held equal
+#: by test), never the whole row with its archive.
+GOALS_KEY = "mind.standing.goals"
 #: BRIEF 450: the interest engine's row. `mind/interests.py` writes `line` on
 #: every save -- `goal_line`'s bargain -- so this block reads one string and
 #: never re-derives the top three.

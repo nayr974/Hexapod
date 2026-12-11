@@ -74,6 +74,7 @@ from .common import (
     settle_findings,
     slug,
     truncate,
+    write_state,
 )
 
 log = logging.getLogger("mind.goals")
@@ -543,7 +544,11 @@ def empty_state() -> dict[str, Any]:
 
 def load(store: StoreLike) -> dict[str, Any]:
     """The row, with every key present. Never raises."""
-    row = read_state(store, STATE)
+    return _shaped(read_state(store, STATE))
+
+
+def _shaped(row: Any) -> dict[str, Any]:
+    """`load`'s shape over a row read (the whole row or the standing one)."""
     state = empty_state()
     if isinstance(row, Mapping):
         for key in state:
@@ -594,6 +599,8 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     #: findings' indexes, told by the row's one writer as it lands.
     if wrote:
         settle_findings(store, writer=WRITER, goals=_retracted_goal_ids(state))
+        #: BRIEF 943 (d): the standing row follows the row as it landed.
+        write_standing(store, state)
     return wrote
 
 
@@ -609,6 +616,68 @@ def _retracted_goal_ids(state: Mapping[str, Any]) -> list[str]:
                 for f in (goal.get(FINDINGS_FIELD) or ())):
             out.append(str(goal.get("id")).strip())
     return out
+
+
+# ------------------------------------------------------- the standing row
+
+#: BRIEF 943 (d) (decision 393, as 941 split the pages): THE TURN READS THE
+#: GOALS BY THEIR STANDING ROW, NEVER WHOLE. The whole row carries the archive
+#: (done and abandoned goals) and each goal's lookup findings and reads; the
+#: turn-side readers (the self block's line and `## On my mind`, the gate's
+#: lexicon and raise pressure, the focus offer, the `what_is_on_my_mind` tool)
+#: read `mind.standing.goals`: the open goals (active, paused) without their
+#: history lists, the focus id, the line. The one writer (`save`, inside its
+#: guarded run) writes it after the whole row lands. The whole row stays the
+#: record, read off the turn (`load`); nothing is deleted. A goal's findings
+#: and a closed goal are read off the whole row only (`finding_substance`,
+#: `projects.recall_lines`, `brain.context.findings`).
+STANDING_STATE = "mind.standing.goals"
+#: The row fields the turn-side readers use.
+STANDING_ROW_FIELDS: tuple[str, ...] = ("goals", "focus_id", "goal_line", "last_proactive_at")
+#: A goal's history lists, read off the turn only: its lookups' findings and
+#: its reads.
+STANDING_DROP: tuple[str, ...] = ("findings", "reads")
+
+
+def standing_row(state: Mapping[str, Any]) -> dict[str, Any]:
+    """The standing row of a whole goals row: no closed goal, no archive, no
+    history list. Pure."""
+    row: dict[str, Any] = {k: state.get(k) for k in STANDING_ROW_FIELDS if k != "goals"}
+    row["goals"] = [{k: v for k, v in g.items() if k not in STANDING_DROP}
+                    for g in (state.get("goals") or ())
+                    if isinstance(g, Mapping)
+                    and str(g.get("status") or ACTIVE) in OPEN_STATUSES]
+    row["row_ts"] = state.get("ts")
+    return row
+
+
+def _later(held: object, mine: object) -> bool:
+    try:
+        return float(held) > float(mine)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
+def write_standing(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    """Write the standing row from the whole row as it landed. A standing row
+    from a LATER save (another process's) is kept. Never raises."""
+    row = standing_row(state)
+    held = read_state(store, STANDING_STATE)
+    if isinstance(held, Mapping) and _later(held.get("row_ts"), row.get("row_ts")):
+        return False
+    return write_state(store, STANDING_STATE, row, writer=WRITER)
+
+
+def load_standing(store: StoreLike) -> dict[str, Any]:
+    """THE TURN-SIDE READ: the standing row in `load`'s shape (its `archived`
+    empty). A store whose standing row was never written (before 943 (d)'s
+    catch-up) is read whole once and cut to the standing face, so the turn
+    never sees a closed goal either way. Never raises."""
+    row = read_state(store, STANDING_STATE)
+    if not isinstance(row, Mapping):
+        whole = read_state(store, STATE)
+        row = standing_row(whole) if isinstance(whole, Mapping) else None
+    return _shaped(row)
 
 
 def active_goals(state: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -1302,8 +1371,9 @@ def agenda_items(store: StoreLike, *, now: float,
 
 
 def _focus_items(store: StoreLike) -> list[agenda.Item]:
-    """`agenda_items`' focus goal half (324), unchanged."""
-    state = load(store)
+    """`agenda_items`' focus goal half (324), unchanged. BRIEF 943 (d): off
+    the standing row (the focus is an open goal)."""
+    state = load_standing(store)
     #: BRIEF 370: NOTHING IS OFFERED FOR AN UNFINISHED ENRICHMENT GOAL. The
     #: focus here is picked among the others; a finished one offers itself
     #: once, from `record_step`.
@@ -1379,7 +1449,8 @@ def raised_pressure(state: Mapping[str, Any], *, now: float) -> float:
 def raised_pressure_of(store: StoreLike, *, now: float) -> float:
     """`raised_pressure` off the store; 0.0 when it cannot be read. Never raises."""
     try:
-        return raised_pressure(load(store), now=now)
+        #: BRIEF 943 (d): the gate's read, off the standing row.
+        return raised_pressure(load_standing(store), now=now)
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("goals: the raise pressure could not be read", exc_info=True)
         return 0.0

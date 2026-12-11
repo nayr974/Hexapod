@@ -133,7 +133,8 @@ def test_a_goal_and_a_finding_are_read_by_the_goals_id(store):
     assert spent.record_of({"store_key": goals.finding_key("g1", 2)}) == ("goal", "g1")
     assert spent.record_of({"origin": "goal"}, {"subject": "g1", "origin": "goal"}) == \
         ("goal", "g1")
-    write_state(store, "mind.goals", {"goals": [{
+    #: BRIEF 943 (d): the gate reads the goals' standing row.
+    write_state(store, "mind.standing.goals", {"goals": [{
         "id": "g1", "log": [{"at": iso(DAY - 86400.0 * k)} for k in range(4)],
         "steps_done": [{"at": iso(DAY - 3600.0)}]}]}, writer="test")
     _g, d = _decide(store, _agenda_want(store, origin="goal", subject="found it",

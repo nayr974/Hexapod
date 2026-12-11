@@ -77,7 +77,8 @@ def _goal(store, *, at: float) -> dict:
 def _rows(store, now: float, *, budget=None, **override) -> dict:
     """The Self block's rows with all five conditions holding at `now`."""
     rows = {
-        "mind.goals": goals.load(store),
+        #: BRIEF 943 (d): the Self block reads the goals' standing row.
+        goals.STANDING_STATE: goals.load_standing(store),
         "mind.mood": {"valence": 0.3, "valence_baseline": 0.1},
         "mind.route": {},
         "room_now": {"ts": iso(now - 5.0), "identity_states": {"Ryan": "present"}},

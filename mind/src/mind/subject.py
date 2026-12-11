@@ -323,6 +323,10 @@ VIA_INITIALS = "initials"
 VIA_WITHIN = "within"
 #: The state rows the store's lexicon is read from.
 GOALS_STATE = "mind.goals"
+#: BRIEF 943 (d): the goals' standing row (`goals.STANDING_STATE`, held equal
+#: by test; this module is imported by `goals`): the lexicon and the gate's
+#: reads are on the turn and read it, never the whole row.
+GOALS_STANDING_STATE = "mind.standing.goals"
 INTERESTS_STATE = "mind.interests"
 _OPEN_GOALS = ("active", "paused")
 
@@ -470,7 +474,8 @@ def lexicon(store: Any, *, goals_state: Mapping[str, Any] | None = None,
     from .common import read_state
 
     try:
-        goals_row = goals_state if goals_state is not None else read_state(store, GOALS_STATE)
+        goals_row = (goals_state if goals_state is not None
+                     else read_state(store, GOALS_STANDING_STATE))
         interests_row = (interests_state if interests_state is not None
                          else read_state(store, INTERESTS_STATE))
         return lexicon_from(goals_row, interests_row)
@@ -759,7 +764,8 @@ def offer_texts(store: Any, meta: Mapping[str, Any]) -> list[str]:
         if str(meta.get("origin") or "") == "goal":
             from . import goals
 
-            state = goals.load(store)
+            #: BRIEF 943 (d): the gate's read, off the standing row.
+            state = goals.load_standing(store)
             goal = (goals.find(state, goals.goal_of_key(store_key))
                     if goals.goal_of_key(store_key)
                     else goals.find(state, meta.get("subject")))

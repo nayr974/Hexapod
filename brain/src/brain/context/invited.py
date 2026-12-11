@@ -346,7 +346,8 @@ def mind_contents(store: Any, *, topic: str | None, now: float) -> dict[str, Any
     rows = {key: row for key, row in residents.read_curiosities(
         store, status=residents.LIVE_STATUSES) if on(row.get("question"))}
     questions = blocks.on_my_mind_curiosities(rows, now, limit=TOOL_QUESTIONS)
-    state = _goals.load(store)
+    #: BRIEF 943 (d): the open goals off the standing row, never the archive.
+    state = _goals.load_standing(store)
     goals = []
     for goal in state.get("goals") or ():
         if not isinstance(goal, Mapping) or str(goal.get("status") or "") \
