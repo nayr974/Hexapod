@@ -276,6 +276,15 @@ GROUNDING_HEADER = (
     "## Out front just now (your foreground self handled this — don't re-do or re-say it):"
 )
 
+#: BRIEF 957 (decision 402): the robot's own reply where a reader is shown it
+#: (the grounding and conversation blocks below) is something it SAID. Reply
+#: t61682 (12-11) told of a diary and a dream "last night"; the inner life
+#: kept it as its gist, a moment and thirteen curiosities.
+SAID_WHO = "you said (out loud)"
+SAID_NOTE = ("A line of yours here is what you SAID, not a record of what "
+             "happened: a dream, a diary, a memory or something you did that it "
+             "tells of is not true because you said it, and is never kept as fact.")
+
 #: `IV:2322-2359`: the observation the proposer is woken with. Only the two
 #: that have a producer in this slice are here; the bind, directed, opportunity
 #: and intention variants need perception (6.3) and task 15's faculties.
@@ -838,7 +847,9 @@ def attribute_turn(row: Mapping[str, Any], text: str) -> tuple[str, str]:
     if robot is not None:
         who, marker = robot
         return who, (marker if marker is not None else text)
-    return ("Ryan" if role == "user" else "you (out loud)"), text
+    #: BRIEF 957: ITS OWN REPLY IS SOMETHING IT SAID (`SAID_WHO`), never shown
+    #: as what happened; each block that shows one says so once (`SAID_NOTE`).
+    return ("Ryan" if role == "user" else SAID_WHO), text
 
 
 def is_his_turn(row: Mapping[str, Any]) -> bool:
@@ -891,7 +902,13 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
             lines.append(f"- you DID: {name} {args}".rstrip())
     if not lines:
         return ""
-    return GROUNDING_HEADER + "\n" + "\n".join(lines[-(GROUNDING_TURNS + 6):])
+    shown = lines[-(GROUNDING_TURNS + 6):]
+    return "\n".join([GROUNDING_HEADER, *_said_note(shown), *shown])
+
+
+def _said_note(lines: list[str]) -> list[str]:
+    """BRIEF 957: `SAID_NOTE` once, when a line of its own is shown."""
+    return [SAID_NOTE] if any(f"{SAID_WHO}:" in ln for ln in lines) else []
 
 
 # ------------------------------------- task 214: the conversation, for a pass
@@ -1075,8 +1092,8 @@ def conversation_block(store: Any, *, now: float, tz: Any,
     if ended_at is not None:
         minutes = max(0, int((float(now) - float(ended_at)) // 60))
         head = f"{head} ({'just now' if minutes < 1 else f'ended {minutes} min ago'})"
-    body = "\n".join(f"- {stamp} {who}: {text}" for stamp, who, text in lines)
-    return f"{head}\n{body}"
+    rows = [f"- {stamp} {who}: {text}" for stamp, who, text in lines]
+    return "\n".join([head, *_said_note(rows), *rows])
 
 
 def observation_for(

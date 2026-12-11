@@ -251,8 +251,9 @@ def test_the_prompt_carries_every_shaping_rule():
     The count is asserted so that adding a rule is a deliberate act with a test
     change beside it, which is how the seventh arrived.
     """
-    #: BRIEF 471 (2): the eighth, what `subjects` holds.
-    assert len(digest_mod.PROMPT_RULES) == 8
+    #: BRIEF 471 (2): the eighth, what `subjects` holds. BRIEF 957: the
+    #: ninth, that its own reply is something it said.
+    assert len(digest_mod.PROMPT_RULES) == 9
     messages = becoming.comprehend_messages({}, DAY)
     system = messages[0]["content"]
     for rule in digest_mod.PROMPT_RULES:
