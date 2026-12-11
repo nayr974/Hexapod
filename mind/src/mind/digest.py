@@ -197,6 +197,12 @@ class Digest:
     intentions: list[str] = field(default_factory=list)
     #: BRIEF 471 (2): see `FIELDS`.
     subjects: list[str] = field(default_factory=list)
+    #: BRIEF 952: each stood claim `{field, text, cites}` (a person's with
+    #: `name`), its cites the row tokens it rests on (`t123`, `m45`); and the
+    #: day's overheard talk, its own short section, never one of the fields
+    #: above. Outside `SCHEMA_KEYS`: the faculties read the fields.
+    claims: list[dict[str, Any]] = field(default_factory=list)
+    overheard: list[dict[str, Any]] = field(default_factory=list)
     #: Epoch seconds of the comprehension that produced it, when known.
     generated_at: float | None = None
     #: s4.3's port note for task 18: becoming's voice reads `prompts/SOUL.md`
@@ -229,6 +235,8 @@ class Digest:
                 out.people = _as_people(value)
             else:
                 setattr(out, key, _as_list(value))
+        out.claims = _as_cited(payload.get("claims"))
+        out.overheard = _as_cited(payload.get("overheard"))
         return out
 
     @classmethod
@@ -351,8 +359,12 @@ class Digest:
     # -- writing -----------------------------------------------------------
 
     def to_payload(self) -> dict[str, Any]:
-        """The eight keys as a plain dict: what the `state` row's `digest` is."""
-        return {key: _copy(self.get(key)) for key in SCHEMA_KEYS}
+        """The eight keys as a plain dict: what the `state` row's `digest` is.
+        BRIEF 952: with the claims and the overheard section beside them."""
+        out = {key: _copy(self.get(key)) for key in SCHEMA_KEYS}
+        out["claims"] = [dict(c) for c in self.claims]
+        out["overheard"] = [dict(o) for o in self.overheard]
+        return out
 
     def to_state(self, *, integrated: Mapping[str, Any] | None = None,
                  gaps: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -424,6 +436,19 @@ def _as_people(value: Any) -> list[dict[str, str]]:
             "note": truncate(note, MAX_NOTE_CHARS),
         })
         if len(out) >= MAX_LIST_ITEMS:
+            break
+    return out
+
+
+def _as_cited(value: Any) -> list[dict[str, Any]]:
+    """BRIEF 952: claims as checked (`mind.cited`), each with its cites."""
+    out: list[dict[str, Any]] = []
+    for item in value if isinstance(value, list) else ():
+        if isinstance(item, Mapping) and _as_text(item.get("text")) and item.get("cites"):
+            row = {k: item[k] for k in ("field", "name", "text") if item.get(k)}
+            row["cites"] = [str(c) for c in item["cites"]]
+            out.append(row)
+        if len(out) >= MAX_LIST_ITEMS * 2:
             break
     return out
 

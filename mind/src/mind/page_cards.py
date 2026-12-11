@@ -22,6 +22,7 @@ no model call (`strike`, called by `pages.unfile`).
 
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
 import json
 import logging
@@ -208,7 +209,13 @@ SYSTEM = (
     "rows filed under it, each with a token like [r3], how it is known (told: "
     "he said it to me; found: I looked it up; seen: I saw it; heard: only "
     "overheard; thought: my own thinking) and whether it is a candidate (matched "
-    "by a word, not yet checked).\n"
+    "by a word, not yet checked). A said row names who said it and its local time.\n"
+    #: BRIEF 952 (d): what "heard" means, said where the writer reads it.
+    "Heard means talk in the room that was NOT said to me: never his words to "
+    "me, never his news, and a name heard only there is not a person of his. "
+    "A line said by someone, or by someone not known, is theirs, not his.\n"
+    "Summaries of older rows and of days are shown as frame only: never cite "
+    "them; cite rows.\n"
     "Write only what the rows say, in the first person.\n"
     f"known: at most {KNOWN_MAX} short lines, each citing in refs the tokens of "
     "the rows it rests on, one token an item (\"r3\"). Each cites at least one "
@@ -896,14 +903,51 @@ def all_rows(store: StoreLike, page: Mapping[str, Any], *, day: str) -> list[dic
     """Every member that still renders, in filing order, each `{ref, kind,
     when, standing, held, text}`. Unbounded: the bound is the caller's."""
     rows = []
+    labels: dict[str, str] | None = None
     for m in pages.members(page):
         when, text = pages.member_text(store, m, day=day)
         if text:
+            who = ""
+            if m.get("kind") == pages.K_TURN:
+                if labels is None:
+                    from .becoming import person_labels
+
+                    labels = person_labels(store)
+                who = turn_who(store, m["ref"], labels)
             rows.append({"ref": m["ref"], "kind": m.get("kind"), "when": when,
-                         "standing": m.get("standing"),
+                         "standing": m.get("standing"), "who": who,
                          "held": m.get("held") or pages.HELD_KEPT,
                          "text": truncate(" ".join(text.split()), 400)})
     return rows
+
+
+def turn_who(store: StoreLike, ref: object, labels: Mapping[str, str]) -> str:
+    """BRIEF 952 (d): who said a turn row, as the digest resolves it (`me`
+    for its own reply, `someone` for a speaker not known); "" unread."""
+    from .becoming import speaker_name
+
+    ref = str(ref or "")
+    if not ref[1:].isdigit():
+        return ""
+    try:
+        rows = store.query("turns", where={"id": int(ref[1:])}, limit=1)
+    except Exception:  # noqa: BLE001 - one row never costs the page
+        return ""
+    if not rows:
+        return ""
+    return "me" if rows[0].get("role") == "assistant" else speaker_name(store, rows[0], labels)
+
+
+def local_when(when: object, tz: str = DEFAULT_TZ) -> str:
+    """BRIEF 952 (e): a row's time rendered once, LOCAL, from the row
+    (`YYYY-MM-DD HH:MM`); a bare date stays a date; "" for none."""
+    text = str(when or "")
+    at = epoch(text) if len(text) > 10 else None
+    if at is None:
+        return text[:10]
+    from zoneinfo import ZoneInfo
+
+    return _dt.datetime.fromtimestamp(at, ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M")
 
 
 def _row_cost(row: Mapping[str, Any]) -> int:
@@ -1074,11 +1118,11 @@ def rows_shown(store: StoreLike, page: Mapping[str, Any], *, day: str
     or not in force is not shown."""
     cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
              for r in (k.get("refs") or ())}
-    #: 3.9 (a): a row a digest holds is shown as its digest line, not raw,
-    #: unless a known line cites it.
-    held = digested_refs(page)
-    rows = [r for r in all_rows(store, page, day=day)
-            if r["ref"] in cited or r["ref"] not in held]
+    #: BRIEF 952 (d): a digest line is frame and never a source, so a row a
+    #: digest holds is shown raw too, inside the same budget (newest first);
+    #: a day's episode is a summary and is shown as frame (`card_messages`),
+    #: never as a row.
+    rows = [r for r in all_rows(store, page, day=day) if r.get("kind") != pages.K_DAY]
     budget = INPUT_TOKENS
     keep: set[str] = set()
     for row in [r for r in rows if r["ref"] in cited] + sorted(
@@ -1105,8 +1149,12 @@ def card_messages(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]],
     body += ["", "Rows:"]
     for row in shown:
         mark = ", candidate" if row["held"] == pages.HELD_CANDIDATE else ""
+        #: BRIEF 952 (d, e): a turn row says who said it; the time is the
+        #: row's, local, rendered once.
+        when = local_when(row.get("when"))
+        who = f"{row['who']}: " if row.get("who") else ""
         body.append(f"[{row['token']}] ({row['standing']}, {row['kind']}{mark}"
-                    f"{', ' + str(row['when'])[:10] if row['when'] else ''}) {row['text']}")
+                    f"{', ' + when if when else ''}) {who}{row['text']}")
     body += list(extra)
     return [{"role": "system", "content": SYSTEM},
             {"role": "user", "content": "\n".join(body)}]
@@ -1157,10 +1205,12 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
 
 
 def _by_token(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    by_token: dict[str, Any] = {str(r["token"]): str(r["ref"]) for r in shown}
-    #: 3.9 (a): "a card line cites rows or digest lines".
-    by_token.update(digest_tokens(page))
-    return by_token
+    #: BRIEF 952 (d): NO SUMMARY OF A SUMMARY AS A SOURCE. A card line cites
+    #: rows; a digest line (an older span distilled) and a day's episode are
+    #: shown as frame only and are never a citable token (3.9 (a) read
+    #: "a card line cites rows or digest lines" until 952).
+    del page
+    return {str(r["token"]): str(r["ref"]) for r in shown}
 
 
 def _standings(page: Mapping[str, Any], refs: Sequence[str]) -> list[str]:
@@ -1421,9 +1471,9 @@ LINES_REFUSED = "LinesRefused"
 
 def _knowable_tokens(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]) -> list[str]:
     """The tokens shown whose rows can hold a known line (told, found or
-    seen), rows first, then digest lines. Pure."""
+    seen). BRIEF 952: rows only. Pure."""
     by_token = _by_token(page, shown)
-    return [t for t in [str(r["token"]) for r in shown] + list(digest_tokens(page))
+    return [t for t in [str(r["token"]) for r in shown]
             if any(s in pages.KNOWABLE for s in _standings(page, _cited([t], by_token)))]
 
 
@@ -1495,7 +1545,7 @@ def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
     out += [f"- the keep of link {t} (to page {other}): {why}. Keep it only "
             "citing in refs a row shown for this page that is about both pages, or refuse it."
             for t, other, why in _refused_keeps(page, reply, shown)]
-    tokens = [str(r["token"]) for r in shown] + list(digest_tokens(left))
+    tokens = [str(r["token"]) for r in shown]
     out.append(f"The tokens shown for this page: {_span(tokens) or 'none'}. Cite each in "
                "refs as its own item, like \"r3\".")
     can = _knowable_tokens(left, shown)
@@ -2921,14 +2971,27 @@ def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
                                           "links": page_links.LINKS_SCHEMA}}
 
 
+#: BRIEF 952 (d): the newest day episodes filed on a page shown as frame.
+EPISODES_FRAMED = 3
+
+
 def extra_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
     """What the writer is shown besides the rows: the digests of the older
-    spans (3.9 (a)), each line citable by its token."""
+    spans (3.9 (a)). BRIEF 952 (d): as FRAME, never citable: a card line
+    cites rows, and a summary is never a source."""
     from . import page_links
 
-    digests = digest_lines_shown(page)
-    out = ["", "Digests of older rows (cite a line by its token):", *digests] \
-        if digests else []
+    digests = [line.split("] ", 1)[-1] for line in digest_lines_shown(page)]
+    out = ["", "Earlier summaries of older rows (frame only: never cite them; cite rows):",
+           *(f"- {line}" for line in digests)] if digests else []
+    days = [m for m in pages.members(page) if m.get("kind") == pages.K_DAY][-EPISODES_FRAMED:]
+    framed = []
+    for m in days:
+        when, text = pages.member_text(store, m)
+        if text:
+            framed.append(f"- {str(when)[:10]}: {truncate(' '.join(text.split()), 300)}")
+    if framed:
+        out += ["", "Its day summaries (frame only: never cite them; cite rows):", *framed]
     #: 3.4: the proposed links, each with the other page's summary.
     return [*out, *page_links.ruling_lines(store, page)]
 

@@ -169,6 +169,11 @@ FIGURES: tuple[Figure, ...] = (
            r"At most \{(?P<expr>[^}]+)\}, the one that matters most first",
            lambda: _m("mind.followups").ITEMS_MAX,
            "followups.accept keeps the first ITEMS_MAX the call returns"),
+    #: BRIEF 952 (a): a digest item's cites, at most so many.
+    Figure("a digest item's cites", "mind/src/mind/cited.py",
+           r"at most \{(?P<expr>[^}]+)\}\. An item",
+           lambda: _m("mind.cited").CITES_MAX,
+           "cited.DIGEST_SCHEMA bounds cites at CITES_MAX (maxItems)"),
     #: BRIEF 866 (1): a held view's short form, at most so many characters.
     Figure("a view's brief", "mind/src/mind/position.py",
            r"at most \{(?P<expr>[^}]+)\} characters",

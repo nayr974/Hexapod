@@ -161,6 +161,20 @@ DIGEST = {
 }
 
 
+def cited_reply(digest: dict, token: str = "t1") -> dict:
+    """BRIEF 952: `digest` as the model now answers it, every item citing
+    `token` (the day's first turn, his), with no overheard section."""
+    out: dict = {"overheard": [], "subjects": []}
+    for key, value in digest.items():
+        if isinstance(value, str):
+            out[key] = {"text": value, "cites": [token]}
+        elif key == "people":
+            out[key] = [{**p, "cites": [token]} for p in value]
+        else:
+            out[key] = [{"text": v, "cites": [token]} for v in value]
+    return out
+
+
 # ------------------------------------------------------------- the schema
 
 
@@ -173,7 +187,8 @@ def test_the_digest_has_exactly_the_nine_keys():
         "reactions", "questions", "intentions", "subjects",
     )
     assert [f.name for f in digest_mod.FIELDS] == list(digest_mod.SCHEMA_KEYS)
-    assert set(becoming.DIGEST_SCHEMA["properties"]) == set(digest_mod.SCHEMA_KEYS)
+    #: BRIEF 952: and the overheard section, its own key beside them.
+    assert set(becoming.DIGEST_SCHEMA["properties"]) == {*digest_mod.SCHEMA_KEYS, "overheard"}
     assert becoming.DIGEST_SCHEMA["additionalProperties"] is False
 
 
@@ -195,7 +210,8 @@ def test_coerce_drops_unknown_keys_and_fills_missing_ones():
     assert built.day_summary == "a day"
     assert built.events == ["one thing"]          # a string becomes a one-item list
     assert built.people == [] and built.themes == []
-    assert set(built.to_payload()) == set(digest_mod.SCHEMA_KEYS)
+    #: BRIEF 952: the checked claims and the overheard section ride beside them.
+    assert set(built.to_payload()) == {*digest_mod.SCHEMA_KEYS, "claims", "overheard"}
     assert not built.empty
 
 
@@ -472,7 +488,7 @@ def test_the_digest_row_is_written_before_integration_and_stamped_after(store):
     """[s4.4] "`{date, generated_at, digest}` written before integration", and
     "a LIVE integrator returning 0 writes `integrated[name] = iso()`"."""
     add_turn(store, "hi", at(14))
-    becoming.nightly(store, ctx(Gateway(DIGEST)), DAY)
+    becoming.nightly(store, ctx(Gateway(cited_reply(DIGEST))), DAY)
     row = becoming.load_row(store)
     assert row["date"] == DAY.isoformat() and row["digest"]["events"] == DIGEST["events"]
     assert row["integrated"] == {}
@@ -932,9 +948,11 @@ def test_the_comprehension_streams_and_carries_the_deadline_it_computed(
     sent = gateway.calls[0]
     # The deadline on the wire is the one sized from the messages that went
     # with it, and it is longer than the constant the night ran on.
-    assert sent["deadline_s"] == becoming.comprehend_deadline_s(sent["messages"])
+    #: BRIEF 952: the budget is the bounded schema's cap, the deadline from it.
+    assert sent["deadline_s"] == becoming.comprehend_deadline_s(sent["messages"],
+                                                                becoming.COMPREHEND_CAP)
     assert sent["deadline_s"] > becoming.MODEL_TIMEOUT_S
-    assert sent["max_tokens"] == becoming.COMPREHEND_MAX_TOKENS
+    assert sent["max_tokens"] == becoming.COMPREHEND_CAP
     assert outcome["deadline_s"] == sent["deadline_s"]
     # The corpus and the prompt are untouched: the ruling forbids both, and the
     # persona placeholder rides as before.

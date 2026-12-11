@@ -45,6 +45,10 @@ TZ_NAME = becoming.DEFAULT_TZ
 TZ = ZoneInfo(TZ_NAME)
 TALK = re.compile(r"\bw(\d+)x\b")
 THOUGHT = re.compile(r"\bt(\d+)y\b")
+#: BRIEF 952: a line's row token and its marker; a joined call's claim line.
+TALK_ROW = re.compile(r"\[(t\d+)\][^\n]*?\bw(\d+)x\b")
+THOUGHT_ROW = re.compile(r"\[(m\d+)\][^\n]*?\bt(\d+)y\b")
+JOINED = re.compile(r"^- (\w+):(?: [^\[\n]*)? \[([^\]]*)\] (.*)$", re.MULTILINE)
 LIVE = "reachy"
 INNER = "reachy-iv"
 LOST = "Sorry, I lost that. Could you say it again?"
@@ -78,12 +82,25 @@ class Engine:
         user = self.user(len(self.sent) - 1)
         talk = [int(n) for n in TALK.findall(_section(user, "## Today, whole"))]
         thought = [int(n) for n in THOUGHT.findall(_section(user, "## What it thought"))]
-        events = [f"talk {n}" for n in (talk[:1] + talk[-1:])]
-        events += [f"thought {n}" for n in (thought[:1] + thought[-1:])]
+        #: BRIEF 952: each event cites its line's token; the join call (one
+        #: final call over the parts' cited claims) keeps their events.
+        talk_rows = {int(n): t for t, n in TALK_ROW.findall(_section(user, "## Today, whole"))}
+        thought_rows = {int(n): t for t, n in THOUGHT_ROW.findall(
+            _section(user, "## What it thought"))}
+        events = [{"text": f"talk {n}", "cites": [talk_rows[n]]}
+                  for n in (talk[:1] + talk[-1:])]
+        events += [{"text": f"thought {n}", "cites": [thought_rows[n]]}
+                   for n in (thought[:1] + thought[-1:])]
+        if "once." in str(body["messages"][0]["content"]).split("\n", 1)[0]:
+            joined = [{"text": text, "cites": [c.strip() for c in cites.split(",")]}
+                      for field, cites, text in JOINED.findall(user) if field == "events"]
+            events = joined[:1] + joined[-1:]  # the day's first and last line
+        first = events[0]["cites"] if events else []
         content = json.dumps({
-            "day_summary": f"{len(talk)} lines.", "events": events,
-            "people": [], "emotional_texture": "even", "themes": [], "reactions": [],
-            "questions": [], "intentions": [], "subjects": []})
+            "day_summary": {"text": f"{len(talk)} lines.", "cites": first}, "events": events,
+            "people": [], "emotional_texture": {"text": "even", "cites": first},
+            "themes": [], "reactions": [], "questions": [], "intentions": [],
+            "subjects": [], "overheard": []})
         half = len(content) // 2
         chunks = [{"choices": [{"index": 0, "delta": {"content": part},
                                 "finish_reason": None}]}

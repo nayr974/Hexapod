@@ -59,6 +59,7 @@ from datetime import date as _date
 from typing import Any
 
 from . import agenda, common
+from . import cited as _cited
 from . import drives as drives_engine
 
 #: TASK 324. A MODULE-LEVEL IMPORT IS SAFE IN THIS DIRECTION ONLY: `goals`
@@ -87,6 +88,7 @@ from .common import (
     write_state,
 )
 from .digest import BECOMING_STATE, PROMPT_RULES, SCHEMA_KEYS, Digest
+from .position import REPLY_INDENT, cap_of
 
 log = logging.getLogger("mind.becoming")
 
@@ -306,30 +308,14 @@ DAY_OFFSET_A_PROMPT = (-0.22, 0.12)
 PERSONA_FILES = ("SOUL.md", "IDENTITY.md")
 PERSONA_MARKER = "<!-- PLACEHOLDER:"
 
-DIGEST_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "properties": {
-        "day_summary": {"type": "string"},
-        "events": {"type": "array", "items": {"type": "string"}},
-        "people": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {"name": {"type": "string"}, "note": {"type": "string"}},
-                "required": ["name"],
-            },
-        },
-        "emotional_texture": {"type": "string"},
-        "themes": {"type": "array", "items": {"type": "string"}},
-        "reactions": {"type": "array", "items": {"type": "string"}},
-        "questions": {"type": "array", "items": {"type": "string"}},
-        "intentions": {"type": "array", "items": {"type": "string"}},
-        #: BRIEF 471 (2): the interest engine's source (`digest.FIELDS`).
-        "subjects": {"type": "array", "items": {"type": "string"}},
-    },
-    "required": list(SCHEMA_KEYS),
-}
+#: BRIEF 952 (a): the digest is written as CLAIMS, each `{text, cites}` (a
+#: person `{name, note, cites}`), plus its own `overheard` section, every
+#: field bounded (`cited.DIGEST_SCHEMA`); code checks every cite
+#: (`cited.check`) and the digest keeps s4.3's plain fields beside them.
+DIGEST_SCHEMA: dict[str, Any] = _cited.DIGEST_SCHEMA
+#: BRIEF 952: the comprehend call's and the join call's cap, from the bounds
+#: (942r), reckoned on the indented reply.
+COMPREHEND_CAP = cap_of(DIGEST_SCHEMA, indent=REPLY_INDENT)
 
 
 # ------------------------------------------------------------------- dates
@@ -834,36 +820,48 @@ def is_canned(text: Any) -> bool:
     return isinstance(text, str) and " ".join(text.split()) in CANNED_LINES
 
 
-def turn_line(row: Mapping[str, Any], tz: str, *, overheard: bool = False) -> str:
+def turn_line(row: Mapping[str, Any], tz: str, *, overheard: bool = False,
+              token: str = "", who: str = "") -> str:
     """BRIEF 853 (3): one turn as the corpus renders it. A line the room said
     that was not to it (`source` overheard, or a line 843's rule refuses) is
     marked overheard and never his words to it; a canned fault line or an
     engine-down ack is marked as the fixed line it is, not its talk to him.
-    "" for a row with no words."""
+    "" for a row with no words. BRIEF 952: `token` (`t123`) leads the line it
+    is cited by, and `who` is the speaker as resolved (`speaker_name`); the
+    time is the row's, local, once. A canned line carries no token: it is
+    not its talk, so nothing rests on it."""
     at = epoch(row.get("ts"))
     stamp = _dt.datetime.fromtimestamp(at, _tz(tz)).strftime("%H:%M") if at else "--:--"
-    who = str(row.get("speaker") or row.get("role") or "?")
+    who = who or str(row.get("speaker") or row.get("role") or "?")
     text = " ".join(str(row.get("text") or "").split())
     if not text:
         return ""
     if row.get("role") == "assistant" and is_canned(text):
         return f"{stamp} {CANNED_MARK}"
+    lead = f"[{token}] " if token else ""
     if row.get("role") == "user" and (overheard or row.get("source") == "overheard"):
-        return f"{stamp} {OVERHEARD_MARK} {who}: {text}"
-    return f"{stamp} {who}: {text}{speech_mark(row)}"
+        return f"{lead}{stamp} {OVERHEARD_MARK} {who}: {text}"
+    return f"{lead}{stamp} {who}: {text}{speech_mark(row)}"
 
 
 def _turn_lines(rows: Sequence[Mapping[str, Any]], tz: str, cap: int | None = None,
-                overheard: frozenset[int] = frozenset()) -> list[tuple[float | None, str]]:
+                overheard: frozenset[int] = frozenset(),
+                names: Mapping[int, str] | None = None) -> list[tuple[float | None, str]]:
     """BRIEF 850: the day's log as `(epoch, line)` pairs, cut at `cap` exactly
     where the joined text is (`_render_turns` is their join). BRIEF 853: the
     day itself is read with no cap (None); `overheard` holds the ids of turns
-    843's rule refuses, rendered as overheard."""
+    843's rule refuses, rendered as overheard. BRIEF 952: `names` (`{turn id:
+    who}`) given, each line carries its row's token and its resolved speaker;
+    the context-only lines (yesterday) are rendered without, so never cited."""
     out: list[tuple[float | None, str]] = []
     used = 0
     for row in rows:
         at = epoch(row.get("ts"))
-        line = turn_line(row, tz, overheard=row.get("id") in overheard)
+        rid = row.get("id")
+        line = (turn_line(row, tz, overheard=rid in overheard,
+                          token=f"{_cited.TURN_TOKEN}{rid}", who=names.get(rid, ""))
+                if names is not None and rid is not None
+                else turn_line(row, tz, overheard=rid in overheard))
         if not line:
             continue
         if cap is None:
@@ -908,10 +906,16 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
                  if _session(r) == LIVE_SESSION]
     refused = refused_by_843(today, _gate_rows(store, target_date, tz),
                              **_rule_inputs(store, target_date, tz))
-    lines = _turn_lines(today, tz, None, refused)
-    thoughts = _thought_lines(store, target_date, tz)
+    #: BRIEF 952: every line the day is told from carries its row's token, and
+    #: the token what the row is: whose, addressed or overheard, local time.
+    names, cite_rows = turn_rows(store, today, tz, refused)
+    lines = _turn_lines(today, tz, None, refused, names=names)
+    thoughts = _thought_lines(store, target_date, tz, cite_rows=cite_rows)
     his = [r for r in today if r.get("role") == "user" and r.get("source") in HIS_SOURCES]
     return {
+        "rows": cite_rows,
+        "overheard_tokens": sorted(t for t, r in cite_rows.items()
+                                   if r["kind"] == _cited.KIND_OVERHEARD),
         "today": "\n".join(line for _, line in lines),
         "yesterday": _render_turns(yesterday, tz, PREV_LOG_CAP),
         "turns": len(today),
@@ -933,12 +937,55 @@ def _session(row: Mapping[str, Any]) -> str:
     return str(row.get("session_id") or LIVE_SESSION)
 
 
-def _thought_lines(store: StoreLike, target_date: _date,
-                   tz: str) -> list[tuple[float | None, str]]:
+def turn_kind(row: Mapping[str, Any], who: str, overheard: bool) -> str:
+    """BRIEF 952: what a turn is to the day. A user line the room said that
+    was not to it is overheard; one said to it is HIS only when it was typed
+    (`web`) or its speaker resolves to him, else someone else's."""
+    if row.get("role") == "assistant":
+        return _cited.KIND_MINE
+    if overheard or row.get("source") == "overheard":
+        return _cited.KIND_OVERHEARD
+    if row.get("source") == "web" or slug(who) == slug(common.HIS_NAME):
+        return _cited.KIND_HIS
+    return _cited.KIND_SAID
+
+
+def turn_rows(store: StoreLike, rows: Sequence[Mapping[str, Any]], tz: str,
+              refused: frozenset[int] = frozenset()
+              ) -> tuple[dict[int, str], dict[str, dict[str, Any]]]:
+    """BRIEF 952: `({turn id: who}, {token: row_info})` for the day's turns:
+    the speaker resolved once (`speaker_name`; its replies are `me`), the
+    time rendered once, local, from the row. A canned line has no token."""
+    labels = person_labels(store)
+    zone = _tz(tz)
+    names: dict[int, str] = {}
+    info: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        rid = row.get("id")
+        text = " ".join(str(row.get("text") or "").split())
+        if rid is None or not text:
+            continue
+        who = ("me" if row.get("role") == "assistant"
+               else speaker_name(store, row, labels))
+        names[int(rid)] = who
+        if row.get("role") == "assistant" and is_canned(text):
+            continue
+        at = epoch(row.get("ts"))
+        info[f"{_cited.TURN_TOKEN}{rid}"] = _cited.row_info(
+            kind=turn_kind(row, who, rid in refused), who=who,
+            at=_dt.datetime.fromtimestamp(at, zone).strftime("%Y-%m-%d %H:%M") if at else "",
+            text=text, table="turns", row_id=int(rid))
+    return names, info
+
+
+def _thought_lines(store: StoreLike, target_date: _date, tz: str, *,
+                   cite_rows: dict[str, dict[str, Any]] | None = None
+                   ) -> list[tuple[float | None, str]]:
     """BRIEF 853 (2): the inner life's day as what it KEPT: one line per mull
     row that left something (a step, a finding, a question, a note), with what
     it was about. Its full transcript (`reachy-iv`, ~290k characters on 12-05)
-    is never the day's log."""
+    is never the day's log. BRIEF 952: `cite_rows` given, each line leads with its
+    ledger row's token (`m45`) and the row is put there."""
     from . import daynotes
 
     start, end = daynotes.note_day_bounds(target_date, tz)
@@ -963,7 +1010,16 @@ def _thought_lines(store: StoreLike, target_date: _date,
             continue
         about = str(data.get("about") or "")
         stamp = _dt.datetime.fromtimestamp(at, zone).strftime("%H:%M")
-        out.append((at, f"{stamp} thought ({left}{', ' + about if about else ''}): {words}"))
+        lead = ""
+        if cite_rows is not None and row.get("id") is not None:
+            token = f"{_cited.MULL_TOKEN}{row['id']}"
+            lead = f"[{token}] "
+            cite_rows[token] = _cited.row_info(
+                kind=_cited.KIND_THOUGHT, who="me (thinking)",
+                at=_dt.datetime.fromtimestamp(at, zone).strftime("%Y-%m-%d %H:%M"),
+                text=words, table="ledger", row_id=int(row["id"]))
+        out.append((at, f"{lead}{stamp} thought ({left}{', ' + about if about else ''}): "
+                        f"{words}"))
     return out
 
 
@@ -1344,7 +1400,25 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
     """The corpus as the model sees it: s4.2's sections, labelled, in order."""
     out = [f"# The record of {target_date.isoformat()}", ""]
     log_section = sections.get("log") or {}
-    out += ["## Today, whole", "", str(log_section.get("today") or "(no exchanges)"), ""]
+    #: BRIEF 952 (b): what the room said that was not to it is its own block,
+    #: never among the lines said to it; the day's counts say how much of it
+    #: was his to it.
+    heard = set(log_section.get("overheard_tokens") or ())
+    said, room = [], []
+    for line in str(log_section.get("today") or "").split("\n"):
+        lead = _cited.tokens_in(line[:14])[:1]
+        (room if lead and lead[0] in heard and line.startswith(f"[{lead[0]}]")
+         else said).append(line)
+    if heard:
+        his_said = sum(1 for r in (log_section.get("rows") or {}).values()
+                       if r.get("kind") == _cited.KIND_HIS)
+        out += [f"(He said {his_said} lines to it today; "
+                f"{len(heard)} lines of talk in the room were overheard, not said to it.)",
+                ""]
+    out += ["## Today, whole", "", "\n".join(said).strip() or "(no exchanges)", ""]
+    if room:
+        out += ["## Overheard in the room (not said to it; never his words to it)", "",
+                "\n".join(room), ""]
     if log_section.get("thoughts"):
         #: BRIEF 853 (2): the inner life's day, as what it kept.
         out += ["## What it thought today (its inner life's kept lines, said to no one)", "",
@@ -1412,6 +1486,8 @@ def comprehend_messages(sections: Mapping[str, Any], target_date: _date,
         f"carrying exactly these keys: {', '.join(SCHEMA_KEYS)}.",
         "",
         *(f"- {rule}" for rule in PROMPT_RULES),
+        #: BRIEF 952: cites, and what was overheard kept apart.
+        *(f"- {rule}" for rule in _cited.CITE_RULES),
     ]
     if part:
         system += ["", f"This is one part of the day, {part}. The other parts are written "
@@ -1828,8 +1904,9 @@ def _label(kind: str, lines: Sequence[tuple[float | None, str]], tz: str) -> str
 def _ask(ctx: Any, messages: list[dict[str, str]], *, about: str = "",
          wall_left: float | None = None) -> tuple[dict[str, Any] | None, str, dict[str, Any],
                                                     float, int]:
-    """One comprehend call: the budget and the deadline sized from it."""
-    budget = comprehend_max_tokens(messages)
+    """One comprehend call: the deadline sized from its budget. BRIEF 952:
+    the budget is the bounded schema's cap (`COMPREHEND_CAP`, 942r)."""
+    budget = COMPREHEND_CAP
     deadline = comprehend_deadline_s(messages, budget)
     if wall_left is not None:
         deadline = round(max(1.0, min(deadline, wall_left)), 1)
@@ -1840,7 +1917,7 @@ def _ask(ctx: Any, messages: list[dict[str, str]], *, about: str = "",
         DIGEST_SCHEMA,
         schema_name="digest",
         deadline_s=deadline,
-        max_tokens=budget,
+        max_tokens=COMPREHEND_CAP,
         consumer="becoming.comprehend",
         # F3: streamed so the first delta marks the call past its prefill.
         stream=True,
@@ -1879,6 +1956,8 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
                              "chars": _chars(spine) + _chars(
                                  (sections.get("log") or {}).get("thought_lines") or ())}
     done: list[dict[str, Any]] = []
+    labels: list[str] = []
+    rows: Mapping[str, Mapping[str, Any]] = (sections.get("log") or {}).get("rows") or {}
     if len(queue) > 1:
         log.info("becoming: the digest of %s is asked in %d parts", target_date, len(queue))
     while queue:
@@ -1899,7 +1978,9 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
         asked["deadline_s"] = max(asked["deadline_s"], deadline)
         asked["max_tokens"] = max(asked["max_tokens"], budget)
         if payload is not None:
-            done.append(payload)
+            #: BRIEF 952 (a): every cite checked against what THIS call was given.
+            done.append(_checked(payload, _given(messages), rows, asked))
+            labels.append(label)
             continue
         if not is_cut(detail):
             if not done and not queue and kind == PART_DAY:
@@ -1915,8 +1996,42 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
         queue[:0] = [(k, ls, depth + 1) for k, ls in halves]
     asked["parts"] = len(done)
     if len(done) == 1:
-        return dict(done[0]), "", asked
-    return join_digests(done), "", asked
+        return _cited.with_day_line(dict(done[0]), rows), "", asked
+    #: BRIEF 952 (c): THE PARTS AGREE. A day asked in parts is joined by ONE
+    #: final call over the parts' cited claims, its cites checked against
+    #: theirs, so two parts cannot both stand ("silent" and "playful").
+    left = wall_s - (time.monotonic() - started)
+    if left < COMPREHEND_FLOOR_S:
+        return None, f"out of time with {len(done)} parts written and the join owed", asked
+    messages = _cited.join_messages(done, labels, persona)
+    deadline = round(max(1.0, min(comprehend_deadline_s(messages, COMPREHEND_CAP), left)), 1)
+    detail: dict[str, Any] = {}
+    payload, why = call_json(
+        ctx, messages, DIGEST_SCHEMA, schema_name="digest", deadline_s=deadline,
+        max_tokens=COMPREHEND_CAP, consumer="becoming.comprehend", stream=True,
+        detail=detail, about="the join of the parts", wait_held=True)
+    asked["calls"] += 1
+    asked["joined"] = True
+    asked["deadline_s"] = max(asked["deadline_s"], deadline)
+    if payload is None:
+        return None, f"the join of {len(done)} parts failed: {why}", asked
+    given = [t for part in done for t in _cited.claim_tokens(part)]
+    return _cited.with_day_line(_checked(payload, given, rows, asked), rows), "", asked
+
+
+def _given(messages: Sequence[Mapping[str, Any]]) -> list[str]:
+    """BRIEF 952: the tokens a call was shown, read from what it was sent."""
+    return _cited.tokens_in("\n".join(str(m.get("content") or "") for m in messages
+                                      if m.get("role") == "user"))
+
+
+def _checked(payload: Mapping[str, Any], given: Sequence[str],
+             rows: Mapping[str, Mapping[str, Any]], asked: dict[str, Any]) -> dict[str, Any]:
+    """`cited.check`, its drops counted on `asked`."""
+    out = _cited.check(payload, given, rows)
+    for why, n in (out.pop("dropped", None) or {}).items():
+        asked.setdefault("dropped", {})[why] = asked.get("dropped", {}).get(why, 0) + n
+    return out
 
 
 def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -1957,7 +2072,8 @@ def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 def _asked_fields(asked: Mapping[str, Any]) -> dict[str, Any]:
     """What the outcome and the ledger row say of how the digest was asked."""
-    return {k: asked[k] for k in ("max_tokens", "parts", "planned", "chars", "cut", "calls")
+    return {k: asked[k] for k in ("max_tokens", "parts", "planned", "chars", "cut", "calls",
+                                  "joined", "dropped")
             if k in asked}
 
 

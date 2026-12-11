@@ -122,7 +122,10 @@ DIGEST_LABELS: tuple[tuple[str, str], ...] = (
     ("intentions", "Intentions"),
     ("events", "More events"),
 )
-_LABEL_SPELLINGS = tuple(f"{label}: " for _, label in DIGEST_LABELS)
+#: BRIEF 952 (b): the day's overheard talk, its own short line, last, never
+#: under People, Felt or Intentions.
+OVERHEARD_LABEL = "Overheard in the room, not said to me"
+_LABEL_SPELLINGS = (*(f"{label}: " for _, label in DIGEST_LABELS), f"{OVERHEARD_LABEL}: ")
 
 #: s6, `episodic.py:93-114`: the salience formula, term by term. "what MOVED
 #: it is the headline driver" is the 0.4 on the mood peak.
@@ -422,6 +425,9 @@ def digest_text(digest: Digest, *, beats: Sequence[str]) -> str:
         parts = [p.strip() for p in parts if str(p).strip()]
         if parts:
             lines.append(f"{label}: " + "; ".join(parts))
+    heard = [str(o.get("text") or "").strip() for o in digest.overheard]
+    if any(heard):
+        lines.append(f"{OVERHEARD_LABEL}: " + "; ".join(h for h in heard if h))
     return truncate("\n".join(lines), DIGEST_TEXT_MAX_CHARS)
 
 
@@ -881,6 +887,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: when a day is asked for whole. Only this write sets it: an episode
         #: from before 403 has none and searches as it always did.
         digest_text=digest_text(d, beats=beats),
+        #: BRIEF 952 (a): every line the episode takes from the digest keeps
+        #: the row tokens it rests on, and the overheard section its own.
+        claims=[dict(c) for c in d.claims],
+        overheard=[dict(o) for o in d.overheard],
         salience=score,
         threads=list(episode.get("threads") or ()),
     )
