@@ -47,7 +47,7 @@ def store(tmp_path):
 
 def _question(store, *, at: float, question: str = QUESTION, topic: str | None = None) -> str:
     key = route_effects.note_curiosity(store, question, now=at, why="inner_life idea",
-                                       topic=topic)
+                                       topic=topic, rests_on="guess")
     assert key is not None
     return key
 

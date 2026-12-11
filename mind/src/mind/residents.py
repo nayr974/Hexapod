@@ -734,8 +734,12 @@ def admit_moment(
     source: str,
     significance: str = "normal",
     writer: str = WRITER,
+    rests: Mapping[str, Any] | None = None,
 ) -> int | None:
     """`moments.admit`, in `brain.tools.memory.mark_moment`'s payload shape.
+
+    BRIEF 957: `rests` is what the moment rests on (`own_word.row_fields`),
+    put on the row when the writer was gated.
 
     THE ONE PLACE A MOMENT IS SHAPED. Task 18 built this beside a byte-identical
     copy in `brain.mind_loop.route_effects.mark_moment`, and recorded the copy as
@@ -760,6 +764,7 @@ def admit_moment(
             "significance": significance,
             "at": iso(now),
             "source": source,
+            **dict(rests or {}),
         },
         writer=writer,
     )

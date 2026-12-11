@@ -106,11 +106,12 @@ def test_the_battery_specs_detail_filed_on_another_curiosity_is_the_goals_findin
     another live curiosity. Through the step faculty's route and the real
     inner-life pass, it is the goal's finding and still filed where tagged."""
     wall = time.time()
-    other = route_effects.note_curiosity(store, OTHER_Q, now=wall - 600.0, why="inner_life")
+    other = route_effects.note_curiosity(store, OTHER_Q, now=wall - 600.0, why="inner_life",
+                                         rests_on="guess")
     assert other
     goal = _goal(store, wall - 300.0)
     loop, _gw = mind_with(store, f"DETAIL {other} | {FOUND} | {URL}\n"
-                                 "THOUGHT Two hours is what it has.")
+                                 "THOUGHT Two hours is what it has. [rests: guess]")
     reader = inner_life.InnerLife(loop)
     gateway = Gateway({"thought": "worth telling", "done": False, "next_step": NEXT,
                        "came_to": ""})
@@ -242,10 +243,11 @@ def test_a_pass_cut_at_its_budget_keeps_the_lines_written_before_the_cut(store,
     model had written is the engine's; its whole sourced lines are kept, the
     line it was inside and the unfinished rest are not."""
     wall = time.time()
-    other = route_effects.note_curiosity(store, OTHER_Q, now=wall - 600.0, why="inner_life")
+    other = route_effects.note_curiosity(store, OTHER_Q, now=wall - 600.0, why="inner_life",
+                                         rests_on="guess")
     loop, _gw = mind_with(store, "THOUGHT nothing yet")
     written = (f"DETAIL {other} | {FOUND} | {URL}\n"
-               "WONDER whether he charges it overnight?\n"
+               "WONDER whether he charges it overnight? [rests: guess]\n"
                f"DETAIL {other} | and the charger takes")
     monkeypatch.setattr(loop.engine, "written_so_far", lambda run_id: written,
                         raising=False)

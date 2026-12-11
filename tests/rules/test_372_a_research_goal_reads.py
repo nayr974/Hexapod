@@ -125,7 +125,7 @@ async def research_goal(store: Any, *, reply: str | None = None,
     seed(store, now)
     quiet_scene(store, now)
     damp_reading(store, now)
-    key = route_effects.note_curiosity(store, QUESTION, now=now, why="test.372")
+    key = route_effects.note_curiosity(store, QUESTION, now=now, why="test.372", rests_on="guess")
     assert key
     reader = Reader(store, now, reply=page(key) if reply is None else reply)
     task, tools, sent = build(
@@ -325,7 +325,7 @@ def test_AN_EMPTY_READING_LEAVES_THE_STEP_UNDONE_AND_UNCOUNTED(store, case, monk
     idle tick took a Tier B step and the goal advanced on what it imagined."""
     now = anchor(store)
     seed_mood(store, now)
-    key = route_effects.note_curiosity(store, QUESTION, now=now, why="test.372")
+    key = route_effects.note_curiosity(store, QUESTION, now=now, why="test.372", rests_on="guess")
     made = goals.create_enrichment(store, choice="research", title=QUESTION,
                                    why="", plan=PLAN, now=now, topic_key=key)
     assert made is not None and made[READS_FIELD] == [1]

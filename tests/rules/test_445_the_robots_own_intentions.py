@@ -209,7 +209,8 @@ def test_a_STRANGERS_arrival_arms_nothing(store):
 
 def test_a_WONDER_of_when_X_do_Y_LANDS_IN_INTENTIONS_and_not_in_curiosity(store):
     at = arrival(store)
-    effects = [{"kind": "WONDER", "text": "when he's next free, ask about the mic"}]
+    effects = [{"kind": "WONDER", "text": "when he's next free, ask about the mic",
+                "rests": {"on": "guess"}}]  # BRIEF 957: the field
     il.apply_effects(store, effects, now=at, run_id="pass-445")
 
     rows = rows_of(store)
@@ -226,7 +227,7 @@ def test_a_plain_WONDER_is_still_a_curiosity(store):
     at = arrival(store)
     #: BRIEF 697c (2): with its line to him.
     il.apply_effects(store, [{"kind": "WONDER", "text": "what is the mic for?",
-                              "to_him": "What is the mic for?"}],
+                              "to_him": "What is the mic for?", "rests": {"on": "guess"}}],
                      now=at, run_id="pass-445")
     assert rows_of(store) == []
     assert any(str(r["key"]).startswith("curiosity.") for r in store.query("state"))
@@ -262,13 +263,15 @@ def test_a_NOTE_CURIOSITY_of_an_open_questions_words_REARMS_it(store):
     ctx = ToolContext(store=store, session_id=SESSION, run_id=RUN)
     reg = registry()
     first = asyncio.run(reg.execute("note_curiosity", json.dumps(
-        {"question": "what is the microphone on the desk used for"}), ctx)).result
+        {"question": "what is the microphone on the desk used for", "rests_on": "guess"}),
+        ctx)).result
     assert first["ok"] is True, first
     before = [r["key"] for r in store.query("state") if str(r["key"]).startswith("curiosity.")]
     times = store.get("state", first["key"])["json"].get("times")
 
     again = asyncio.run(reg.execute("note_curiosity", json.dumps(
-        {"question": "what is the desk microphone used for"}), ctx)).result
+        {"question": "what is the desk microphone used for", "rests_on": "guess"}),
+        ctx)).result
     assert again["ok"] is True and again.get("status") == "rearmed", again
     assert again["key"] == first["key"], again
     after = [r["key"] for r in store.query("state") if str(r["key"]).startswith("curiosity.")]

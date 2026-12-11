@@ -91,6 +91,13 @@ def _lift_hold(store) -> None:
 
 
 def _self_line(store, now: float, line: str) -> None:
+    #: BRIEF 957: a SELF line says what it rests on. These rest on a turn of
+    #: his that asked (seeded here), the replies cited as their evidence.
+    if "[rests" not in line:
+        his = store.append("turns", {"session_id": "reachy", "role": "user",
+                                     "source": "voice", "text": "What are you like?"},
+                           writer="test")
+        line = f"{line} [rests: he_said turn {his}]"
     kind, rest = line.split(" ", 1)
     effect = deliver.parse_self_effect(kind, rest)
     assert effect is not None and effect["kind"] == "SELF"
@@ -163,9 +170,12 @@ def test_a_sentence_naming_a_persons_fact_or_an_object_is_refused(store, text):
     store.set("entities", "obj:lamp-1", {"kind": "object", "label": "brass lamp"}, writer="test")
     store.set("state", "fact.ryan.pref.likes-his-coffee-black",
               {"json": {"fact": "Ryan likes his coffee black"}}, writer="test")
-    a = selfhood.offer(store, "I like the brass lamp best.", origin="inner_life", now=t0)
-    b = selfhood.offer(store, "I know Ryan likes his coffee black.", origin="inner_life", now=t0)
-    c = selfhood.offer(store, "I like quiet mornings.", origin="inner_life", now=t0)
+    a = selfhood.offer(store, "I like the brass lamp best.", origin="inner_life", now=t0,
+                       rests_on="guess")
+    b = selfhood.offer(store, "I know Ryan likes his coffee black.", origin="inner_life",
+                       now=t0, rests_on="guess")
+    c = selfhood.offer(store, "I like quiet mornings.", origin="inner_life", now=t0,
+                       rests_on="guess")
     assert a["outcome"] == "refused" and "object" in a["why"]
     assert b["outcome"] == "refused" and "fact" in b["why"]
     assert c["outcome"] == "new"
@@ -432,7 +442,8 @@ def test_what_he_says_it_is_is_his_view_and_one_piece_of_evidence(store, text, m
     his = next(o for o in selfhood.observations(store).values() if o["his_view"])
     assert his["sentence"] == "Ryan says I'm stubborn." and his["origin"] == "his_view"
     assert his["id"] not in selfhood.standing(selfhood.observations(store), t0)
-    selfhood.offer(store, "I'm stubborn about finishing things.", origin="inner_life", now=t0)
+    selfhood.offer(store, "I'm stubborn about finishing things.", origin="inner_life", now=t0,
+                   rests_on="guess")
     mine = _obs_for(store, "I'm stubborn about finishing things.")
     assert [e["kind"] for e in mine["evidence"]] == ["his_view"]
     assert mine["id"] not in selfhood.standing(selfhood.observations(store), t0)

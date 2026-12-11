@@ -73,7 +73,7 @@ async def test_THE_SAME_QUESTION_IS_NOT_MINTED_AGAIN_AND_A_NEW_ONE_IS(store):
     got = curiosity.add(store, AGAIN, now=t0 + 60, origin="subconscious")
     assert got["action"] == "dropped" and key in got["why"]
     outcome, landed = route_effects.note_curiosity_outcome(store, AGAIN, now=t0 + 60,
-                                                           why="inner_life")
+                                                           why="inner_life", rests_on="guess")
     assert (outcome, landed) == (route_effects.WONDER_ANSWERED, None)
     #: BRIEF 879 (a): the match reads stored QUESTIONS only, never his
     #: answer's words: a question sharing words only with his answer (as an
@@ -85,7 +85,7 @@ async def test_THE_SAME_QUESTION_IS_NOT_MINTED_AGAIN_AND_A_NEW_ONE_IS(store):
     assert curiosity.add(store, NEW, now=t0 + 120, origin="subconscious")["action"] == "added"
     other = "Where does he keep the spare batteries for the mouse?"
     outcome, landed = route_effects.note_curiosity_outcome(store, other, now=t0 + 120,
-                                                           why="inner_life")
+                                                           why="inner_life", rests_on="guess")
     assert outcome == route_effects.WONDER_MINTED and landed
     assert NEW in open_questions(store) and other in open_questions(store)
     assert row(store, key)["status"] == curiosity.RESOLVED, "never written over"

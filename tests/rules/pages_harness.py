@@ -129,6 +129,8 @@ def tool_ctx(store: Any, *, run_id: str = "run-pages", turn_source: str | None =
 
 
 def call(store: Any, name: str, args: dict[str, Any], **kw: Any) -> dict[str, Any]:
+    if name in ("mark_moment", "note_curiosity"):
+        args = {"rests_on": "guess", **args}  # BRIEF 957: the field, required
     return asyncio.run(tools()[name].executor(args, tool_ctx(store, **kw)))
 
 

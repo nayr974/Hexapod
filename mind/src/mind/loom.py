@@ -340,8 +340,13 @@ def apply(
         if selfhood.about_self(realization):
             try:
                 cited = " ".join(b.id for b in beats)
+                #: BRIEF 957: the field from the beats it cites (`ground_of`).
+                from .own_word import ground_of
+
+                on, ref = ground_of(store, cited)
                 offered = selfhood.offer(store, realization, origin=selfhood.ORIGIN_LOOM,
-                                         now=now, refs=selfhood.parse_refs(cited), raw=cited)
+                                         now=now, refs=selfhood.parse_refs(cited), raw=cited,
+                                         rests_on=on, rests_ref=ref)
                 thought["self_offer"] = offered.get("outcome")
             except Exception:  # noqa: BLE001 - an offer lost is not a pass lost
                 log.warning("loom: the self offer failed", exc_info=True)

@@ -376,7 +376,8 @@ def feel_intensity(salience: float) -> float:
 
 
 def mark_moment(
-    store: Any, moment: str, *, now: float, source: str, significance: str = "high"
+    store: Any, moment: str, *, now: float, source: str, significance: str = "high",
+    rests: Mapping[str, Any] | None = None,
 ) -> int | None:
     """`moments.admit` as `brain.tools.memory.mark_moment`'s ledger row.
 
@@ -392,7 +393,8 @@ def mark_moment(
     from mind.residents import admit_moment
 
     return admit_moment(
-        store, moment, now=now, source=source, significance=significance, writer=WRITER
+        store, moment, now=now, source=source, significance=significance, writer=WRITER,
+        rests=rests,
     )
 
 
@@ -425,10 +427,14 @@ def curiosity_target(store: Any, question: str, *, now: float) -> tuple[str, str
 
 
 def note_curiosity_outcome(
-    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None,
-    thought: str | None = None,
+    store: Any, question: str, *, now: float, rests_on: str | None, rests_ref: str = "",
+    why: str = "", topic: str | None = None, thought: str | None = None,
 ) -> tuple[str, str | None]:
-    """BRIEF 443: `note_curiosity`, saying which happened -- minted, re-armed or
+    """BRIEF 957: `rests_on` (and `rests_ref`) is REQUIRED: what the
+    question's premise rests on (`own_word.RESTS`), judged before anything
+    is written; a guess is kept with its question marked as one.
+
+    BRIEF 443: `note_curiosity`, saying which happened -- minted, re-armed or
     refused -- with the key it landed on.
 
     A near-duplicate of ANOTHER open row re-arms that row (`curiosity.rearm`:
@@ -444,15 +450,19 @@ def note_curiosity_outcome(
     #: new question on the topic asks what the answer does not hold.
     if answered(store, question):
         return WONDER_ANSWERED, None
-    #: BRIEF 957: A QUESTION PREMISED ON ITS OWN PAST ("What does the diary
-    #: say about tonight?", 12-11: thirteen of them on one reply's diary)
-    #: rests on what happened, among the refs its words or its why name.
+    #: BRIEF 957: WHAT THE QUESTION'S PREMISE RESTS ON, judged by code (12-11:
+    #: thirteen questions on one reply's invented diary). Its own words alone
+    #: are refused; a guess is kept with the row's `rests_on` saying so and
+    #: its thought (the claim it wondered from) marked as one. The question
+    #: is the line it may ask him and asserts nothing: its words stay.
     from mind import own_word
 
-    premise = " ".join(str(p or "") for p in (question, thought, why)).strip()
-    if own_word.gate(store, site="note_curiosity", text=premise, refs=[premise], now=now,
-                     premise=True, writer=WRITER):
+    verdict = own_word.gate(store, site="note_curiosity", text=question, rests_on=rests_on,
+                            ref=rests_ref, now=now, writer=WRITER)
+    if verdict["outcome"] == own_word.REFUSED:
         return WONDER_REFUSED, None
+    if verdict["outcome"] == own_word.STORED_GUESS and thought:
+        thought = own_word.marked(thought)
 
     from ..tools.memory import curiosity_key
 
@@ -460,22 +470,25 @@ def note_curiosity_outcome(
     if target != curiosity_key(question) and rearm(
             store, target, now=now, origin=str(why or "live"), writer=WRITER):
         return WONDER_REARMED, target
-    key = _write_curiosity(store, question, now=now, why=why, topic=topic, thought=thought)
+    key = _write_curiosity(store, question, now=now, why=why, topic=topic, thought=thought,
+                           rests=own_word.row_fields(verdict))
     if key is None:
         return WONDER_REFUSED, None
     return (how if key == target else WONDER_MINTED), key
 
 
 def note_curiosity(
-    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
+    store: Any, question: str, *, now: float, rests_on: str | None, rests_ref: str = "",
+    why: str = "", topic: str | None = None
 ) -> str | None:
     """The key a note landed on (BRIEF 443: possibly a near-duplicate's), or None."""
-    return note_curiosity_outcome(store, question, now=now, why=why, topic=topic)[1]
+    return note_curiosity_outcome(store, question, now=now, rests_on=rests_on,
+                                  rests_ref=rests_ref, why=why, topic=topic)[1]
 
 
 def _write_curiosity(
     store: Any, question: str, *, now: float, why: str = "", topic: str | None = None,
-    thought: str | None = None,
+    thought: str | None = None, rests: Mapping[str, Any] | None = None,
 ) -> str | None:
     """`curiosity.py add --ephemeral --origin live` as `note_curiosity`'s rows.
 
@@ -516,6 +529,8 @@ def _write_curiosity(
         #: BRIEF 697c (2): a WONDER's own words, beside the line to him the
         #: row is asked by (697 B's `thought`); absent for every other note.
         **({"thought": truncate(thought, 2000)} if thought else {}),
+        #: BRIEF 957: what its premise rests on.
+        **dict(rests or {}),
     }
     # `store.set` directly, not `mind.common.write_state`: the curiosity rows
     # are the memory tool's keys (`curiosity.<slug>`, `memory.py:147`) and are
@@ -691,8 +706,13 @@ def apply(
         ok, why = curiosity_allowed(state, appraisal.salience, now)
         state["last_curiosity_attempt_at"] = now
         if ok and appraisal.impulse:
+            #: BRIEF 957: an appraiser's impulse is its guess (no ref of what
+            #: happened is in its reply), kept marked as one.
+            from mind import own_word
+
             key = note_curiosity(
-                store, appraisal.impulse, now=now, why=f"{appraisal.drive} impulse"
+                store, appraisal.impulse, now=now, rests_on=own_word.GUESS,
+                why=f"{appraisal.drive} impulse"
             )
             if key:
                 state["last_curiosity_create_at"] = now

@@ -52,7 +52,8 @@ def _memory_source() -> str:
 
 
 def _mark(store: Store, moment: str) -> None:
-    out = asyncio.run(_tools()["mark_moment"].executor({"moment": moment}, _ctx(store)))
+    out = asyncio.run(_tools()["mark_moment"].executor(
+        {"moment": moment, "rests_on": "guess"}, _ctx(store)))  # BRIEF 957
     assert out["ok"] is True, out
 
 

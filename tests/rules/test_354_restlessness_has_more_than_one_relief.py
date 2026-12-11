@@ -308,7 +308,7 @@ async def test_CURIOSITY_SETS_OUT_A_GOAL_ON_THE_ARMED_ONE_IT_NAMED(store):
     quiet_scene(store, now)
     damp_reading(store, now)
     question = "why does the skylight tick at dusk"
-    key = route_effects.note_curiosity(store, question, now=now, why="test.354")
+    key = route_effects.note_curiosity(store, question, now=now, why="test.354", rests_on="guess")
     assert key
     reader = Reader(store, now)
     task, tools, sent = build(store, now, answer("curiosity", topic="c1", plan=PLAN),
@@ -331,7 +331,7 @@ async def test_A_CURIOSITY_THAT_WAS_NOT_OFFERED_IS_REFUSED_AND_NEVER_FOLLOWED(st
     seed(store, now)
     quiet_scene(store, now)
     damp_reading(store, now)
-    route_effects.note_curiosity(store, "why does the skylight tick", now=now)
+    route_effects.note_curiosity(store, "why does the skylight tick", now=now, rests_on="guess")
     reader = Reader(store, now)
     task, _tools, _sent = build(
         store, now, answer("curiosity", topic="what the neighbours are cooking"),
@@ -355,7 +355,8 @@ async def test_A_CURIOSITY_NO_LONGER_ARMED_IS_DECLINED_AND_NOT_DONE(store):
     seed(store, now)
     quiet_scene(store, now)
     damp_reading(store, now)
-    key = route_effects.note_curiosity(store, "why does the skylight tick", now=now)
+    key = route_effects.note_curiosity(store, "why does the skylight tick", now=now,
+                                       rests_on="guess")
     reader = Reader(store, now)
     task, _tools, _sent = build(store, now, answer("curiosity", topic="c1", plan=PLAN),
                                 reading=reader.wire())

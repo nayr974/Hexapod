@@ -929,6 +929,8 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         #: source is checkable or it is refused (`resolve_source`).
         "A RESOLVE's source is a URL, a turn of his (turn <id>) or a tool "
         "row (tool <id>); any other source is refused.\n"
+        #: BRIEF 957: the closed field every claim line carries.
+        + own_word.TAG_HELP + "\n"
         #: TASK 186, AND IT IS A WORDING FIX WITH A MEASUREMENT BEHIND IT. The
         #: first six live passes produced feelings, notes and reflections and
         #: ZERO ideas -- the half of Ryan's decision 71 named last ("coming up
@@ -3327,18 +3329,34 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     for effect in effects:
         kind = str(effect.get("kind"))
         text = str(effect.get("text") or "")
-        #: BRIEF 957: A CLAIM OF ITS OWN PAST RESTS ON WHAT HAPPENED. A moment,
-        #: a finding or a question that says what it dreamt, kept in a diary
-        #: or did last night needs a row of what happened among the refs its
-        #: line gives (`own_word.gate`); its own reply alone is something it
-        #: said, and the line is refused. A SELF line is `selfhood.offer`'s.
+        #: BRIEF 957: EVERY CLAIM SAYS WHAT IT RESTS ON, AND CODE DECIDES. A
+        #: NOTE, REFLECT, REMEMBER or WONDER line ends with its closed field
+        #: (`[rests: happened <row>]`, `he_said <his turn>`, `i_said`,
+        #: `guess`); `own_word.gate_tag` stores it, keeps it marked as a guess,
+        #: or refuses it (no field, its own words alone, a ref that does not
+        #: resolve or is of the wrong kind). A SELF line's field goes to
+        #: `selfhood.offer`, which judges it. A DETAIL (a finding) carries its
+        #: own required source, its rests-on: one that cites a turn must cite a
+        #: turn of HIS (`resolve_source`); its own reply is refused.
+        verdict: dict[str, Any] | None = None
         if kind in OWN_WORD_KINDS:
-            if own_word.gate(store, site=f"inner_life.{kind.lower()}",
-                             text=f"{text} {effect.get('to_him') or ''}".strip(),
-                             refs=[text, str(effect.get("source") or "")], now=now,
-                             premise=kind == "WONDER", writer=WRITER):
-                drop(f"{kind.lower()}_{own_word.WHY}")
+            verdict = own_word.gate_tag(store, site=f"inner_life.{kind.lower()}", text=text,
+                                        tag=effect.get("rests"), now=now, writer=WRITER)
+            if verdict["outcome"] == own_word.REFUSED:
+                drop(f"{kind.lower()}_{verdict['why']}")
                 continue
+            if kind != "WONDER":
+                #: A WONDER's question is not marked (it may be asked him);
+                #: its thought is, where it is kept (`note_curiosity_outcome`).
+                text = own_word.stored_text(text, verdict)
+        elif kind == "DETAIL" and _TURN_SOURCE.match(str(effect.get("source") or "")) \
+                and resolve_source(store, effect.get("source")) is None:
+            own_word.refuse(store, site="inner_life.detail", text=text, now=now, writer=WRITER,
+                            verdict={"why": own_word.WHY_UNRESOLVED,
+                                     "ref": str(effect.get("source") or "")[:80]})
+            drop(f"detail_{own_word.WHY_UNRESOLVED}")
+            continue
+        rested = own_word.row_fields(verdict) if verdict else None
         if kind == "FEEL":
             tag = str(effect.get("tag") or "")
             if tag not in EMOTION_TAGS:
@@ -3352,11 +3370,11 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 drop("feel_no_mood_state")
                 continue
         elif kind == "NOTE":
-            route_effects.mark_moment(store, text[:500], now=now, source=SOURCE)
+            route_effects.mark_moment(store, text[:500], now=now, source=SOURCE, rests=rested)
         elif kind in ("REFLECT", "REMEMBER"):
             route_effects.mark_moment(
                 store, text[:1000], now=now, source=f"{SOURCE}_{kind.lower()}",
-                significance="normal",
+                significance="normal", rests=rested,
             )
         elif kind == "SELF":
             #: BRIEF 686 (2): offered to the self-ledger; the soul is edited
@@ -3364,8 +3382,11 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             from mind import selfhood
 
             raw = str(effect.get("refs") or "")
+            #: BRIEF 957: the line's field, judged by `selfhood.offer`.
+            tag = effect.get("rests") or {}
             offered = selfhood.offer(store, text, origin=selfhood.ORIGIN_INNER, now=now,
-                                     refs=selfhood.parse_refs(raw), raw=raw)
+                                     refs=selfhood.parse_refs(raw), raw=raw,
+                                     rests_on=tag.get("on"), rests_ref=tag.get("ref", ""))
             if offered.get("outcome") == "refused":
                 drop("self_refused")
                 continue
@@ -3423,9 +3444,10 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 #: A bare `WONDER NONE` (697c's bench, one of 24 passes) wonders
                 #: nothing, so nothing is kept.
                 if wonder.strip(" .").upper() != mind_residents.TO_HIM_NONE:
-                    route_effects.mark_moment(store, wonder[:1000], now=now,
-                                              source=f"{SOURCE}_reflect",
-                                              significance="normal")
+                    route_effects.mark_moment(store,
+                                              own_word.stored_text(wonder, verdict or {})[:1000],
+                                              now=now, source=f"{SOURCE}_reflect",
+                                              significance="normal", rests=rested)
                 counts[WONDER_THOUGHT_COUNT] = counts.get(WONDER_THOUGHT_COUNT, 0) + 1
                 counts[kind] = counts.get(kind, 0) + 1
                 continue
@@ -3448,7 +3470,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 continue
             outcome, landed = route_effects.note_curiosity_outcome(
                 store, text[:500], now=now, why=f"{SOURCE}", topic=None,
-                thought=wonder[:1000])
+                thought=wonder[:1000], rests_on=(verdict or {}).get("rests_on"),
+                rests_ref=(verdict or {}).get("ref", ""))
             if landed is None:
                 #: BRIEF 638 (4): one he already answered is its own drop.
                 drop("wonder_answered" if outcome == route_effects.WONDER_ANSWERED
@@ -3753,8 +3776,11 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
                                   significance="normal")
         counts[IDEA_THOUGHT_COUNT] = counts.get(IDEA_THOUGHT_COUNT, 0) + 1
         return True
+    #: BRIEF 957: an IDEA is its own thinking, carrying no field; the
+    #: question it mints rests on its guess and is kept marked as one.
     outcome, key = route_effects.note_curiosity_outcome(
-        store, name[:500], now=now, why=f"{SOURCE} idea", topic=subject[:200])
+        store, name[:500], now=now, why=f"{SOURCE} idea", topic=subject[:200],
+        rests_on=own_word.GUESS)
     if key is None:
         return False
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
@@ -4931,8 +4957,8 @@ class InnerLife:
         #: says again what a recent mull left is not applied, nor its THOUGHT
         #: noted; counted on the row's drops by name.
         gist = "" if slipped else deliver.parse_thought(text)
-        if gist and own_word.claims_own_past(gist):
-            #: BRIEF 957: a gist of its own past needs a row of what happened.
+        if gist:
+            #: BRIEF 957: the gist is kept only on what its field holds.
             gist = await asyncio.to_thread(kept_gist, self.store, gist, now=now)
         repeated = 0
         if getattr(self, "_mulling", False):
@@ -6544,23 +6570,27 @@ def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, A
 #: the two sides share a declared constant rather than two string literals.
 LAST_THOUGHT = "last_thought"
 
-#: BRIEF 957: the lines that store a claim (a moment, a finding, a question's
-#: premise), each asked `own_word.gate` before it is applied.
-OWN_WORD_KINDS = frozenset({"NOTE", "REFLECT", "REMEMBER", "RESOLVE", "DETAIL", "WONDER"})
+#: BRIEF 957: the lines that store a claim (a moment, a question's premise),
+#: each carrying its closed field (`deliver.RESTS_KINDS`) and judged by
+#: `own_word.gate_tag` before it is applied. SELF is `selfhood.offer`'s.
+OWN_WORD_KINDS = frozenset(deliver.RESTS_KINDS - {"SELF"})
 
 
-def kept_gist(store: Any, gist: str, *, now: float) -> str:
-    """BRIEF 957: the pass's closing line, or "" when it states its own past
-    (a diary, a dream, last night) with no row of what happened among the
-    refs it gives: 12-11's "The shelf made it into last night's diary ..."
-    rested on its own reply alone and was kept as the thought. Refused by
-    `own_word.gate` (its row says `inner_life.gist`). Reads the store only for
-    such a line."""
-    if not gist or not own_word.claims_own_past(gist):
-        return gist
-    why = own_word.gate(store, site="inner_life.gist", text=gist, refs=[gist], now=now,
-                        writer=WRITER)
-    return "" if why else gist
+def kept_gist(store: Any, line: str, *, now: float) -> str:
+    """BRIEF 957: the pass's closing THOUGHT as kept: its words when its field
+    (`[rests: ...]`, `deliver.parse_thought` keeps it) holds, MARKED when it
+    is a guess, "" when it is refused (no field, its own words alone, a ref
+    that does not resolve). 12-11's "The shelf made it into last night's
+    diary ..." rested on its own reply alone and was kept as the thought.
+    Refused by `own_word.gate_tag` (its row says `inner_life.gist`)."""
+    words, tag = own_word.split_tag(line)
+    if not words.strip():
+        return ""
+    verdict = own_word.gate_tag(store, site="inner_life.gist", text=words, tag=tag, now=now,
+                                writer=WRITER)
+    if verdict["outcome"] == own_word.REFUSED:
+        return ""
+    return own_word.stored_text(words, verdict)
 
 
 def note_thought(store: Any, gist: str, *, trigger: str, now: float) -> dict[str, Any] | None:

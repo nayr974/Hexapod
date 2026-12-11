@@ -252,7 +252,8 @@ def test_DETAIL_IS_IN_THE_INNER_LIFE_GRAMMAR_AND_NOT_THE_SHARED_ONE():
 
 def open_curiosity(store, question: str = "why does the kettle whistle") -> str:
     """Created BY THE WRITER, never hand-written (this file's whole rule)."""
-    key = route_effects.note_curiosity(store, question, now=NOW, why="he asked")
+    key = route_effects.note_curiosity(store, question, now=NOW, why="he asked",
+                                       rests_on="guess")
     assert key == curiosity_key(question)
     return key
 
@@ -379,7 +380,7 @@ def test_RE_ASKING_A_QUESTION_DOES_NOT_ERASE_WHAT_WAS_LEARNED(store):
     assert len(read_row(store, key)["details"]) == 1
 
     #: the same question comes up again, through the mind's writer
-    route_effects.note_curiosity(store, question, now=NOW + 60, why="again")
+    route_effects.note_curiosity(store, question, now=NOW + 60, why="again", rests_on="guess")
     row = read_row(store, key)
     assert [d["text"] for d in row["details"]] == ["resonance"]
     #: and the fields that writer DOES own still moved
@@ -400,7 +401,7 @@ async def test_THE_MEMORY_TOOLS_OWN_WRITER_CARRIES_THE_DETAILS_TOO(store):
 
     tools = {t.name: t for t in memory_tool.build(ToolsConfig.from_env({}))}
     got = await tools["note_curiosity"].executor(
-        {"question": question},
+        {"question": question, "rests_on": "guess"},  # BRIEF 957: the field
         ToolContext(store=store, session_id="reachy", run_id="run-7"),
     )
     assert got["ok"] is True
@@ -420,7 +421,7 @@ def test_THE_CARRIED_SET_HOLDS_ONLY_FIELDS_COPIED_VERBATIM():
 
 
 DETAIL_REPLY = "\n".join([
-    "NOTE I went and looked this up",
+    "NOTE I went and looked this up [rests: guess]",  # BRIEF 957
     "DETAIL why does the kettle whistle | the spout resonates | https://physics.example",
     "IDEA tell him about the kettle | pause_after_speech",
 ])
@@ -550,7 +551,7 @@ async def test_A_PASS_CUT_SHORT_KEEPS_WHAT_IT_HAD_ALREADY_WRITTEN(store):
     write_scene(store, quiet=True)
     key = open_curiosity(store)
     #: the reply stops mid-IDEA, as a cut stream does
-    partial = ("NOTE I went and looked this up\n"
+    partial = ("NOTE I went and looked this up [rests: guess]\n"
                "DETAIL why does the kettle whistle | the spout resonates "
                "| https://physics.example\n"
                "IDEA tell him abo")

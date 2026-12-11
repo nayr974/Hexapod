@@ -95,7 +95,8 @@ def _facts(store) -> list[tuple[str, dict]]:
 
 def _raise(store, question: str, line: str) -> tuple[str, agenda.Item, float]:
     raised = time.time() - 30.0
-    key = route_effects.note_curiosity(store, question, now=raised - 600.0, why="inner_life")
+    key = route_effects.note_curiosity(store, question, now=raised - 600.0, why="inner_life",
+                                       rests_on="guess")
     item = agenda.Item(subject=key, origin="topic", best_moment=agenda.MOMENT_ANY,
                        why="topic", store_key=key, family=key,
                        topic_key=cooling.topic_key(question))
@@ -182,7 +183,7 @@ def test_calling_the_question_vague_and_asking_what_it_means_closes_it_as_not_hi
 def test_look_yourself_settles_no_conclusion_and_answers_nothing(store):
     """44776 "You can look yourself." closed two loom conclusions as settled."""
     key = route_effects.note_curiosity(store, RIGHT_Q, now=time.time() - 600.0,
-                                       why="inner_life")
+                                       why="inner_life", rests_on="guess")
     turn = _his(store, LOOK)
     judge = ca.AnswerJudge(store, gateway=None)
     pool = [(key, _row(store, key), 1.0)]

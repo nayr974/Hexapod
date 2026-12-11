@@ -193,7 +193,7 @@ async def test_UNDER_ANY_TWO_DAYS_SURVIVE_FOUR_FACTS_FOUR_MOMENTS_FOUR_LINES(sto
         await t["remember_fact"].executor(
             {"who": "ryan", "fact": f"the marimba fact number {i}"}, ctx(store))
         await t["mark_moment"].executor(
-            {"moment": f"the marimba moment number {i}"}, ctx(store))
+            {"moment": f"the marimba moment number {i}", "rests_on": "guess"}, ctx(store))
         store.append("turns", {"session_id": "reachy", "role": "user",
                                "text": f"the marimba line number {i}"}, writer="test")
     days = [ago(4), ago(2)]

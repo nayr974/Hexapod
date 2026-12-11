@@ -49,7 +49,9 @@ BOUND = 512
 #: Turn 35341's closing lines, verbatim (its DETAIL source shortened).
 CUT_OUTPUT = (
     "FEEL focused 0.5\n"
-    "NOTE spent the quiet on whether anchors or retrieval is what raises my score\n"
+    #: BRIEF 957: the NOTE line now ends with what it rests on.
+    "NOTE spent the quiet on whether anchors or retrieval is what raises my score "
+    "[rests: guess]\n"
     "WONDER Whether the recall tool's")
 CUT_KEY = "curiosity.whether-the-recall-tool-s"
 CUT_QUESTION = "Whether the recall tool's"
@@ -145,11 +147,13 @@ async def test_the_same_line_under_the_bound_is_a_question(store):
     """The control: the rule is the bound, not the words. BRIEF 697c (2): a
     WONDER mints by its line to him, so the control carries one."""
     line = "Does the recall tool keep your days apart?"
-    await il.InnerLife(_mind(store, f"{CUT_OUTPUT} | {line}", BOUND - 100)).mull("act")
+    await il.InnerLife(_mind(store, f"{CUT_OUTPUT} | {line} [rests: guess]",
+                             BOUND - 100)).mull("act")
     from brain.tools.memory import curiosity_key
 
     row = _row(store, curiosity_key(line))
-    assert row["question"] == line and row["thought"] == CUT_QUESTION
+    #: BRIEF 957: a wonder resting on its guess keeps its thought marked.
+    assert row["question"] == line and row["thought"] == f"(my guess) {CUT_QUESTION}"
 
 
 def _seed_cut_run(store, *, run_id: str = "r574dbf1f152d") -> float:
@@ -165,7 +169,7 @@ def _seed_cut_run(store, *, run_id: str = "r574dbf1f152d") -> float:
                               limit=1)[0]["ts"])
     #: what the pre-654 pass minted from that line, at the pass's instant
     assert route_effects.note_curiosity(store, CUT_QUESTION, now=start,
-                                        why="inner_life") == CUT_KEY
+                                        why="inner_life", rests_on="guess") == CUT_KEY
     return start
 
 
@@ -199,7 +203,8 @@ def _goal(store, at: float) -> dict:
 @pytest.mark.asyncio
 async def test_a_detail_tagged_elsewhere_is_not_filed_on_the_stepped_goal(store):
     at = time.time()
-    other = route_effects.note_curiosity(store, QUOTE_Q, now=at - 600.0, why="inner_life")
+    other = route_effects.note_curiosity(store, QUOTE_Q, now=at - 600.0, why="inner_life",
+                                         rests_on="guess")
     goal = _goal(store, at - 300.0)
     reply = f"DETAIL {other} | {SHERLOCK} | {SHERLOCK_URL}\nTHOUGHT The quote is Holmes."
     loop = _mind(store, reply, 40)
@@ -239,7 +244,7 @@ def test_a_detail_naming_nothing_live_is_filed_nowhere(store):
 def _raised_question(store) -> tuple[str, agenda.Item, float]:
     raised = time.time() - 27.0
     key = route_effects.note_curiosity(store, CUT_QUESTION, now=raised - 600.0,
-                                       why="inner_life")
+                                       why="inner_life", rests_on="guess")
     row = _row(store, key)
     row["details"] = [{"text": DETAIL_ON_IT, "source": "recall_memory", "ts": raised - 300}]
     store.set("state", key, {"json": row}, writer="test")
@@ -288,7 +293,7 @@ def test_his_denial_answers_nothing_stores_no_fact_closes_the_record_and_cools_i
     assert curiosity.answered(store, "Whether the recall tool returns my own lines") == key
     assert route_effects.note_curiosity(
         store, "Whether the recall tool returns my own written lines", now=time.time(),
-        why="inner_life") is None
+        why="inner_life", rests_on="guess") is None
 
 
 def test_a_real_answer_still_resolves_as_his(store):

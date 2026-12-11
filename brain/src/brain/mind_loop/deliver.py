@@ -344,7 +344,25 @@ def _decline(text: str) -> bool:
     return stripped in {s.upper() for s in SENTINELS} or not stripped
 
 
+#: BRIEF 957: the kinds whose line ends with what it rests on
+#: (`own_word.split_tag`), its tag carried on the effect as `rests`.
+RESTS_KINDS = frozenset({"NOTE", "REFLECT", "REMEMBER", "WONDER", "SELF"})
+
+
 def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
+    """One line's effect; BRIEF 957: a `RESTS_KINDS` line's closing tag is
+    taken off before its shape is read and kept as `rests` (absent when the
+    line carried none: `inner_life.apply_effects` refuses it)."""
+    tag = None
+    if kind in RESTS_KINDS:
+        rest, tag = own_word.split_tag(rest)
+    out = _parse_shape(kind, rest)
+    if out is not None and tag is not None:
+        out["rests"] = tag
+    return out
+
+
+def _parse_shape(kind: str, rest: str) -> dict[str, Any] | None:
     """`ivp:178-188`: `GOAL <id> done` only; everything else is text.
 
     **TASK 181 ADDS FOUR KINDS AND EACH ONE HAS A SHAPE TO GET WRONG**, so each
@@ -522,7 +540,13 @@ def parse_thought(full: str) -> str:
             text = match.group(1).strip().strip("*").strip().strip('"').strip()
             if text:
                 found = text
-    return found[:THOUGHT_MAX_CHARS]
+    #: BRIEF 957: the line's closing `[rests: ...]` tag is its field, not its
+    #: words: the words are clipped, the tag kept whole for `kept_gist`.
+    words, tag = own_word.split_tag(found)
+    words = words.strip().strip("*").strip().strip('"').strip()[:THOUGHT_MAX_CHARS]
+    if tag is None or not words:
+        return words
+    return f"{words} [rests: {tag['on']} {tag['ref']}]".replace(" ]", "]")
 
 
 #: **BRIEF 697 A (5): a reading pass's short name for what it found.**

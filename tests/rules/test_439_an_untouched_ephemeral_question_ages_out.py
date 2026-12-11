@@ -64,12 +64,18 @@ def _decay_row(store):
     return rows[-1]
 
 
+def _note(store, *, now):
+    """The hum question, noted (BRIEF 957: resting on its guess)."""
+    return route_effects.note_curiosity(store, "what is the hum by the window", now=now,
+                                        rests_on="guess")
+
+
 def _status(store, key):
     return _raw(store, key).get("status")
 
 
 def test_AN_EPHEMERAL_ROW_NOBODY_TOUCHED_BORN_4_H_BEFORE_THE_PASS_IS_ARCHIVED(store):
-    key = route_effects.note_curiosity(store, "what is the hum by the window", now=time.time())
+    key = _note(store, now=time.time())
     row = _untouched(store, key)
     assert "last_touched_ts" not in row and row.get("ephemeral") is True
 
@@ -81,9 +87,9 @@ def test_AN_EPHEMERAL_ROW_NOBODY_TOUCHED_BORN_4_H_BEFORE_THE_PASS_IS_ARCHIVED(st
 
 def test_A_ROW_BORN_4_H_AGO_BUT_NOTED_1_H_AGO_SURVIVES_and_ages_from_the_note(store):
     first = time.time()
-    key = route_effects.note_curiosity(store, "what is the hum by the window", now=first)
+    key = _note(store, now=first)
     born = _born(_raw(store, key))
-    route_effects.note_curiosity(store, "what is the hum by the window", now=born + 3 * HOUR)
+    _note(store, now=born + 3 * HOUR)
     assert _raw(store, key)["times"] == 2
 
     curiosity.decay_curiosities(store, born + 4 * HOUR, could_ask=True)
@@ -109,7 +115,7 @@ def test_A_DURABLE_ROW_WITH_NO_TOUCH_FOR_31_D_IS_ARCHIVED(store):
 
 
 def test_A_SECOND_PASS_10_MIN_AFTER_THE_FIRST_DOES_NOT_REVIVE_THE_CLOCK(store):
-    key = route_effects.note_curiosity(store, "what is the hum by the window", now=time.time())
+    key = _note(store, now=time.time())
     born = _born(_untouched(store, key))
 
     curiosity.decay_curiosities(store, born + 2 * HOUR + 55 * 60.0, could_ask=True)
@@ -123,13 +129,13 @@ def test_A_SECOND_PASS_10_MIN_AFTER_THE_FIRST_DOES_NOT_REVIVE_THE_CLOCK(store):
 
 def test_NOTE_CURIOSITY_WRITES_LAST_TOUCHED_TS_when_it_mints_and_when_it_re_notes(store):
     minted = time.time()
-    key = route_effects.note_curiosity(store, "what is the hum by the window", now=minted)
+    key = _note(store, now=minted)
     row = _raw(store, key)
     assert row["last_touched_ts"] == minted, row
     assert row["last_seen"] == curiosity.iso(minted)
 
     again = _born(row) + HOUR
-    route_effects.note_curiosity(store, "what is the hum by the window", now=again)
+    _note(store, now=again)
     row = _raw(store, key)
     assert row["times"] == 2 and row["last_touched_ts"] == again, row
     assert row["last_seen"] == curiosity.iso(again)

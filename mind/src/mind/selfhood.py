@@ -629,9 +629,14 @@ def ref_counts(store: StoreLike) -> dict[str, int]:
 
 
 def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
+          rests_on: str | None, rests_ref: str = "",
           refs: Sequence[str] = (), section: str | None = None,
           tz: str = DEFAULT_TZ, raw: str | None = None) -> dict[str, Any]:
     """(2) One noticing, from any of the four doors. Returns what became of it.
+
+    BRIEF 957: `rests_on` (with `rests_ref`) is REQUIRED, the closed field of
+    what it rests on (`own_word.RESTS`), judged before anything is kept (his
+    own view is his word and is not judged).
 
     BRIEF 789 (2): `raw` is the ref text the writer was given (a SELF line's
     rows after the bar, loom's beat ids, a taste's receipts), kept on the
@@ -652,21 +657,25 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
     if not his and not first_person(text):
         _ledger(store, EVENT_REFUSED, {"origin": origin, "why": "not first person"})
         return {"outcome": "refused", "why": "not first person"}
+    rested: dict[str, str] = {}
     if not his:
         why = names_a_thing(store, text)
         if why:
             _ledger(store, EVENT_REFUSED, {"origin": origin, "why": why})
             return {"outcome": "refused", "why": why}
-        #: BRIEF 957: 789's ground, WIDENED. An observation of its own past
-        #: (a dream, a diary, last night) needs a row of what happened; its
-        #: own reply is evidence of how it talks, never of what it tells of.
+        #: BRIEF 957: WHAT THE NOTICING RESTS ON, a closed field judged by
+        #: code (`own_word.gate`): its own words alone, no field, or a ref
+        #: that does not hold are refused; a guess is kept MARKED and never
+        #: stands (`standing`). The refs above stay its evidence (789's
+        #: days); the field is whether it may be kept at all.
         from . import own_word
 
-        why = own_word.gate(store, site=f"selfhood.{origin}", text=text, refs=list(refs),
-                            now=now)
-        if why:
-            _ledger(store, EVENT_REFUSED, {"origin": origin, "why": why})
-            return {"outcome": "refused", "why": why}
+        verdict = own_word.gate(store, site=f"selfhood.{origin}", text=text,
+                                rests_on=rests_on, ref=rests_ref, now=now)
+        if verdict["outcome"] == own_word.REFUSED:
+            _ledger(store, EVENT_REFUSED, {"origin": origin, "why": verdict["why"]})
+            return {"outcome": "refused", "why": verdict["why"]}
+        rested = own_word.row_fields(verdict)
     got = {r: resolve(store, r, tz=tz) for r in dict.fromkeys(str(r) for r in refs)}
     items = [e for e in got.values() if e is not None]
     record = _refs_record(raw, refs, got)
@@ -678,8 +687,12 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
         record = _refs_record(raw, refs, {r: {"ref": r} for r in refs})
     every = observations(store)
     same = None
+    guess = _guess(rested)
     for oid, obs in every.items():
-        if bool(obs.get("his_view")) == his and near_duplicate(text, str(obs.get("sentence"))):
+        #: BRIEF 957: a guess joins only a guess; it never strengthens a
+        #: noticing kept on what happened.
+        if bool(obs.get("his_view")) == his and _guess(obs) == guess \
+                and near_duplicate(text, str(obs.get("sentence"))):
             same = oid
             break
     if same is not None:
@@ -694,7 +707,7 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
     obs = {"id": oid, "sentence": text, "section": section or section_for(text),
            "origin": origin, "his_view": his, "evidence": [], "strength": 0.0,
            "strength_at": round(now, 3), "created": iso(now), "contradicts": [],
-           "history": []}
+           "history": [], **rested}
     added = add_evidence(obs, items, now=now)
     for other_id, other in every.items():
         if other.get("his_view") or his:
@@ -720,11 +733,19 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
     return {"outcome": "new", "obs": oid, "days": added}
 
 
+def _guess(obs: Mapping[str, Any]) -> bool:
+    """BRIEF 957: is this noticing (or its field) kept as a guess? Pure."""
+    from .own_word import is_guess
+
+    return is_guess(obs)
+
+
 def standing(every: Mapping[str, Mapping[str, Any]], now: float) -> dict[str, float]:
     """(3) What stands: at `STAND` or over, not his view, and of a
-    contradicting pair the stronger only."""
+    contradicting pair the stronger only. BRIEF 957: a guess never stands:
+    it is character, not a record, and never reaches the soul."""
     out = {oid: strength(o, now) for oid, o in every.items()
-           if not o.get("his_view") and strength(o, now) >= STAND}
+           if not o.get("his_view") and not _guess(o) and strength(o, now) >= STAND}
     for oid in list(out):
         for other in every[oid].get("contradicts") or ():
             if other in out and oid in out and out[other] > out[oid]:
@@ -1189,6 +1210,7 @@ def mine_his_views(store: StoreLike, soul: dict[str, Any], *, now: float,
             continue
         for word in his_view_words(str(row.get("text") or "")):
             offer(store, f"{HIS_NAME} says I'm {word}.", origin=ORIGIN_HIS, now=now,
+                  rests_on="he_said", rests_ref=f"turns:{row.get('id')}",
                   refs=[f"turns:{row.get('id')}"], tz=tz)
             n += 1
     return n
@@ -1237,8 +1259,14 @@ def offer_tastes(store: StoreLike, *, now: float) -> int:
             continue
         sentence = f"I'm drawn to {label}." if charge > 0 else f"I'm uneasy in {label}."
         refs = receipt_refs(row)
+        #: BRIEF 957: the field from the receipts it holds (`ground_of`): its
+        #: voiced verdicts are its own replies, so a taste resting on them
+        #: alone is kept as a guess and never stands.
+        from .own_word import ground_of
+
+        on, ref = ground_of(store, refs)
         got = offer(store, sentence, origin=ORIGIN_TASTE, now=now, refs=refs, section="care",
-                    raw=" ".join(refs))
+                    raw=" ".join(refs), rests_on=on, rests_ref=ref)
         n += got.get("outcome") in ("new", "strengthened")
     return n
 
@@ -1562,7 +1590,12 @@ def describe(store: StoreLike, *, now: float) -> dict[str, Any]:
                         "beside": [{"id": o, "sentence": every[o]["sentence"],
                                     "strength": round(strength(every[o], now), 4)}
                                    for o in beside]})
-    obs_out = sorted(({"id": oid, "sentence": o.get("sentence"), "section": o.get("section"),
+    from .own_word import marked
+
+    #: BRIEF 957: a noticing kept as a guess reads as one.
+    obs_out = sorted(({"id": oid, "sentence": marked(o.get("sentence")) if _guess(o)
+                       else o.get("sentence"), "section": o.get("section"),
+                       "guess": _guess(o),
                        "origin": o.get("origin"), "his_view": bool(o.get("his_view")),
                        "strength": round(strength(o, now), 4), "stands": oid in stand,
                        "days": sorted(_days(o)), "evidence": len(o.get("evidence") or ())}

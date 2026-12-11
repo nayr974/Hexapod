@@ -120,7 +120,7 @@ class _Question:
 
     def act(self, store, at: float) -> None:
         self.key = route_effects.note_curiosity(store, QUESTION, now=at - 600.0,
-                                                why="inner_life idea")
+                                                why="inner_life idea", rests_on="guess")
         item = agenda.Item(subject=self.key, origin="topic",
                            best_moment=agenda.MOMENT_ANY, why="topic",
                            store_key=self.key, topic_key=cooling.topic_key(QUESTION))

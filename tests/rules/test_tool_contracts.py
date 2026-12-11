@@ -619,15 +619,19 @@ PROMISES: dict[str, Promise] = {
                "mind.page.ryan", "mind.page_index.ryan"),
         own_ledger=True,
     ),
+    #: BRIEF 957: the schema's first `rests_on` is `happened`, which needs a
+    #: row; the promise's payload says a guess (kept, marked as one).
     "mark_moment": Promise(
         clause="A moment is a LEDGER row and not a `state` key -- it is an "
                "event in a life, not a fact about one.",
         own_ledger=True,
+        extra={"rests_on": "guess"},
     ),
     "note_curiosity": Promise(
         clause="'`curiosity.<slug>`' -- one keyed `state` row, status open.",
         state=("curiosity.why-is-steel-stronger-than-iron",),
         own_ledger=True,
+        extra={"rests_on": "guess"},
     ),
     #: 859: his ask to think something over, one item on one row.
     "think_over": Promise(

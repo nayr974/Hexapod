@@ -65,13 +65,15 @@ PASS_NOW = 1_788_000_000.0
 THOUGHT_TEXT = "The kettle in that kitchen is the loudest thing he owns."
 #: One pass's output: the grammar lines the faculty already parses, closed by
 #: the one line 330 adds.
+#: BRIEF 957: each line says what it rests on; a guess is kept marked.
 WITH_THOUGHT = "\n".join([
-    "NOTE he mentioned the kettle again",
+    "NOTE he mentioned the kettle again [rests: guess]",
     "IDEA ask him about the kettle | pause_after_speech",
-    f"THOUGHT {THOUGHT_TEXT}",
+    f"THOUGHT {THOUGHT_TEXT} [rests: guess]",
 ])
+KEPT = f"(my guess) {THOUGHT_TEXT}"
 WITHOUT_THOUGHT = "\n".join([
-    "NOTE he mentioned the kettle again",
+    "NOTE he mentioned the kettle again [rests: guess]",
     "IDEA ask him about the kettle | pause_after_speech",
 ])
 
@@ -147,14 +149,14 @@ async def test_a_pass_that_closes_with_a_THOUGHT_line_carries_it_as_a_gist(store
     loop = make_loop(store, reply=WITH_THOUGHT)
     got = await il.InnerLife(loop).mull("act")
 
-    assert got["gist"] == THOUGHT_TEXT, "the pass reports what it thought"
+    assert got["gist"] == KEPT, "the pass reports what it thought"
     (row,) = pass_rows(store)
-    assert row["gist"] == THOUGHT_TEXT, "and the row carries it"
+    assert row["gist"] == KEPT, "and the row carries it"
     assert row["effects"]["NOTE"] == 1, "the effects are untouched by the line"
 
     state = read_state(store, il.STATE) or {}
     thought = state["last_thought"]
-    assert thought["text"] == THOUGHT_TEXT
+    assert thought["text"] == KEPT
     assert thought["trigger"] == got["trigger"]
     #: THE CLOCK THE LOOP WAS BUILT WITH, never a literal.
     assert as_epoch(thought["at"]) == pytest.approx(PASS_NOW)
@@ -192,11 +194,11 @@ async def test_a_pass_with_no_THOUGHT_line_has_no_gist_and_none_is_synthesised(s
 
     #: THE SAME DRIVER, THE SAME STORE, ONE LINE MORE.
     spoken = await il.InnerLife(make_loop(store, reply=WITH_THOUGHT)).mull("act")
-    assert spoken["gist"] == THOUGHT_TEXT
+    assert spoken["gist"] == KEPT
     before, after = pass_rows(store)
-    assert "gist" not in before and after["gist"] == THOUGHT_TEXT
+    assert "gist" not in before and after["gist"] == KEPT
     assert (read_state(store, il.STATE) or {})["last_thought"]["text"] \
-        == THOUGHT_TEXT
+        == KEPT
 
 
 @pytest.mark.asyncio
@@ -316,7 +318,7 @@ async def test_a_pass_puts_no_turn_of_its_own_on_HIS_session(store):
     #: is what makes the absence below a reading about ROUTE and not about a
     #: pass that produced nothing.
     assert (read_state(store, il.STATE) or {})["last_thought"]["text"] \
-        == THOUGHT_TEXT
+        == KEPT
     his = [r for r in store.query("turns", order="id asc")
            if str(r["session_id"]) == SESSION]
     assert his == [], f"the pass wrote on his session: {his}"

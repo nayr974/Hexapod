@@ -257,7 +257,9 @@ async def test_a_spoken_pass_is_marked_writes_nothing_and_leaves_the_next_pass_h
 
 @pytest.mark.asyncio
 async def test_a_pass_with_one_grammar_line_is_kept(store):
-    loop, gw = mind_with(store, "[EMOTION:happy] Hmm.\nNOTE he hums while he works",
+    #: BRIEF 957: the NOTE says what it rests on.
+    loop, gw = mind_with(store, "[EMOTION:happy] Hmm.\nNOTE he hums while he works "
+                                "[rests: guess]",
                          "THOUGHT the room has settled.")
     got = await il.InnerLife(loop).mull("act")
     assert got["effects"]["NOTE"] == 1

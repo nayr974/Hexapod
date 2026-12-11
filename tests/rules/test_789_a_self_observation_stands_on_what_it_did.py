@@ -28,7 +28,7 @@ from brain.store import Store
 from brain.store import store as store_mod
 from mind.common import iso, read_state, write_state
 
-from mind import selfhood, taste
+from mind import own_word, selfhood, taste
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -64,6 +64,13 @@ def _three_days(store, monkeypatch, t0: float) -> list[tuple[int, int]]:
 
 
 def _self_line(store, now: float, line: str) -> None:
+    #: BRIEF 957: a SELF line says what it rests on; here a turn of his that
+    #: asked (seeded), its cited rows kept as the evidence.
+    if "[rests" not in line:
+        his = store.append("turns", {"session_id": "reachy", "role": "user",
+                                     "source": "voice", "text": "What are you like?"},
+                           writer="test")
+        line = f"{line} [rests: he_said turn {his}]"
     kind, rest = line.split(" ", 1)
     effect = deliver.parse_self_effect(kind, rest)
     assert effect is not None and effect["kind"] == "SELF"
@@ -117,8 +124,10 @@ def test_a_loom_offer_on_his_beats_rests_on_the_replies(store, monkeypatch):
     t0 = time.time()
     pairs = _three_days(store, monkeypatch, t0)
     cited = " ".join(f"t{his}" for his, _ in pairs)
+    on, ref = own_word.ground_of(store, cited)  # BRIEF 957: as `loom._pass` sets it
+    assert (on, ref) == ("he_said", f"turns:{pairs[0][0]}")
     got = selfhood.offer(store, SENTENCE, origin=selfhood.ORIGIN_LOOM, now=t0,
-                         refs=selfhood.parse_refs(cited))
+                         refs=selfhood.parse_refs(cited), rests_on=on, rests_ref=ref)
     assert got["days"] == 3, got
     assert "raw=cited" in (REPO / "mind" / "src" / "mind" / "loom.py").read_text(encoding="utf-8")
 

@@ -330,11 +330,13 @@ def test_his_sources_agree_with_the_quiet_gate():
 
 GRAMMAR = "\n".join([
     "FEEL curious 0.7 the kettle",
-    "NOTE he mentioned the kettle again",
-    "REFLECT I notice I like the kitchen",
-    "REMEMBER the kettle is the loud one",
+    #: BRIEF 957: each claim line ends with what it rests on.
+    "NOTE he mentioned the kettle again [rests: guess]",
+    "REFLECT I notice I like the kitchen [rests: guess]",
+    "REMEMBER the kettle is the loud one [rests: guess]",
     #: BRIEF 697c (2): a WONDER carries its line to him.
-    "WONDER why that kettle whistles so loudly | Why does your kettle whistle so loudly?",
+    "WONDER why that kettle whistles so loudly | Why does your kettle whistle so loudly? "
+    "[rests: guess]",
     #: BRIEF 715 (3): an IDEA is a question only as a line to him.
     "IDEA the kettle on your stove at night | pause_after_speech",
     "GOAL g1 done",
@@ -576,7 +578,8 @@ def test_A_RESOLVE_OF_A_CURIOSITY_NOBODY_ASKED_IS_REFUSED(store):
 def test_A_RESOLVE_WITH_A_SOURCE_CLOSES_THE_CURIOSITY_IT_NAMES(store):
     from brain.mind_loop import route_effects
 
-    key = route_effects.note_curiosity(store, "why does the kettle whistle", now=NOW)
+    key = route_effects.note_curiosity(store, "why does the kettle whistle", now=NOW,
+                                       rests_on="guess")
     assert key is not None
     _r, effects, _p, _t = il.deliver.parse_output(
         f"RESOLVE {key} | https://example.invalid/kettles",
@@ -933,7 +936,7 @@ def test_THE_DROPS_ARE_COUNTED_BY_REASON_not_as_a_bare_number(store):
         "FEEL ecstatic 0.9",
         "IDEA something | whenever",
         "RESOLVE curiosity.nothing | https://example.invalid/x",
-        "NOTE a real one",
+        "NOTE a real one [rests: guess]",
     ])
     _r, effects, _p, _t = il.deliver.parse_output(text, effect_re=il.deliver.INNER_LIFE_RE)
     counts = il.apply_effects(store, effects, now=NOW)

@@ -106,7 +106,8 @@ async def test_a_question_the_mull_notes_cites_its_pass_and_what_it_looked_up(st
         "session_id": "reachy-iv"}}, writer="test.738")
     registry = ToolRegistry([*memory_tool.build(dataclasses.replace(ToolsConfig.from_env({})))])
     res = await registry.execute("note_curiosity", json.dumps(
-        {"question": "Which printer does he run three plates on?"}), _pass_ctx(store))
+        {"question": "Which printer does he run three plates on?", "rests_on": "guess"}),
+        _pass_ctx(store))
     assert res.result["ok"] is True, res
     row = store.get("state", res.result["key"])["json"]
     cites = row.get("cites") or []

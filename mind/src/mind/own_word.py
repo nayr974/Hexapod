@@ -11,28 +11,29 @@ life's gist ("The shelf made it into last night's diary ..."), two moments
 does the diary say about tonight?"). No row of anything that happened held a
 diary or a dream: only its own spoken line did.
 
-THE RULE, ONE OWNER:
+THE RULE IS A CLOSED FIELD, NOT A READING OF THE WORDS (planning's rework of
+957; decision 371 rules out a hand-kept word list). Every gated write says
+what it RESTS ON, one of four (`RESTS`), with its ref:
 
-* Where its own reply is read as a source it is LABELLED as something it
-  SAID (`SAID_WHO`, `SAID_NOTE`), never shown as what happened.
-* A stored claim about its OWN past or its own records (a dream, a diary, a
-  journal, something it did last night or yesterday: `claims_own_past`)
-  needs a ground other than its own spoken line: a row of what happened
-  (`lived`: `selfhood.resolve`'s lived evidence, test_789's ground for a
-  self-observation, less the `spoken` kind -- its own reply). One resting on
-  its reply alone, or on nothing, is REFUSED at the write (`gate`), with one
-  `own_word.refused` row naming the site. Every writer of a claim asks it:
-  self-observations, moments (the inner life's NOTE, REFLECT, REMEMBER and
-  the memory tool's `mark_moment`), findings (the inner life's RESOLVE and
-  DETAIL), facts about itself, the inner life's gist, and curiosities'
-  premises (`premise=True`: a question presupposes what it asks about).
+* `happened`: something that happened. It stands only on a ref that
+  `selfhood.resolve` takes as LIVED evidence (test_789's ground: an act, a
+  lived ledger row, a moment marked outside the inner life) and whose kind is
+  not `spoken` -- its own reply is something it said.
+* `he_said`: something he said. It stands only on a ref that resolves to a
+  turn of HIS, read from the row (his role, his channels, not talked past;
+  not marked overheard or denied by `turn_marks`).
+* `i_said`: something it said out loud. ALONE it is no record: refused.
+* `guess`: its guess. Stored MARKED as a guess (`GUESS_MARK` on the words,
+  `rests_on: guess` on the row) and read as one wherever it is read, never as
+  fact: decision 402's character, not a record.
 
-The reply itself is untouched: what it says aloud is character.
+CODE DECIDES (`judge`): a missing or unknown field, a ref that does not
+resolve, or one of the wrong kind falls to REFUSED, never to stored. A refusal
+writes one `own_word.refused` row naming the site, the field, the ref and why
+(`gate`). The reply itself is untouched: what it says aloud is character.
 
-A recount of an exchange ("I asked him yesterday", "he told me last night")
-is 715's (`recount.claims`) and is not a claim about its own past here: its
-own asking IS its spoken line. A record word owned by him or another person
-("his diary dates", "she dreamed") is not its own.
+Where its own reply is READ as a source it is labelled as something it SAID
+(`SAID_WHO`, `SAID_NOTE`).
 
 `mind` imports nothing (`mind/pyproject.toml`): the store is duck-typed.
 Never raises: a read that fails grounds nothing.
@@ -45,97 +46,116 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .common import append_ledger, iso, truncate
+from .common import append_ledger, is_his_words, iso, truncate
 
 log = logging.getLogger(__name__)
 
 WRITER = "mind.own_word"
 LEDGER_SOURCE = "route"
 REFUSED_EVENT = "own_word.refused"
-#: The refusal's reason, on every site's drop and row.
-WHY = "own_word_only"
+
+#: THE CLOSED FIELD.
+HAPPENED = "happened"
+HE_SAID = "he_said"
+I_SAID = "i_said"
+GUESS = "guess"
+RESTS: tuple[str, ...] = (HAPPENED, HE_SAID, I_SAID, GUESS)
+#: The field's name on a tool's schema and on a stored row, and its ref's.
+FIELD = "rests_on"
+REF_FIELD = "rests_ref"
+#: A ref is a few rows named (`turn 12`, `ledger 88`, `tool 4`).
+REF_CHARS = 80
+
+#: What `judge` decides.
+STORED = "stored"
+STORED_GUESS = "stored_as_guess"
+REFUSED = "refused"
+
+#: Why a write was refused (on its row and its site's drop).
+WHY_NO_FIELD = "no_rests_on"
+WHY_I_SAID = "i_said_alone"
+WHY_NO_REF = "no_ref"
+WHY_UNRESOLVED = "ref_unresolved"
+WHY_SPOKEN = "happened_on_its_own_reply"
+WHY_NOT_LIVED = "happened_not_lived"
+WHY_NOT_HIS = "he_said_not_his_turn"
+
+#: A guess, as stored and read.
+GUESS_MARK = "(my guess)"
+
 #: The robot's own reply, where a reader is shown it (the inner life's
 #: grounding and conversation blocks): something it SAID.
 SAID_WHO = "you said (out loud)"
 SAID_NOTE = ("A line of yours here is what you SAID, not a record of what "
              "happened: a dream, a diary, a memory or something you did that it "
              "tells of is not true because you said it, and is never kept as fact.")
-#: The kind `selfhood.resolve` gives its own reply said aloud: never a ground
-#: for a claim about its own past.
+#: The kind `selfhood.resolve` gives its own reply said aloud.
 SPOKEN = "spoken"
 CLAIM_CHARS = 200
 
-#: Its records: a diary, its journal, a dream it had. A bare "journal" is
-#: a paper a search found, and "dreaming" is reverie's wish: neither is here.
-_RECORD_RE = re.compile(
-    r"\b(diary|diaries|dreamt|dreamed|dreams?(?=\s+diary)|(?<=my\s)journal|"
-    r"(?<=my\s)dreams?|(?<=last night's\s)dreams?)\b", re.I)
-#: A diary date is his calendar, never its record.
-_CALENDAR_RE = re.compile(r"\bdiary\s+dates?\b", re.I)
-#: The words before a record word that make it another's; any other
-#: possessive does too ("Pepys's diary"), except a day's ("last night's").
-_OWNERS = frozenset({"his", "he", "he'd", "ryan", "she", "she'd", "her", "they", "they'd",
-                     "their"})
-_DAY_POSSESSIVE = frozenset({"night's", "tonight's", "today's", "yesterday's", "morning's",
-                             "day's", "week's"})
-_OWNER_SPAN = 4
-#: "the diary of ..." is someone's.
-_OF_RE = re.compile(r"\s+of\b", re.I)
-#: A time in its past ("I got a bit of one last night").
-_PAST_RE = re.compile(
-    r"\b(last\s+night|yesterday|this\s+morning|earlier\s+today|overnight|"
-    r"the\s+other\s+(?:night|day)|while\s+(?:you|he)\s+(?:were|was)\s+"
-    r"(?:away|out|gone|asleep))\b", re.I)
-_I_RE = re.compile(r"\bI(?:'m|’m|'ve|’ve|'d|’d)?\b")
-_WORD_RE = re.compile(r"[A-Za-z'’]+")
-_SENTENCE_RE = re.compile(r"[^.?!]+[.?!]?[\"”']?")
+#: THE FIELD ON A TOOL'S SCHEMA (`mark_moment`, `note_curiosity`,
+#: `remember_fact` about itself): both properties bounded.
+SCHEMA_PROPERTIES: dict[str, Any] = {
+    FIELD: {
+        "type": "string", "enum": list(RESTS),
+        "description": (
+            "What this rests on, one of four: 'happened' (something that happened: give "
+            "its row in rests_ref, e.g. 'tool 12' or 'ledger 88'), 'he_said' (something "
+            "he said: give his turn, e.g. 'turn 61681'), 'i_said' (only something you "
+            "said out loud: that is never kept as a record), 'guess' (your guess: kept, "
+            "marked as a guess)."),
+    },
+    REF_FIELD: {
+        "type": "string", "maxLength": REF_CHARS,
+        "description": "The row it rests on, for 'happened' or 'he_said': 'turn 61681', "
+                       "'tool 12', 'ledger 88'.",
+    },
+}
+
+#: THE FIELD ON AN INNER-LIFE LINE: a closing tag, `[rests: happened ledger
+#: 88]`, `[rests: he_said turn 12]`, `[rests: i_said]`, `[rests: guess]`.
+TAG_RE = re.compile(r"\s*\[\s*rests?(?:[\s_]+on)?\s*:?\s*([^\]]*)\]\s*$", re.I)
+#: The field's own spellings at the head of a tag, longest first.
+_HEADS = re.compile(r"^(something[\s_]+that[\s_]+happened|happened|he[\s_]+said|"
+                    r"i[\s_]+said|my[\s_]+guess|guess)\b\s*[|,;:]?\s*", re.I)
+TAG_HELP = ("Every NOTE, REFLECT, REMEMBER, WONDER, SELF and THOUGHT line ends with what "
+            "it rests on, in brackets: [rests: happened <row>] for something that "
+            "happened (a row of it: tool 12, ledger 88), [rests: he_said turn <id>] for "
+            "something he said, [rests: i_said] when only your own words hold it (that "
+            "is never kept), or [rests: guess] for your guess (kept, marked as one).")
 
 
-def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in _SENTENCE_RE.findall(str(text or "")) if s.strip()]
+def field(value: Any) -> str | None:
+    """The closed field's value, or None for anything outside it. Spacing,
+    case and a leading 'my'/'something' are the field's own spellings
+    ('he said', 'my guess'); nothing else is read. PURE."""
+    text = re.sub(r"[\s-]+", "_", str(value or "").strip().lower())
+    for head in ("something_that_", "my_", "something_"):
+        if text.startswith(head) and text[len(head):] in RESTS:
+            text = text[len(head):]
+    return text if text in RESTS else None
 
 
-def _owned_by_another(sentence: str, start: int, end: int) -> bool:
-    if _OF_RE.match(sentence, end):
-        return True
-    before = [w.lower().replace("’", "'")
-              for w in _WORD_RE.findall(sentence[:start])][-_OWNER_SPAN:]
-    return any(w in _OWNERS or (w.endswith("'s") and w not in _DAY_POSSESSIVE
-                                and w not in ("it's", "that's", "what's", "there's",
-                                              "here's", "who's", "he's", "she's"))
-               for w in before)
-
-
-def _records(sentence: str) -> bool:
-    plain = _CALENDAR_RE.sub(" ", sentence)
-    return any(not _owned_by_another(plain, m.start(), m.end())
-               for m in _RECORD_RE.finditer(plain))
-
-
-def claims_own_past(text: Any, *, premise: bool = False) -> bool:
-    """Does `text` state something of the robot's OWN past or records? PURE.
-
-    A sentence counts when it names its records (a diary, a journal, a dream
-    it had) not owned by another, or puts "I" at a time in its past (last
-    night, yesterday, this morning ...) without recounting an exchange
-    (`recount.claims`). A question claims nothing, unless `premise`: then its
-    presupposition counts ("What does the diary say about tonight?")."""
-    from .recount import claims
-
-    for sentence in _sentences(str(text or "")):
-        if sentence.rstrip("\"”' ").endswith("?") and not premise:
-            continue
-        if _records(sentence):
-            return True
-        if _PAST_RE.search(sentence) and _I_RE.search(sentence) and not claims(sentence):
-            return True
-    return False
+def split_tag(line: Any) -> tuple[str, dict[str, str] | None]:
+    """`(the line without its closing tag, {"on": field or raw, "ref": ...})`,
+    or `(line, None)` when it carries no tag. PURE."""
+    text = str(line or "")
+    m = TAG_RE.search(text)
+    if not m:
+        return text, None
+    inner = m.group(1).strip()
+    head = _HEADS.match(inner)
+    if head is None:
+        #: Not one of the four: kept as written, so `judge` refuses it.
+        return text[:m.start()].rstrip(), {"on": inner.lower()[:REF_CHARS], "ref": ""}
+    on = field(head.group(1))
+    return text[:m.start()].rstrip(), {"on": on or head.group(1).lower(),
+                                       "ref": inner[head.end():].strip()[:REF_CHARS]}
 
 
 def as_refs(cites: Any) -> list[str]:
-    """Refs in `selfhood.resolve`'s `table:id` shape, from what a writer
-    holds: ref text (`turn 12`, `tool 4`, `ledger:88`), or 738's cite dicts
-    (`{"table": "ledger", "id": 5}`). A run cite names no row. PURE."""
+    """Refs in `selfhood.resolve`'s `table:id` shape, from ref text
+    (`turn 12`, `tool 4`, `ledger:88`) or 738's cite dicts. PURE."""
     from .selfhood import parse_refs
 
     out: list[str] = []
@@ -151,61 +171,152 @@ def as_refs(cites: Any) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def lived(store: Any, refs: Iterable[str]) -> list[dict[str, Any]]:
-    """The refs that are a row of what HAPPENED: `selfhood.resolve`'s lived
-    evidence (an act, a lived ledger row, a moment marked outside the inner
-    life), never its own reply said aloud (`SPOKEN`; his turn resolves to
-    that reply too). Never raises."""
+def _his_turn(store: Any, ref: str) -> bool:
+    table, _, num = ref.partition(":")
+    if table != "turns" or not num.isdigit():
+        return False
+    try:
+        rows = store.query("turns", where={"id": int(num)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unreadable row is not his
+        return False
+    if not rows or not is_his_words(rows[0]):
+        return False
+    try:
+        from . import turn_marks
+
+        return not turn_marks.resolves_nothing(store, rows[0])
+    except Exception:  # noqa: BLE001 - a mark that cannot be read leaves his turn his
+        return True
+
+
+def judge(store: Any, rests_on: Any, ref: Any = "") -> dict[str, Any]:
+    """WHAT CODE MAKES OF THE FIELD: `{"outcome", "why", "rests_on", "ref"}`.
+    `stored` on a ground that holds, `stored_as_guess` for a guess, `refused`
+    otherwise -- never stored on a ref that does not resolve or is of the
+    wrong kind. Reads the store only for `happened` and `he_said`."""
+    on = field(rests_on)
+    raw = str(ref or "").strip()[:REF_CHARS]
+    out = {"rests_on": on or str(rests_on or ""), "ref": raw}
+    if on is None:
+        return {**out, "outcome": REFUSED, "why": WHY_NO_FIELD}
+    if on == GUESS:
+        return {**out, "outcome": STORED_GUESS, "why": ""}
+    if on == I_SAID:
+        return {**out, "outcome": REFUSED, "why": WHY_I_SAID}
+    refs = as_refs(raw)
+    if not refs:
+        return {**out, "outcome": REFUSED, "why": WHY_NO_REF}
+    if on == HE_SAID:
+        for one in refs:
+            if _his_turn(store, one):
+                return {**out, "ref": one, "outcome": STORED, "why": ""}
+        return {**out, "outcome": REFUSED, "why": WHY_NOT_HIS}
     from .selfhood import resolve
 
-    out = []
-    for ref in dict.fromkeys(str(r) for r in refs or ()):
+    why = WHY_UNRESOLVED
+    for one in refs:
         try:
-            got = resolve(store, ref)
+            got = resolve(store, one)
         except Exception:  # noqa: BLE001 - a ref that cannot be read grounds nothing
-            log.warning("own_word: %s could not be resolved", ref, exc_info=True)
+            log.warning("own_word: %s could not be resolved", one, exc_info=True)
             got = None
-        if got is not None and got.get("kind") != SPOKEN:
-            out.append(got)
-    return out
+        if got is None:
+            #: A row that exists and is no lived evidence is the wrong kind.
+            why = WHY_NOT_LIVED if _exists(store, one) and why == WHY_UNRESOLVED else why
+            continue
+        if got.get("kind") == SPOKEN:
+            why = WHY_SPOKEN
+            continue
+        return {**out, "ref": one, "outcome": STORED, "why": ""}
+    return {**out, "outcome": REFUSED, "why": why}
 
 
-def refusal(store: Any, text: Any, refs: Any = (), *, premise: bool = False) -> str:
-    """`WHY` when `text` claims its own past and no ref is a row of what
-    happened; "" otherwise. Reads the store only for such a claim."""
-    if not claims_own_past(text, premise=premise):
-        return ""
-    return "" if lived(store, as_refs(refs)) else WHY
+def ground_of(store: Any, refs: Any) -> tuple[str, str]:
+    """THE FIELD A CODE-MADE WRITE SETS from the rows it holds (loom's beats,
+    a taste's receipts, a stamped scene row): `happened` on the first that
+    `judge` takes as lived, else `he_said` on the first turn of his, else
+    `guess` -- never `i_said` and never a reading of the words. Its own
+    replies alone make a guess: kept marked, never a record."""
+    for on in (HAPPENED, HE_SAID):
+        for one in as_refs(refs):
+            if judge(store, on, one)["outcome"] == STORED:
+                return on, one
+    return GUESS, ""
 
 
-def refuse(store: Any, *, site: str, text: Any, refs: Any = (), now: float | None = None,
-           writer: str = WRITER) -> int | None:
-    """THE REFUSAL, COUNTED ON A ROW: the site, the claim's first words and
-    the refs it offered. Never raises."""
+def _exists(store: Any, ref: str) -> bool:
+    table, _, num = ref.partition(":")
+    try:
+        return bool(store.query(table, where={"id": int(num)}, limit=1))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def refuse(store: Any, *, site: str, text: Any, verdict: Mapping[str, Any],
+           now: float | None = None, writer: str = WRITER) -> int | None:
+    """THE REFUSAL, COUNTED ON A ROW: the site, the claim's first words, the
+    field, the ref and why. Never raises."""
     import time
 
     at = time.time() if now is None else float(now)
     try:
         return append_ledger(store, LEDGER_SOURCE, {
-            "event": REFUSED_EVENT, "site": str(site), "why": WHY,
+            "event": REFUSED_EVENT, "site": str(site), "why": str(verdict.get("why") or ""),
+            FIELD: str(verdict.get("rests_on") or ""), REF_FIELD: str(verdict.get("ref") or ""),
             "claim": truncate(" ".join(str(text or "").split()), CLAIM_CHARS),
-            "refs": as_refs(refs), "at": round(at, 3), "ts": iso(at)}, writer=writer)
+            "at": round(at, 3), "ts": iso(at)}, writer=writer)
     except Exception:  # noqa: BLE001 - accounting never costs the refusal
         log.warning("own_word: the refusal row was not written", exc_info=True)
         return None
 
 
-def gate(store: Any, *, site: str, text: Any, refs: Any = (), now: float | None = None,
-         premise: bool = False, writer: str = WRITER) -> str:
-    """The one call a writing site makes: `refusal`, and its row when it
-    refuses. "" when the write may go ahead."""
-    why = refusal(store, text, refs, premise=premise)
-    if why:
-        refuse(store, site=site, text=text, refs=refs, now=now, writer=writer)
-    return why
+def gate(store: Any, *, site: str, text: Any, rests_on: Any, ref: Any = "",
+         now: float | None = None, writer: str = WRITER) -> dict[str, Any]:
+    """The one call a gated site makes: `judge`, and the refusal's row when
+    it refuses. The site stores on `stored`, stores MARKED (`marked`) on
+    `stored_as_guess`, and writes nothing on `refused`."""
+    verdict = judge(store, rests_on, ref)
+    if verdict["outcome"] == REFUSED:
+        refuse(store, site=site, text=text, verdict=verdict, now=now, writer=writer)
+    return verdict
+
+
+def gate_tag(store: Any, *, site: str, text: Any, tag: Mapping[str, Any] | None,
+             now: float | None = None, writer: str = WRITER) -> dict[str, Any]:
+    """`gate` for an inner-life line's tag (`split_tag`): no tag is no field."""
+    tag = tag or {}
+    return gate(store, site=site, text=text, rests_on=tag.get("on"), ref=tag.get("ref", ""),
+                now=now, writer=writer)
+
+
+def marked(text: Any) -> str:
+    """A guess's words as stored and read: `GUESS_MARK` first, once. PURE."""
+    words = str(text or "").strip()
+    return words if words.startswith(GUESS_MARK) else f"{GUESS_MARK} {words}".strip()
+
+
+def is_guess(text_or_row: Any) -> bool:
+    """Is this stored text (or row payload) a guess? PURE."""
+    if isinstance(text_or_row, Mapping):
+        return str(text_or_row.get(FIELD) or "") == GUESS
+    return str(text_or_row or "").strip().startswith(GUESS_MARK)
+
+
+def stored_text(text: Any, verdict: Mapping[str, Any]) -> str:
+    """The words a site stores for a verdict that is not refused. PURE."""
+    return marked(text) if verdict.get("outcome") == STORED_GUESS else str(text or "")
+
+
+def row_fields(verdict: Mapping[str, Any]) -> dict[str, str]:
+    """The field and its ref, for the stored row. PURE."""
+    return {FIELD: str(verdict.get("rests_on") or ""), REF_FIELD: str(verdict.get("ref") or "")}
 
 
 __all__ = [
-    "LEDGER_SOURCE", "REFUSED_EVENT", "SAID_NOTE", "SAID_WHO", "SPOKEN", "WHY", "WRITER",
-    "as_refs", "claims_own_past", "gate", "lived", "refusal", "refuse",
+    "FIELD", "GUESS", "GUESS_MARK", "HAPPENED", "HE_SAID", "I_SAID", "LEDGER_SOURCE",
+    "REFUSED", "REFUSED_EVENT", "REF_CHARS", "REF_FIELD", "RESTS", "SAID_NOTE", "SAID_WHO",
+    "SCHEMA_PROPERTIES", "SPOKEN", "STORED", "STORED_GUESS", "TAG_HELP", "WHY_I_SAID",
+    "WHY_NOT_HIS", "WHY_NO_FIELD", "WHY_SPOKEN", "WHY_UNRESOLVED", "WRITER", "as_refs",
+    "field", "gate", "gate_tag", "ground_of", "is_guess", "judge", "marked", "refuse", "row_fields",
+    "split_tag", "stored_text",
 ]

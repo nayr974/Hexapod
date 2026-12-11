@@ -246,7 +246,7 @@ async def test_A_RESEARCH_GOALS_STEPS_ARE_WORK_ON_ITS_TOPIC_AND_ONE_OFFER(store)
     now = anchor(store)
     seed_mood(store, now)
     question = "why the skylight ticks at dusk"
-    key = route_effects.note_curiosity(store, question, now=now, why="test.370")
+    key = route_effects.note_curiosity(store, question, now=now, why="test.370", rests_on="guess")
     assert key and topics.next_to_work(store, now)["key"] == key
     got = finish(store, now, choice="research", title=question, topic_key=key,
                  text="It is the frame cooling: metal shrinks as the sun goes.")
@@ -353,7 +353,7 @@ def test_THE_MULL_ALTERNATES_GOAL_STEPS_AND_TOPIC_WORK_OVER_A_DAY(store):
     topic pass and the goal never moves."""
     now = anchor(store)
     seed_mood(store, now)
-    keys = [route_effects.note_curiosity(store, q, now=now, why="test.370")
+    keys = [route_effects.note_curiosity(store, q, now=now, why="test.370", rests_on="guess")
             for q in ("why the skylight ticks at dusk",
                       "what the vinyl wall says about his taste",
                       "whether the hall light flickers on a timer")]

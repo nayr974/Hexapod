@@ -369,11 +369,12 @@ def _hearing_ground(store: Any, ctx: Any, question: str, why: str, cites: Any,
 #: The site's name on the refusal row (`mind.fragment.SITE_NOTE_CURIOSITY`).
 SITE_NOTE_CURIOSITY = "note_curiosity"
 
-#: BRIEF 957: what a write answers when it states the robot's own past (a
-#: dream, a diary, what it did last night) on nothing but its own words.
-OWN_WORD_REFUSED = ("not kept: what you said of your own past (a dream, a diary, "
-                    "something you did) is something you said, not a record of what "
-                    "happened; it stays in the talk and is never stored as fact.")
+#: BRIEF 957: what a gated write answers when what it rests on does not hold
+#: (no rests_on, only your own words, or a row that is not what it says).
+OWN_WORD_REFUSED = ("not kept: say what this rests on. Something that happened needs its "
+                    "row (tool 12, ledger 88), something he said needs his turn; what "
+                    "you only said out loud is not a record and is never stored as fact. "
+                    "If it is your guess, give rests_on guess and it is kept as one.")
 #: BRIEF 957: the names a fact about the robot itself is filed under.
 SELF_WHO = frozenset({"me", "myself", "self", "i", "reachy", "robot", "the robot"})
 
@@ -1991,6 +1992,9 @@ REMEMBER_PARAMETERS: Mapping[str, Any] = {
             "description": "The key of the fact this corrects, as recall showed it; "
                            "that one is marked superseded.",
         },
+        #: BRIEF 957: what a fact about YOURSELF rests on; required when `who`
+        #: is you (checked at the call), not read for anyone else.
+        **mind_own_word.SCHEMA_PROPERTIES,
     },
     "required": ["who", "fact"],
     "additionalProperties": False,
@@ -2257,8 +2261,10 @@ MARK_PARAMETERS: Mapping[str, Any] = {
             "enum": list(SIGNIFICANCES),
             "description": "high for something you would bring up again; normal otherwise.",
         },
+        #: BRIEF 957: what it rests on, the closed field, required.
+        **mind_own_word.SCHEMA_PROPERTIES,
     },
-    "required": ["moment"],
+    "required": ["moment", mind_own_word.FIELD],
     "additionalProperties": False,
 }
 
@@ -2680,8 +2686,10 @@ CURIOSITY_PARAMETERS: Mapping[str, Any] = {
             "description": "True when the question is whether you heard him right "
                            "(whether he said a word or name, what a garbled stretch was).",
         },
+        #: BRIEF 957: what its premise rests on, the closed field, required.
+        **mind_own_word.SCHEMA_PROPERTIES,
     },
-    "required": ["question"],
+    "required": ["question", mind_own_word.FIELD],
     "additionalProperties": False,
 }
 
@@ -2894,13 +2902,20 @@ def build(config: ToolsConfig) -> list[Tool]:
                                   "use the key shown")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
-        #: BRIEF 957: A FACT OF ITS OWN PAST (filed under itself) rests on what
-        #: happened, among the refs its words name; its own word is not that.
-        if who.strip().lower() in SELF_WHO and mind_own_word.claims_own_past(fact):
-            why = await asyncio.to_thread(mind_own_word.gate, ctx.store, site="remember_fact",
-                                          text=fact, refs=[fact])
-            if why:
-                return {"ok": False, "status": "refused", "error": OWN_WORD_REFUSED}
+        #: BRIEF 957: A FACT ABOUT ITSELF (filed under itself) says what it
+        #: rests on, the closed field, judged by code: its own words alone,
+        #: no field or a ref that does not hold are refused; a guess is kept
+        #: marked as one. A fact about anyone else is not read here.
+        self_verdict: dict[str, Any] | None = None
+        if who.strip().lower() in SELF_WHO:
+            self_verdict = await asyncio.to_thread(
+                mind_own_word.gate, ctx.store, site="remember_fact", text=fact,
+                rests_on=arguments.get(mind_own_word.FIELD),
+                ref=str(arguments.get(mind_own_word.REF_FIELD) or ""))
+            if self_verdict["outcome"] == mind_own_word.REFUSED:
+                return {"ok": False, "status": "refused", "reason": self_verdict["why"],
+                        "error": OWN_WORD_REFUSED}
+            fact = mind_own_word.stored_text(fact, self_verdict)
 
         now = _now()
         turn_source = getattr(ctx, "turn_source", None)
@@ -2924,6 +2939,8 @@ def build(config: ToolsConfig) -> list[Tool]:
             "session_id": ctx.session_id,
             "last_seen": now,
         }
+        if self_verdict is not None:
+            payload.update(mind_own_word.row_fields(self_verdict))
         from mind import pages as mind_pages
 
         #: A turn's row says what it is too (told, seen, heard), so his words
@@ -3153,18 +3170,21 @@ def build(config: ToolsConfig) -> list[Tool]:
             )
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
-        #: BRIEF 957: A MOMENT OF ITS OWN PAST RESTS ON WHAT HAPPENED. One that
-        #: tells of a dream, a diary or what it did last night needs a row of
-        #: what happened among the refs it names (`turn 12`, `tool 4`); its
-        #: own reply is something it said. Refused, and said so.
-        if mind_own_word.claims_own_past(moment):
-            why = await asyncio.to_thread(mind_own_word.gate, ctx.store, site="mark_moment",
-                                          text=moment, refs=[moment])
-            if why:
-                return {"ok": False, "status": "refused", "error": OWN_WORD_REFUSED}
+        #: BRIEF 957: WHAT THE MOMENT RESTS ON, the closed field, judged by
+        #: code: its own words alone, no field or a ref that does not hold
+        #: are refused and said so; a guess is kept marked as one.
+        verdict = await asyncio.to_thread(
+            mind_own_word.gate, ctx.store, site="mark_moment", text=moment,
+            rests_on=arguments.get(mind_own_word.FIELD),
+            ref=str(arguments.get(mind_own_word.REF_FIELD) or ""))
+        if verdict["outcome"] == mind_own_word.REFUSED:
+            return {"ok": False, "status": "refused", "reason": verdict["why"],
+                    "error": OWN_WORD_REFUSED}
+        moment = mind_own_word.stored_text(moment, verdict)
 
         entry = dict(_base(ctx, MOMENT_EVENT))
-        entry.update({"moment": moment, "significance": significance, "at": _now()})
+        entry.update({"moment": moment, "significance": significance, "at": _now(),
+                      **mind_own_word.row_fields(verdict)})
         try:
             row_id = await asyncio.to_thread(_append_ledger, ctx.store, source, entry)
         except Exception as exc:  # noqa: BLE001
@@ -3427,17 +3447,19 @@ def build(config: ToolsConfig) -> list[Tool]:
         if heard_why:
             return {"ok": False, "status": "refused", "reason": heard_why,
                     "error": HEARING_REFUSED}
-        #: BRIEF 957: A QUESTION PREMISED ON ITS OWN PAST ("What does the
-        #: diary say about tonight?") rests on what happened: the pass's cites
-        #: or the refs its words name; its own reply alone is not that.
-        premise = f"{question} {why or ''}"
-        if mind_own_word.claims_own_past(premise, premise=True):
-            own_why = await asyncio.to_thread(
-                mind_own_word.gate, ctx.store, site=SITE_NOTE_CURIOSITY, text=premise,
-                refs=[*(payload.get("cites") or ()), premise], premise=True)
-            if own_why:
-                return {"ok": False, "status": "refused", "reason": own_why,
-                        "error": OWN_WORD_REFUSED}
+        #: BRIEF 957: WHAT THE QUESTION'S PREMISE RESTS ON, the closed field,
+        #: judged by code (12-11: thirteen questions on one reply's invented
+        #: diary). Its own words alone are refused; a guess is kept, the row's
+        #: `rests_on` saying so (the question is a line it may ask him, and
+        #: asserts nothing).
+        verdict = await asyncio.to_thread(
+            mind_own_word.gate, ctx.store, site=SITE_NOTE_CURIOSITY, text=question,
+            rests_on=arguments.get(mind_own_word.FIELD),
+            ref=str(arguments.get(mind_own_word.REF_FIELD) or ""))
+        if verdict["outcome"] == mind_own_word.REFUSED:
+            return {"ok": False, "status": "refused", "reason": verdict["why"],
+                    "error": OWN_WORD_REFUSED}
+        payload.update(mind_own_word.row_fields(verdict))
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 

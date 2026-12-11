@@ -278,7 +278,8 @@ def test_the_two_brain_writers_of_his_questions_say_question(store):
     """
     from brain.mind_loop import route_effects
 
-    route_effects.note_curiosity(store, "loom weaving", topic=None, why="", now=NOW)
+    route_effects.note_curiosity(store, "loom weaving", topic=None, why="", now=NOW,
+                                 rests_on="guess")
     row = payload(store, "curiosity.loom-weaving")
     assert row[residents.KIND_FIELD] == residents.KIND_QUESTION
     assert residents.is_arm("curiosity.loom-weaving", row) is False

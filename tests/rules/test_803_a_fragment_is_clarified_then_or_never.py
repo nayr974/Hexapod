@@ -198,7 +198,7 @@ def test_a_detail_on_a_cut_turn_is_not_kept_and_one_on_a_whole_turn_is(store):
     cut, whole = his(store, CUT, "r1"), his(store, WHOLE, "r2")
     now = time.time()
     key = route_effects.note_curiosity(store, "does he keep the monitor off on a call",
-                                       now=now, why="inner_life")
+                                       now=now, why="inner_life", rests_on="guess")
     out = il.apply_effects(store, [{
         "kind": "DETAIL", "key": key, "text": "The ask itself came through truncated.",
         "source": f"briefing_read calendar + turn {cut}"}], now=now)
@@ -228,7 +228,7 @@ def test_a_wonder_or_idea_naming_a_cut_turn_mints_nothing_and_a_whole_one_does(s
     before = _open_keys(store)
     out = il.apply_effects(store, [
         {"kind": "WONDER", "text": f"He began an ask at turn {cut} and it stopped.",
-         "to_him": "What game did you want to play on Saturday?"},
+         "to_him": "What game did you want to play on Saturday?", "rests": {"on": "guess"}},
         {"kind": "IDEA", "subject": "the game he began to ask about",
          "text": f"the game he began to ask about (turn {cut})", "best_moment": "any"}],
         now=now)
@@ -237,7 +237,8 @@ def test_a_wonder_or_idea_naming_a_cut_turn_mints_nothing_and_a_whole_one_does(s
     assert {r["site"] for r in refusals(store)} == {fragment.SITE_WONDER, fragment.SITE_IDEA}
     il.apply_effects(store, [
         {"kind": "WONDER", "text": f"He asked to play games on Saturday (turn {whole}).",
-         "to_him": "Which game do you want to play on Saturday?"}], now=now + 1)
+         "to_him": "Which game do you want to play on Saturday?", "rests": {"on": "guess"}}],
+        now=now + 1)
     assert len(_open_keys(store) - before) == 1
 
 
@@ -268,7 +269,7 @@ def test_note_curiosity_on_a_cut_turn_keeps_nothing_and_tells_the_reply_to_ask_n
     assert _open_keys(store) == before
     assert [r["site"] for r in refusals(store)] == [fragment.SITE_NOTE_CURIOSITY]
     res = asyncio.run(_registry().execute("note_curiosity", json.dumps(
-        {"question": "Which game does he want to play on Saturday?"}),
+        {"question": "Which game does he want to play on Saturday?", "rests_on": "guess"}),
         ToolContext(store=store, session_id=SESSION, run_id="r-whole")))
     assert res.result["ok"] is True, res.result
     assert len(_open_keys(store) - before) == 1

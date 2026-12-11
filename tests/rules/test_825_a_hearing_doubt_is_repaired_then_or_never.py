@@ -136,7 +136,7 @@ def test_this_lines_detail_is_not_kept_and_one_on_an_addressed_turn_too_is(store
     now = time.time()
     key = route_effects.note_curiosity(
         store, "Given that Relation R grades rather than passes, what would raise my score?",
-        now=now, why="inner_life")
+        now=now, why="inner_life", rests_on="guess")
     out = il.apply_effects(store, [{"kind": "DETAIL", "key": key, "text": DETAIL_TEXT,
                                     "source": detail_source(room, tom, dave)}], now=now)
     assert not state(store, key).get("details"), "nothing kept: a doubt about the hearing"
@@ -159,7 +159,7 @@ def test_an_overheard_only_detail_that_is_no_hearing_doubt_is_kept_758_stands(st
     room, tom, _dave = overheard_names(store)
     now = time.time()
     key = route_effects.note_curiosity(store, "What is the build his team is on?",
-                                       now=now, why="inner_life")
+                                       now=now, why="inner_life", rests_on="guess")
     out = il.apply_effects(store, [{
         "kind": "DETAIL", "key": key, "text": "His team is new to the build he described.",
         "source": f"turns {room}, {tom}"}], now=now)
@@ -179,10 +179,11 @@ def test_a_wonder_or_idea_doubting_the_hearing_mints_nothing(store):
     out = il.apply_effects(store, [
         #: The code's backstop: a quoted stretch of his turn, asked as heard.
         {"kind": "WONDER", "text": f"Did he actually say \"Tom Deluxe\" at turn {his}?",
-         "to_him": "Did you actually say \"Tom Deluxe\", or did I mishear?"},
+         "to_him": "Did you actually say \"Tom Deluxe\", or did I mishear?",
+         "rests": {"on": "guess"}},
         #: The line's own field.
         {"kind": "WONDER", "text": "Whether the name he said was the one I heard.",
-         "to_him": "HEARING"},
+         "to_him": "HEARING", "rests": {"on": "guess"}},
         {"kind": "IDEA", "subject": "the name I may have misheard",
          "text": "Ask whether he really said \"Tom Deluxe\" or my ears garbled it",
          "best_moment": "any"}], now=now)
@@ -202,14 +203,15 @@ def test_an_overheard_only_wonder_that_is_no_hearing_doubt_mints_758_stands(stor
     before = _open_keys(store)
     out = il.apply_effects(store, [
         {"kind": "WONDER", "text": f"What are the plates he printed (turn {heard}) for?",
-         "to_him": "What are the three plates for?"}], now=now)
+         "to_him": "What are the three plates for?", "rests": {"on": "guess"}}], now=now)
     assert not out.get("drops"), out
     assert len(_open_keys(store) - before) == 1
     assert refusals(store) == []
     his = turn(store, "I'm printing plates for the card shuffler.", "voice", "r2")
     il.apply_effects(store, [
         {"kind": "WONDER", "text": f"What are the parts of turn {heard} and turn {his} for?",
-         "to_him": "How many plates does the card shuffler need?"}], now=now + 1)
+         "to_him": "How many plates does the card shuffler need?", "rests": {"on": "guess"}}],
+        now=now + 1)
     assert len(_open_keys(store) - before) == 2
 
 
@@ -224,6 +226,7 @@ def _registry():
 def _note(store, args: dict[str, Any], run: str | None) -> dict[str, Any]:
     from brain.tools import ToolContext
 
+    args = {"rests_on": "guess", **args}  # BRIEF 957: the field, required
     res = asyncio.run(_registry().execute("note_curiosity", json.dumps(args),
                                           ToolContext(store=store, session_id=SESSION,
                                                       run_id=run)))

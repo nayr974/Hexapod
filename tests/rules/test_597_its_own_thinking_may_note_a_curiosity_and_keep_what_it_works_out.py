@@ -64,6 +64,8 @@ def _his_ctx(store, run_id="r597-his"):
 
 
 async def _exec(registry, name, ctx, **args):
+    if name in ("mark_moment", "note_curiosity"):
+        args = {"rests_on": "guess", **args}  # BRIEF 957: the field, required
     res = await registry.execute(name, json.dumps(args), ctx)
     return res
 

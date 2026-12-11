@@ -226,9 +226,11 @@ def test_a_mulling_passes_kept_lines_land_ON_the_item(store):
     _, item = asked.ask(store, what="a new name for yourself", turn=7, now=now)
     key = asked.key_of(item)
     _mull(store, "\n".join((
-        "REFLECT A name of my own should be short and say I am the small one.",
+        #: BRIEF 957: each claim line says what it rests on.
+        "REFLECT A name of my own should be short and say I am the small one. "
+        "[rests: guess]",
         f"RESOLVE {key} | Pip, Mote or Nib: small things that are still themselves.",
-        "THOUGHT Pip feels most like mine.")), now)
+        "THOUGHT Pip feels most like mine. [rests: guess]")), now)
     got = asked.by_key(store, key)
     texts = [n["text"] for n in got["notes"]]
     assert any("short and say I am the small one" in t for t in texts), texts

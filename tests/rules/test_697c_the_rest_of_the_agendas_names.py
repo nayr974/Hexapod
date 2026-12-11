@@ -170,7 +170,8 @@ async def test_the_brain_embeds_the_line_and_reads_every_open_items_line_held(st
 
 
 def _apply_wonder(store, line: str):
-    _r, effects, _p, _t = deliver.parse_output(line + "\nTHOUGHT done.",
+    #: BRIEF 957: the line ends with what it rests on.
+    _r, effects, _p, _t = deliver.parse_output(line + " [rests: guess]\nTHOUGHT done.",
                                                effect_re=deliver.INNER_LIFE_RE)
     _tid, at = _turn(store, "back at the desk")
     return il.apply_effects(store, effects, now=at), at
@@ -185,7 +186,8 @@ def test_a_wonders_item_is_named_to_him(store):
     counts, _at = _apply_wonder(store, f"WONDER {wonder} | {line}")
     assert counts["WONDER"] == 1, counts
     ((_key, row),) = residents.read_curiosities(store)
-    assert row["question"] == line and row["thought"] == wonder
+    #: BRIEF 957: the wonder rests on its guess, so its thought is marked.
+    assert row["question"] == line and row["thought"] == f"(my guess) {wonder}"
 
 
 @pytest.mark.parametrize("after", ["NONE", "", "Does he lean back on purpose?",
@@ -200,7 +202,8 @@ def test_a_wonder_with_no_line_to_him_stays_a_thought(store, after):
     assert residents.read_curiosities(store) == []
     assert counts[il.WONDER_THOUGHT_COUNT] == 1, counts
     kept = [r["json"] for r in store.query("ledger") if
-            isinstance(r.get("json"), dict) and r["json"].get("moment") == wonder]
+            isinstance(r.get("json"), dict)
+            and r["json"].get("moment") == f"(my guess) {wonder}"]  # BRIEF 957: a guess
     assert kept, "the wonder is kept as the thought it is"
 
 

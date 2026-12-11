@@ -137,13 +137,14 @@ async def test_the_ledger_source_is_memory_and_the_knob_is_still_the_way_back(st
     """
     import sqlite3
 
-    await tools()["mark_moment"].executor({"moment": "we fixed it"}, ctx(store))
+    await tools()["mark_moment"].executor({"moment": "we fixed it", "rests_on": "guess"},
+                                          ctx(store))
     assert ledger_rows(store)[0]["source"] == "memory"
     assert ToolsConfig.from_env({}).memory_ledger_source == "memory"
 
     # The knob still decides, and its old value is still a legal source.
     result = await tools(memory_ledger_source="gateway")["mark_moment"].executor(
-        {"moment": "again"}, ctx(store)
+        {"moment": "again", "rests_on": "guess"}, ctx(store)
     )
     assert result["ok"] is True
     assert [row["source"] for row in ledger_rows(store)] == ["memory", "gateway"]
@@ -152,7 +153,7 @@ async def test_the_ledger_source_is_memory_and_the_knob_is_still_the_way_back(st
     with pytest.raises(sqlite3.IntegrityError):
         store.append("ledger", {"source": "bogus", "json": {}}, writer="test")
     result = await tools(memory_ledger_source="bogus")["mark_moment"].executor(
-        {"moment": "no"}, ctx(store)
+        {"moment": "no", "rests_on": "guess"}, ctx(store)
     )
     assert result["ok"] is False
     assert "could not mark that" in result["error"]
@@ -321,7 +322,7 @@ async def test_the_key_helpers_are_the_documented_grammar():
 async def test_mark_moment_writes_a_ledger_row_and_no_state_row(store):
     before = set(r["key"] for r in store.query("state"))
     result = await tools()["mark_moment"].executor(
-        {"moment": "Ryan got the arm working"}, ctx(store)
+        {"moment": "Ryan got the arm working", "rests_on": "guess"}, ctx(store)
     )
     assert result["ok"] is True
     assert result["significance"] == "high"
@@ -331,7 +332,9 @@ async def test_mark_moment_writes_a_ledger_row_and_no_state_row(store):
     entry = rows[0]["json"]
     assert entry["event"] == "mark_moment"
     assert entry["family"] == "memory"
-    assert entry["moment"] == "Ryan got the arm working"
+    #: BRIEF 957: a guess is stored marked as one, its field on the row.
+    assert entry["moment"] == "(my guess) Ryan got the arm working"
+    assert entry["rests_on"] == "guess"
     assert entry["significance"] == "high"
     assert entry["run_id"] == "run-7"
     assert set(r["key"] for r in store.query("state")) == before
@@ -355,7 +358,8 @@ async def test_mark_moment_validation_is_a_result(store, arguments, expected):
 
 async def test_mark_moment_takes_normal_too(store):
     result = await tools()["mark_moment"].executor(
-        {"moment": "the kettle boiled", "significance": "normal"}, ctx(store)
+        {"moment": "the kettle boiled", "significance": "normal", "rests_on": "guess"},
+        ctx(store)
     )
     assert result["significance"] == "normal"
 
@@ -371,6 +375,7 @@ async def test_note_curiosity_writes_an_open_question_as_state_and_ledger(store)
             "question": "Why does the hall light flicker?",
             "topic": "the hall light",
             "why": "Ryan mentioned it twice",
+            "rests_on": "guess",
         },
         ctx(store),
     )
@@ -393,7 +398,8 @@ async def test_note_curiosity_writes_an_open_question_as_state_and_ledger(store)
 
 
 async def test_note_curiosity_needs_only_the_question(store):
-    result = await tools()["note_curiosity"].executor({"question": "who built it?"}, ctx(store))
+    result = await tools()["note_curiosity"].executor(
+        {"question": "who built it?", "rests_on": "guess"}, ctx(store))
     assert result["ok"] is True
     payload = store.get("state", result["key"])["json"]
     assert payload["topic"] == ""
@@ -417,8 +423,8 @@ async def test_note_curiosity_validation_is_a_result(store, arguments, expected)
 
 async def test_asking_the_same_question_twice_updates_one_row(store):
     tool = tools()["note_curiosity"]
-    await tool.executor({"question": "why?"}, ctx(store))
-    second = await tool.executor({"question": "why?"}, ctx(store))
+    await tool.executor({"question": "why?", "rests_on": "guess"}, ctx(store))
+    second = await tool.executor({"question": "why?", "rests_on": "guess"}, ctx(store))
     assert second["times"] == 2
     assert len(ledger_rows(store)) == 2
 
@@ -473,8 +479,8 @@ async def test_a_bench_session_cannot_write_a_memory(store, name):
     """
     arguments = {
         "remember_fact": {"who": "ryan", "fact": "The kitchen light is on."},
-        "note_curiosity": {"question": "Is the kitchen light on?"},
-        "mark_moment": {"moment": "A delivery at the door around two."},
+        "note_curiosity": {"question": "Is the kitchen light on?", "rests_on": "guess"},
+        "mark_moment": {"moment": "A delivery at the door around two.", "rests_on": "guess"},
     }[name]
     bench = ToolContext(store=store, session_id="partE-baseline", run_id="r58aa5c3fce69")
     result = await tools()[name].executor(arguments, bench)
@@ -520,6 +526,8 @@ async def test_an_unscoped_tools_config_admits_every_session(store):
 
 async def _write(store, name, args, session="reachy"):
     built = tools()[name]
+    if name in ("mark_moment", "note_curiosity"):
+        args = {"rests_on": "guess", **args}  # BRIEF 957: the field, required
     return await built.executor(args, ToolContext(
         store=store, session_id=session, run_id="run-7"))
 
