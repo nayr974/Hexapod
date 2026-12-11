@@ -106,6 +106,20 @@ is held; the read is an id floor on `ledger_source_event_id`, and
 The row's `legs` (recall, invited reads, the kept results' embed, the first
 `assembler.build`) name which leg a slow turn spent.
 
+**2026-12-11 (959, gx10-2): A STANDING SENTENCE GOES IN THE SEAL, A LINE'S
+MARK IS FIXED WHEN IT IS WRITTEN.** 959 tells the reply a typed line from a
+heard one. Its sentence (`mind.common.TYPED_LINE`) is in the prelude's head
+beside `MISHEARD_WORD_LINE`, so it is sealed at boot and 04:00 and never
+rendered per turn; its `(typed)` mark is on his typed lines, read from
+`turns.source` as the line is made (`history._entry`, `tail_lines`,
+`assembly.his_words_line`), so a line already in the region never changes
+bytes when a later turn arrives. The cost is a ONE-TIME move at the restart
+that lands it: the prelude grows by one sentence and each typed line of his
+already in the region re-renders once (an untagged typed line is now headed
+with his name); after that the warm's `cached_tokens` must read as before.
+Any per-turn rule of this kind takes the same two shapes: a sentence in the
+seal, a mark from a column that never changes.
+
 ## Invariants
 
 1. **The brain's block pin equals the engine's attention block.**

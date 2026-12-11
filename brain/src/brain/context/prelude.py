@@ -74,7 +74,7 @@ import time
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from mind.common import MISHEARD_WORD_LINE
+from mind.common import MISHEARD_WORD_LINE, TYPED_LINE
 
 from .blocks import (
     CURIOSITY_KEY_PREFIX,
@@ -300,6 +300,9 @@ def render_prelude(
     #: inside the seal, whether or not any person is known; the people block
     #: below keeps only its names line.
     head += ["", MISHEARD_WORD_LINE]
+    #: **BRIEF 959 (b): A TYPED LINE IS WHAT HE WROTE**, one standing sentence
+    #: beside it, in the seal and so never per turn.
+    head += ["", TYPED_LINE]
     people_block = render_known_people(known_people, count_tokens=count_tokens)
     if people_block:
         head += ["", people_block]

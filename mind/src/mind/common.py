@@ -99,6 +99,45 @@ def heard_mark(source: object) -> str:
     return MACHINE_HEARD if str(source or "") == VOICE_SOURCE else ""
 
 
+#: BRIEF 959 (personality.md 2.5, 6): THE REPLY KNOWS A TYPED LINE FROM A
+#: HEARD ONE. Live t61700: his typed "Runa", straight after the transcript's
+#: "Thanks, Rena.", reached the reply as a bare line, nothing in its context
+#: saying one was heard and one typed. HOW HIS LINE CAME is read from
+#: `turns.source` (`web` typed, `voice` spoken) and rendered by ONE renderer,
+#: `said_head`, for the reply (`brain.context.history`: the region, the tail,
+#: the last line, a typed line only) and the subconscious's THE TALK (every
+#: line), so the two cannot drift. The mark is fixed when the line is
+#: written: `source` never changes, so no earlier line's bytes move.
+WEB_SOURCE = "web"
+HOW_SPOKEN = "spoken"
+HOW_TYPED = "typed"
+
+
+def how_said(source: object) -> str:
+    """959: `typed` for a `web` row, else `spoken`."""
+    return HOW_TYPED if str(source or "") == WEB_SOURCE else HOW_SPOKEN
+
+
+def said_head(who: str, how: str) -> str:
+    """959: THE ONE RENDERER of a line's head with how it came, `who (how)`."""
+    return f"{who} ({how})" if how else who
+
+
+def typed_head(who: str, source: object) -> str:
+    """959: the reply's head for a line of his: marked only when typed."""
+    return said_head(who, HOW_TYPED) if str(source or "") == WEB_SOURCE else who
+
+
+#: 959 (b): THE ONE STANDING SENTENCE, in the stable prefix (the sealed
+#: prelude, beside `MISHEARD_WORD_LINE`) and the subconscious's prompt, never
+#: per turn. No word list and no named situation.
+TYPED_LINE = (
+    f"A line of his marked ({HOW_TYPED}) he typed, and it is exactly what he "
+    f"wrote; his other lines were {HOW_SPOKEN}, a transcript of what was heard, "
+    "and can be misheard. A line he types straight after a spoken one is often "
+    "his correction of how that one was heard.")
+
+
 #: BRIEF 697 B (2): his name, where a beat of his is shown by name. The
 #: brain's `deliver.attribute_turn` says the same of a `role='user'` row.
 HIS_NAME = "Ryan"

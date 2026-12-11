@@ -89,13 +89,17 @@ from typing import Any
 from mind.common import (
     DEFAULT_TZ,
     HIS_NAME,
+    HOW_SPOKEN,
+    HOW_TYPED,
     append_ledger,
     as_float,
     as_int,
     epoch,
+    how_said,
     local_date,
     read_room,
     read_state,
+    said_head,
     truncate,
     write_state,
 )
@@ -263,7 +267,9 @@ LINE_CHARS = 280
 CUT_MARK = "[cut]"
 ME = "me"
 OTHER_DEFAULT = "someone else"
-HOW = {"voice": "spoken", "web": "typed"}
+#: BRIEF 959 (c): his `spoken`/`typed` from `mind.common.how_said`, the head
+#: from `mind.common.said_head`: the reply's renderer, so the two agree.
+HOW = {"voice": HOW_SPOKEN, "web": HOW_TYPED}
 HOW_REPLY = "my reply"
 HOW_UNASKED = "unasked"
 HOW_OVERHEARD = "overheard, not said to you"
@@ -1348,8 +1354,9 @@ class Said:
 
 
 def talk_line(ago: str, who: str, how: str, text: str) -> str:
-    """BRIEF 956 (a): one line of THE TALK before its number. PURE."""
-    return f"{ago}, {who} ({how}): {text}"
+    """BRIEF 956 (a): one line of THE TALK before its number; its head is
+    `said_head`'s, the reply's own renderer (959 (c)). PURE."""
+    return f"{ago}, {said_head(who, how)}: {text}"
 
 
 def row_speaker(store: Any, row: Mapping[str, Any], default: str) -> Speaker:
@@ -1399,7 +1406,7 @@ def exchange(store: Any, now: float, *, session: str,
         tid = int(row["id"])
         if is_his_words(row):
             who = row_speaker(store, row, HIS_NAME)
-            how = HOW.get(str(row.get("source") or ""), "spoken")
+            how = how_said(row.get("source"))
             words = str(row.get("text") or "").strip()
             talk.append(Said(tid, talk_line(_ago(now, at), who.who, how, cut_line(words)),
                              at=at, words=words, who=who.who, how=how, side=who.side))

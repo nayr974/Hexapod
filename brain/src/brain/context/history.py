@@ -169,6 +169,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from mind.common import HIS_NAME, WEB_SOURCE, typed_head
 from mind.words import HeadLabels
 
 from ..row_keys import (
@@ -477,8 +478,11 @@ def row_label(row: Mapping[str, Any], *, robot_label: str = DEFAULT_ROBOT_LABEL)
     #: resolves the row's own binding through `binder.label_for`, the ONE
     #: resolution the live line uses, and leaves it as `speaker_label`. An
     #: unbound tag keeps its tag; a row nobody resolved keeps today's.
+    #: BRIEF 959 (c): an untagged TYPED row is his (the console is his), as
+    #: the subconscious's THE TALK names it (`subconscious.row_speaker`).
+    untagged = HIS_NAME if source == WEB_SOURCE else USER_LABEL
     return RowLabel(_collapse(str(row.get(SPEAKER_LABEL_KEY) or ""))
-                    or _collapse(str(row.get("speaker") or "")) or USER_LABEL,
+                    or _collapse(str(row.get("speaker") or "")) or untagged,
                     None, "his")
 
 
@@ -1996,8 +2000,11 @@ class SessionHistory:
             if not text:
                 return None
             body = text
-        label = head.label
-        NAMES_IN_USE.note(self.session_id, label)  # BRIEF 792
+        NAMES_IN_USE.note(self.session_id, head.label)  # BRIEF 792
+        #: BRIEF 959 (a): a line of his he TYPED says so, from the row's own
+        #: `source`, fixed here as the line joins the region.
+        label = (typed_head(head.label, row.get("source")) if head.kind == "his"
+                 else head.label)
         clipped = _clip(body, self.turn_chars)
         line = f"{label}: {clipped}" if label else clipped
         if history_line_stamps():
@@ -3101,7 +3108,9 @@ def tail_lines(rows: Sequence[Mapping[str, Any]], *, robot_label: str = DEFAULT_
         if (source in HIS_TURN_SOURCES and run and run not in answered
                 and run != newest_his):
             continue
-        out.append(TailLine(row_id, run, "user", f"{head.label}: {text}", line_epoch(row),
+        #: BRIEF 959 (a): marked as the region marks it (`typed_head`).
+        out.append(TailLine(row_id, run, "user",
+                            f"{typed_head(head.label, source)}: {text}", line_epoch(row),
                             source in HIS_TURN_SOURCES, source=source))
     return out
 

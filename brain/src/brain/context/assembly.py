@@ -59,6 +59,7 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind.common import HIS_NAME, WEB_SOURCE, typed_head
 from mind.engagement import TALK_LIVELY
 
 from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT, ROOM_GIST
@@ -1293,6 +1294,16 @@ def render_recap(lines: list[str]) -> str:
     return "\n".join([RECAP_HEAD, *lines])
 
 
+def his_words_line(user_text: str, speaker: str | None, *, typed: bool = False) -> str:
+    """His words as the reply's last line. BRIEF 959 (a): a TYPED turn is
+    headed as the history will head the same row once it joins the region
+    (`history.row_label`'s untagged typed row is his name; `typed_head`), so
+    the line reads the same on this turn and every turn after. PURE."""
+    if typed:
+        return f"{typed_head(speaker or HIS_NAME, WEB_SOURCE)}: {user_text}"
+    return f"{speaker}: {user_text}" if speaker else user_text
+
+
 
 class ContextAssembler:
     """Builds the prompt for every turn; aligns the prefix once at startup."""
@@ -1991,8 +2002,13 @@ class ContextAssembler:
               ahead: LiveReads | None = None,
               invited: InvitedMind | None = None,
               late: str = "",
-              other_reading: str = "") -> AssembledContext:
+              other_reading: str = "",
+              typed: bool = False) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
+
+        **BRIEF 959: `typed`** says his words were TYPED (`turns.source`
+        `web`): his last line is marked as the history marks it
+        (`his_words_line`).
 
         **BRIEF 618: `ahead`** is `take_ahead`'s answer, awaited on a worker
         thread just before this call: the live blocks are rendered from it,
@@ -2091,7 +2107,7 @@ class ContextAssembler:
                                       system_context=system_context,
                                       sealed_only=sealed_only, inner_life=inner_life,
                                       invited=invited, late=late,
-                                      other_reading=other_reading)
+                                      other_reading=other_reading, typed=typed)
             finally:
                 self._held_tail = before
         stamp = self.clock() if now is None else now
@@ -2135,7 +2151,7 @@ class ContextAssembler:
             fitted: list[TailBlock] = []
             tail_tokens, truncated, directive = 0, [], ""
         else:
-            user = f"{speaker}: {user_text}" if speaker else user_text
+            user = his_words_line(user_text, speaker, typed=typed)
             if room is None:
                 # `room_and_gist` where the source has it (task 98), `room`
                 # where it does not. `live` IS AN INJECTED SEAM and objects
