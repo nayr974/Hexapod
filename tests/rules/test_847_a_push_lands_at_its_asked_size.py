@@ -198,7 +198,8 @@ def test_A_LIKE_FROM_REST_LANDS_ITS_SIZE_TIMES_THE_TRACE_LANDED_PUSHES_BUILT(sto
     MUTATION IT REDS ON: a trace that grows by the asked strength."""
     state, now = _state_at(store, mood.BASE_V)
     mood.push(state, *mood.LIKE, cause=LIKED, now=now)
-    built = mood.strength(*mood.LIKE)
+    #: BRIEF 948: one like's strength, by the saturating shape
+    built = mood.renew_trace(0.0, mood.strength(*mood.LIKE), 1.0)
     assert mood.trace_now(state, LIKED, now) == pytest.approx(built, abs=EXACT)
     state["slow_valence"] = mood.V_CEIL
     for _ in range(3):
@@ -206,8 +207,8 @@ def test_A_LIKE_FROM_REST_LANDS_ITS_SIZE_TIMES_THE_TRACE_LANDED_PUSHES_BUILT(sto
     assert mood.trace_now(state, LIKED, now) == pytest.approx(built, abs=EXACT)
     state["slow_valence"] = mood.BASE_V
     got = mood.push(state, *mood.LIKE, cause=LIKED, now=now)
-    assert got["mult"] == pytest.approx(1.0 + built, abs=EXACT)
-    assert got["dv"] == pytest.approx(mood.LIKE[0] * (1.0 + built), abs=EXACT)
+    assert got["mult"] == pytest.approx(mood.trace_mult(built), abs=EXACT)  # 948
+    assert got["dv"] == pytest.approx(mood.LIKE[0] * mood.trace_mult(built), abs=EXACT)
 
 
 def test_THE_DAY_FELT_TAKES_WHAT_THE_SLOW_LAYER_TOOK(store):

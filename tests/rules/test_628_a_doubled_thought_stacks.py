@@ -59,5 +59,7 @@ def test_a_doubled_thought_stacks(store):
                            for d in mood.EPISODE_DIRECTION["curious"]))
     assert twice["traces"][CAUSE]["t"] > once["traces"][CAUSE]["t"] > 0.0
     assert twice["traces"][CAUSE]["t"] == pytest.approx(
-        once["traces"][CAUSE]["t"] * mood.half_life_factor(60.0, mood.HL_TRACE_MIN) + unit,
+        mood.renew_trace(  # BRIEF 948: the repeat adds by the saturating shape
+            once["traces"][CAUSE]["t"] * mood.half_life_factor(60.0, mood.HL_TRACE_MIN),
+            unit, 1.0),
         rel=1e-6)

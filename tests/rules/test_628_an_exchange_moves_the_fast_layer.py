@@ -93,7 +93,8 @@ async def test_a_disliked_exchange_pushes_the_fast_layer_down_with_its_cause(sto
     assert after["fast_arousal"] == pytest.approx(2 * mood.DISLIKE[1])
     assert after["valence"] < before["valence"]
     assert set(after["traces"]) == {"ryan:teased it"}
-    assert after["traces"]["ryan:teased it"]["t"] == pytest.approx(-2.0)
+    #: BRIEF 948: two units from no trace, by the saturating shape (-1.57)
+    assert after["traces"]["ryan:teased it"]["t"] == pytest.approx(mood.renew_trace(0.0, 2.0, -1.0))
     assert after["episodes"]["angry"]["source"] == mood.EXCHANGE_SOURCE
     #: One Tier B call, from the exchange's text and the robot's own tags.
     (req,) = tier_b.requests

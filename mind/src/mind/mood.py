@@ -391,7 +391,8 @@ HL_FAST_AROUSAL_MIN = 12.0
 #: **MOMENTUM, decisions 83 and 187: pressure and decay, no counter, no cap.**
 #: Each push leaves a TRACE for its cause, signed by its direction, that halves
 #: every `HL_TRACE_MIN`; a push the same way for that cause is multiplied by
-#: `1 + |trace| + TRACE_CROSS_W * (the same-signed traces of other causes)`.
+#: `trace_mult(|trace| + TRACE_CROSS_W * (the same-signed traces of other
+#: causes))` -- about `1 + that` while it is small, never `MULT_MAX` (948).
 #: A cause lingers longer than the feeling it caused: three dislikes ten
 #: minutes apart still build (decision 231: "if I keep doing something it
 #: doesn't like it's mood shift should accellerate").
@@ -404,6 +405,23 @@ HL_FAST_AROUSAL_MIN = 12.0
 HL_TRACE_MIN = 30.0
 #: "Traces for different causes add weakly": a quarter of their weight.
 TRACE_CROSS_W = 0.25
+#: **BRIEF 948 (12-06 03:32Z: a like landed at 59 times its size, +3.65
+#: valence, its cause's trace at 58): NOTHING IS PURELY ADDITIVE.** A trace was
+#: `t + s` per renewal and the multiplier `1 + |t| + 0.25 * others`, so a cause
+#: renewed faster than it fades, or many causes at once, had no bound. Now
+#: both are bounded by their SHAPE, not a clamp after the fact:
+#:   * a renewal the same way moves the trace `T - (T - |t|) * exp(-s / T)`,
+#:     each repeat adding less the nearer it is to `TRACE_MAX`, which it
+#:     approaches and cannot pass (a trace above it, a row from before, is
+#:     drawn down to it); a push the other way takes away its whole `s`,
+#:     faster than agreement adds; it fades on `HL_TRACE_MIN` as before;
+#:   * the multiplier is `1 + (M - 1) * (1 - exp(-x / (M - 1)))`, `x` the old
+#:     `|own| + TRACE_CROSS_W * others`: `1 + x` for a small `x` (the design's
+#:     momentum, decision 231), approaching `MULT_MAX` and never reaching it.
+#: One exchange at most: strength 2 under `MULT_MAX` is under 0.12 x 3 = 0.36
+#: of fast valence (`EXCHANGE_MOVE_MAX`).
+TRACE_MAX = 4.0
+MULT_MAX = 3.0
 #: A trace under this is gone (decay prunes it; it is not a cap on how many).
 TRACE_FLOOR = 0.02
 #: A cause key's longest spelling on the row.
@@ -1450,6 +1468,29 @@ def strength(dv: float, da: float) -> float:
     return math.hypot(dv, da) / TRACE_UNIT
 
 
+def renew_trace(t: float, s: float, sign: float) -> float:
+    """BRIEF 948: the signed trace after a push of strength `s >= 0` signed
+    `sign`. The same way it saturates toward `TRACE_MAX` (each repeat adds
+    less the nearer it is); the other way it is unwound by the whole `s`, and
+    what is left past zero saturates the new way."""
+    s = max(0.0, float(s))
+    if t * sign >= 0.0:
+        mag = TRACE_MAX - (TRACE_MAX - abs(t)) * math.exp(-s / TRACE_MAX)
+        return sign * mag
+    rest = s - abs(t)
+    if rest <= 0.0:
+        return t + sign * s
+    return sign * TRACE_MAX * (1.0 - math.exp(-rest / TRACE_MAX))
+
+
+def trace_mult(x: float) -> float:
+    """BRIEF 948: the multiplier a push meets for its traces' weight `x`
+    (`|own| + TRACE_CROSS_W * others`): `1 + x` for a small `x`, approaching
+    `MULT_MAX` by its shape and never passing it."""
+    span = MULT_MAX - 1.0
+    return 1.0 + span * (1.0 - math.exp(-max(0.0, float(x)) / span))
+
+
 def _room_add(cur: float, d: float, slow: float, lo: float, hi: float) -> float:
     """`cur + d`, held so `slow + fast` stays on the scale -- and never moved
     AGAINST `d` by that hold (a slow layer that moved since may have left the
@@ -1471,12 +1512,13 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     signed by the push's direction (valence, or arousal when valence is 0):
 
       * the same way (a repeat): the push is multiplied by
-        `1 + |trace| + TRACE_CROSS_W * (other causes' same-signed traces)`
+        `trace_mult(|trace| + TRACE_CROSS_W * (other causes' same-signed traces))`
+        (BRIEF 948: about `1 + that` while small, approaching `MULT_MAX`)
         (decision 231: "it's mood shift should accellerate");
       * the other way: it is not a repeat and its own trace does not touch
         it -- BRIEF 847: it was SPENT on that trace first, so a dislike at the
         ceiling vanished into the likes that put it there; now it lands at
-        `1 + TRACE_CROSS_W * (other causes' same-signed traces)` its size;
+        `trace_mult(TRACE_CROSS_W * (other causes' same-signed traces))` its size;
       * either way the trace then moves by what LANDED (BRIEF 847, below).
 
     No `soft_add`: the fast layer does not saturate (rule 16 stays on the
@@ -1497,7 +1539,7 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     own = abs(t) if t * sign > 0 else 0.0
     others = sum(abs(as_float(held.get("t"))) for key, held in traces.items()
                  if key != cause and as_float(held.get("t")) * sign > 0)
-    mult = 1.0 + own + TRACE_CROSS_W * others
+    mult = trace_mult(own + TRACE_CROSS_W * others)  # BRIEF 948: bounded by shape
     applied_dv = applied_da = 0.0
     if s > 0:
         sv, sa = slow_layer(state)
@@ -1513,7 +1555,7 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
         #: floor -- so a push the cap absorbed banks nothing, and a trace
         #: cannot grow while the state has no room its way.
         asked, took = (dv * mult, applied_dv) if dv != 0 else (da * mult, applied_da)
-        t += sign * s * (min(1.0, abs(took / asked)) if asked else 0.0)
+        t = renew_trace(t, s * (min(1.0, abs(took / asked)) if asked else 0.0), sign)
     if abs(t) >= TRACE_FLOOR:
         traces[cause] = {"t": t, "at": now}
     else:
@@ -1610,6 +1652,9 @@ LANDED = (LANDED_LIKED, LANDED_DISLIKED, LANDED_NOTHING)
 #: "once, more or less no change"; strength 2 is two units on its trace at
 #: once (a dislike: -0.12 fast valence). An answer above 2 is held at 2.
 EXCHANGE_STRENGTH_MAX = 2
+#: BRIEF 948: the most fast valence one exchange can move, approached and
+#: never reached: strength 2 under `MULT_MAX`, 0.12 x 3 = 0.36.
+EXCHANGE_MOVE_MAX = max(abs(LIKE[0]), abs(DISLIKE[0])) * EXCHANGE_STRENGTH_MAX * MULT_MAX
 #: The episode an appraisal names is raised at this much per strength (0.2,
 #: 0.4), under its own source, which takes the default half-life (`EPISODE_HL_MIN`).
 EXCHANGE_EPISODE_PER_STRENGTH = 0.2
