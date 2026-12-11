@@ -4774,6 +4774,9 @@ FINDING_NAME_FIELD = "name"
 #: is the offer (`finished_note`), its substance the piece itself, and its
 #: want is weighted by that feeling while it stands (`finding_want`).
 FINISHED_FINDING_FIELD = "finished"
+#: BRIEF 940: the stamp a retracted goal or finding carries (the spelling
+#: `brain.context.findings.RETRACTED_FIELD` reads).
+RETRACTED_FIELD = "retracted_by"
 FELT_FIELD = "felt"
 #: **BRIEF 915: A HANDED PROJECT'S PLAN IS TOLD ONCE.** The finding
 #: `mind.projects` leaves on the goal when the plan for a project he handed
@@ -4810,6 +4813,30 @@ def _untold_before(goal: Mapping[str, Any], n: int) -> list[Mapping[str, Any]]:
                   key=lambda f: f["n"])
 
 
+def finding_withdrawn(store: StoreLike, key: object) -> bool:
+    """BRIEF 940 (decision 393): is the finding `key` names, or its goal,
+    retracted? False for a miss (the caller's own fallback stands). Reads
+    the one `mind.goals` row; never raises."""
+    name = str(key or "")
+    ident = goal_of_key(name)
+    try:
+        n = int(name.rpartition("#")[2])
+        state = load(store)
+    except Exception:  # noqa: BLE001 - an unread row withdraws nothing
+        return False
+    for goal in [*(state.get("goals") or ()), *(state.get("archived") or ())]:
+        if not isinstance(goal, Mapping) or not ident \
+                or str(goal.get("id") or "").strip() != ident.strip():
+            continue
+        if goal.get(RETRACTED_FIELD) is not None:
+            return True
+        if any(isinstance(f, Mapping) and f.get("n") == n
+               and f.get(RETRACTED_FIELD) is not None
+               for f in (goal.get(FINDINGS_FIELD) or ())):
+            return True
+    return False
+
+
 def finding_note(store: StoreLike, key: object) -> str:
     """BRIEF 492: the words of the finding a `store_key` names -- what the act
     site says it meant to say -- or "" for any miss. Open or closed goals.
@@ -4826,7 +4853,15 @@ def finding_note(store: StoreLike, key: object) -> str:
     rows = [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
             if isinstance(g, Mapping) and str(g.get("id") or "").strip() == ident.strip()]
     for goal in rows:
+        #: BRIEF 940 (decision 393): a retracted goal's or finding's words
+        #: are never said or shown on a page read (`findings._finding`'s
+        #: rule); the record keeps them for the night and the console.
+        if goal.get(RETRACTED_FIELD) is not None:
+            continue
         for f in (goal.get(FINDINGS_FIELD) or ()):
+            if isinstance(f, Mapping) and f.get("n") == n \
+                    and f.get(RETRACTED_FIELD) is not None:
+                return ""
             if isinstance(f, Mapping) and f.get("n") == n and f.get(FINISHED_FINDING_FIELD):
                 #: BRIEF 914 (c): the offer, never the piece: the piece is
                 #: the substance the turns after his yes carry.

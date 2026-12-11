@@ -311,11 +311,19 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     return item
 
 
-def _fact_item(key: str, payload: Mapping[str, Any], stamp: Any = "") -> WarmItem | None:
-    from ..tools.memory import standing_mark
+def _fact_item(key: str, payload: Mapping[str, Any], stamp: Any = "",
+               today: Any = None) -> WarmItem | None:
+    from ..tools.memory import fact_in_force, standing_mark
 
     text = str(payload.get("fact") or "").strip()
     if not text:
+        return None
+    #: BRIEF 940 (decision 393): a fact that no longer stands (retracted,
+    #: superseded, past its `valid_until`) is no warm item, so its vector is
+    #: never made, kept or in the matrix a turn's search multiplies; the
+    #: search's own `fact_in_force` stays for one that lapses between reads.
+    #: The row itself stays in `state` for the off-turn readers.
+    if not fact_in_force(payload, today):
         return None
     who = str(payload.get("who") or "")
     when = str(payload.get("at") or "")[:10]
@@ -334,6 +342,11 @@ def _asked_items(payload: Any, stamp: Any = "") -> dict[tuple[str, str], WarmIte
         return out
     for item in payload.get(mind_asked.ITEMS) or ():
         if not isinstance(item, Mapping) or not item.get("id"):
+            continue
+        #: BRIEF 940 (decision 393): an ask dropped or merged away no longer
+        #: stands (`asked.TALK_STATES`, the working block's own test): no
+        #: warm item, no vector in the turn's search. The row keeps it.
+        if item.get("state") not in mind_asked.TALK_STATES:
             continue
         words = mind_asked.warm_words(item)
         if not words:
@@ -587,6 +600,10 @@ class WarmMemory:
 
     # -- the reads: a worker thread only --------------------------------------
 
+    def _day(self) -> Any:
+        """The robot's day as `search` reads it (None: the tool's own)."""
+        return self._today() if self._today is not None else None
+
     def _kept(self) -> _Kept:
         """BRIEF 799c: every kept vector in ONE read (one row: the keys,
         hashes and stamps as JSON arrays, the vectors as one blob) and one
@@ -654,7 +671,7 @@ class WarmMemory:
                 items[(PAGE, pid)] = item
         for key, stamp, payload in self._state_rows(FACT_PREFIX):
             if isinstance(payload, Mapping):
-                item = _fact_item(key, payload, stamp)
+                item = _fact_item(key, payload, stamp, self._day())
                 if item is not None:
                     items[(FACT, item.ident)] = item
         try:
@@ -773,7 +790,8 @@ class WarmMemory:
             elif key.startswith(FACT_PREFIX):
                 row = self.store.get("state", key)
                 payload = (row or {}).get("json")
-                changed[(FACT, key)] = (_fact_item(key, payload, (row or {}).get("updated_at"))
+                changed[(FACT, key)] = (_fact_item(key, payload, (row or {}).get("updated_at"),
+                                                   self._day())
                                         if isinstance(payload, Mapping) else None)
             elif key.startswith(VECTOR_PREFIX):
                 pids.add(key[len(VECTOR_PREFIX):])

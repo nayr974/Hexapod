@@ -169,8 +169,11 @@ def test_the_legs_plans_use_the_index_on_a_seeded_store(store, monkeypatch):
                 f"{sql}: {plan}")
             assert "TEMP B-TREE" not in plan, f"{sql} sorts: {plan}"
         else:
-            assert "SEARCH state USING INDEX sqlite_autoindex_state_1 (key>? AND key<?)" \
-                in plan, f"{sql}: {plan}"
+            #: BRIEF 940: the fact leg reads the STANDING facts, the key
+            #: range on the status index (`memory.standing_facts_where`).
+            assert ("SEARCH state USING INDEX sqlite_autoindex_state_1 (key>? AND key<?)"
+                    in plan) or ("SEARCH state USING INDEX state_curiosity_status "
+                                 "(<expr>=? AND key>? AND key<?)" in plan), f"{sql}: {plan}"
         assert "SCAN" not in plan, f"{sql} scans: {plan}"
 
 

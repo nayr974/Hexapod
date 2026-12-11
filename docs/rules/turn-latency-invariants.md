@@ -1560,6 +1560,28 @@ for on all 108.
     closes through `pool.closed`
     (`tests/contract/test_891_a_cancelled_call_cannot_hold_a_connection.py`).
 
+24. **A ROW THAT NO LONGER STANDS IS OFF THE TURN: NOT RETURNED, NOT WALKED.**
+    Brief 940, 2026-12-11, decision 393. Rows are marked, never deleted
+    (a retracted or superseded fact, a retired question, a dropped ask, a
+    retracted finding), so every reader that filters them in Python after
+    the read pays for the whole history, and a top-k cut taken before the
+    filter lets a dead row take a standing one's place. Fixed: the warm
+    memory builds no item for a fact out of force or an ask dropped or
+    merged (nothing in the matrix a turn's search multiplies, nothing
+    embedded or kept); `recall_memory`'s fact leg reads `row_status =
+    'open'` beside the key range, one SEARCH of `state_curiosity_status`;
+    `pages.all_pages` reads a key range, not `LIKE`; a retracted question or
+    finding resolves to no line. **The check:** seed ten thousand dead rows
+    beside one standing and count the rows the reader is handed
+    (`tests/rules/test_940_...`); `bench/940/census.py` and
+    `bench/940/turn_reads.py` read the live counts and medians mode=ro.
+    STILL WALKED, each larger than 940: quick recall's turn matrix and vec0
+    over superseded turns' vectors, and `ledger_recall_fts` over the
+    `remember_fact` rows of withdrawn facts (both append-only, filtered
+    after the top k); the aggregate rows read whole per turn (`mind.goals`
+    with its archive, `mind.asked`, `mind.taste`, a page's refused and
+    retracted links), a table split.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

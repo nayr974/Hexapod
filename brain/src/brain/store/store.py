@@ -191,6 +191,13 @@ _EXPR_COLUMNS: dict[tuple[str, str], str] = {
     #: rows and not the ledger's whole history.
     ("state", "curiosity_status"):
         "coalesce(nullif(json_extract(json, '$.status'), ''), 'open')",
+    #: BRIEF 940 (decision 393): THE SAME EXPRESSION under the name a
+    #: `fact.*` reader means: a fact that stands carries no `status` (only a
+    #: withdrawal writes one, `tools.memory._withdraw`), so `row_status:
+    #: "open"` beside the `fact.` key range SEARCHes `state_curiosity_status`
+    #: for the standing facts and never reads a retracted or superseded one.
+    ("state", "row_status"):
+        "coalesce(nullif(json_extract(json, '$.status'), ''), 'open')",
     #: BRIEF 648, migration 0028: the JSON TYPE of a field a reader keeps the
     #: rows that carry -- `mind.topics.MERGED_INTO_FIELD` (the merged count)
     #: and `resolved_at` (the growth need's resolutions) -- NULL on a row
