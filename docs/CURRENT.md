@@ -5648,7 +5648,21 @@ retracted goal or goal finding, a retired or taken-back question, a forgotten pa
 standing findings only. (c2) A MARKED MOMENT STANDS (the planner's ruling, told to him): unfiled from a page
 it still stands; it leaves `_recall_moments` only when its turn's run is superseded (a query-time join,
 nothing stored). (d), the `mind.goals` / `mind.asked` / `mind.taste` split, is building. Recorded 2026-12-11 04:55Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (d) (decision 393: the `mind.goals` / `mind.asked` / `mind.taste` split) -> 945 (decision 395: a feeling about its own situation is kept as its own kind, not a taste) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 943 (d) goals and asked fbefd442c (GREEN 05:22:28Z), LIVE 12-11 05:22:39Z (0/0), catch-ups between
+stop and start: THE TURN READS STANDING GOALS AND ASKS ONLY. `goals.write_standing` writes
+`mind.standing.goals` (open goals without their findings and reads lists, the focus, the line): 590,065 ->
+260,239 bytes; `asked.cas_update` writes `mind.standing.asked` (`TALK_STATES` items and the hold): 36,825 ->
+19,569 bytes. Readers moved: the self block, On my mind, `subject.lexicon`, the gate's affect and taste,
+raised pressure, the focus items, the `on_my_mind` tool, `findings.search`; warm memory, the ask-which,
+working and held-lines blocks. Left on the whole row on purpose: `finding_substance` and
+`projects.recall_lines` (closed goals wanted). LIVE: `goals.read` 1.34 -> 0.64 ms (small rows, small gain;
+the tests hold the bound: 8,851,424 bytes decoded against 3,896 with 10,000 archived). THE TASTE SPLIT is
+next, then 945.
+HIS ANSWERS 12-11: decision 394 (a page about something of his is no link to his own page: brief 944);
+decision 395 (how it feels about its own situation is valid and is not a taste: brief 945, three answers:
+a thing in the world, a state of its own, unclear; its bar marked blind, 23 of 63 drawn were undecidable).
+The cull's journal: about 32% of the own class are states of its own. Recorded 2026-12-11 05:24Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (d)'s last part (the `mind.taste` split) -> 945 (decision 395: a feeling about its own situation is kept as its own kind, not a taste) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
