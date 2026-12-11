@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _dt
+import re
 from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -215,8 +216,9 @@ def test_the_fixture_day_renders_its_marks(store):
 
     assert "[not spoken: cancelled before any audio]" in today
     assert "[cut off: only 0.9s of this was heard]" in today
-    # A spoken reply carries no annotation at all.
-    spoken_line = [ln for ln in today.splitlines() if "[" not in ln]
+    # A spoken reply carries no annotation at all (BRIEF 952: past the row
+    # token it is cited by, `[t123]`, which leads every line).
+    spoken_line = [ln for ln in today.splitlines() if "[" not in untokened(ln)]
     assert spoken_line, "the spoken replies should render unmarked"
 
 
@@ -236,7 +238,12 @@ def test_a_turn_that_never_reached_the_gateway_is_unmarked(store):
                            "text": "a web reply", "source": "web"}, writer="brain.turn")
     today = becoming.gather_corpus(store, note_day_of(store), tz=TZ)["log"]["today"]
     assert "a web reply" in today
-    assert "[" not in today
+    assert "[" not in untokened(today)
+
+
+def untokened(text: str) -> str:
+    """BRIEF 952: the corpus with each line's leading row token (`[t123] `) off."""
+    return re.sub(r"^\[t\d+\] ", "", text, flags=re.MULTILINE)
 
 
 @pytest.mark.parametrize("hour, minute", [(0, 45), (3, 59), (4, 0), (14, 0)])
