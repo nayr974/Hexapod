@@ -101,7 +101,8 @@ SCHEMA: Mapping[str, Any] = {
 #: BRIEF 930b: the engine writes its reply INDENTED by 2 (the 930 dry run's
 #: 30 cuts: "Unterminated string starting at: line ~33-37 column 10", the
 #: `why` opening after ~400 characters of indented cites), so the cap is
-#: reckoned on the reply as it is written (`position.cap_of(..., indent=)`).
+#: reckoned on the reply as it is written (`position.cap_of`, whose default
+#: `REPLY_INDENT` this is).
 INDENT = 2
 
 #: BRIEF 930b, the cull TOOL only (never the write path's `SCHEMA`): does the
