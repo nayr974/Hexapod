@@ -265,22 +265,75 @@ def call_name(fn: Any) -> str:
                or type(inner).__name__)
 
 
+#: BRIEF 951b (rider): what a job's meter says it waited on while its call
+#: stood in this executor's queue (the cap's line: "after waiting N s on ...").
+THREAD_WAIT = "an executor thread"
+
+
+def _thread_wait() -> Any:
+    """BRIEF 951b (rider): a scheduler job's call queued for a thread is a
+    WAIT, not its own work: its meter (`brain.job_meter`) enters a wait on
+    `THREAD_WAIT` now, and the returned `release` (idempotent, any thread)
+    ends it on the loop when the call reaches its thread, is cancelled or
+    fails to submit. A busy box delays a beat; it no longer cancels it (live
+    12-11 07:55:21Z: `mind_rest_beats` "timed out after 5s" never having
+    run). None outside a job or off the loop: nothing is metered. No hard
+    outer bound on the wait exists (580's cap has none); the stop drops a
+    call still queued (951)."""
+    from .. import job_meter  # lazy: job_meter imports `brain.store`
+
+    meter = job_meter.current()
+    if meter is None:
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    meter.enter_wait(THREAD_WAIT)
+    once = threading.Lock()
+    left: list[bool] = []
+
+    def release() -> None:
+        with once:
+            if left:
+                return
+            left.append(True)
+        with contextlib.suppress(RuntimeError):  # its loop has closed
+            loop.call_soon_threadsafe(meter.exit_wait)
+
+    return release
+
+
 class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
     """The loop's default executor, counting each holder's threads."""
 
     def submit(self, fn: Any, /, *args: Any, **kwargs: Any) -> concurrent.futures.Future[Any]:
         holder = HOLDER.get()
+        release = _thread_wait()
         if holder is None:
-            return super().submit(fn, *args, **kwargs)
+            if release is None:
+                return super().submit(fn, *args, **kwargs)
+
+            def metered() -> Any:
+                release()
+                return fn(*args, **kwargs)
+
+            plain = super().submit(metered)
+            plain.add_done_callback(lambda _done: release())
+            return plain
         what = call_name(fn)
         serial = holder.enter(JOB.get(), what)
         if serial is None:
+            if release is not None:
+                release()
             holder.refuse(what)
             refused: concurrent.futures.Future[Any] = concurrent.futures.Future()
             refused.set_exception(HolderStopped(f"{holder.name}: stopped; {what} refused"))
             return refused
 
         def held() -> Any:
+            if release is not None:
+                release()
             try:
                 if not holder.start(serial):
                     #: BRIEF 939 (rider): queued before the stop, reached a
@@ -295,7 +348,11 @@ class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
             inner = super().submit(held)
         except BaseException:
             holder.leave(serial)
+            if release is not None:
+                release()
             raise
+        if release is not None:
+            inner.add_done_callback(lambda _done: release())
         #: BRIEF 951: the caller's future is chained to the executor's. Its
         #: cancel (a job's cap) cancels the queued work; the holder's drop
         #: at the stop cancels the queued work and the caller reads
