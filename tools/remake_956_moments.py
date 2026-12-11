@@ -20,9 +20,13 @@ EXPECTED BUT NOT, ME and the image; each output row says so under
 `not_rebuilt`. Then ONE call on Tier B (the pass's schema, cap, priority and
 sampling) tagged with the BENCH session `SESSION` (never 'reachy'), and the
 new validation and cite checks (`validate`, `check_cites`). Per moment the
-output holds the thought kept (text, kind, strength, touches, `heard` with
-turn ids and speakers, `seen`), what was dropped and why, the filing if the
-thought was dropped whole, and the input shown (the user message).
+output holds the thought kept (text, kind, strength, touches, `heard`: each
+cited line number with its row's turn id, speaker and side; `seen`), what was
+dropped and why, the filing if the thought was dropped whole, the input
+shown (the user message), `shown_lines` (REWORK: exactly the numbered lines
+the pass was shown, each with its row id, speaker, side, how it came and its
+text) and the call's `ms`. `--out` is `{summary, moments}`; the summary
+holds the median and p90 ms and the count of calls over the live 3 s.
 
 READ-ONLY: the store is opened by `Store.open_read_only`; nothing is stored.
 The engine: `--url`, else `BRAIN_TIER_B_URL` (and `_MODEL`, `_KEY`) read from
@@ -38,6 +42,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -58,6 +63,8 @@ DAY_S = 7200.0
 DAY_MAX = 12
 DAY_SCAN = 200
 NOT_REBUILT = ("wants", "room", "here", "expected", "me", "image")
+#: The live pass's deadline (`subconscious.DEADLINE_S`, 3 s), in ms.
+OVER_MS = 3000.0
 
 
 def env_value(path: str | Path, name: str) -> str:
@@ -186,18 +193,42 @@ def rebuild(store: Any, moment: Mapping[str, Any], *, live_session: str = LIVE_S
     talk, heard_as = S.read_talk(store, at, session=live_session, events=events,
                                  until_id=until)
     shown = S.without_his_echo(events, talk)
+    lines = S.number_talk(talk, shown, heard_as, now=at)
     seen = seen_of(store, lid, body.get("at"))
-    fresh = S.render_fresh(shown, room="", here=[], turns=[s.line for s in talk],
-                           in_talk={s.ref for s in talk}, heard_as=heard_as)
+    fresh = S.render_fresh(shown, room="", here=[], turns=[s.line for s in lines],
+                           in_talk={s.ref: s.n for s in lines})
     state = {"wants": [], "carry": [], "stream": day_so_far(store, lid, at)}
     messages = S.build_messages(prompt if prompt is not None else S.load_prompt(str(PROMPTS)),
                                 state, fresh=fresh, seen=seen or None)
-    names = sorted({e.who for e in events if e.who} | {s.who for s in talk if not s.mine})
-    return {"at": at, "events": events, "talk": talk, "heard_as": heard_as,
+    names = sorted({e.who for e in events if e.who} | {s.who for s in lines if not s.mine})
+    return {"at": at, "events": events, "lines": lines,
             "messages": messages, "touchable": names,
-            "shown": S.shown_turns(talk, heard_as),
+            "shown": S.shown_lines(lines),
             "scenes": S.scenes_shown(shown, room=False, frame=bool(seen)),
-            "input": messages[-1]["content"]}
+            "input": messages[-1]["content"],
+            "shown_lines": shown_lines_of(lines)}
+
+
+def shown_lines_of(lines: Sequence[Any]) -> list[dict[str, Any]]:
+    """BRIEF 956 REWORK: exactly the numbered lines the pass was shown, each
+    with its row id, speaker, side, how it came and its text as shown."""
+    return [{"n": s.n, "turn_id": s.turn_id, "speaker": s.who, "side": s.speaker.side,
+             "how": s.how, "line": s.line} for s in lines]
+
+
+def summary(rows: Sequence[Mapping[str, Any]], *, over_ms: float = OVER_MS) -> dict[str, Any]:
+    """The calls' latency: median, p90 (nearest rank) and how many went over
+    the live deadline; and the counts. PURE."""
+    ms = sorted(float(r["ms"]) for r in rows if "ms" in r)
+
+    def rank(q: float) -> float | None:
+        return ms[max(0, math.ceil(q * len(ms)) - 1)] if ms else None
+
+    return {"moments": len(rows), "calls": len(ms),
+            "errors": sum(1 for r in rows if "error" in r),
+            "kept": sum(1 for r in rows if r.get("kept")),
+            "median_ms": rank(0.5), "p90_ms": rank(0.9),
+            "over_live_deadline": sum(1 for m in ms if m > over_ms), "over_ms": over_ms}
 
 
 def judge(reply: Any, built: Mapping[str, Any]) -> dict[str, Any]:
@@ -246,7 +277,7 @@ async def remake(store: Any, gw: Any, moments: Sequence[Mapping[str, Any]], *,
         except Exception as exc:  # noqa: BLE001 - one failed call is one row
             reply, error = None, f"{type(exc).__name__}: {exc}"
         ms = round((time.monotonic() - t0) * 1000, 1)
-        row = {**head, "ms": ms, "input": built["input"]}
+        row = {**head, "ms": ms, "input": built["input"], "shown_lines": built["shown_lines"]}
         if error is not None:
             out.append({**row, "error": error})
             continue
@@ -283,11 +314,10 @@ def main(argv: list[str] | None = None) -> int:
     with Store.open_read_only(args.db) as store:
         rows = asyncio.run(remake(store, gw, moments, live_session=args.live_session,
                                   deadline_s=args.deadline))
-    Path(args.out).write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-    ms = sorted(r["ms"] for r in rows if "ms" in r)
-    print(json.dumps({"moments": len(rows), "errors": sum(1 for r in rows if "error" in r),
-                      "kept": sum(1 for r in rows if r.get("kept")),
-                      "median_ms": ms[len(ms) // 2] if ms else None}), file=sys.stderr)
+    head = summary(rows)
+    Path(args.out).write_text(json.dumps({"summary": head, "moments": rows},
+                                         ensure_ascii=False, indent=1))
+    print(json.dumps(head), file=sys.stderr)
     return 0
 
 
