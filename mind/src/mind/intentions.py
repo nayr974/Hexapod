@@ -890,13 +890,12 @@ TASK_NOTE_PREFIX = "mind.intentions.task:"
 FOUND_NOTE_PREFIX = "mind.intentions.found:"
 #: The scan bound, in robot-days: a schedule never looks further than this.
 HORIZON_DAYS = 400
-#: The briefing's own tool call (`brain/tools/registry._record_tool_call`,
-#: `row_keys.TOOL_CALL_*`), spelled here because `mind` imports no `brain`.
+#: The tool-call rows' source (`brain/tools/registry._record_tool_call`,
+#: `row_keys.TOOL_CALL_SOURCE`), spelled here because `mind` imports no
+#: `brain`. BRIEF 960: no longer read for the briefing -- a call is not a
+#: delivery (`_briefing_given_since` reads the given mark).
 TOOL_CALL_SOURCE = "gateway"
-TOOL_CALL_EVENT = "tool_call"
-BRIEFING_TOOL = "briefing"
 BRIEFING_RE = _re.compile(r"\bbriefing\b|\bthe news\b", _re.IGNORECASE)
-BRIEFING_SCAN = 200
 FOUND_CHARS = 600
 _TIME_RE = _re.compile(r"^\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>a\.?m\.?|p\.?m\.?)?\s*$",
                        _re.IGNORECASE)
@@ -1650,27 +1649,16 @@ def task_want(row: Mapping[str, Any], *, now: float, eased: bool = True) -> floa
     return max(0.0, want)
 
 
-def _briefing_given_since(store: StoreLike, since: float) -> bool:
-    """A successful `briefing` tool call after `since` (his asking for it)."""
-    try:
-        rows = store.query("ledger", where={"source": TOOL_CALL_SOURCE}, order="id desc",
-                           limit=BRIEFING_SCAN)
-    except Exception:  # noqa: BLE001 - unread is not given
-        return False
-    for entry in rows:
-        at = epoch(entry.get("ts"))
-        if at is None or at < since:
-            break
-        payload = entry.get("json")
-        if isinstance(payload, str):
-            try:
-                payload = _json.loads(payload)
-            except ValueError:
-                continue
-        if isinstance(payload, Mapping) and payload.get("event") == TOOL_CALL_EVENT \
-                and payload.get("tool") == BRIEFING_TOOL and payload.get("ok") is True:
-            return True
-    return False
+def _briefing_given_since(state: Mapping[str, Any], since: float) -> bool:
+    """BRIEF 960: today's briefing was GIVEN to him, whole, after `since`:
+    the ONE mark (`GIVEN_FIELD` on the briefing task), written when a reply
+    that read it was spoken to him. A tool call alone is not a delivery (an
+    inner pass reads it to itself), and until 960 this read the tool-call
+    rows by the name `briefing`, which the tool (`briefing_read`) never had."""
+    row = briefing_row(state)
+    given = (row or {}).get(GIVEN_FIELD)
+    return isinstance(given, Mapping) and bool(given.get("whole")) \
+        and as_float(given.get("at")) >= float(since)
 
 
 def _mark_done(row: dict[str, Any], *, now: float, by: str) -> None:
@@ -1748,8 +1736,12 @@ def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
             made.append(str(row.get("id")))
             since_of[str(row.get("id"))] = latest
         due = row.get(DUE_FIELD)
-        if isinstance(due, Mapping) and BRIEFING_RE.search(str(row.get("do") or "")) \
-                and _briefing_given_since(store, as_float(due.get("since"))):
+        #: BRIEF 960: the briefing task itself is closed by its delivery
+        #: (`briefing_given`) and nothing else; a task of his about the news
+        #: is done by that same mark.
+        if isinstance(due, Mapping) and not is_briefing_task(row) \
+                and BRIEFING_RE.search(str(row.get("do") or "")) \
+                and _briefing_given_since(state, as_float(due.get("since"))):
             _mark_done(row, now=now, by="his_ask")
             asked.append(str(row.get("id")))
     if made or asked:
@@ -1854,7 +1846,7 @@ def task_item(row: Mapping[str, Any], *, now: float) -> agenda.Item | None:
     return agenda.Item(subject=ident, origin="intention",
                        best_moment=agenda.MOMENT_ATTENTIVE,
                        value_asked=max(0.01, round(task_want(row, now=now), 4)),
-                       why=truncate(f"a task of yours is due: {row.get('do')}", NOTE_CHARS),
+                       why=truncate(f"a task of yours is due: {task_do(row)}", NOTE_CHARS),
                        store_key=TASK_NOTE_PREFIX + ident,
                        until_told=TASK_NOTE_PREFIX + ident)
 
@@ -1879,8 +1871,7 @@ def task_note(store: StoreLike, key: str, *, now: float | None = None) -> str:
     since = as_float(due.get("since"))
     at = float(now) if now is not None else _dt.datetime.now(_dt.UTC).timestamp()
     if is_briefing_task(row):
-        return truncate(BRIEFING_OFFER_NOTE.format(at=clock_words(
-            f"{_dt.datetime.fromtimestamp(since, _zone(tz)):%H:%M}")), NOTE_CHARS)
+        return truncate(briefing_offer_note(row), NOTE_CHARS)
     asker = "he asked you to" if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else "you meant to"
     return truncate(f"{asker}: {row.get('do')} -- it was due {when_words(since, tz)}, "
                     f"{late_words(at - since)} now; say so if it is late", NOTE_CHARS)
@@ -1895,7 +1886,7 @@ def task_line(row: Mapping[str, Any], *, now: float) -> str:
     tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
     local = _dt.datetime.fromtimestamp(since, _zone(tz))
     return (f"a task due since {clock_words(f'{local:%H:%M}')} ({late_words(now - since)}), "
-            f"still to do: {row.get('do')} (task id: {row.get('id')})")
+            f"still to do: {task_do(row)} (task id: {row.get('id')})")
 
 
 # ------------------------------------- BRIEF 538: due while he is in the room
@@ -1949,7 +1940,7 @@ def room_task_note(row: Mapping[str, Any], *, now: float, quiet: bool = False) -
     hush = (" He told you to be quiet, but he asked for this, so say it."
             if quiet and his_task(row) else "")
     if is_briefing_task(row):
-        return ("[task] " + BRIEFING_OFFER_NOTE.format(at=clock_words(f"{local:%H:%M}"))
+        return ("[task] " + briefing_offer_note(row)
                 + f" He is here: speak up now, of your own accord.{hush}")
     return (f"[task] A task has come due while he is here: {asker} {row.get('do')}, "
             f"due {clock_words(f'{local:%H:%M}')}{lateness}. Speak up now, of your own "
@@ -2025,12 +2016,33 @@ BRIEFING_OFFER_NOTE = (
     "his briefing for today came in at {at} and he has not had it: offer it in one "
     "short line, asking if he wants it now; do not read it yet. On his yes, call "
     "briefing_read and read it to him.")
+#: **BRIEF 960: GIVEN IS WHAT WAS SAID TO HIM.** On 12-11 the robot read the
+#: briefing out unasked when he arrived (a presence turn, 15:30Z), the tool's
+#: mark ran only on a voice or web turn, and the task stood open: it was
+#: offered again at 16:02 ("still sitting here unread") and, asked "Didn't you
+#: read it when I woke up?", the robot invented a reason. THE ONE MARK is
+#: `GIVEN_FIELD` on this row, written by `briefing_given` when a reply that
+#: read the briefing reached him (its speech outcome, `spoken` or `cut`: the
+#: path that spoke it, any turn); every offer reads it. A delivery that gave
+#: only some of the stories keeps the task due for THE REST, and the offer
+#: names the rest: never "unread", never "he has not had it".
+GIVEN_FIELD = "given"
+#: The rest named in an offer: this many stories, each at most this long.
+GIVEN_REST_KEEP = 7
+GIVEN_LEAD_CHARS = 90
+BRIEFING_REST_NOTE = (
+    "you gave him part of today's briefing at {at}, not all of it ({told}); still his "
+    "to hear: {rest}. If you offer it, offer only that, in one short line, and never "
+    "call it unread or say he has not had it. On his yes, call briefing_read and read "
+    "him only those.")
 BRIEFING_SAID = {
     "on": "The morning briefing is on: each morning, once it comes in, it's on my list "
           "for you.",
     "off": "The morning briefing is off: I won't line one up until you ask again. Ask "
            "for the news any time.",
     BY_SKIPPED: "No briefing today; it's back tomorrow.",
+    #: BRIEF 960 (B): his "you gave it to me", never the daily one off.
+    "given": "Today's briefing is marked given; tomorrow's comes as usual.",
     "at": "Today's briefing is moved to {at}: it's on my list for you from then. "
           "Tomorrow's comes as usual.",
 }
@@ -2069,17 +2081,85 @@ def briefing_today(row: Mapping[str, Any], *, now: float) -> bool:
     return str(due.get("day")) == robot_day(now, tz).isoformat()
 
 
+def given_today(row: Mapping[str, Any] | None, *, now: float) -> dict[str, Any] | None:
+    """BRIEF 960: the ONE mark, when it is TODAY's (the robot-day of `now`):
+    `{at, whole, told, rest, ...}`, else None. PURE."""
+    given = (row or {}).get(GIVEN_FIELD)
+    if not isinstance(given, Mapping):
+        return None
+    tz = str(((row or {}).get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    if str(given.get("day")) != robot_day(now, tz).isoformat():
+        return None
+    return dict(given)
+
+
 def briefing_due(state: Mapping[str, Any], *, now: float) -> dict[str, Any]:
-    """ONE reader for the Self block: `{due, since}` -- switched on, and
-    TODAY's occurrence made and not done. PURE."""
+    """ONE reader for the Self block: `{due, since, given}` -- switched on,
+    and TODAY's occurrence made and not done; BRIEF 960: `given` is today's
+    delivery mark (`given_today`) whether or not it is still due (a part
+    given leaves it due for the rest). PURE."""
     row = briefing_row(state)
-    out: dict[str, Any] = {"due": False, "since": None}
-    if row is None or row.get("status") != "open" or not briefing_setting(state)["on"]:
+    out: dict[str, Any] = {"due": False, "since": None, "given": None}
+    if row is None:
+        return out
+    out["given"] = given_today(row, now=now)
+    if row.get("status") != "open" or not briefing_setting(state)["on"]:
         return out
     if not briefing_today(row, now=now):
         return out
     out.update(due=True, since=as_float((row.get(DUE_FIELD) or {}).get("since")))
     return out
+
+
+def _local_hhmm(epoch_s: float, row: Mapping[str, Any]) -> str:
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    return f"{_dt.datetime.fromtimestamp(float(epoch_s), _zone(tz)):%H:%M}"
+
+
+def story_lead(story: Any) -> str:
+    """A story's first sentence, short: how the rest is named. PURE."""
+    text = " ".join(str(story or "").split())
+    head = _re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]
+    return truncate(head, GIVEN_LEAD_CHARS)
+
+
+def briefing_offer_note(row: Mapping[str, Any]) -> str:
+    """BRIEF 960: THE OFFER'S WORDS, every place that offers the briefing
+    (the agenda raise, the room raise): the whole of it when none was given
+    today, only the rest after a part. PURE."""
+    due = row.get(DUE_FIELD) or {}
+    given = row.get(GIVEN_FIELD)
+    if isinstance(given, Mapping) and not given.get("whole") \
+            and str(given.get("day")) == str(due.get("day")) and given.get("rest"):
+        return briefing_rest_note(given, row)
+    return BRIEFING_OFFER_NOTE.format(
+        at=clock_words(_local_hhmm(as_float(due.get("since")), row)))
+
+
+def briefing_rest_note(given: Mapping[str, Any], row: Mapping[str, Any]) -> str:
+    """BRIEF 960 (4): what was given, when, and what remains. PURE."""
+    told = int(as_int(given.get("told_n")))
+    of = int(as_int(given.get("of_n")))
+    told_words = (f"{told} of its {of} stories" if told else
+                  f"what you said read from it, but none of its {of} stories")
+    rest = "; ".join(str(r) for r in given.get("rest") or ())
+    return BRIEFING_REST_NOTE.format(at=clock_words(_local_hhmm(as_float(given.get("at")),
+                                                                row)),
+                                     told=told_words, rest=rest)
+
+
+def task_do(row: Mapping[str, Any]) -> str:
+    """A task's act as an offer names it; BRIEF 960: today's briefing after
+    a part was given is THE REST of it. PURE."""
+    if is_briefing_task(row):
+        given = row.get(GIVEN_FIELD)
+        due = row.get(DUE_FIELD) or {}
+        if isinstance(given, Mapping) and not given.get("whole") \
+                and str(given.get("day")) == str(due.get("day")) and given.get("rest"):
+            return ("give Ryan the rest of today's briefing (part given at "
+                    f"{clock_words(_local_hhmm(as_float(given.get('at')), row))}): "
+                    + "; ".join(str(r) for r in given.get("rest") or ()))
+    return str(row.get("do") or "")
 
 
 def _briefing_new(*, now: float, tz: str) -> dict[str, Any]:
@@ -2179,6 +2259,69 @@ def briefing_done(store: StoreLike, *, now: float, by: str = BY_READ) -> dict[st
         return None
     _drop_agenda(store, BRIEFING_TASK_ID, now=now)
     _task_row(store, "done", row, now=now, by=by, late_s=row.get("late_s"))
+    return row
+
+
+@row_writer
+def _give_briefing(store: StoreLike, *, now: float, stories: Sequence[str],
+                   told: Sequence[int], cite: Mapping[str, Any]
+                   ) -> tuple[dict[str, Any] | None, bool]:
+    state = load(store)
+    row = briefing_row(state)
+    if row is None:
+        return None, False
+    hold = row.get(HELD_FIELD)
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    day = robot_day(now, tz).isoformat()
+    if isinstance(hold, Mapping) and not isinstance(row.get(DUE_FIELD), Mapping) \
+            and str(hold.get("day")) == day:
+        #: BRIEF 770 (2)'s hold, as `_close_briefing`: given before its time.
+        row.pop(HELD_FIELD)
+        row[DUE_FIELD] = {"since": min(float(now), as_float(hold.get("at"))), "day": day}
+    due = row.get(DUE_FIELD)
+    if row.get("status") != "open" or not isinstance(due, Mapping) \
+            or str(due.get("day")) != day:
+        return None, False
+    n = len(stories)
+    before = row.get(GIVEN_FIELD)
+    #: Two parts the same day add up: what is still his is what NO delivery
+    #: of today's summary has told him.
+    had = set(as_int(i) for i in (before or {}).get("told") or ()) \
+        if isinstance(before, Mapping) and str(before.get("day")) == day \
+        and int(as_int(before.get("of_n"))) == n else set()
+    told_all = sorted({int(i) for i in told if 0 <= int(i) < n} | had)
+    rest = [story_lead(stories[i]) for i in range(n) if i not in told_all]
+    whole = not rest
+    row[GIVEN_FIELD] = {"at": round(float(now), 3), "day": day, "whole": whole,
+                        "told": told_all, "told_n": len(told_all), "of_n": n,
+                        "rest": rest[:GIVEN_REST_KEEP],
+                        **{k: v for k, v in cite.items() if v not in (None, "")}}
+    if whole:
+        _mark_done(row, now=now, by=BY_READ)
+    save(store, state)
+    return row, whole
+
+
+def briefing_given(store: StoreLike, *, now: float, stories: Sequence[str],
+                   told: Sequence[int], **cite: Any) -> dict[str, Any] | None:
+    """BRIEF 960: A REPLY THAT READ TODAY'S BRIEFING REACHED HIM (the brain's
+    speech outcome, any turn that spoke it), at `now`, its last spoken token.
+    `told`: the indices of `stories` it gave. All of them given (this
+    delivery and today's earlier ones together) is the task DONE by 513's
+    `_mark_done`; a part leaves it due, the offer naming only THE REST. Either
+    way the ONE mark (`GIVEN_FIELD`) says when, and every offer reads it.
+    None when nothing of today's was due."""
+    row, whole = _give_briefing(store, now=now, stories=list(stories), told=list(told),
+                                cite=cite)
+    if row is None:
+        return None
+    given = dict(row[GIVEN_FIELD])
+    if whole:
+        _drop_agenda(store, BRIEFING_TASK_ID, now=now)
+        _task_row(store, "done", row, now=now, by=BY_READ, late_s=row.get("late_s"),
+                  given=given)
+    else:
+        _task_row(store, "given_part", row, now=now, given=given)
     return row
 
 

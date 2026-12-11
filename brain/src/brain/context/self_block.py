@@ -752,6 +752,18 @@ BRIEFING_DUE_LINE = (
     "list for him. If this is his good morning to you, answer it and go straight on into "
     "the briefing: call briefing_read and read it to him. If he asks for it, or whether "
     "you have anything for him, it is this: read it.")
+#: BRIEF 960 (3): after it was spoken to him, the reply's context says so and
+#: when, so "didn't you read it?" is answered from the record.
+BRIEFING_GIVEN_LINE = (
+    BRIEFING_DUE_PREFIX + " you gave him today's briefing at {at}, read out to him: it "
+    "is given. Do not offer it again; if he asks, say when you gave it.")
+
+
+def _hhmm(epoch_s: Any, tz: str) -> str:
+    try:
+        return _dt.datetime.fromtimestamp(float(epoch_s), ZoneInfo(tz)).strftime("%H:%M")
+    except Exception:  # noqa: BLE001 - a bad zone is not a lost line
+        return "?"
 
 
 def _briefing_due(ctx: Ctx) -> str:
@@ -765,6 +777,16 @@ def _briefing_due(ctx: Ctx) -> str:
     if row is None:
         return ""
     day = _intentions.briefing_due(row, now=ctx.now)
+    #: BRIEF 960 (2)-(4): the ONE mark. Given whole today: the reply says
+    #: when, and offers nothing; a part given: only the rest is offered.
+    given = day.get("given")
+    task = _intentions.briefing_row(row) or {}
+    if isinstance(given, Mapping) and given.get("at"):
+        if given.get("whole") and not day["due"]:
+            return BRIEFING_GIVEN_LINE.format(at=_hhmm(given["at"], ctx.tz))
+        if day["due"] and given.get("rest"):
+            note = _intentions.briefing_rest_note(given, task)
+            return f"{BRIEFING_DUE_PREFIX} {note[:1].upper()}{note[1:]}"
     if not day["due"]:
         return ""
     at = ""

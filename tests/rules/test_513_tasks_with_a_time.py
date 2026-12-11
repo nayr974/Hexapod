@@ -380,12 +380,13 @@ def test_the_robot_day_is_the_notes_day():
 
 
 def test_the_BRIEFING_does_not_fire_twice_in_one_morning(store):
-    """Nothing starts the briefing by its own rule today but his asking (the
-    `briefing` tool on his turn). If he asks before the task's opening, the
-    task is done by that ask and is not offered again that morning.
+    """A task of his about the briefing is done once today's briefing has
+    been GIVEN to him, and is not offered again that morning. BRIEF 960: the
+    given mark (`intentions.briefing_given`, written when a reply that read it
+    was spoken), never a tool call alone -- this test seeded a `briefing`
+    tool row, a name the tool (`briefing_read`) never had.
 
-    The tool's ledger row is stamped by the store's own clock, so this test's
-    instants are taken from that clock (`base`), not from a past robot-day."""
+    The instants are taken from the running clock (`base`), as before."""
     base = time.time()
     local = dt.datetime.fromtimestamp(base - 7200.0, ZoneInfo(TZ))
     row, _said, why = intentions.schedule_task(
@@ -396,9 +397,15 @@ def test_the_BRIEFING_does_not_fire_twice_in_one_morning(store):
     due_at = base - 7000.0
     intentions.refresh_tasks(store, now=due_at, tz=TZ)
     assert task_items(store, now=due_at)
+    #: A tool call alone gives nothing (960).
     store.append("ledger", {"source": "gateway", "json": {
-        "event": "tool_call", "family": "briefing", "tool": "briefing", "ok": True,
+        "event": "tool_call", "family": "briefing", "tool": "briefing_read", "ok": True,
         "session_id": SESSION}}, writer="brain.tools")
+    intentions.refresh_tasks(store, now=base, tz=TZ)
+    assert "due" in rows_of(store)[0], "read is not given"
+    #: Today's briefing, spoken to him whole.
+    intentions.make_briefing_task(store, now=base - 1.0, tz=TZ)
+    assert intentions.briefing_given(store, now=base, stories=["the storm"], told=[0])
     asked = base + 60.0
     intentions.refresh_tasks(store, now=asked, tz=TZ)
     done = rows_of(store)[0]
