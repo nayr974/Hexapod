@@ -5724,7 +5724,33 @@ than that the thing is theirs (bar 36); 935b's own bar still passed on the rewor
 judge cannot hold the line between a preference or habit of his and a thing of his. The person-page links
 stay as 935b leaves them (his page: 113 pairs). The full pass runs as the unit `taste-full-pass-945` (501
 journaled at 07:34Z). Recorded 2026-12-11 07:42Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 928 67ccf490 (GREEN), LIVE 12-11 08:29:08Z (0/0): SOURCES OF ITS OWN (decision 389). `explore.likes`
+is the one taste seam (gated positive tastes from the standing row, then its opinions at 0.5 or over);
+`explore.pick` weighs likes, worked interests and the soul's care by weight, worth and recency; relief offers
+`EXPLORE` when a plan exists; `_explore` opens a kept source or reads an article; `interests.mint_own`
+(origin own), told as "Something I found exploring on my own". ITS SOURCE LIST uses thresholds and caps (3
+distinct days read, 14 days unread, 24 kept, 8 listed), not the shape briefed: 928b. UNPROVEN until its first
+exploring pass is read.
+A GAP IN 939 at this stop: a job queued 2,018.8 s and never started (`mind_rest_beats`) was awaited to the
+3.0 s budget: brief 951 (a queued job is dropped at a stop; why a holder's queue stood 33 minutes).
+THE 934 READ (near-duplicate pages; nothing merged): `page_same` pairs only pages of the same kind whose
+names are near or whose CARDS cite a shared row; alec / alec-alex is a person page and a subject page; a
+`page.apart` hold is revisited only on a told or found row. Of 237 near pairs a Tier B read called 23 the
+same, 125 part of the other, 89 different (it over-calls same); enby, enya and owlbot are different things.
+Brief 950; its bar is marked (17 one subject after the marker's three least-sure were taken out, 30 not).
+HIS QUESTION 12-11 (the robot: "a diary I don't trust afterwards, pieces of the day put back together
+wrong"; "overheard text maybe making the task harder?") and THE SUMMARIES READ: the line answered "Do you
+dream?" from a prompt line about a dream diary and the taste line's word "shelf"; no overnight text
+mentions a shelf, and the inner life then took its own reply as fact. HOW THEY ARE MADE: the comprehend
+digest is given every turn of the day whole, overheard ones marked, and cites nothing; the episode is the
+digest's summary and events, no cites; the briefing no cites; the page card cites and is checked but gets
+rows with no speaker and may be built from episodes and old card lines. OVERHEARD SHARE of the turns given:
+15%, 33%, 6%, 36%, 41%, 69%, 81% (12-03 to 12-09). THE MEASURE, 119 claims of 6 nights, sources by nearest
+rows since nothing cites: supported 60, distorted 21 (invented detail 11, overheard told as said 5, wrong
+time 3, misattributed 2), not found 38; distorted with an overheard source 21.1%, without 12.5%. 12-09's
+episode says "no direct interaction" on a day he spoke to it and it spoke first many times. Brief 952.
+Recorded 2026-12-11 08:31Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 951 (the stop drops a queued job) -> 952 (the day's summaries cite their rows; overheard talk kept apart) -> 950 (near-duplicate pages) -> 928b (the source list by use, not thresholds) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
