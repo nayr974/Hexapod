@@ -571,7 +571,12 @@ def merge_page(base: Mapping[str, Any] | None, mine: Mapping[str, Any],
 def all_pages(store: StoreLike) -> list[dict[str, Any]]:
     """Every page row, ordered by id. Never raises."""
     try:
-        rows = store.query("state", where={"key": {"like": f"{STATE_PREFIX}%"}}, order="key")
+        #: BRIEF 940: a key RANGE on `state.key`'s index, not `LIKE` (a scan
+        #: of every `state` row: 795's finding; keys are written lower case,
+        #: 807's pin), so the read costs the pages and not the whole table.
+        rows = store.query("state", where={"key": {
+            ">=": STATE_PREFIX, "<": STATE_PREFIX[:-1] + chr(ord(STATE_PREFIX[-1]) + 1)}},
+            order="key")
     except Exception:  # noqa: BLE001 - a read never costs the caller
         log.warning("pages: the page rows could not be read", exc_info=True)
         return []
@@ -2497,6 +2502,10 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
                               f"{goal.get('title')}" + (f"; next: {step}" if step else ""))
             return (when, f"a goal of mine (closed): {snapshot}") if snapshot else ("", "")
         if kind == K_FINDING:
+            #: BRIEF 940 (decision 393): a retracted finding is no member's
+            #: line, not even its snapshot; the record keeps it.
+            if goals.finding_withdrawn(store, ref):
+                return "", ""
             note = goals.finding_note(store, ref)
             return when, note or (f"What I found out: {snapshot}" if snapshot else "")
         if kind == K_PERSON:
@@ -2543,6 +2552,9 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
                 return ref.split(":", 1)[-1], " ".join(episodic.episode_text(episode).split())
     except Exception:  # noqa: BLE001 - one row never costs the page
         log.warning("pages: member %s could not be read", ref, exc_info=True)
+        #: BRIEF 940: an unread row's snapshot may be words since withdrawn;
+        #: a read that failed shows nothing rather than them.
+        return "", ""
     return (when, snapshot) if snapshot else ("", "")
 
 

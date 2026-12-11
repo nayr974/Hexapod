@@ -1630,6 +1630,23 @@ def known_fixture(store: StoreLike, row: Mapping[str, Any]) -> bool:
 NOTE_CHARS = 320
 
 
+#: BRIEF 940 (decision 393): the marks of a curiosity that no longer stands
+#: as something it asked: retired or taken back (`curiosity.retire`,
+#: `curiosity.take_back`: `retracted_by`), or archived as retracted or
+#: forgotten (`findings.WITHDRAWN_WHY`, the same two words).
+CURIOSITY_RETRACTED_FIELD = "retracted_by"
+CURIOSITY_WITHDRAWN_WHY = frozenset({"retracted", "forgotten"})
+
+
+def curiosity_withdrawn(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 940: is this curiosity row withdrawn (never said, never shown
+    on a page read)? A resolved or decayed row is closed, not withdrawn:
+    what it asked was asked. Pure."""
+    return isinstance(row, Mapping) and (
+        row.get(CURIOSITY_RETRACTED_FIELD) is not None
+        or str(row.get("archived_why") or "") in CURIOSITY_WITHDRAWN_WHY)
+
+
 def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
                  now: float | None = None) -> str:
     """TASK 219 step 1: one curiosity key in, that row's own `question` out.
@@ -1717,7 +1734,7 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)
-    if not isinstance(row, Mapping):
+    if not isinstance(row, Mapping) or curiosity_withdrawn(row):
         return ""
     question = row.get("question")
     if not isinstance(question, str):

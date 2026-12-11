@@ -181,7 +181,10 @@ def item_text(store: Any, row: Mapping[str, Any]) -> tuple[str, str]:
     text = ""
     if key.startswith("fact."):
         payload = _state(store, key)
-        if isinstance(payload, Mapping):
+        #: BRIEF 940 (decision 393): a fact that no longer stands is no item.
+        from ..tools.memory import fact_in_force
+
+        if isinstance(payload, Mapping) and fact_in_force(payload):
             text = str(payload.get("fact") or payload.get("text") or "")
             if people.is_thought(payload):
                 mark = people.THOUGHT_MARK

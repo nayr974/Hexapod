@@ -603,6 +603,20 @@ def key_range(prefix: str) -> dict[str, Any]:
     return {"key": {">=": prefix, "<": prefix[:-1] + chr(ord(prefix[-1]) + 1)}}
 
 
+#: BRIEF 940 (decision 393): the `status` a standing `fact.*` row reads as
+#: (`store._EXPR_COLUMNS[("state", "row_status")]`: absent or empty is open).
+FACT_STANDING_STATUS = "open"
+
+
+def standing_facts_where(prefix: str = "fact.") -> dict[str, Any]:
+    """BRIEF 940: the `where` of the `fact.*` rows under `prefix` that stand:
+    the key range and no withdrawal status, one SEARCH of
+    `state_curiosity_status` (`<expr>=? AND key>? AND key<?`). A retracted
+    or superseded row is not read; it stays for the off-turn readers (the
+    nightly people pass, the console, `forget_fact`'s own aim)."""
+    return {**key_range(prefix), "row_status": FACT_STANDING_STATUS}
+
+
 def _recall_facts(store: Any, query: str, about: str | None,
                   since: str | None, counts: dict[str, int]) -> list[str]:
     """`state` rows under the `fact.` grammar, matched on their own words.
@@ -640,7 +654,10 @@ def _recall_facts(store: Any, query: str, about: str | None,
     rows: list[tuple[str, str, str, str]] = []
     names = _terms(about or "")
     today = _today()
-    for row in store.query("state", key_range(prefix)):
+    #: BRIEF 940 (decision 393): the standing rows only, by the status index
+    #: (`standing_facts_where`), so the read's cost follows what stands; a
+    #: `valid_until` past is still `fact_in_force`'s, below.
+    for row in store.query("state", standing_facts_where(prefix)):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = payload.get("at") or row.get("updated_at")
