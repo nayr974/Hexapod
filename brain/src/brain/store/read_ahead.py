@@ -1858,6 +1858,11 @@ class ReadAhead:
         self._mine(("set", "turns"))
         return self._store.mark_superseded(*args, **kwargs)
 
+    def stand_turn_vector(self, *args: Any, **kwargs: Any) -> Any:
+        """BRIEF 942 (b2): the standing turn's vector, beside its `embeddings`
+        row. It fires no hook, so nothing is counted."""
+        return self._store.stand_turn_vector(*args, **kwargs)
+
     def mark_overheard(self, *args: Any, **kwargs: Any) -> Any:
         """BRIEF 904 (a): as `mark_superseded`, for the `turns` row it marks."""
         self._mine(("set", "turns"))

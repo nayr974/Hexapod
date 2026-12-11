@@ -25,7 +25,9 @@ THE READERS:
   turns       BRIEF 942 (b1): the warm turn matrix's load and `nearest`:
               before, every `embeddings` row; after, standing turns only;
               and how many of each k are superseded turns.
-  warm        the warm memory's per-turn search over its matrix
+  vec0        BRIEF 942 (b2): recall's vec0 k-nearest: before, `embeddings`;
+              after, the standing side table (`turn_vectors_standing`).
+  warm       the warm memory's per-turn search over its matrix
               (`WarmMemory.search`): the items before (every fact with words,
               every ask) and after (standing only), and the search's median.
 """
@@ -165,6 +167,45 @@ def _turn_matrix(store, n: int) -> None:
           f"({dead_in(got_new)} of {k} superseded)")
 
 
+def _vec0_leg(store, n: int) -> None:
+    """BRIEF 942 (b2): recall's vec0 k-nearest (the leg before the warm
+    matrix loads), old (`embeddings`, every turn's vector) against new
+    (`recall._standing_nearest`: `turn_vectors_standing`, migration 0035),
+    alternating, on a fixed unit vector (no embed), and how many of each k
+    are superseded turns."""
+    from brain.context import recall
+    from brain.context import warm_memory as wm
+
+    dead = {int(r[0]) for r in store.read_sql(wm._DEAD_TURNS_SQL)}
+    try:
+        side = store.read_sql(f"SELECT count(*) FROM {recall.STANDING_VECTORS}")[0][0]
+    except Exception:  # noqa: BLE001 - a store before 0035
+        side = None
+    print(f"vec0.side        {side} rows"
+          + ("   (absent or empty: run tools/catch_up_942_turn_vectors.py --apply; "
+             "the new leg reads embeddings until then)" if not side else ""))
+    unit = [0.0] * wm.DIMENSIONS
+    unit[0] = 1.0
+    k = 12
+    t_old, t_new = [], []
+    got_old = got_new = []
+    for i in range(2 * n):
+        t0 = time.perf_counter()
+        if i % 2 == 0:
+            got_old = store.query("embeddings", where={"embedding": unit}, limit=k)
+            t_old.append((time.perf_counter() - t0) * 1e3)
+        else:
+            got_new = recall._standing_nearest(store, unit, k)
+            t_new.append((time.perf_counter() - t0) * 1e3)
+
+    def dead_in(got) -> int:
+        return sum(1 for h in got if int(h["source_id"]) in dead)
+
+    print(f"vec0.nearest     before {statistics.median(t_old):8.2f} ms "
+          f"({dead_in(got_old)} of {k} superseded)   after {statistics.median(t_new):8.2f} ms "
+          f"({dead_in(got_new)} of {k} superseded)")
+
+
 def _size(got) -> int:
     return got if isinstance(got, int) else len(got or ())
 
@@ -244,6 +285,7 @@ def main() -> int:
 
         _recall_about(store, n)
         _turn_matrix(store, n)
+        _vec0_leg(store, n)
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()

@@ -144,7 +144,10 @@ APPEND_TABLES = frozenset(
 EMBEDDING_DIM = 384
 
 _VECTOR_COLUMN = {"embeddings": "embedding", "finding_vectors": "embedding",
-                  "scene_vectors": "embedding"}
+                  "scene_vectors": "embedding", "turn_vectors_standing": "embedding"}
+#: BRIEF 942 (b2), migration 0035: the standing turns' vectors, rowid the
+#: turn's id; written by `stand_turn_vector`, deleted by `mark_superseded`.
+TURN_VECTORS_STANDING = "turn_vectors_standing"
 #: Selectable only when the query carries a MATCH; SQLite errors on them if not.
 _MATCH_COLUMNS = {
     "embeddings": ("distance",),
@@ -157,10 +160,12 @@ _MATCH_COLUMNS = {
     "finding_vectors": ("distance",),
     # BRIEF 592, migration 0027: the notices' index.
     "scene_vectors": ("distance",),
+    # BRIEF 942 (b2), migration 0035: the standing turns' vectors.
+    "turn_vectors_standing": ("distance",),
 }
 #: vec0's k-nearest constraint reads like a column but is not one.
 _PSEUDO_COLUMNS = {"embeddings": ("k",), "finding_vectors": ("k",),
-                   "scene_vectors": ("k",)}
+                   "scene_vectors": ("k",), "turn_vectors_standing": ("k",)}
 
 #: TASK 112 B.6. `where` keys that are not columns but SQL EXPRESSIONS over one,
 #: with the expression written here and nowhere else.
@@ -1055,12 +1060,38 @@ class Store:
                     f"({', '.join('?' for _ in found)})",
                     (int(by), *found),
                 )
+                #: BRIEF 942 (b2): the turn's standing vector goes with the
+                #: mark, by rowid (the turn's id); `embeddings` keeps its row.
+                self._conn.execute(
+                    f"DELETE FROM {TURN_VECTORS_STANDING} WHERE id IN "
+                    f"({', '.join('?' for _ in found)})", tuple(found))
         for turn_id in found:
             log.debug("store: turn %s superseded_by=%s (by %s)", turn_id, by, writer)
             #: Keyed: the console's tap re-publishes THIS row, so a transcript
             #: that drew it strikes it (`console/events.store_tap`).
             self._fire_view_hooks("turns", str(turn_id))
         return found
+
+    def stand_turn_vector(self, turn_id: int, embedding: Sequence[float], text: str, *,
+                          writer: str) -> bool:
+        """BRIEF 942 (b2), migration 0035: the turn's vector in the standing
+        side table (`turn_vectors_standing`, rowid the turn's id), written
+        only while the turn stands: under the store's lock, so a supersede
+        mark (`mark_superseded`, which deletes the row) and this write never
+        cross. A turn embedded again keeps one row. Returns whether written."""
+        blob = _serialize_vector(list(embedding), f"{TURN_VECTORS_STANDING}.embedding")
+        with self._lock:
+            got = self._conn.execute(
+                "SELECT superseded_by FROM turns WHERE id = ?", (int(turn_id),)).fetchone()
+            if got is None or got[0] is not None:
+                return False
+            self._conn.execute(f"DELETE FROM {TURN_VECTORS_STANDING} WHERE id = ?",
+                               (int(turn_id),))
+            self._conn.execute(
+                f"INSERT INTO {TURN_VECTORS_STANDING} (id, embedding, source_table, source_id, "
+                "text, ts, writer) VALUES (?, ?, 'turns', ?, ?, ?, ?)",
+                (int(turn_id), blob, int(turn_id), str(text), utcnow(), writer))
+        return True
 
     def mark_overheard(self, *, run_id: str, writer: str) -> list[int]:
         """BRIEF 904 (a): his line of `run_id` was not addressed to the robot
