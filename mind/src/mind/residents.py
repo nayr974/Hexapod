@@ -346,8 +346,8 @@ def beat_evidence(beat: Beat) -> str:
 #: turn of his is shown with the reply the robot gave to it beside it, as the
 #: subconscious's HE SAID shows "I said": the assistant row of the same run,
 #: as spoken (its bracketed tags and a `SAY:` head off), at most
-#: `REPLY_WORDS` words -- the subconscious's own (`mind` imports nothing of
-#: `brain`; held equal by test_697c).
+#: `REPLY_WORDS` words (the subconscious's own until BRIEF 956 cut its talk
+#: by characters; the `I said:` mark is held equal by test_697c).
 REPLY_WORDS = 30
 I_SAID = "I said:"
 

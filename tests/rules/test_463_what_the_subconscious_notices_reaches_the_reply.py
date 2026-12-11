@@ -341,7 +341,9 @@ def test_the_fixture_holds_the_loop():
     assert loop["expect_kind"] == ["notice"]
     low, high = loop["expect_strength_range"]
     assert low >= 6 and high <= 10
-    said = [line for line in loop["changed"].splitlines() if line.startswith("[t")]
+    #: BRIEF 956: his lines of THE TALK, by the speaker on each.
+    said = [line for line in loop["changed"].splitlines()
+            if line.startswith("[t") and ", me (" not in line]
     assert len(said) >= 4, "by the fourth repeat"
     assert len({line.split(": ", 1)[1] for line in said}) == 1, "the same words each time"
     #: BRIEF 464: a reply under each answered turn; the last is the one judged.

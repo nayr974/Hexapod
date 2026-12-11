@@ -61,13 +61,23 @@ def unasked(store, text: str, *, run_id: str, source: str = "social") -> int:  #
 
 
 def he_said(text: str) -> list[str]:
-    block = text.split("\nHE SAID\n", 1)[1]
+    """BRIEF 956: both sides of the talk, one list, under THE TALK."""
+    block = text.split("\nTHE TALK\n", 1)[1]
     out = []
     for line in block.splitlines():
-        if not line.startswith(("[", "I said")):
+        if not line.startswith("["):
             break
         out.append(line)
     return out
+
+
+def words(line: str) -> str:
+    """A talk line's words (after `<who> (<how>): `)."""
+    return line.split("): ", 1)[1]
+
+
+def is_mine(line: str) -> bool:
+    return ", me (" in line
 
 
 # ------------------------------------------- (1) a reply renders as text
@@ -84,7 +94,7 @@ async def test_a_turn_after_a_reply_renders_that_reply_as_text(store):  # noqa: 
     await fac._task
     lines = he_said(user_text(gw.calls[0]))
     assert lines[0].startswith(f"[t{first}] ")
-    assert lines[1] == "I said: Morning."
+    assert is_mine(lines[1]) and words(lines[1]) == "Morning."
     assert lines[2].startswith(f"[t{second}] ")
     assert len(lines) == 3, "his turn not yet answered has no reply under it"
 
@@ -98,11 +108,11 @@ async def test_the_reply_text_carries_no_emotion_tag_and_at_most_30_words(store)
     his(store, "and?", run_id="r2")
     await fac.run()
     await fac._task
-    (mine,) = [line for line in he_said(user_text(gw.calls[0])) if line.startswith("I said")]
-    assert "[" not in mine and "EMOTION" not in mine and "LOOK" not in mine
-    assert mine.startswith("I said: Morning, Ryan. w0 w1")
-    assert len(mine.removeprefix("I said: ").split()) <= 30
-    assert sc().REPLY_WORDS == 30
+    (mine,) = [words(line) for line in he_said(user_text(gw.calls[0])) if is_mine(line)]
+    assert "EMOTION" not in mine and "LOOK" not in mine
+    assert mine.startswith("Morning, Ryan. w0 w1")
+    #: BRIEF 956 (a): cut by the talk's one rule, which says it is cut.
+    assert len(mine) <= sc().LINE_CHARS
 
 
 # ------------------------------------- (2) a reply row alone starts no pass
@@ -122,7 +132,9 @@ async def test_a_reply_row_alone_starts_no_pass_and_the_next_pass_hears_it(store
     assert got["started"] is True
     await fac._task
     lines = he_said(user_text(gw.calls[0]))
-    assert lines == ["I said: Morning.", "I said, unasked: That mug again!"]
+    assert [(is_mine(x), words(x)) for x in lines] == [(True, "Morning."),
+                                                       (True, "That mug again!")]
+    assert "(my reply)" in lines[0] and "(unasked)" in lines[1]
 
 
 # --------------------------------------------------- (1) the day's stream
@@ -171,8 +183,9 @@ def test_prompt_rule_7_names_his_words_repeating_and_the_robots_own_answer():
 def test_three_identical_replies_in_the_loop_fixture_expect_a_notice_of_6_or_more(store):  # noqa: F811
     scenarios = {s["id"]: s for s in json.loads(FIXTURE.read_text("utf-8"))}
     loop = scenarios["greeting_loop"]
-    mine = [line for line in loop["changed"].splitlines() if line.startswith("I said")]
-    assert mine == ["I said: Morning."] * 3, "by the third identical reply"
+    mine = [words(line) for line in loop["changed"].splitlines()
+            if line.startswith("[t") and is_mine(line)]
+    assert mine == ["Morning."] * 3, "by the third identical reply"
     assert loop["robot_replies"] == ["Morning."] * 3
     assert loop["expect_kind"] == ["notice"]
     assert loop["expect_strength_range"][0] >= 6
@@ -188,7 +201,9 @@ def test_three_identical_replies_in_the_loop_fixture_expect_a_notice_of_6_or_mor
         s.line for s in mod.exchange(store, now, session=SESSION)])
 
     def shape(lines: list[str]) -> list[str]:
-        return [re.sub(r"^\[t\d+\] [^:]+: ", "[t] ", x) for x in lines]
+        #: BRIEF 956: his name from the row ("he" with none seeded here).
+        return [re.sub(r"^\[t\d+\] [^,]+, (?:Ryan|he) ", "[t] Ryan ",
+                       re.sub(r"^\[t\d+\] [^,]+, me ", "[t] me ", x)) for x in lines]
 
-    fixture_block = loop["changed"].split("HE SAID\n", 1)[1].split("\nME\n", 1)[0]
+    fixture_block = loop["changed"].split("THE TALK\n", 1)[1].split("\nME\n", 1)[0]
     assert shape(he_said(rendered)) == shape(fixture_block.splitlines())
