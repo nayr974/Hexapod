@@ -14,6 +14,11 @@ the task's context, to the loop's default executor, and `HeldExecutor` is that
 executor, so not one `to_thread` call site needs to change. Its `stop()` waits
 (an event, no poll) until the holder's threads have returned; the shutdown's
 one budget (`Brain.shutdown`) bounds it -- no timer of its own.
+
+BRIEF 951: only RUNNING threads are awaited. A job still queued at the stop
+is dropped (cancelled, said by name at INFO; its caller reads
+`HolderStopped`), and a job cancelled while queued (its cap) leaves the book
+at once, never standing `not started` for a stop to await.
 """
 
 from __future__ import annotations
@@ -74,8 +79,43 @@ class Holder:
                 return None
             self._in_flight += 1
             self._serial += 1
-            self._work[self._serial] = [job or self.name, what or "?", time.monotonic(), None]
+            #: BRIEF 951: [job, call, submitted, started, the executor's future].
+            self._work[self._serial] = [job or self.name, what or "?", time.monotonic(), None,
+                                        None]
             return self._serial
+
+    def track(self, serial: int, future: concurrent.futures.Future[Any]) -> None:
+        """BRIEF 951: the executor's future of job `serial`. A future
+        cancelled before its thread started never runs the worker's
+        `finally`, so it leaves the book here, said at INFO by name (live
+        12-11 07:55:21Z: the scheduler's 5 s cap cancelled `mind_rest_beats`
+        while its call was still queued; its entry stood `not started` for
+        2,018.8 s and the 08:29:05Z stop awaited it to the budget)."""
+        with self._lock:
+            work = self._work.get(serial)
+            if work is not None:
+                work[4] = future
+        future.add_done_callback(lambda done: self._dropped(serial, done))
+
+    def _dropped(self, serial: int, future: concurrent.futures.Future[Any]) -> None:
+        if not future.cancelled():
+            return
+        with self._lock:
+            work = self._work.get(serial)
+            said = tuple(work[:3]) if work is not None else None
+        if said is None:
+            return
+        job, what, submitted = said
+        log.info("%s: dropped %s (%s, queued for %.1fs, cancelled before it started; "
+                 "never run)", self.name, job, what, time.monotonic() - submitted)
+        self.leave(serial)
+
+    def drop_queued(self) -> int:
+        """BRIEF 951: cancel every job of this holder still queued (not
+        started); each leaves the book by `_dropped`. How many were dropped."""
+        with self._lock:
+            queued = [w[4] for w in self._work.values() if w[3] is None and w[4] is not None]
+        return sum(1 for future in queued if future.cancel())
 
     def start(self, serial: int | None) -> bool:
         """BRIEF 939 (rider): the thread of job `serial` is starting. False
@@ -99,7 +139,7 @@ class Holder:
         with self._lock:
             work = [tuple(w) for w in self._work.values()]
         said = []
-        for job, what, submitted, started in work:
+        for job, what, submitted, started, _future in work:
             if started is None:
                 said.append(f"{job} ({what}, queued for {now - submitted:.1f}s, not started)")
             else:
@@ -109,9 +149,9 @@ class Holder:
 
     def leave(self, serial: int | None = None) -> None:
         with self._lock:
+            if serial is not None and self._work.pop(serial, None) is None:
+                return  # BRIEF 951: already left (dropped, then declined)
             self._in_flight -= 1
-            if serial is not None:
-                self._work.pop(serial, None)
             idle, loop = self._idle, self._loop
             wake = self._in_flight <= 0 and idle is not None
         if wake and loop is not None and idle is not None:
@@ -135,6 +175,9 @@ class Holder:
         """Refuse new work, then wait for the threads in flight to return.
         Returns how many were in flight. Bounded by its caller's budget."""
         self.stopping.set()
+        #: BRIEF 951: a job still queued is dropped (cancelled, said by name
+        #: at INFO), not awaited: only the running are.
+        self.drop_queued()
         with self._lock:
             self._stopped = True
             waiting = self._in_flight
@@ -249,10 +292,36 @@ class HeldExecutor(concurrent.futures.ThreadPoolExecutor):
                 holder.leave(serial)
 
         try:
-            return super().submit(held)
+            inner = super().submit(held)
         except BaseException:
             holder.leave(serial)
             raise
+        #: BRIEF 951: the caller's future is chained to the executor's. Its
+        #: cancel (a job's cap) cancels the queued work; the holder's drop
+        #: at the stop cancels the queued work and the caller reads
+        #: `HolderStopped`, as a call refused at the stop does.
+        outer: concurrent.futures.Future[Any] = concurrent.futures.Future()
+
+        def settle(done: concurrent.futures.Future[Any]) -> None:
+            if outer.done():
+                return
+            with contextlib.suppress(concurrent.futures.InvalidStateError):
+                if done.cancelled():
+                    outer.set_exception(HolderStopped(
+                        f"{holder.name}: stopping; {what} dropped before it started"))
+                elif done.exception() is not None:
+                    outer.set_exception(done.exception())  # type: ignore[arg-type]
+                else:
+                    outer.set_result(done.result())
+
+        def cancelled(done: concurrent.futures.Future[Any]) -> None:
+            if done.cancelled():
+                inner.cancel()
+
+        holder.track(serial, inner)
+        inner.add_done_callback(settle)
+        outer.add_done_callback(cancelled)
+        return outer
 
 
 def install(loop: asyncio.AbstractEventLoop | None = None) -> bool:

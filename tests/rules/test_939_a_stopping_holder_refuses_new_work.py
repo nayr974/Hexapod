@@ -92,14 +92,16 @@ async def test_a_refresh_queued_when_the_stop_begins_does_not_run(caplog):
         stopping = asyncio.create_task(hold.stop())
         await _until(hold.stopping.is_set)
         gate.set()
-        assert await asyncio.wait_for(stopping, BUDGET_S) == 1
+        #: BRIEF 951: a job still queued at the stop is dropped (cancelled,
+        #: said by name at INFO), not awaited: the stop awaits 0 threads.
+        assert await asyncio.wait_for(stopping, BUDGET_S) == 0
         took = time.monotonic() - began
     await busy
     with pytest.raises(holders.HolderStopped):
         await refresh
     assert store.read == [], store.read
     assert took < BUDGET_S, took
-    said = [r for r in caplog.records if "refused" in r.getMessage()
+    said = [r for r in caplog.records if "dropped" in r.getMessage()
             and "WarmMemory.refresh" in r.getMessage()]
     assert said and said[0].levelno == logging.INFO, caplog.text
 
