@@ -1,0 +1,1 @@
+950 closed 12-11: on the replay 4 of 17 ONE joined (bar 14) and 5 of 30 PART/DIFFERENT joined (bar 1), with 26 more joins on unmarked pairs; shared-member candidates plus a judge that reads shared context as one subject. For the Qwen4 checklist.
