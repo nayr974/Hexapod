@@ -6347,6 +6347,8 @@ class RunEngine:
                 bid_cause=run.bid_cause,
                 sightings=run.sightings,
                 choice_present=run.choice_present,
+                item_present=run.item_present,
+                frame_dropped=run.frame_dropped,
                 tail=tail,
             )
             #: BRIEF 724 (2): the prefix and the tools once each by sha.
@@ -6718,6 +6720,9 @@ class RunEngine:
             run.sightings = dict(seen) if isinstance(seen, Mapping) else None
             #: BRIEF 962 (b): whether the directive's choice rode, every build's.
             run.choice_present = getattr(built, "choice_present", None)
+            #: BRIEF 962b: and its point, and what of the frame was cut.
+            run.item_present = getattr(built, "item_present", None)
+            run.frame_dropped = list(getattr(built, "frame_dropped", ()) or ())
             #: BRIEF O2 (rider): and the views that rode, every build's.
             for pid in getattr(built, "views_rode", ()) or ():
                 if str(pid) not in run.views_rode:

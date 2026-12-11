@@ -95,7 +95,6 @@ from .blocks import (
     TokenCounter,
     approx_tokens,
     as_epoch,
-    cut_units,
     fit_tail,
     last_thought_on,
     matches_on_turn,
@@ -283,6 +282,18 @@ def _directive_closing(text: str) -> str | None:
     from ..social.l4 import frame_closing
 
     return frame_closing(text) if str(text or "").strip() else None
+
+
+class FrameWithoutPoint(RuntimeError):
+    """BRIEF 962b: a social frame that opens an urge and carries no point is
+    never sent (`l4.frame_point` is "")."""
+
+
+def _directive_point(text: str) -> str | None:
+    """BRIEF 962b: the item's point as the directive words it (`l4.frame_point`)."""
+    from ..social.l4 import frame_point
+
+    return frame_point(text) if str(text or "").strip() else None
 
 
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
@@ -1165,6 +1176,12 @@ class AssembledContext:
     #: directive's end; None when the directive carries none. On the
     #: `turn_request` row as `choice_present`.
     choice_present: bool | None = None
+    #: BRIEF 962b: whether the item's point (`l4.frame_point`) rode, None
+    #: when the directive carries none; and the names of the frame's units
+    #: the cut dropped (`blocks.CutUnit.name`). On the `turn_request` row as
+    #: `item_present` and `frame_dropped`.
+    item_present: bool | None = None
+    frame_dropped: tuple[str, ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -2128,6 +2145,9 @@ class ContextAssembler:
         sightings: dict[str, Any] | None = None
         #: BRIEF 962 (b): the directive's choice as the fitted tail carried it.
         choice_present: bool | None = None
+        #: BRIEF 962b: its point, and the names of the frame's units cut.
+        item_present: bool | None = None
+        frame_dropped: tuple[str, ...] = ()
         rendered_room = False
         #: BRIEF 641: the invited section's item, as the fitted tail carried it.
         asked: dict[str, Any] | None = None
@@ -2521,18 +2541,34 @@ class ContextAssembler:
             #: BRIEF 962 (b): A FRAME WITHOUT ITS CHOICE IS NEVER SENT. The
             #: unit cut keeps it by construction; this is the assertion, and
             #: a fitted directive that lost it is put back to its floor.
+            #: BRIEF 962b: AND NEVER WITHOUT ITS POINT, by the same assertion:
+            #: a fit that lost either sends the directive whole.
             whole = (system_context or "").strip()
             closing = None if inner_life else _directive_closing(whole)
+            point = None if inner_life else _directive_point(whole)
+            frame_dropped = next((tuple(b.dropped) for b in fitted
+                                  if b.name == SYSTEM_CONTEXT_SLOT), ())
             if closing is not None:
                 choice_present = directive.endswith(closing)
-                if not choice_present:
-                    _LOG.error("assembly: the directive's choice was lost in the fit "
-                              "(%d chars); its floor is sent", len(directive))
-                    directive = cut_units(_directive_units(whole) or (), 0,
-                                          self.count_tokens)
-                    fitted = [dataclasses.replace(b, text=directive)
-                              if b.name == SYSTEM_CONTEXT_SLOT else b for b in fitted]
-                    choice_present = directive.endswith(closing)
+            if point is not None:
+                item_present = bool(point) and point in directive
+            if point == "":
+                #: BRIEF 962b: an urge with no point is not sent: the run
+                #: fails before its request, and the raise keeps its want
+                #: (`l4.OUTCOME_ERROR` is in `l4.WANT_KEPT`).
+                _LOG.error("assembly: a frame with no point was not sent (%d chars)",
+                           len(whole))
+                raise FrameWithoutPoint(len(whole))
+            if choice_present is False or item_present is False:
+                _LOG.error("assembly: the directive's %s was lost in the fit (%d chars); "
+                           "it is sent whole", "choice" if choice_present is False
+                           else "point", len(directive))
+                directive = whole
+                fitted = [dataclasses.replace(b, text=directive, dropped=())
+                          if b.name == SYSTEM_CONTEXT_SLOT else b for b in fitted]
+                frame_dropped = ()
+                choice_present = True if closing is not None else None
+                item_present = True if point is not None else None
             #: BRIEF 641: the item is the reply's to raise only if the fitted
             #: section still carries its words.
             if asked is not None:
@@ -2654,6 +2690,8 @@ class ContextAssembler:
                     b.name == LATE_SLOT and b.text for b in fitted)
                   and LATE_SLOT not in truncated)])),
             choice_present=choice_present,
+            item_present=item_present,
+            frame_dropped=frame_dropped,
             pages_rode=tuple(p for p in page_rode if p)
             if any(b.name == PAGE_ON_TURN_SLOT for b in fitted) else (),
             pages_matched=tuple(

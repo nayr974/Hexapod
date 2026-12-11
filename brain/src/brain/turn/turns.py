@@ -531,6 +531,10 @@ class Run:
     #: BRIEF 962 (b): whether the directive's choice rode
     #: (`AssembledContext.choice_present`); recorded on each request's row.
     choice_present: bool | None = None
+    #: BRIEF 962b: whether the item's point rode, and the frame's units cut
+    #: (`AssembledContext.item_present`, `.frame_dropped`).
+    item_present: bool | None = None
+    frame_dropped: list[str] = dataclasses.field(default_factory=list)
     #: BRIEF O2 (rider): the page ids whose view rode into this run's prompts
     #: (`AssembledContext.views_rode`, every build, each once); written on the
     #: run's `late_context` row as `views_rode`.

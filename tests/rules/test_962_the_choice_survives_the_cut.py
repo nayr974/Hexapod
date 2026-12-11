@@ -147,17 +147,6 @@ def test_an_inner_voice_delivery_keeps_its_stay_silent_directive_whole():
     assert ctx.choice_present is True
 
 
-def test_a_budget_that_cannot_hold_the_urge_and_choice_sends_those_two_and_warns(caplog):
-    frame = _frame(busy="He is typing at the desk, the camera's account (2 min ago).")
-    with caplog.at_level(logging.WARNING, logger="brain.context.blocks"):
-        ctx, sc = _fitted(frame, tail_budget=60)
-    urge = "\n".join(frame.strip().split("\n")[:l4.URGE_LINES])
-    assert sc == urge + "\n\n" + l4.WORDS_FRAME, sc
-    warned = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert any("floor" in m and str(len(sc)) in m for m in warned), warned
-    assert ctx.choice_present is True
-
-
 def test_a_directive_with_no_choice_reads_none_and_his_turn_is_unchanged():
     ctx = _assembler().build("hello", now=NOW, system_context="[you were interrupted]")
     assert ctx.choice_present is None

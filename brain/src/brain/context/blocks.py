@@ -1378,41 +1378,55 @@ class TailBlock:
     #: word cut from the end. `assembly._directive_units` sets it on the
     #: directive's slot.
     units: Callable[[str], Sequence[CutUnit] | None] | None = None
+    #: BRIEF 962b: the names of the units the cut dropped (`CutUnit.name`).
+    dropped: tuple[str, ...] = ()
 
 
-#: BRIEF 962: a unit the cut never drops (the urge, the choice).
+#: BRIEF 962: a unit the cut never drops and that makes the floor (the urge
+#: with its point, the choice). BRIEF 962b: `KEEP` is never dropped either,
+#: but is not the floor; a rank above `KEEP` is droppable.
 FLOOR = -1
+KEEP = 0
 
 
 @dataclasses.dataclass(frozen=True)
 class CutUnit:
     """BRIEF 962: one whole unit of a block cut by units: its text WITH its
-    leading separator ("" before the first), and its rank. `FLOOR` is never
-    dropped; the lowest rank goes first, and among equal ranks the latest."""
+    leading separator ("" before the first), its rank and its name. `FLOOR`
+    and `KEEP` are never dropped; of the rest the lowest rank goes first, and
+    among equal ranks the latest."""
 
     text: str
     rank: int = FLOOR
+    name: str = ""
 
 
 def cut_units(units: Sequence[CutUnit], keep_tokens: int,
-              count_tokens: TokenCounter = approx_tokens) -> str:
-    """BRIEF 962: the units, whole units dropped until they fit `keep_tokens`
-    or only the floor is left. Never a unit cut inside, so never a line cut
-    mid-sentence, and the floor (the closing instruction) is always there."""
+              count_tokens: TokenCounter = approx_tokens) -> tuple[str, tuple[str, ...]]:
+    """BRIEF 962, 962b: the text and the names of the units dropped. Whole
+    droppable units go until the rest fits `keep_tokens`; never a unit cut
+    inside, so never a line cut mid-sentence, and the floor is always there.
+    A block whose floor ALONE is over `keep_tokens` goes whole: nothing it
+    could drop would make it fit."""
     kept = list(units)
 
-    def joined() -> str:
-        return "".join(u.text for u in kept).strip("\n")
+    def joined(us: Sequence[CutUnit]) -> str:
+        return "".join(u.text for u in us).strip("\n")
 
-    text = joined()
+    text = joined(kept)
+    if count_tokens(joined([u for u in kept if u.rank == FLOOR])) > keep_tokens:
+        return text, ()
+    dropped: list[str] = []
     while count_tokens(text) > keep_tokens:
-        droppable = [i for i, u in enumerate(kept) if u.rank != FLOOR]
+        droppable = [i for i, u in enumerate(kept) if u.rank > KEEP]
         if not droppable:
             break
         least = min(kept[i].rank for i in droppable)
-        kept.pop(max(i for i in droppable if kept[i].rank == least))
-        text = joined()
-    return text
+        gone = kept.pop(max(i for i in droppable if kept[i].rank == least))
+        if gone.name and gone.name not in dropped:
+            dropped.append(gone.name)
+        text = joined(kept)
+    return text, tuple(dropped)
 
 
 def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
@@ -1461,11 +1475,12 @@ def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
         if units:
             #: BRIEF 962: whole units, the closing instruction kept last;
             #: a floor over its room is sent as it is, and said.
-            block.text = cut_units(units, keep_tokens, count_tokens)
+            block.text, block.dropped = cut_units(units, keep_tokens, count_tokens)
             left = count_tokens(block.text)
             if left > keep_tokens:
-                log.warning("tail: %s cut to its floor, %d tokens against %d of room "
-                            "(%d chars)", block.name, left, keep_tokens, len(block.text))
+                log.warning("tail: %s over its room with its floor kept, %d tokens "
+                            "against %d (%d chars), dropped %s", block.name, left,
+                            keep_tokens, len(block.text), ",".join(block.dropped) or "none")
             if left != counts[i]:
                 truncated.append(block.name)
             over -= counts[i] - left

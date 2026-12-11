@@ -374,6 +374,8 @@ __all__ = [
     "TURN_REQUEST_BID_CAUSE",
     "TURN_REQUEST_WORD_BIAS",
     "TURN_REQUEST_CHOICE_PRESENT",
+    "TURN_REQUEST_FRAME_DROPPED",
+    "TURN_REQUEST_ITEM_PRESENT",
     "TURN_REQUEST_NOTICED",
     "TURN_REQUEST_SIGHTINGS",
     "PROMPT_TEXT_EVENT",
@@ -607,6 +609,11 @@ TURN_REQUEST_WORD_BIAS = "word_bias"
 #: frame's choice, `l4.frame_closing`) ended the directive this request
 #: carried: True or False, None when the directive asked for none.
 TURN_REQUEST_CHOICE_PRESENT = "choice_present"
+#: BRIEF 962b: whether the item's point (`l4.frame_point`) rode in the
+#: directive (None: it carried no item), and the names of the frame's units
+#: the tail's cut dropped (`[]` when none).
+TURN_REQUEST_ITEM_PRESENT = "item_present"
+TURN_REQUEST_FRAME_DROPPED = "frame_dropped"
 
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
@@ -639,6 +646,8 @@ TURN_REQUEST_WRITES = frozenset({
     TURN_REQUEST_WORD_BIAS,
     # BRIEF 962, added 2026-12-11: key presence; None is "no choice asked".
     TURN_REQUEST_CHOICE_PRESENT,
+    # BRIEF 962b, added 2026-12-11: key presence.
+    TURN_REQUEST_ITEM_PRESENT, TURN_REQUEST_FRAME_DROPPED,
 })
 
 
@@ -780,6 +789,9 @@ def build_turn_request_row(
     word_bias: Sequence[Mapping[str, Any]] | None = None,
     #: BRIEF 962 (b): `AssembledContext.choice_present`, or None.
     choice_present: bool | None = None,
+    #: BRIEF 962b: `AssembledContext.item_present` and `.frame_dropped`.
+    item_present: bool | None = None,
+    frame_dropped: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -901,6 +913,8 @@ def build_turn_request_row(
             {"text": str(e.get("text") or ""), "strength": e.get("strength")}
             for e in word_bias],
         TURN_REQUEST_CHOICE_PRESENT: None if choice_present is None else bool(choice_present),
+        TURN_REQUEST_ITEM_PRESENT: None if item_present is None else bool(item_present),
+        TURN_REQUEST_FRAME_DROPPED: [str(n) for n in frame_dropped or ()],
     }
 
 

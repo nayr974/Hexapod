@@ -1809,6 +1809,11 @@ once already, in the order a swap meets them.
   54 frames from 12-10 ~17:17Z, withheld as `unchosen`. The directive slot is
   now cut by whole units (`blocks.cut_units`, `l4.frame_units`), the choice
   kept last; `turn_request.choice_present` says whether it rode.
+  **962b:** 962 ranked the frame's want as droppable because the engine puts
+  the remark's note ahead of the frame (`note_in_instruction_position`), and
+  every post-962 frame lost its point. The floor is now what stands ahead,
+  the urge with its point, and the choice (about 350 tokens on a typical
+  item); `item_present` and `frame_dropped` are on the row.
 - A bench row is kept only when the engine's queue, prefill and
   inference counters each moved by exactly 1 in its window; a decode or
   brain-path row beside production describes is reported load-annotated
