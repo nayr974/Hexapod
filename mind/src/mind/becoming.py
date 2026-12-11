@@ -308,16 +308,14 @@ DAY_OFFSET_A_PROMPT = (-0.22, 0.12)
 PERSONA_FILES = ("SOUL.md", "IDENTITY.md")
 PERSONA_MARKER = "<!-- PLACEHOLDER:"
 
-#: BRIEF 952 (a): the digest is written as CLAIMS, each `{text, cites}` (a
-#: person `{name, note, cites}`), plus its own `overheard` section, every
-#: field bounded (`cited.DIGEST_SCHEMA`); code checks every cite
-#: (`cited.check`) and the digest keeps s4.3's plain fields beside them.
+#: BRIEF 952: the digest is written as items, each `{text, cites}` (a person
+#: `{name, note, cites}`), plus its own `overheard` section, every field
+#: bounded (`cited.DIGEST_SCHEMA`); the cites are data, unchecked, and the
+#: digest keeps s4.3's plain fields beside them (`cited.check`).
 DIGEST_SCHEMA: dict[str, Any] = _cited.DIGEST_SCHEMA
 #: BRIEF 952: the comprehend call's and the join call's cap, from the bounds
 #: (942r), reckoned on the indented reply.
 COMPREHEND_CAP = cap_of(DIGEST_SCHEMA, indent=REPLY_INDENT)
-#: BRIEF 952r (1): the second read's cap, from its schema's bounds (942r).
-SECOND_READ_CAP = cap_of(_cited.READ_SCHEMA, indent=REPLY_INDENT)
 
 
 # ------------------------------------------------------------------- dates
@@ -1402,7 +1400,7 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
     """The corpus as the model sees it: s4.2's sections, labelled, in order."""
     out = [f"# The record of {target_date.isoformat()}", ""]
     log_section = sections.get("log") or {}
-    #: BRIEF 952 (b): what the room said that was not to it is its own block,
+    #: BRIEF 952 (1): what the room said that was not to it is its own block,
     #: never among the lines said to it; the day's counts say how much of it
     #: was his to it.
     heard = set(log_section.get("overheard_tokens") or ())
@@ -1417,24 +1415,6 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
         out += [f"(He said {his_said} lines to it today; "
                 f"{len(heard)} lines of talk in the room were overheard, not said to it.)",
                 ""]
-    #: BRIEF 952r (5): who a claim is about is the writer's own answer, its
-    #: `about` field: him, me, a person these rows name as a speaker, or
-    #: nobody.
-    shown = _cited.tokens_in(str(log_section.get("today") or "")
-                             + "\n" + str(log_section.get("thoughts") or ""))
-    rows = log_section.get("rows") or {}
-    people = [common.HIS_NAME]
-    unknown = False
-    for tok in shown:
-        who = str((rows.get(tok) or {}).get("who") or "")
-        unknown = unknown or slug(who) == slug(UNATTRIBUTED)
-        if who and slug(who) not in {slug(p) for p in people} | {"me", "me thinking",
-                                                                 slug(UNATTRIBUTED)}:
-            people.append(who)
-    choices = [f"{_cited.ABOUT_HIM} ({common.HIS_NAME})", _cited.ABOUT_ME, *people[1:],
-               *([f"{UNATTRIBUTED} (a speaker not known, never him)"] if unknown else []),
-               _cited.ABOUT_NOBODY]
-    out += ["## People in these rows (for `about`)", "", ", ".join(choices), ""]
     out += ["## Today, whole", "", "\n".join(said).strip() or "(no exchanges)", ""]
     if room:
         out += ["## Overheard in the room (not said to it; never his words to it)", "",
@@ -1506,7 +1486,7 @@ def comprehend_messages(sections: Mapping[str, Any], target_date: _date,
         f"carrying exactly these keys: {', '.join(SCHEMA_KEYS)}.",
         "",
         *(f"- {rule}" for rule in PROMPT_RULES),
-        #: BRIEF 952: cites, and what was overheard kept apart.
+        #: BRIEF 952: cites (data), what was overheard kept apart, no text cut.
         *(f"- {rule}" for rule in _cited.CITE_RULES),
     ]
     if part:
@@ -1998,8 +1978,8 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
         asked["deadline_s"] = max(asked["deadline_s"], deadline)
         asked["max_tokens"] = max(asked["max_tokens"], budget)
         if payload is not None:
-            #: BRIEF 952 (a): every cite checked against what THIS call was given.
-            done.append(_checked(payload, _given(messages), rows, asked))
+            #: BRIEF 952: the reply as items, a text cut at its bound dropped.
+            done.append(_checked(payload, asked))
             labels.append(label)
             continue
         if not is_cut(detail):
@@ -2016,15 +1996,11 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
         queue[:0] = [(k, ls, depth + 1) for k, ls in halves]
     asked["parts"] = len(done)
     if len(done) == 1:
-        #: BRIEF 952r (1): every claim read a second time against its rows.
-        read, why = _second_read(ctx, dict(done[0]), rows, asked,
-                                 wall_s - (time.monotonic() - started))
-        if read is None:
-            return None, why, asked
-        return _cited.with_day_line(read, rows), "", asked
-    #: BRIEF 952 (c): THE PARTS AGREE. A day asked in parts is joined by ONE
-    #: final call over the parts' cited claims, its cites checked against
-    #: theirs, so two parts cannot both stand ("silent" and "playful").
+        #: BRIEF 952 (2): the day's counted sentence, made by code, leads.
+        return _cited.with_day_line(dict(done[0]), rows), "", asked
+    #: BRIEF 952 (3): THE PARTS AGREE. A day asked in parts is joined by ONE
+    #: final call over the parts' items, so two parts cannot both stand
+    #: ("silent" and "playful").
     left = wall_s - (time.monotonic() - started)
     if left < COMPREHEND_FLOOR_S:
         return None, f"out of time with {len(done)} parts written and the join owed", asked
@@ -2040,67 +2016,14 @@ def comprehend(ctx: Any, sections: Mapping[str, Any], target_date: _date,
     asked["deadline_s"] = max(asked["deadline_s"], deadline)
     if payload is None:
         return None, f"the join of {len(done)} parts failed: {why}", asked
-    given = [t for part in done for t in _cited.claim_tokens(part)]
-    read, why = _second_read(ctx, _checked(payload, given, rows, asked), rows, asked,
-                             wall_s - (time.monotonic() - started))
-    if read is None:
-        return None, why, asked
-    return _cited.with_day_line(read, rows), "", asked
+    return _cited.with_day_line(_checked(payload, asked), rows), "", asked
 
 
-def _second_read(ctx: Any, checked: dict[str, Any], rows: Mapping[str, Mapping[str, Any]],
-                 asked: dict[str, Any], left_s: float) -> tuple[dict[str, Any] | None, str]:
-    """BRIEF 952r (1): ONE FACT PER CLAIM AND A SECOND READ. Each standing
-    claim goes, with the whole text of the rows it cites (speaker, local
-    time, said to it or overheard), to a second Tier A call, `READ_BATCH`
-    claims a call, its cap from its schema (`SECOND_READ_CAP`, 942r); the
-    verdicts are applied in code (`cited.apply_reads`). A claim the read
-    gives no verdict is dropped; a read call that fails fails the digest,
-    so no unread claim is stored. No claims, no call."""
-    started = time.monotonic()
-    verdicts: dict[tuple[str, int], tuple[str, str]] = {}
-    for batch in _cited.read_batches(checked):
-        left = left_s - (time.monotonic() - started)
-        if left < COMPREHEND_FLOOR_S:
-            return None, "out of time in the second read"
-        messages = _cited.read_messages(batch, rows)
-        deadline = round(max(1.0, min(comprehend_deadline_s(messages, SECOND_READ_CAP),
-                                      left)), 1)
-        detail: dict[str, Any] = {}
-        payload, why = call_json(
-            ctx, messages, _cited.READ_SCHEMA, schema_name="second_read",
-            deadline_s=deadline, max_tokens=SECOND_READ_CAP,
-            consumer="becoming.second_read", stream=True, detail=detail,
-            about="the second read", wait_held=True)
-        asked["calls"] += 1
-        asked["read_calls"] = asked.get("read_calls", 0) + 1
-        asked["deadline_s"] = max(asked["deadline_s"], deadline)
-        if payload is None:
-            return None, f"the second read failed: {why}"
-        verdicts.update(_cited.verdicts_of(payload, batch))
-    out = _cited.apply_reads(checked, verdicts)
-    tally = out.pop("read")
-    read = asked.setdefault("read", {})
-    for verdict, n in tally.items():
-        read[verdict] = read.get(verdict, 0) + n
-    asked.setdefault("cut_back", []).extend(out.pop("cut_back", None) or ())
-    asked.setdefault("dropped_claims", []).extend(out.pop("dropped_claims", None) or ())
-    for why, n in (out.pop("dropped", None) or {}).items():
-        asked.setdefault("dropped", {})[why] = asked.get("dropped", {}).get(why, 0) + n
-    return out, ""
-
-
-def _given(messages: Sequence[Mapping[str, Any]]) -> list[str]:
-    """BRIEF 952: the tokens a call was shown, read from what it was sent."""
-    return _cited.tokens_in("\n".join(str(m.get("content") or "") for m in messages
-                                      if m.get("role") == "user"))
-
-
-def _checked(payload: Mapping[str, Any], given: Sequence[str],
-             rows: Mapping[str, Mapping[str, Any]], asked: dict[str, Any]) -> dict[str, Any]:
-    """`cited.check`, its drops counted on `asked`."""
-    out = _cited.check(payload, given, rows)
-    #: Planning's change: each dropped claim, verbatim, with its reason.
+def _checked(payload: Mapping[str, Any], asked: dict[str, Any]) -> dict[str, Any]:
+    """`cited.check`, its drops (a text cut at its bound, the only one)
+    counted on `asked`."""
+    out = _cited.check(payload)
+    #: Each dropped item, verbatim, with its reason.
     asked.setdefault("dropped_claims", []).extend(out.pop("dropped_claims", None) or ())
     for why, n in (out.pop("dropped", None) or {}).items():
         asked.setdefault("dropped", {})[why] = asked.get("dropped", {}).get(why, 0) + n
@@ -2146,7 +2069,7 @@ def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def _asked_fields(asked: Mapping[str, Any]) -> dict[str, Any]:
     """What the outcome and the ledger row say of how the digest was asked."""
     return {k: asked[k] for k in ("max_tokens", "parts", "planned", "chars", "cut", "calls",
-                                  "joined", "dropped", "read", "read_calls")
+                                  "joined", "dropped")
             if k in asked}
 
 

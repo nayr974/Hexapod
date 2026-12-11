@@ -3,10 +3,10 @@
 
 For each day: the store is opened READ-ONLY (`Store.open_read_only`), the
 day's corpus gathered as the night gathers it (`becoming.gather_corpus`), the
-digest comprehended as the night does (`becoming.comprehend`: cited claims,
-the overheard section apart, a split day joined by one final call, every
-claim then read a second time against its rows (952r)), and the
-episode built from it as `episodic.nightly` builds its text (summary, beats,
+digest comprehended as the night does (`becoming.comprehend`: items with
+their cites as data, the overheard section apart, a split day joined by one
+final call, the counted line first), and the episode built from it as
+`episodic.nightly` builds its text (summary, beats,
 the digest's other fields, the claims and the overheard section; no thread
 curation, which is not the episode's text). NOTHING IS STORED.
 
@@ -17,14 +17,9 @@ The output JSON (`--out`) is one object per day: `date`, `ok`/`why`, `asked`
 `episode`, and `claims` and `overheard`, each claim `{field, name?, text,
 cites: [{token, table, id, who, at (local), text (whole), overheard}]}` so a
 reader judges each claim blind against the rows it CITES; and `dropped`,
-every claim the Checker refused, `{field, name?, text (verbatim), reason,
-cites_given}`, reason one of: uncited / cite not shown / about him without
-his turn / person without ground / overheard only, outside the overheard
-section / reached its length bound (cut) / second read: not in its rows /
-second read: no verdict (`mind.cited.DROP_*`). 952r: `read` counts the
-second read's verdicts (all / says_more / not_there / unread) and `cut_back`
-lists each claim it cut back, before and after; the printed line per day
-carries `read` beside `dropped`.
+every item dropped, `{field, name?, text (verbatim), reason, cites_given}`,
+the one reason being a text that reached its length bound (cut)
+(`mind.cited.DROP_CUT`).
 
 THE JOURNAL (`--journal PATH`): each finished day is appended as one JSON
 line; a rerun with the same journal skips the days it holds.
@@ -162,14 +157,9 @@ def remake(store: Any, gateway: Any, day: _dt.date) -> dict[str, Any]:
     asked = dict(asked)
     out: dict[str, Any] = {"date": day.isoformat(), "ok": payload is not None, "why": why,
                            "asked": {k: v for k, v in asked.items()
-                                     if k not in ("dropped_claims", "cut_back")},
-                           #: 952r (1): the second read's verdicts per day,
-                           #: beside the drops by reason, and each claim it
-                           #: cut back, before and after.
-                           "read": dict(asked.get("read") or {}),
-                           "cut_back": list(asked.get("cut_back") or ()),
-                           #: Planning's change: every claim the Checker dropped,
-                           #: verbatim, with its reason and the cites it wrote.
+                                     if k != "dropped_claims"},
+                           #: Every item dropped (cut at its bound), verbatim,
+                           #: with its reason and the cites it wrote.
                            "dropped": list(asked.get("dropped_claims") or ())}
     if payload is None:
         return out
@@ -238,7 +228,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"date": day.get("date"), "ok": day.get("ok"), "why": day.get("why"),
                           "claims": len(day.get("claims") or ()),
                           "overheard": len(day.get("overheard") or ()),
-                          "read": (day.get("asked") or {}).get("read"),
                           "dropped": (day.get("asked") or {}).get("dropped")}))
     return 0
 

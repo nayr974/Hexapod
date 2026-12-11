@@ -441,12 +441,13 @@ def _as_people(value: Any) -> list[dict[str, str]]:
 
 
 def _as_cited(value: Any) -> list[dict[str, Any]]:
-    """BRIEF 952: claims as checked (`mind.cited`), each with its cites."""
+    """BRIEF 952: items as checked (`mind.cited`), each with its cites (data,
+    unchecked: an item with none is kept)."""
     out: list[dict[str, Any]] = []
     for item in value if isinstance(value, list) else ():
-        if isinstance(item, Mapping) and _as_text(item.get("text")) and item.get("cites"):
+        if isinstance(item, Mapping) and _as_text(item.get("text")):
             row = {k: item[k] for k in ("field", "name", "text") if item.get(k)}
-            row["cites"] = [str(c) for c in item["cites"]]
+            row["cites"] = [str(c) for c in item.get("cites") or ()]
             out.append(row)
         if len(out) >= MAX_LIST_ITEMS * 2:
             break
