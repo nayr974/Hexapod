@@ -67,11 +67,56 @@ def main() -> int:
             store, "what does he drink coffee or tea", None, None, Counter()), n)
         print(f"facts.leg        after  {leg:8.2f} ms ({len(lines)} lines)")
 
-        like, old = _median_ms(lambda: store.query(
-            "state", where={"key": {"like": f"{pages.STATE_PREFIX}%"}}, order="key"), n)
-        rng, new = _median_ms(lambda: pages.all_pages(store), n)
-        print(f"pages.all        before {like:8.2f} ms ({len(old)} rows)   "
-              f"after {rng:8.2f} ms ({len(new)} pages)")
+        #: LIKE FOR LIKE, INTERLEAVED (940 rider): the first cut of this
+        #: bench timed the bare LIKE query "before" against the whole of
+        #: `all_pages` (its per-row page build too) "after", each in its own
+        #: block of n on a busy box. Now each shape is the same work both
+        #: sides, the old and new calls alternate, and the plan is printed.
+        hi = pages.STATE_PREFIX[:-1] + chr(ord(pages.STATE_PREFIX[-1]) + 1)
+        like_w = {"key": {"like": f"{pages.STATE_PREFIX}%"}}
+        range_w = {"key": {">=": pages.STATE_PREFIX, "<": hi}}
+
+        def old_all_pages():
+            """`all_pages` before 940: the same body over the LIKE read."""
+            out = []
+            for row in store.query("state", where=like_w, order="key"):
+                key, payload = str(row.get("key") or ""), row.get("json")
+                if isinstance(payload, dict) and key.startswith(pages.STATE_PREFIX):
+                    page = pages.empty_page(key[len(pages.STATE_PREFIX):])
+                    page.update(payload)
+                    out.append(page)
+            return out
+
+        for name, old_fn, new_fn in (
+                ("pages.query", lambda: store.query("state", where=like_w, order="key"),
+                 lambda: store.query("state", where=range_w, order="key")),
+                ("pages.all", old_all_pages, lambda: pages.all_pages(store))):
+            t_old, t_new = [], []
+            for i in range(2 * n):
+                fn, into = (old_fn, t_old) if i % 2 == 0 else (new_fn, t_new)
+                t0 = time.perf_counter()
+                got = fn()
+                into.append((time.perf_counter() - t0) * 1e3)
+            print(f"{name:16} before {statistics.median(t_old):8.2f} ms   "
+                  f"after {statistics.median(t_new):8.2f} ms ({len(got)} rows)")
+        #: WHERE THE TIME GOES: the rows' bytes, the bare SQLite read (no
+        #: JSON decode), and the store's read (decode included).
+        size = store.read_sql("SELECT count(*), sum(length(json)), max(length(json)) "
+                              "FROM state WHERE key >= ? AND key < ?",
+                              (pages.STATE_PREFIX, hi))[0]
+        raw, _rows = _median_ms(lambda: store.read_sql(
+            "SELECT key, json FROM state WHERE key >= ? AND key < ? ORDER BY key",
+            (pages.STATE_PREFIX, hi)), n)
+        print(f"pages.bytes      {size[0]} rows, {size[1]} bytes, largest {size[2]}; "
+              f"bare SQLite read {raw:.2f} ms (no JSON decode)")
+        for label, sql, params in (
+                ("like", "SELECT * FROM state WHERE key LIKE ? ORDER BY key",
+                 (f"{pages.STATE_PREFIX}%",)),
+                ("range", "SELECT * FROM state WHERE key >= ? AND key < ? ORDER BY key",
+                 (pages.STATE_PREFIX, hi))):
+            plan = " | ".join(str(r[3]) for r in store.read_sql(
+                "EXPLAIN QUERY PLAN " + sql, params))
+            print(f"pages.plan.{label:6} {plan}")
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()
