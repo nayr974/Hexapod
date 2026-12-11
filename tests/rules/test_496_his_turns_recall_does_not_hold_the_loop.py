@@ -322,4 +322,9 @@ def test_the_recall_index_holds_only_what_recall_can_return(store) -> None:
     sql = migrate_mod.render(migrate_mod.MIGRATIONS_DIR / "0024_ledger_recall_fts.sql")
     with store._lock:
         store._conn.executescript(sql)
-    assert found("zebra") == kept - {gone}
+    #: BRIEF 942 (b3): 0024 re-run knows its own list only; the two events
+    #: migration 0036 added (a withdrawn fact's filing card) are its to keep
+    #: out, and `tools/catch_up_942_withdrawn_facts.py` removes their rows.
+    later = {r for r in never if store.query("ledger", where={"id": r})[0]["json"].get(
+        "event") in ("fact.retracted", "fact.superseded")}
+    assert found("zebra") - later == kept - {gone}
