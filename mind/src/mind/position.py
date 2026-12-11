@@ -799,13 +799,24 @@ def _widest_indented(schema: Mapping[str, Any], indent: int, depth: int) -> int:
 REPLY_INDENT = 2
 
 
+#: BRIEF 946c (the third cut-off of one cause in a day, after 930's and the
+#: page match's; 946's sign read was cut after its one field on 37 of 40 bar
+#: items, "Expecting ',' delimiter: line 3 column 1"): THE ENGINE SPENDS
+#: TOKENS ON EVERY REPLY THAT ARE NOT ITS CHARACTERS (the end of sequence, an
+#: empty reasoning wrapper), and a small reply is punctuation and whitespace
+#: that tokenize denser than `REPLY_CHARS_PER_TOKEN`. A cap priced on
+#: characters alone has no room for either. Every cap carries this headroom;
+#: on a large cap it is noise, on a small one it is the reply's closing brace.
+REPLY_OVERHEAD_TOKENS = 16
+
+
 def cap_of(schema: Mapping[str, Any], *, indent: int | None = REPLY_INDENT) -> int:
     """BRIEF 927: the call's `max_tokens` from its schema's bounds: the
     widest reply they allow, at `REPLY_CHARS_PER_TOKEN`, so a reply inside
     its bounds is never cut at the cap. BRIEF 930b: reckoned INDENTED
     (`REPLY_INDENT`; its whitespace is characters too); `indent=None` is
-    the compact reckoning. Pure."""
-    return math.ceil(_widest(schema, indent) / REPLY_CHARS_PER_TOKEN)
+    the compact reckoning. BRIEF 946c: plus `REPLY_OVERHEAD_TOKENS`. Pure."""
+    return math.ceil(_widest(schema, indent) / REPLY_CHARS_PER_TOKEN) + REPLY_OVERHEAD_TOKENS
 
 
 #: BRIEF 927: was 900 by hand; now from the bounds. BRIEF 930b: 725 when

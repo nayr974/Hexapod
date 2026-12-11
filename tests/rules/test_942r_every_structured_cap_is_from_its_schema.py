@@ -192,6 +192,143 @@ def test_a_reply_at_every_bound_indented_fits_under_the_cap(name: str) -> None:
     assert P.over_bound(reply, schema) == ""
 
 
+# ---------- BRIEF 946c: EVERY reckoned cap holds its every-bound reply, indented
+
+
+#: What the engine spends on a reply beside its characters (the end of
+#: sequence, an empty reasoning wrapper): 946's sign read, an 11-token cap,
+#: left 7 characters for a 25-character reply, the third cut-off of one cause.
+ENGINE_OVERHEAD = 8
+
+
+def _cap_of_call(node: ast.AST) -> ast.Call | None:
+    if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(
+            node.func, "attr", "")) == "cap_of":
+        return node
+    return None
+
+
+def reckoned_caps(root: Path = ROOT) -> list[tuple[str, str, ast.Call, ast.AST | None]]:
+    """Every structured call whose cap is reckoned: `(file, the cap as written,
+    its cap_of call, the enclosing helper function or None)`. A cap set in a
+    module-level name, written in place, or returned by a helper in the same
+    module (`_origin_cap(schema)`) is followed to its `cap_of`."""
+    out = []
+    for src in SOURCES:
+        for path in sorted((root / src).rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            names = {}
+            funcs = {}
+            for node in tree.body:
+                if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(
+                        node.targets[0], ast.Name) and _cap_of_call(node.value):
+                    names[node.targets[0].id] = node.value
+                elif isinstance(node, ast.FunctionDef):
+                    funcs[node.name] = node
+            rel = path.relative_to(root).as_posix()
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or getattr(
+                        node.func, "id", getattr(node.func, "attr", "")) not in CALLS:
+                    continue
+                for kw in node.keywords:
+                    if kw.arg != "max_tokens":
+                        continue
+                    v = kw.value
+                    if _cap_of_call(v):
+                        out.append((rel, ast.unparse(v), v, None))
+                    elif isinstance(v, ast.Name) and v.id in names:
+                        out.append((rel, v.id, names[v.id], None))
+                    elif isinstance(v, ast.Call) and getattr(v.func, "id", "") in funcs:
+                        helper = funcs[v.func.id]
+                        for inner in ast.walk(helper):
+                            if _cap_of_call(inner):
+                                out.append((rel, ast.unparse(v), inner, helper))
+    return out
+
+
+def _module_of(rel: str) -> Any:
+    import importlib
+
+    dotted = rel.split("/src/", 1)[1].removesuffix(".py").replace("/", ".")
+    return importlib.import_module(dotted.removesuffix(".__init__"))
+
+
+def _scope(module: Any, helper: ast.AST | None) -> dict[str, Any]:
+    """The module's names, and the names a helper imports for itself."""
+    import importlib
+
+    scope = dict(vars(module))
+    for node in ast.walk(helper) if helper is not None else ():
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            mod = importlib.import_module(node.module)
+            for a in node.names:
+                scope[a.asname or a.name] = getattr(mod, a.name)
+    return scope
+
+
+def test_the_walk_finds_the_reckoned_caps_it_judges() -> None:
+    found = {(f, c) for f, c, _call, _h in reckoned_caps()}
+    assert ("brain/src/brain/mind_loop/taste_verdict.py", "_origin_cap(schema)") in found
+    assert ("mind/src/mind/position.py", "FORM_MAX_TOKENS") in found
+    assert len(found) >= 4, sorted(found)
+
+
+def test_every_reckoned_cap_is_indented_as_the_engine_writes() -> None:
+    wrong = []
+    for rel, cap, call, helper in reckoned_caps():
+        for kw in call.keywords:
+            if kw.arg == "indent":
+                got = eval(ast.unparse(kw.value), _scope(_module_of(rel), helper))  # noqa: S307
+                if got != P.REPLY_INDENT:
+                    wrong.append(f"{rel} {cap}: indent={got!r}")
+    assert not wrong, f"a cap reckoned other than indented by REPLY_INDENT: {wrong}"
+
+
+def test_every_reckoned_cap_holds_a_reply_at_every_bound_indented() -> None:
+    """A reply filled to every bound, written as the engine writes it, parses
+    whole inside the cap less the engine's own tokens. A schema the walk can
+    name (a module-level name; a helper's default) is judged; one passed in
+    by its caller is judged where that caller names it."""
+    short, judged = [], 0
+    for rel, cap, call, helper in reckoned_caps():
+        scope = _scope(_module_of(rel), helper)
+        try:
+            schema = eval(ast.unparse(call.args[0]), scope)  # noqa: S307
+        except NameError:
+            #: a parameter: the helper's default (`schema is None`) if it has one.
+            try:
+                schema = eval(ast.unparse(call.args[0]), {**scope, "schema": None})  # noqa: S307
+            except Exception:  # noqa: BLE001 - passed in by the caller
+                continue
+        if not isinstance(schema, dict):
+            continue
+        judged += 1
+        try:
+            #: the cap as the call site has it (a name, or the helper at its default)
+            given = eval(cap, {**scope, "schema": None})  # noqa: S307
+        except Exception:  # noqa: BLE001 - written in place over a parameter
+            given = P.cap_of(schema)
+        text = json.dumps(at_every_bound(schema), indent=P.REPLY_INDENT)
+        room = math.floor((given - ENGINE_OVERHEAD) * REPLY_CHARS_PER_TOKEN)
+        if len(text) > room:
+            short.append(f"{rel} {cap}: cap {given}, reply {len(text)} chars, room {room}")
+            continue
+        assert json.loads(text[:room]) == json.loads(text)
+    assert judged >= 4, judged
+    assert not short, f"caps a reply at every bound does not fit under: {short}"
+
+
+def test_a_one_field_reply_fits_under_its_cap() -> None:
+    """946's shape: one enum field, 25 characters indented. Red at the
+    characters-only cap (11 tokens, room 7 characters)."""
+    schema = {"type": "object", "additionalProperties": False, "required": ["sign"],
+              "properties": {"sign": {"type": "string",
+                                      "enum": ["liking", "disliking", "mixed", "none"]}}}
+    text = json.dumps(at_every_bound(schema), indent=P.REPLY_INDENT)
+    room = math.floor((P.cap_of(schema) - ENGINE_OVERHEAD) * REPLY_CHARS_PER_TOKEN)
+    assert len(text) <= room, (len(text), room)
+
+
 def test_the_form_and_tag_schemas_bound_what_the_code_keeps() -> None:
     props = P.FORM_SCHEMA["properties"]
     assert props["claim"]["maxLength"] == P.LINE_CHARS
