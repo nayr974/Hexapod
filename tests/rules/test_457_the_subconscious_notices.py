@@ -562,8 +562,9 @@ def test_the_subconscious_is_outside_the_lived_ground():
 
 def test_the_schema_requires_six_fields_and_meets_is_one():
     schema = sc().schema()
-    assert schema["required"] == ["thought", "kind", "strength", "touches", "meets",
-                                  "feeling"]
+    #: BRIEF 956: and the two cites, right after the thought.
+    assert schema["required"] == ["thought", "heard", "seen", "kind", "strength", "touches",
+                                  "meets", "feeling"]
     assert schema["properties"]["meets"] == {"type": "string"}
 
 
@@ -617,8 +618,9 @@ async def test_the_parts_carry_the_drafts_headings(store):
     assert text.index("## WHAT YOU WANT NOW") < text.index("## YOUR DAY SO FAR") \
         < text.index("## WHAT JUST CHANGED")
     fresh = text.split("## WHAT JUST CHANGED", 1)[1]
-    assert "\nEVENTS\n" in fresh and "\nHE SAID\n" in fresh and "\nHERE\n" in fresh
-    assert f"[t{turn}] " in fresh.split("HE SAID", 1)[1]
+    #: BRIEF 956: both sides of the talk under one label.
+    assert "\nEVENTS\n" in fresh and "\nTHE TALK\n" in fresh and "\nHERE\n" in fresh
+    assert f"[t{turn}] " in fresh.split("THE TALK", 1)[1]
     assert "FRAME: attached" in fresh
     assert "BUILDER NOTE" not in req.messages[0]["content"]
     assert req.messages[0]["content"].startswith("You are Reachy's SUBCONSCIOUS")

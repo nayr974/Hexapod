@@ -311,9 +311,12 @@ def test_a_turn_with_no_reply_is_shown_as_before(store):
 
 
 def test_the_reply_word_limit_is_the_subconscious_own():
+    """BRIEF 956 (a): the subconscious cuts both sides of its talk by one
+    character rule (`subconscious.LINE_CHARS`), so the loom keeps its own 30
+    words; the `I said:` mark is still one."""
     from brain.mind_loop import subconscious
 
-    assert residents.REPLY_WORDS == subconscious.REPLY_WORDS
+    assert residents.REPLY_WORDS == 30
     assert residents.I_SAID == subconscious.I_SAID
 
 

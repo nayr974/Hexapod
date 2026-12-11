@@ -385,6 +385,11 @@ FIGURES: tuple[Figure, ...] = (
            r"at most (?P<n>\d+) words, naming",
            lambda: _m("brain.mind_loop.subconscious").THOUGHT_WORDS,
            "subconscious: words[:THOUGHT_WORDS]"),
+    #: BRIEF 956: the cites a thought may carry, each list.
+    Figure("a subconscious thought's cites", "prompts/subconscious.md",
+           r"At most (?P<n>\d+) cites in each list",
+           lambda: _m("brain.mind_loop.subconscious").CITES_MAX,
+           "subconscious: read_cites heard[:CITES_MAX], seen[:CITES_MAX]"),
 )
 
 
