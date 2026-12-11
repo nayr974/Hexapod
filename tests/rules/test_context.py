@@ -1333,7 +1333,9 @@ def test_the_roster_scan_reads_people_and_objects_at_different_widths():
     rows = scan_entities(_Store())
     assert rows == []
     assert [(s["where"], s["limit"]) for s in seen] == [
-        ({"kind": "person"}, PERSON_SCAN), ({"kind": "object"}, ENTITY_SCAN)]
+        #: BRIEF 941 (a): standing people only.
+        ({"kind": "person", "retired_mark": ""}, PERSON_SCAN),
+        ({"kind": "object"}, ENTITY_SCAN)]
     assert PERSON_SCAN == 12 and ENTITY_SCAN > PERSON_SCAN
 
 

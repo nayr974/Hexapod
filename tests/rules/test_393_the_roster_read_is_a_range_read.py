@@ -80,7 +80,9 @@ def test_THE_ROSTER_READ_IS_A_RANGE_READ_AND_NOT_A_SORT(tmp_path: pathlib.Path):
         assert len(reads) == 2, reads           # the person read and the object read
         for sql, plan in zip(reads, _plans(store, reads), strict=True):
             assert not any("TEMP B-TREE" in step for step in plan), (sql, plan)
-            assert any("entities_kind_last_seen" in step for step in plan), (sql, plan)
+            #: BRIEF 941 (a): the person read SEARCHes the standing index.
+            want = "entities_person_standing" if "'person'" in sql else "entities_kind_last_seen"
+            assert any(want in step for step in plan), (sql, plan)
         # An index changes the plan and not the answer: the 64 newest objects,
         # newest first, and a person with no `last_seen` last (SQLite sorts NULL
         # lowest under either plan).

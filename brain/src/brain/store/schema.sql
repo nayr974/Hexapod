@@ -361,6 +361,11 @@ CREATE INDEX IF NOT EXISTS entities_person_label
 -- retired read (`merged_into > ?`), as a SEARCH of what they are.
 CREATE INDEX IF NOT EXISTS entities_person_merged
     ON entities (kind, merged_into) WHERE kind = 'person' AND merged_into IS NOT NULL;
+-- Migration 0034 (BRIEF 941 (a)): the standing person rows (no merge, no
+-- retirement) in `last_seen` order, the roster's person read.
+CREATE INDEX IF NOT EXISTS entities_person_standing
+    ON entities (kind, (coalesce(merged_into, '') || coalesce(retired_reason, '')), last_seen)
+    WHERE kind = 'person';
 
 -- Replaces `state/persons.json` (docs/rules/perception.md section 13): the
 -- anonymous ledger's face bank, one row per prototype. Section 5 fixes the
