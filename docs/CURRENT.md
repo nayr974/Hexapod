@@ -5662,7 +5662,14 @@ HIS ANSWERS 12-11: decision 394 (a page about something of his is no link to his
 decision 395 (how it feels about its own situation is valid and is not a taste: brief 945, three answers:
 a thing in the world, a state of its own, unclear; its bar marked blind, 23 of 63 drawn were undecidable).
 The cull's journal: about 32% of the own class are states of its own. Recorded 2026-12-11 05:24Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (d)'s last part (the `mind.taste` split) -> 945 (decision 395: a feeling about its own situation is kept as its own kind, not a taste) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 943 (d) taste bf485b775 (GREEN 05:39:21Z), LIVE 12-11 05:39:29Z (0/0): 943 COMPLETE. `taste.save`,
+the one writer of `mind.taste`, also writes `mind.standing.taste` (the two lines and the non-retired
+targets with label, charge and confidence): 261,942 -> 80,105 bytes. Readers moved: the self block's taste
+line, relief's "What you like", music's taste match, the gate's gain. `mind.opinions` is not read on the
+turn and is not split. LIVE: `taste.read` 1.08 -> 0.46 ms. DECISION 393 AS BUILT (940 to 943): facts, asks,
+page rows, On my mind; the page index; the roster; the turn matrix, the vector side table and the text
+index; findings; moments; goals, asks, tastes. Recorded 2026-12-11 05:41Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 945 (decision 395: a feeling about its own situation is kept as its own kind, not a taste) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
