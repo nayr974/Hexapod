@@ -248,6 +248,64 @@ def _int(value: Any) -> int | None:
         return None
 
 
+#: BRIEF 946 (1) / the bar's note: THE EXCHANGE, read whole from the store by
+#: id (never a journal's cut text): the evidence turn and the turns before it
+#: back to where the target was raised, at most `EXCHANGE_TURNS`, stopping at
+#: a gap over `EXCHANGE_GAP_S`, the inner life's own prompts left out, and his
+#: nearest earlier line when the target first appears in the evidence turn.
+#: Bounded by turns, never by cutting a line.
+EXCHANGE_TURNS = 16
+EXCHANGE_GAP_S = 20 * 60.0
+EXCHANGE_SCAN = 48
+#: The linked turns' bound (the taste row's and the opinion's own evidence).
+LINKED_MAX = 8
+INNER_LIFE_PREFIX = "[inner life"
+
+
+def _stamp(value: Any) -> float | None:
+    import datetime as _dt
+
+    try:
+        return _dt.datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def exchange_turns(store: StoreLike, *, session_id: str, ref: Any,
+                   target: str) -> list[dict[str, Any]]:
+    """The exchange the target was said in, oldest first, each turn WHOLE
+    (`{id, role, text}`). Empty with no `ref`. Reads only."""
+    before = _int(ref)
+    if before is None:
+        return []
+    got = list(store.query("turns", where={"session_id": session_id, "id": {"<=": before}},
+                           order="id desc", limit=EXCHANGE_SCAN) or ())
+    if not got or _int(got[0].get("id")) != before:
+        return []
+    window: list[Mapping[str, Any]] = []
+    later: float | None = None
+    for t in got:
+        at = _stamp(t.get("ts"))
+        if later is not None and at is not None and later - at > EXCHANGE_GAP_S:
+            break
+        later = at if at is not None else later
+        if str(t.get("text") or "").lstrip().startswith(INNER_LIFE_PREFIX):
+            continue
+        window.append(t)
+        if len(window) >= EXCHANGE_TURNS:
+            break
+    window.reverse()
+    words = _words(target)
+    raised = next((n for n, t in enumerate(window) if _about(str(t.get("text") or ""), words)),
+                  len(window) - 1)
+    if raised == len(window) - 1:
+        #: raised in the evidence turn itself: his nearest earlier line too.
+        his = [n for n, t in enumerate(window[:-1]) if t.get("role") == "user"]
+        raised = his[-1] if his else raised
+    return [{"id": t.get("id"), "role": str(t.get("role") or ""),
+             "text": " ".join(str(t.get("text") or "").split())} for t in window[raised:]]
+
+
 def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
            own_row: bool = True) -> list[dict[str, Any]]:
     """The evidence rows for `target`, each `{token, kind, ref, text}`. Reads
@@ -260,12 +318,27 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
     key = slug(target)
     before = _int(ref)
     rows: list[dict[str, Any]] = []
+    shown: set[str] = set()
 
-    def add(kind: str, row_ref: Any, text: Any) -> None:
+    def add(kind: str, row_ref: Any, text: Any, *, whole: bool = False) -> None:
+        """`whole` (946: an exchange line): never cut, and not counted
+        against the kind's `EACH_MAX` (the exchange is bounded by turns)."""
         text = " ".join(str(text or "").split())
-        if text and sum(1 for r in rows if r["kind"] == kind) < EACH_MAX:
-            rows.append({"token": f"E{len(rows) + 1}", "kind": kind,
-                         "ref": str(row_ref), "text": truncate(text, TEXT_CHARS)})
+        if not text or str(row_ref) in shown:
+            return
+        if whole or sum(1 for r in rows if r["kind"] == kind and not r.get("whole")) \
+                < EACH_MAX:
+            shown.add(str(row_ref))
+            rows.append({"token": f"E{len(rows) + 1}", "kind": kind, "ref": str(row_ref),
+                         "text": text if whole else truncate(text, TEXT_CHARS),
+                         **({"whole": True} if whole else {})})
+
+    def exchange() -> None:
+        for t in exchange_turns(store, session_id=session_id, ref=ref, target=target):
+            mine = t["role"] == "assistant"
+            kind = (KIND_OWN_REPLY if _int(t["id"]) == before else KIND_OWN_LINE) \
+                if mine else KIND_HIS_TURN
+            add(kind, f"turn:{t['id']}", t["text"], whole=True)
 
     def leg(name: str, fn: Any) -> None:
         try:
@@ -274,13 +347,16 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
             log.warning("taste_origin: the %s could not be read", name, exc_info=True)
 
     def his_turns() -> None:
-        if before is None:
+        #: 946: the exchange, when there was one, is his turns in that talk
+        #: (bounded by its gap); this older leg is for a verdict with none.
+        if before is None or any(r.get("whole") for r in rows):
             return
         got = store.query("turns", where={"session_id": session_id, "role": "user",
                                           "id": {"<": before}},
                           order="id desc", limit=HIS_TURNS_MAX)
         for t in reversed(list(got or ())):
-            add(KIND_HIS_TURN, f"turn:{t.get('id')}", t.get("text"))
+            if not str(t.get("text") or "").lstrip().startswith(INNER_LIFE_PREFIX):
+                add(KIND_HIS_TURN, f"turn:{t.get('id')}", t.get("text"))
 
     def his_facts() -> None:
         people = (read_state(store, "mind.people") or {}).get("people") or {}
@@ -312,14 +388,29 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
                 f"{row.get('summary') or ''}")
 
     def own_lines() -> None:
-        if before is None or not words:
-            return
-        got = store.query("turns", where={"session_id": session_id, "role": "assistant",
-                                          "id": {"<": before}},
-                          order="id desc", limit=OWN_LINES_SCAN)
-        for t in got or ():
-            if _about(str(t.get("text") or ""), words):
-                add(KIND_OWN_LINE, f"turn:{t.get('id')}", t.get("text"))
+        """PLANNING'S RULING (945/946): its own earlier record on the target
+        BY THE STORE'S LINK, not a word match over recent lines: the turns the
+        taste row (`evidence`, `receipts`) and the opinion (`evidence`) were
+        written from, read whole by id, newest `LINKED_MAX`."""
+        from . import taste
+
+        ids: set[int] = set()
+        targets = taste.load(store).get("targets") or {}
+        for k in (key, taste.CONCEPT_PREFIX + key):
+            row = targets.get(k)
+            if isinstance(row, Mapping):
+                ids |= {i for i in (_int(r) for r in row.get("evidence") or ()) if i}
+                ids |= {i for i in (_int(r.get("moment_id")) for r in row.get("receipts")
+                                    or () if isinstance(r, Mapping)) if i}
+        opinions = (read_state(store, "mind.opinions") or {}).get("opinions") or {}
+        op = opinions.get(key) if isinstance(opinions, Mapping) else None
+        if isinstance(op, Mapping):
+            ids |= {i for i in (_int(r) for r in op.get("evidence") or ()) if i}
+        for i in sorted(ids, reverse=True)[:LINKED_MAX]:
+            for t in store.query("turns", where={"id": i}, limit=1) or ():
+                mine = t.get("role") == "assistant"
+                add(KIND_OWN_LINE if mine else KIND_HIS_TURN, f"turn:{i}", t.get("text"),
+                    whole=True)
 
     def own_reply() -> None:
         #: BRIEF 945 RIDER: the line judged (`ref`), when it is its own.
@@ -354,6 +445,7 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
             if _about(sentence, words):
                 add(KIND_SOUL, f"soul:{n}", sentence)
 
+    leg("the exchange", exchange)
     leg("his turns", his_turns)
     leg("his facts", his_facts)
     if own_row:
