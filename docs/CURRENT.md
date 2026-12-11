@@ -5594,7 +5594,23 @@ LANDED, 936 b59cfd22 (GREEN), LIVE 12-11 01:37:56Z (0/0; the stop 0.060 s): the 
 matched memberships on more than one word (`--all-words`, 932's judgement and the person hold-back); both
 bulk tools take `--journal` (one JSONL line a verdict, flushed; a rerun resumes). One needless restart at
 01:16:55Z (a stuck rebase in the worktree; clean). Recorded 2026-12-11 01:38Z.
-Next: 935b's bar -> 930b (the why bounded; the cull run again with its journal, then the caught by name to him) beside 936's dry run to the planner -> 941 (decision 393's larger readers: the page split first, the roster, quick recall, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 935b ffdef527f (GREEN), LIVE 12-11 01:56:09Z (1 WARNING, a 400 ms post-boot hold; 0 ERROR): A LINK IS
+MADE ONLY BY JUDGEMENT. A shared row proposes; the writer judges whether the two pages' SUBJECTS connect
+(`page_links.JUDGE_SYSTEM`), the code checking only that the cited support exists. THE BAR on the 60 marks
+after the one rework: related 6 of 7 kept (needed 6), not related 31 of 35 dropped (at most 7 may survive),
+weak 5 kept and 13 dropped. The held shared links are judged by `tools/catch_up_935_links.py`: dry run to
+the planner first.
+LANDED, 941 (the page split and the roster) 82f48cb56 (GREEN), LIVE 12-11 02:12:44Z (0/0), its index catch-up
+applied between stop and start (354 index rows; page JSON 10,287,391 bytes, the index 156,173). LIVE,
+`mode=ro`, old and new alternating, n=20: `recall_memory(about=)` 88.62 -> 14.04 ms; `his_subject_cards`
+62.69 -> 5.45 ms; the findings' page index 62.59 -> 1.94 ms; `all_pages` 70.46 -> 47.80 ms.
+`scan_entities` reads standing people only (migration 0034, partial index `entities_person_standing`).
+LANDED, 930b 5c8206dd (GREEN), LIVE 12-11 02:21:09Z (0/0): `cap_of` COUNTS THE ENGINE'S INDENTED JSON. The
+cut-off replies were the cap, not the schema: positions `TEST_MAX_TOKENS` 725 -> 853; the page match 191 ->
+236 at 6 candidates; the taste origin 252 -> 341. The origin judgement is asked twice, then undecided.
+`FORM_MAX_TOKENS` 900 and `TAG_MAX_TOKENS` 600 are set by hand and may cut off the same way: a rider. 936's
+dry run started on the old 191 cap; its journal re-asks the failed. Recorded 2026-12-11 02:23Z.
+Next: the held-links dry run to the planner -> the cull run again with its journal, then the caught by name to him; 936's dry run to the planner beside them -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
