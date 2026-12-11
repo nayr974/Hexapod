@@ -5583,7 +5583,18 @@ index row per page), the roster (`scan_entities`, LIMIT 12 over 1,329 dead peopl
 vectors and `ledger_recall_fts`, `finding_vectors` and `_recall_moments`, the aggregate rows read whole
 (`mind.goals`, `mind.asked`, `mind.taste`). 936b BUILT: the bulk judging tools journal each verdict and
 resume. Recorded 2026-12-11 01:17Z.
-Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 941 (decision 393's larger readers: the page split first, the roster, quick recall, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+THE TASTE CULL'S FIRST DRY RUN (12-10 22:47Z to 12-11 01:37Z, one Tier A call at a time, nothing written):
+held 1,219: OWN 923, SHARED 20, CAUGHT 179, REFUSED 67 (the cite check refused the judgement), FAILED 30 (all
+"reply is not JSON, unterminated string": the cap cuts the why: a defect of 930, about 2.5% of the write
+path's judgements too: 930b). The run kept no verdict list (40 examples a class only), so it cannot be
+applied or shown to him by name: 930b bounds the why in the schema and runs it again with `--journal`.
+Seen in the caught examples: targets that name nothing ("that", "that one", "you", "last Tuesday"). Put to
+him: whether states of its own (the dark, this loop) belong among tastes.
+LANDED, 936 b59cfd22 (GREEN), LIVE 12-11 01:37:56Z (0/0; the stop 0.060 s): the catch-up tool judges the
+matched memberships on more than one word (`--all-words`, 932's judgement and the person hold-back); both
+bulk tools take `--journal` (one JSONL line a verdict, flushed; a rerun resumes). One needless restart at
+01:16:55Z (a stuck rebase in the worktree; clean). Recorded 2026-12-11 01:38Z.
+Next: 935b's bar -> 930b (the why bounded; the cull run again with its journal, then the caught by name to him) beside 936's dry run to the planner -> 941 (decision 393's larger readers: the page split first, the roster, quick recall, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
