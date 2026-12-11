@@ -109,14 +109,58 @@ def test_the_replay_judges_each_reply_and_stores_nothing(store, monkeypatch):
     assert got["ref_in_input"] == 2
 
 
-def test_an_unparseable_or_failed_reply_is_refused_and_kept_as_its_row(store, monkeypatch):
+def test_an_unparseable_reply_is_refused_and_kept_as_its_row(store, monkeypatch):
     t0 = time.time()
     _seed(store, monkeypatch, t0)
     tool = _tool()
     items = tool.collect(store, 1)
-    (rec,) = tool.replay(store, items, lambda m: (None, "TimeoutError: slow"))
-    assert (rec["outcome"], rec["why"], rec["error"]) == \
-        ("refused", "no_rests_on", "TimeoutError: slow")
+    (rec,) = tool.replay(store, items, lambda m: ("not json", None))
+    assert (rec["outcome"], rec["why"], rec["error"]) == ("refused", "no_rests_on", None)
+
+
+def test_the_call_carries_the_tier_b_key_from_the_env_file(tmp_path):
+    """gx10-1's first run: all 60 calls 401 Unauthorized, no key was sent.
+    The key is read by name from --env (`env_value`) and sent as a Bearer
+    header; a stub guard takes the request, nothing reaches a server."""
+    tool = _tool()
+    env = tmp_path / "brain.env"
+    env.write_text("BRAIN_TIER_B_URL=http://tier-b.invalid:9/v1\n"
+                   "BRAIN_TIER_B_KEY=k-957-stub\n", encoding="utf-8")
+    sent = []
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": json.dumps(
+                {"rests_on": "guess", "rests_ref": ""})}}]}).encode()
+
+    class Guard:
+        def urlopen(self, req, timeout):
+            sent.append(req)
+            return Resp()
+
+    key = tool.tier_b_key(str(env))
+    ask = tool.guarded_ask(Guard(), "http://tier-b.invalid:9/v1", "tier-b", key=key)
+    raw, error = ask([{"role": "user", "content": "x"}])
+    assert error is None and json.loads(raw)["rests_on"] == "guess"
+    assert sent[0].get_header("Authorization") == "Bearer k-957-stub"
+    assert sent[0].full_url == "http://tier-b.invalid:9/v1/chat/completions"
+
+
+def test_a_failed_call_is_an_error_never_a_refusal(store, monkeypatch):
+    t0 = time.time()
+    _seed(store, monkeypatch, t0)
+    tool = _tool()
+    items = tool.collect(store, 2)
+    records = tool.replay(store, items, lambda m: (None, "HTTPError: HTTP Error 401"))
+    assert {r["outcome"] for r in records} == {"error"}
+    got = tool.summary(records)
+    assert got["by_outcome"] == {"error": 2} and got["errors"] == 2
 
 
 def test_the_cap_is_the_schemas():

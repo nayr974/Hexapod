@@ -226,6 +226,10 @@ def record(store: Any, item: Mapping[str, Any], given: Mapping[str, Any],
     shown = set(given.get("shown") or ())
     outcome = {own_word.STORED: "stored", own_word.STORED_GUESS: "stored as guess",
                own_word.REFUSED: "refused"}[verdict["outcome"]]
+    if error:
+        #: A FAILED CALL IS ITS OWN OUTCOME (gx10-1's first run: 60 calls 401
+        #: Unauthorized, all counted as refused): no reply was judged.
+        outcome, verdict = "error", {"why": ""}
     return {"ledger_id": item.get("ledger_id"), "site": item.get("site"),
             "stored_text": item.get("text"), own_word.FIELD: reply.get(own_word.FIELD),
             own_word.REF_FIELD: reply.get(own_word.REF_FIELD), "outcome": outcome,
@@ -244,6 +248,7 @@ def summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "by_why": dict(Counter(str(r.get("why")) for r in records if r.get("why"))),
             "by_site_outcome": dict(Counter(f"{r.get('site')}|{r.get('outcome')}"
                                             for r in records)),
+            "errors": sum(1 for r in records if r.get("outcome") == "error"),
             "ref_in_input": sum(1 for r in records if r.get("ref_in_input"))}
 
 
@@ -263,12 +268,26 @@ def replay(store: Any, items: Sequence[Mapping[str, Any]], ask: Ask, *,
     return out
 
 
-def guarded_ask(guard: Any, url: str, model: str) -> Ask:
+def tier_b_key(env: str) -> str:
+    """`BRAIN_TIER_B_KEY`, ONE name read from the env file by the
+    non-executing reader (`env_value`; decision 405 allows this read for a
+    bench). Never printed or logged."""
+    import catch_up_935_links as C
+
+    return C.env_value(env, "BRAIN_TIER_B_KEY")
+
+
+def guarded_ask(guard: Any, url: str, model: str, *, key: str = "") -> Ask:
     """ONE Tier B structured call per item through the guard, thinking off,
-    capped by `cap_of` its schema, tagged with the bench session."""
+    capped by `cap_of` its schema, tagged with the bench session, with the
+    Tier B key as its Bearer header (gx10-1's first run sent none: 401)."""
     import urllib.request
 
     from mind.position import cap_of
+
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
 
     def ask(messages: list[dict[str, str]]) -> tuple[Any, str | None]:
         body = {"model": model, "messages": messages, "max_tokens": cap_of(schema()),
@@ -278,7 +297,7 @@ def guarded_ask(guard: Any, url: str, model: str) -> Ask:
                     "name": "rests", "schema": schema(), "strict": True}}}
         req = urllib.request.Request(url.rstrip("/").removesuffix("/v1") + "/v1/chat/completions",
                                      data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+                                     headers=dict(headers))
         try:
             with guard.urlopen(req, timeout=DEADLINE_S) as resp:
                 data = json.loads(resp.read())
@@ -315,8 +334,9 @@ def main(argv: list[str] | None = None) -> int:
         guard = benchguard.start(source=bakeoff.LocalSource())
         try:
             t0 = time.monotonic()
-            records = replay(store, items, guarded_ask(guard, url, model), rows=args.rows,
-                             check=guard.check)
+            records = replay(store, items,
+                             guarded_ask(guard, url, model, key=tier_b_key(args.env)),
+                             rows=args.rows, check=guard.check)
             guard.check()
         finally:
             guard.close()
