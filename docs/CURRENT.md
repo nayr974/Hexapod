@@ -5766,7 +5766,23 @@ THE FULL TASTE PASS ENDED 09:27:22Z, a dry run, 1,225 asked: origin own 1,067 / 
 994 / state 230 / unclear 1; sign shown liking 712 / disliking 336 / none 154 / mixed 23; sign opposed 19.
 Its table by name goes to him; nothing applied. 952's remake of six days started 14:11:09Z (unit
 `remake-952`, read only). Recorded 2026-12-11 14:12Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 953 (a page match is written as it is judged; the night's short legs run first) -> 952 (bar running) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 953 b36c6d751 (GREEN 14:38:03Z, 20,011 tests), LIVE 12-11 14:38:22Z (1 WARNING, a 403 ms hold in
+store `_get`; 0 ERROR): A PAGE MATCH IS WRITTEN AS IT IS JUDGED (`plan_matched` awaits `on_judged` per row
+and reads `holders.stopping()` before each; `write_judged` files and notes in one thread call); the night
+runs `finding_vectors`, `scene_vectors` and `_run_owed` before `page_reads`. UNPROVEN: 0 `match_judged`
+rows at 14:39:29Z; the first count, the number still due and the blind 30-sample are owed.
+FOUND WITH IT: `page_cards` re-cuts about 150 of the SAME pages every night (due 231/227/252/218, written
+205/198/207/138 on 12-07 to 12-10, against 60 on 12-06; 12 passes already on 12-09): brief 955.
+`due_matched` is pure Python holding the GIL for 66 s (1.12 M row-by-page calls; words and initials
+recomputed 2.79 M times) and reruns at every day-job kick: brief 954.
+952's BAR MISSED on its first run (review/952 b4b051ed1, unlanded): six days re-made, 145 claims marked
+blind against their own cites: supported 84, distorted 46, not found 9 of 139 checkable (60.4% / 33.1%; bar
+85% / 5%). PASSED: overheard told as said 0; 12-09 says "He said 80 things to me today; 1604 lines of talk
+in the room were not said to me". Distortions: a claim adds a named fact its 1 to 3 cites do not hold
+(events 17/17/3, reactions 5/9/1, people 3/4); six claims cut off mid-sentence; "someone" rows credited to
+him. The checker dropped 118, 107 by an about-him rule that over-drops. One rework, bar unchanged.
+THE TASTE PASS'S TABLE is with him (a private page); nothing applied until his word. Recorded 2026-12-11 14:41Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 954 (`due_matched` computes each text once) -> 955 (a card is due only when its page changed) -> 952's one rework (claims held to their cites by a second read) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
