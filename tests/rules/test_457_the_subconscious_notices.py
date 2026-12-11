@@ -566,6 +566,7 @@ def test_the_schema_requires_six_fields_and_meets_is_one():
     schema = sc().schema()
     #: BRIEF 956 (REWORK): and the cites, right after the thought.
     assert schema["required"] == ["thought", "his_lines", "my_lines", "other_lines", "seen",
+                                  "repeat", "earlier_line", "later_line",  # BRIEF 956c
                                   "kind", "strength", "touches", "meets", "feeling"]
     assert schema["properties"]["meets"] == {"type": "string"}
 

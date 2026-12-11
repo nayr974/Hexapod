@@ -27,6 +27,10 @@ shown (the user message), `shown_lines` (REWORK: exactly the numbered lines
 the pass was shown, each with its row id, speaker, side, how it came and its
 text) and the call's `ms`. `--out` is `{summary, moments}`; the summary
 holds the median and p90 ms and the count of calls over the live 3 s.
+BRIEF 956c: each moment's `drops` says whether the repeat check or the
+order check removed its thought, a kept thought carries its `repeat`,
+`earlier_line` and `later_line`, and the summary counts both drops and
+lists every kept thought with `repeat` unset, with its text.
 
 READ-ONLY: the store is opened by `Store.open_read_only`; nothing is stored.
 The engine: `--url`, else `BRAIN_TIER_B_URL` (and `_MODEL`, `_KEY`) read from
@@ -228,7 +232,14 @@ def summary(rows: Sequence[Mapping[str, Any]], *, over_ms: float = OVER_MS) -> d
             "errors": sum(1 for r in rows if "error" in r),
             "kept": sum(1 for r in rows if r.get("kept")),
             "median_ms": rank(0.5), "p90_ms": rank(0.9),
-            "over_live_deadline": sum(1 for m in ms if m > over_ms), "over_ms": over_ms}
+            "over_live_deadline": sum(1 for m in ms if m > over_ms), "over_ms": over_ms,
+            #: BRIEF 956c: what the two new drops removed, and every kept
+            #: thought with `repeat` unset, its text, for the parent to read.
+            "dropped_repeat": sum((r.get("drops") or {}).get("repeat", 0) for r in rows),
+            "dropped_order": sum((r.get("drops") or {}).get("order", 0) for r in rows),
+            "kept_repeat_unset": [{"item": r.get("item"), "thought": k.get("thought")}
+                                  for r in rows for k in r.get("kept") or ()
+                                  if not k.get("repeat")]}
 
 
 def judge(reply: Any, built: Mapping[str, Any]) -> dict[str, Any]:
@@ -240,8 +251,12 @@ def judge(reply: Any, built: Mapping[str, Any]) -> dict[str, Any]:
     kept = [] if t.kind == S.KIND_NOTHING else [{
         "thought": t.thought, "kind": t.kind, "strength": t.strength, "touches": t.touches,
         "heard": [dict(h) for h in t.heard], "seen": list(t.seen),
+        "repeat": t.repeat, "earlier_line": t.earlier_line, "later_line": t.later_line,
         "source": S.cited_source(t) or S.noticed_source(built["events"])}]
+    #: BRIEF 956c: what each new drop removed (0 or 1 a moment).
+    drops = {"repeat": int(t.filed == S.FILED_REPEAT), "order": int(t.filed == S.FILED_ORDER)}
     return {"kept": kept, "dropped": list(t.dropped), "filed": t.filed or None,
+            "drops": drops,
             "model_kind": (reply or {}).get("kind") if isinstance(reply, Mapping) else None}
 
 

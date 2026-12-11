@@ -294,6 +294,19 @@ SIDE_OTHER = "other"
 LINE_FIELDS = {"his_lines": SIDE_HIS, "my_lines": SIDE_MINE, "other_lines": SIDE_OTHER}
 DROP_NOT_SHOWN = "not shown"
 DROP_A_TURN_IS_HEARD = "a turn is heard, not seen"
+#: **BRIEF 956c: A REPEAT AND AN ORDER ARE CLAIMED IN FIELDS, AND CODE CHECKS
+#: THEM.** The rework's bar: 12 of 17 small misreads claimed a repeat, an
+#: "again" or a count with no same-words mark on any cited line, and the rest
+#: stated an order against the numbers. The reply now says, in closed fields,
+#: whether it claims a repeat (`repeat`) and, when it places one thing before
+#: another, which cited line is the earlier (`earlier_line`) and which the
+#: later (`later_line`; 0 and 0 when it places nothing). Code drops a thought
+#: claiming a repeat when none of its cited lines carries a same-words mark
+#: (`FILED_REPEAT`), and one whose earlier line is not a cited line said
+#: before its later line (`FILED_ORDER`). No word list.
+FILED_REPEAT = "repeat without a mark"
+FILED_ORDER = "order against the numbers"
+CLAIM_FIELDS = ("repeat", "earlier_line", "later_line")
 #: (6): the duplicate guard. BRIEF 460 (1): AT EVERY STRENGTH AND KIND --
 #: 457's `DUP_MAX_STRENGTH = 3` let one strength-6 sentence through three
 #: times in 75 s on the first present hour.
@@ -470,6 +483,10 @@ def schema() -> dict[str, Any]:
             **{name: dict(lines) for name in LINE_FIELDS},
             "seen": {"type": "array", "maxItems": CITES_MAX,
                      "items": {"type": "string", "maxLength": SCENE_REF_CHARS}},
+            #: BRIEF 956c: the claims code checks against the marks and numbers.
+            "repeat": {"type": "boolean"},
+            "earlier_line": {"type": "integer", "minimum": 0, "maximum": LINE_NUMBER_MAX},
+            "later_line": {"type": "integer", "minimum": 0, "maximum": LINE_NUMBER_MAX},
             "kind": {"type": "string", "enum": list(KINDS)},
             "strength": {"type": "integer", "minimum": 0, "maximum": 10},
             "touches": {"type": "string"},
@@ -703,11 +720,17 @@ class Thought:
     heard: list[dict[str, str]] = field(default_factory=list)
     seen: list[str] = field(default_factory=list)
     dropped: list[dict[str, Any]] = field(default_factory=list)
+    #: BRIEF 956c: the claims, as the reply made them.
+    repeat: bool = False
+    earlier_line: int = 0
+    later_line: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
                 "touches": self.touches, "meets": self.meets, "feeling": self.feeling,
-                "heard": [dict(h) for h in self.heard], "seen": list(self.seen)}
+                "heard": [dict(h) for h in self.heard], "seen": list(self.seen),
+                "repeat": self.repeat, "earlier_line": self.earlier_line,
+                "later_line": self.later_line}
 
 
 def met_want(strength: int | float) -> float:
@@ -727,7 +750,7 @@ FIELDS = ("thought", "kind", "strength", "touches", "meets", "feeling")
 #: reply without them cites nothing).
 CITE_FIELDS = (*LINE_FIELDS, "seen")
 #: The reply's fields in the order the engine writes them.
-REPLY_ORDER = (FIELDS[0], *CITE_FIELDS, *FIELDS[1:])
+REPLY_ORDER = (FIELDS[0], *CITE_FIELDS, *CLAIM_FIELDS, *FIELDS[1:])
 
 
 def validate(obj: Any, *, touchable: Sequence[str] = (),
@@ -785,10 +808,25 @@ def validate(obj: Any, *, touchable: Sequence[str] = (),
     elif meets:
         return nothing("meets")
     heard, seen = read_cites(obj)
+    repeat, earlier, later = read_claims(obj)
     if kind == KIND_NOTHING:
-        heard, seen = [], []
+        heard, seen, repeat, earlier, later = [], [], False, 0, 0
     return Thought(text, str(kind), int(strength), touches, feeling, meets=meets,
-                   heard=heard, seen=seen)
+                   heard=heard, seen=seen, repeat=repeat, earlier_line=earlier,
+                   later_line=later)
+
+
+def read_claims(obj: Mapping[str, Any]) -> tuple[bool, int, int]:
+    """BRIEF 956c: the reply's closed claims: `repeat` (True only when the
+    reply says so), and the earlier and later line it orders (0 when it
+    orders nothing, or when the number is no line number). PURE."""
+
+    def line(name: str) -> int:
+        n = obj.get(name)
+        return n if isinstance(n, int) and not isinstance(n, bool) \
+            and 0 < n <= LINE_NUMBER_MAX else 0
+
+    return obj.get("repeat") is True, line("earlier_line"), line("later_line")
 
 
 def read_cites(obj: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -822,6 +860,8 @@ class Speaker:
     who: str
     side: str
     turn_id: int = 0
+    #: BRIEF 956c: the earlier lines its same-words mark names (none: no mark).
+    same_as: tuple[int, ...] = ()
 
 
 def check_cites(t: Thought, shown: Mapping[int, Speaker], scenes: Sequence[str]) -> Thought:
@@ -855,13 +895,27 @@ def check_cites(t: Thought, shown: Mapping[int, Speaker], scenes: Sequence[str])
             dropped.append({"seen": ref, "why": DROP_NOT_SHOWN})
         else:
             seen.append(ref)
+    filed, claim = "", {}
     if wrong:
-        out = _filed(t, FILED_WHO, keep_feeling=False)
-        out.heard, out.seen, out.dropped = heard, seen, dropped + wrong
-        return out
-    return Thought(t.thought, t.kind, t.strength, t.touches, t.feeling, valid=t.valid,
+        filed, dropped = FILED_WHO, dropped + wrong
+    else:
+        cited = {h["line"] for h in heard}
+        if t.repeat and not any(shown[n].same_as for n in cited):
+            filed, claim = FILED_REPEAT, {"repeat": True, "lines": sorted(cited)}
+        elif (t.earlier_line or t.later_line) and not (
+                t.earlier_line in cited and t.later_line in cited
+                and t.earlier_line < t.later_line):
+            filed, claim = FILED_ORDER, {"earlier_line": t.earlier_line,
+                                         "later_line": t.later_line, "lines": sorted(cited)}
+        if filed:
+            dropped = [*dropped, {**claim, "why": filed}]
+    kept = Thought(t.thought, t.kind, t.strength, t.touches, t.feeling, valid=t.valid,
                    filed=t.filed, meets=t.meets, was=t.was, heard=heard, seen=seen,
-                   dropped=dropped)
+                   dropped=dropped, repeat=t.repeat, earlier_line=t.earlier_line,
+                   later_line=t.later_line)
+    #: BRIEF 956c: a wrong speaker, a repeat with no mark, an order against
+    #: the numbers: the thought is dropped whole (no feeling, no effect).
+    return _filed(kept, filed, keep_feeling=False) if filed else kept
 
 
 def cited_source(t: Thought) -> str:
@@ -979,7 +1033,8 @@ def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
     return Thought(t.thought, KIND_NOTHING, 0, t.touches,
                    t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="",
                    was=t.strength, heard=list(t.heard), seen=list(t.seen),
-                   dropped=list(t.dropped))
+                   dropped=list(t.dropped), repeat=t.repeat, earlier_line=t.earlier_line,
+                   later_line=t.later_line)
 
 
 def kept_entry(ledger_id: int | None, text: str, vector: Sequence[float], *,
@@ -1336,6 +1391,8 @@ class Said:
     #: `SIDE_OTHER`), and once numbered (`number_talk`) its line number.
     side: str = ""
     n: int = 0
+    #: BRIEF 956c: the earlier lines its same-words mark names.
+    same_as: tuple[int, ...] = ()
 
     @property
     def ref(self) -> str:
@@ -1344,7 +1401,7 @@ class Said:
     @property
     def speaker(self) -> Speaker:
         return Speaker(self.who, self.side or (SIDE_MINE if self.mine else SIDE_HIS),
-                       self.turn_id)
+                       self.turn_id, self.same_as)
 
 
 def talk_line(ago: str, who: str, how: str, text: str) -> str:
@@ -1476,7 +1533,7 @@ def number_talk(talk: Sequence[Said], events: Sequence[Event] = (),
                   if same_utterance(s.words, k.words) or same_utterance(k.words, s.words)]
         mark = f" [{SAME_MARK} {', '.join(str(k) for k in before)}]" if before else ""
         out.append(Said(s.turn_id, f"{i}. {s.line}{mark}", s.mine, s.at, s.words, s.who,
-                        s.how, s.day, s.side, i))
+                        s.how, s.day, s.side, i, tuple(before)))
     return out
 
 
@@ -1646,6 +1703,10 @@ def longest_line() -> str:
         #: BRIEF 956: every cite at its bound (REWORK: line numbers).
         **{name: [LINE_NUMBER_MAX] * CITES_MAX for name in LINE_FIELDS},
         "seen": ["e" + "9" * (SCENE_REF_CHARS - 1) for _ in range(CITES_MAX)],
+        #: BRIEF 956c: the claims at their widest.
+        "repeat": False,
+        "earlier_line": LINE_NUMBER_MAX,
+        "later_line": LINE_NUMBER_MAX,
         "thought": " ".join(["w" * LONG_WORD_CHARS] * THOUGHT_WORDS),
         #: the one kind that carries `meets`
         "kind": KIND_CONNECT,
