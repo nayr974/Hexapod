@@ -786,6 +786,18 @@ RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`
                  "that supports it (a day's digest is not support); otherwise refuse it. "
                  "Rule: a shared surface word, a hub page or a third subject in the row is "
                  "not a connection:")
+#: BRIEF 944 (decision 394): told IN GENERAL TERMS, for any person's page and
+#: not his by name (no hub list, no page named), where a person's page is
+#: among those ruled on (`pages.is_person_page`): one line after the
+#: proposals. The header stays 935b's, word for word.
+PERSON_PAGE_MARK = "(a person's page)"
+RULING_PERSON_RULE = ("Rule: that two pages concern the same person is not a connection "
+                      "between their subjects. A link to or from a person's page (this "
+                      f"page if it is one, or one marked {PERSON_PAGE_MARK}) is kept only "
+                      "when the row says something about the PERSON beyond the thing being "
+                      "theirs or done by them: what they are like, what they want, a "
+                      "relation to someone, or a standing fact about them; a row that says "
+                      "only that it is theirs is refused.")
 
 
 def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
@@ -807,13 +819,18 @@ def ruling_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
     from . import page_cards
 
     out: list[str] = []
+    person = pages.is_person_page(page)
     for token, other in ruling_tokens(page).items():
         that = pages.load_page(store, other)
         if not live(that):
             continue
+        #: BRIEF 944: a person's page is marked so, whoever it is.
+        mark = f" {PERSON_PAGE_MARK}" if pages.is_person_page(that) else ""
+        person = person or bool(mark)
         out.append(f"[{token}] {that.get('name')}: "
-                   f"{page_cards.summary_of(that) or page_cards.gist_of(that)}")
-    return ["", RULING_HEADER, *out] if out else []
+                   f"{page_cards.summary_of(that) or page_cards.gist_of(that)}{mark}")
+    tail = [RULING_PERSON_RULE] if person else []
+    return ["", RULING_HEADER, *out, *tail] if out else []
 
 
 def keep_cites(page: Mapping[str, Any], item: Mapping[str, Any], cited: Any
@@ -942,7 +959,41 @@ JUDGE_SYSTEM = ("You keep the topic pages of a robot's memory. Rule on one quest
                 "it (a day's digest is not support). Rule: a shared surface word, a hub page "
                 "or a third subject in the ground is not a connection. Otherwise refuse it "
                 "(keep false). Reply as JSON.")
+#: BRIEF 944 (decision 394): what a ground may say of a person beyond the
+#: thing being theirs; the judge names which in `about`.
+ABOUT_ONLY_THEIRS = "only that it is theirs"
+PERSON_ABOUT: tuple[str, ...] = ("what they are like", "what they want",
+                                 "a relation to someone", "a standing fact about them",
+                                 ABOUT_ONLY_THEIRS)
+#: A pair with a person's page: 935b's reply and `about`, bounded the same way.
+JUDGE_PERSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {**JUDGE_SCHEMA["properties"],
+                   "about": {"type": "string", "enum": list(PERSON_ABOUT)}},
+    "required": [*JUDGE_SCHEMA["required"], "about"]}
+#: BRIEF 944: told IN GENERAL TERMS, for any person's page and not his by name
+#: (no hub list, no page named); added to `JUDGE_SYSTEM` only for a pair with
+#: a person's page, so a pair without one is judged exactly as before.
+JUDGE_PERSON_RULE = ("Rule: that two pages concern the same person is not a connection "
+                     f"between their subjects. A page marked {PERSON_PAGE_MARK} is about "
+                     "that person; a link to it is kept only when the ground says something "
+                     "about the PERSON beyond the thing being theirs or done by them: what "
+                     "they are like, what they want, a relation to someone, or a standing "
+                     "fact about them. Name which in `about`; when the ground says only that "
+                     f"the thing is theirs or was done by them, `about` is "
+                     f"\"{ABOUT_ONLY_THEIRS}\" and keep is false.")
 GROUND_CHARS = 300
+
+
+def person_pair(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """BRIEF 944: either page is a person's (`pages.is_person_page`). Pure."""
+    return pages.is_person_page(a) or pages.is_person_page(b)
+
+
+def judge_schema(a: Mapping[str, Any], b: Mapping[str, Any]) -> dict[str, Any]:
+    """The pair judgement's schema: 944's with `about` for a person pair,
+    else 935b's. Pure."""
+    return JUDGE_PERSON_SCHEMA if person_pair(a, b) else JUDGE_SCHEMA
 
 
 def judge_grounds(store: StoreLike, a: Mapping[str, Any], b: Mapping[str, Any],
@@ -981,12 +1032,20 @@ def judge_messages(a: Mapping[str, Any], b: Mapping[str, Any],
     """The pair judgement's prompt: both pages' cards and the grounds, each
     marked with the pages that hold it. Pure."""
     names = {str(a.get("id")): "A", str(b.get("id")): "B"}
-    body = [f"Page A: {card_a or _card_line(a)}", f"Page B: {card_b or _card_line(b)}",
-            "", "Grounds:"]
+
+    def mark(page: Mapping[str, Any]) -> str:
+        return f" {PERSON_PAGE_MARK}" if pages.is_person_page(page) else ""
+
+    body = [f"Page A{mark(a)}: {card_a or _card_line(a)}",
+            f"Page B{mark(b)}: {card_b or _card_line(b)}", "", "Grounds:"]
     for g in grounds:
         on = " and ".join(names.get(str(p), str(p)) for p in g.get("on") or ()) or "neither"
         body.append(f"[{g['token']}] (on {on}) {g.get('text') or '(row gone)'}")
-    return [{"role": "system", "content": JUDGE_SYSTEM},
+    #: BRIEF 944: the person rule before the closing "Reply as JSON." on a
+    #: person pair only.
+    system = (f"{JUDGE_SYSTEM.removesuffix(' Reply as JSON.')} {JUDGE_PERSON_RULE} "
+              "Reply as JSON.") if person_pair(a, b) else JUDGE_SYSTEM
+    return [{"role": "system", "content": system},
             {"role": "user", "content": "\n".join(body)}]
 
 
@@ -1006,6 +1065,14 @@ def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
         return False, why or "refused", []
     if not why:
         return False, "kept with no reason", []
+    if person_pair(a, b):
+        #: BRIEF 944: a link to a person's page stands only on a ground that
+        #: says something about the person beyond the thing being theirs.
+        about = " ".join(str(reply.get("about") or "").split()).lower()
+        if about not in PERSON_ABOUT[:-1]:
+            return False, (f"kept ({why}) but its ground says {ABOUT_ONLY_THEIRS}"
+                           if about == ABOUT_ONLY_THEIRS else
+                           f"kept ({why}) naming nothing about the person"), []
     by_token = {str(g["token"]): g for g in grounds}
     raw = [*page_cards._ref_items(reply.get("refs")), why]
     cited = [by_token[t] for t in dict.fromkeys(
