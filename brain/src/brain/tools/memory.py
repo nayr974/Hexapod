@@ -2296,7 +2296,8 @@ TASK_DESCRIPTION = (
     "call the vet', 'make it eight') or for yourself. The morning briefing is "
     "a task the briefing job makes each morning, for him: 'give me the briefing "
     "every morning' is `schedule`, 'stop the morning briefing' is `remove`, "
-    "'skip the briefing today' is `change`, each with "
+    "'skip the briefing today' is `change`, 'you already gave me the briefing, "
+    "mark it done' is `change` (today's is marked given, never stopped), each with "
     "`what` in his words naming the briefing; `change` naming the briefing with a "
     "`time` moves TODAY's briefing to that time (tomorrow's comes as usual). "
     "Moving a task's time (`later`, `time` or `date` alone) is yours to do, his "
@@ -2372,6 +2373,68 @@ def _moves_time_only(arguments: Mapping[str, Any]) -> bool:
     given = {k for k, v in arguments.items()
              if k not in ("action", "id", "what") and v not in (None, "", [], False)}
     return arguments.get("action") == "change" and bool(given) and given <= _MOVE_FIELDS
+
+
+#: BRIEF 960 (B): HIS "IT WAS GIVEN" CLOSE, distinct from skip and from stop.
+#: 12-11 16:51Z: "You've read it out twice, little buddy, you can just mark
+#: that as resolved."; 17:18Z: "you were supposed to mark that as done. You've
+#: given it to me twice." The robot had only `remove` (stop for good, refused
+#: twice: he had not said stop) and said "Right. Resolved." with nothing done.
+_BRIEFING_GIVEN = re.compile(
+    r"\b(?:resolved|mark\w*\s+(?:it|that|this|the\s+\w+(?:\s+\w+)?)\s+(?:as\s+)?"
+    r"(?:done|resolved|complete\w*|finished|given|read)"
+    r"|(?:already|you(?:'ve|\s+have))\s+(?:read|gave|given|told)\b"
+    r"|(?:gave|given)\s+(?:it|that)\s+to\s+me"
+    r"|i(?:'ve|\s+have)?\s+(?:already\s+)?(?:had|heard)\s+(?:it|that)"
+    r"|(?:it|that)\s+(?:was|is|has\s+been)\s+(?:given|read|done))\b")
+
+
+def _his_words_on_run(store: Any, ctx: Any) -> str:
+    """His own words on this run (677's population), lower-cased; "" if none."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    run_id = str(getattr(ctx, "run_id", "") or "")
+    if not run_id:
+        return ""
+    rows = store.query("turns", where={"run_id": run_id, "role": "user"}, order="id", limit=4)
+    return " ".join(" ".join(str(r.get("text") or "").lower().split())
+                    for r in rows if r.get("source") in HIS_TURN_SOURCES)
+
+
+def _briefing_given_close(store: Any, ctx: Any, arguments: Mapping[str, Any],
+                          now: float) -> dict[str, Any] | None:
+    """BRIEF 960 (B): today's briefing marked GIVEN, when the call or his words
+    on this run say it was given or done. Allowed on HIS saying so, or when
+    the speech record shows it spoken today (`briefing.spoken_record`, or
+    today's given mark); never turns the daily briefing off. None when this
+    call is not about it having been given."""
+    from ..integrations import briefing as briefing_integration
+
+    call = " ".join(str(arguments.get(k) or "") for k in ("do", "what")).lower()
+    his = _his_words_on_run(store, ctx)
+    he_says = bool(_BRIEFING_GIVEN.search(his))
+    if not (he_says or _BRIEFING_GIVEN.search(call)):
+        return None
+    state = mind_intentions.load(store)
+    given = mind_intentions.given_today(mind_intentions.briefing_row(state), now=now)
+    if given is not None and given.get("whole"):
+        return {"ok": True, "id": mind_intentions.BRIEFING_TASK_ID, "kind": "task",
+                "status": "given today", "said": mind_intentions.BRIEFING_SAID["given"]}
+    record = briefing_integration.spoken_record(store, now=now)
+    if not he_says and record is None and given is None:
+        return {"ok": False, "status": "refused",
+                "error": "no record says today's briefing was spoken to him: it is marked "
+                         "given on his word that he had it, or once it has been read to him"}
+    stories = (record or {}).get("stories") \
+        or briefing_integration.summary_state(store)["stories"]
+    row = mind_intentions.briefing_given(
+        store, now=now, stories=stories, told=list(range(len(stories))),
+        by="his_word" if he_says else "speech_record",
+        run_id=str(getattr(ctx, "run_id", "") or ""))
+    if row is None:
+        return {"ok": False, "error": "no briefing is due today: there is nothing to mark"}
+    return {"ok": True, "id": mind_intentions.BRIEFING_TASK_ID, "kind": "task",
+            "status": "given today", "said": mind_intentions.BRIEFING_SAID["given"]}
 
 
 def _briefing_close_words(arguments: Mapping[str, Any]) -> str:
@@ -3132,11 +3195,13 @@ def build(config: ToolsConfig) -> list[Tool]:
         briefing_time = action == "change" and arguments.get("time") not in (None, "") \
             and not _briefing_close_words(arguments) \
             and str(arguments.get("id") or "") in ("", mind_intentions.BRIEFING_TASK_ID)
+        #: BRIEF 960 (B): the briefing named by its id is the briefing too
+        #: (12-11: `remove` by id went the general path and was refused).
+        by_id = str(arguments.get("id") or "") == mind_intentions.BRIEFING_TASK_ID
         if kind == mind_intentions.KIND_TASK and action in ("schedule", "change", "remove") \
                 and (mind_intentions.is_briefing_words(arguments.get("do"),
                                                        arguments.get("what"))
-                     or (briefing_time and str(arguments.get("id") or "")
-                         == mind_intentions.BRIEFING_TASK_ID)) \
+                     or (by_id and action in ("change", "remove"))) \
                 and not (action == "change" and arguments.get("later") and not briefing_time
                          and not _briefing_close_words(arguments)):
             return await asyncio.to_thread(_briefing_switch, store, ctx, action, arguments, now)
@@ -3210,6 +3275,11 @@ def build(config: ToolsConfig) -> list[Tool]:
                          now: float) -> dict[str, Any]:
         state = mind_intentions.load(store)
         row = mind_intentions.briefing_row(state)
+        #: BRIEF 960 (B): "it was given" is its own close, before skip/stop.
+        if action in ("change", "remove"):
+            given = _briefing_given_close(store, ctx, arguments, now)
+            if given is not None:
+                return given
         close = _briefing_close_words(arguments)
         if action == "change" and not close and arguments.get("time") not in (None, ""):
             #: BRIEF 770 (2): today's briefing to a time -- the robot's own move.

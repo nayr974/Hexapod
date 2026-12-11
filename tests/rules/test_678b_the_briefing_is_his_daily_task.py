@@ -135,9 +135,30 @@ def task(store: Any, arguments: dict[str, Any], *, now: float, run_id: str = "r-
         memory_tool.TASK_CLOCK[0] = time.time
 
 
-async def _read(store: Any, *, now: float, source: str = "voice") -> dict:
+def _spoken(store: Any, run_id: str, text: str) -> None:
+    """BRIEF 960: the reply of `run_id`, spoken to its end (the gateway's calls)."""
+    from types import SimpleNamespace
+
+    from brain.mind_loop.speech_outcome import RECORDER
+
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "source": "voice",
+                           "run_id": run_id, "text": text}, writer=WRITER)
+    obs = SimpleNamespace(run_id="", progress=SimpleNamespace(
+        spoken_chars=len(text), emitted_chars=len(text)))
+    was = RECORDER._store
+    RECORDER.bind(store)
+    try:
+        RECORDER.note_terminal(obs, "final", run_id=run_id)
+        RECORDER.note_audio(obs, True, "audio.start", run_id=run_id)
+        RECORDER.note_audio(obs, False, "audio.end", run_id=run_id, spoken_ms=4000)
+    finally:
+        RECORDER.bind(was)
+
+
+async def _read(store: Any, *, now: float, source: str = "voice",
+                run_id: str = "r-read") -> dict:
     (tool,) = briefing_module.build_tools(store, clock=lambda: utc(now))
-    ctx = ToolContext(store=store, session_id=SESSION, run_id="r-read", turn_source=source)
+    ctx = ToolContext(store=store, session_id=SESSION, run_id=run_id, turn_source=source)
     return await tool.executor({}, ctx)
 
 
@@ -197,10 +218,13 @@ def test_done_by_briefing_read_on_his_turn_and_still_listed(store):
     day = _day()
     run_job(store, at(day, "06:17"))
     #: An inner pass reading it closes nothing: it is read TO HIM.
-    asyncio.run(_read(store, now=at(day, "08:00"), source="inner_life"))
+    asyncio.run(_read(store, now=at(day, "08:00"), source="inner_life", run_id="r-inner"))
     assert row_of(store).get("due"), "an inner read is not his"
     out = asyncio.run(_read(store, now=at(day, "09:02")))
     assert out["ok"] is True
+    #: BRIEF 960: read TO HIM is the reply SPOKEN: the call alone gives nothing.
+    assert row_of(store).get("due"), "read, not yet said"
+    _spoken(store, "r-read", "Here's the news. " + SUMMARY_TEXT)
     row = row_of(store)
     assert "due" not in row and row["done_by"] == "his_ask", "513's own word for it"
     assert row["status"] == "open", "the job's row stands for tomorrow"
@@ -208,7 +232,8 @@ def test_done_by_briefing_read_on_his_turn_and_still_listed(store):
     assert shown is not None and shown["done_at"] and shown["due_since"] == ""
     assert [i for i in intentions.agenda_items(store, now=at(day, "09:05"), tz=TZ)
             if i.subject == TID] == []
-    assert self_lines(store, at(day, "09:05")) == []
+    (line,) = self_lines(store, at(day, "09:05"))
+    assert "gave him today's briefing at 09:02" in line, "960: given, and when"
 
 
 def test_raised_offered_and_declined_is_done_by_513s_own_rule(store):

@@ -2940,6 +2940,12 @@ class Brain:
         from .mind_loop.speech_outcome import RECORDER
 
         RECORDER.bind(self.store)
+        # BRIEF 960 (A), (C): a reply that tells today's briefing is a
+        # delivery, tool or no tool; and one already spoken today is marked
+        # given now, so the open task does not survive the restart.
+        from .integrations.briefing import bind_delivery
+
+        bind_delivery(self.store)
         # TASK 75 PART B.2: the same wire, for the state row perception's scene
         # gist yields on. Without this bind `SpeakingWriter.note` is a no-op,
         # `state.voice.speaking` never appears, and the gist reads a missing

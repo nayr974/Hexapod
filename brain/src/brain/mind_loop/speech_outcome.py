@@ -123,6 +123,12 @@ LEDGER_SOURCE = "gateway"
 #: tail` so a line his barge-in cut reaches his turn as cut.
 SPOKEN_CHARS_KEY = "spoken_chars"
 
+#: BRIEF 960 (A): `listener(turn_id, run_id, outcome, spoken_chars)` for EVERY
+#: reply that reached him (`heard_final`), registered once at start-up
+#: (`brain.app`). On 12-11 a reply read the briefing out of its context with
+#: no tool call, and nothing that waited on the tool could see it.
+HEARD_LISTENERS: list[Any] = []
+
 
 class StoreLike(Protocol):
     def query(self, table: str, where: dict | None = ..., order: str | None = ...,
@@ -208,8 +214,8 @@ def heard_chars(observer: Any, run_id: str) -> int | None:
 class _Audio:
     """One run's audio, as this process saw it."""
 
-    __slots__ = ("audio_ms", "chunks", "marked", "opened", "opened_at", "over",
-                 "over_waiters", "pending", "producing", "progress_at", "terminal")
+    __slots__ = ("audio_ms", "chunks", "heard_waiters", "marked", "opened", "opened_at",
+                 "over", "over_waiters", "pending", "producing", "progress_at", "terminal")
 
     def __init__(self) -> None:
         #: An `audio.start` has been seen for this run. Sticky: it is the
@@ -238,6 +244,9 @@ class _Audio:
         #: audio. `over_waiters` are `when_over`'s one-shot callbacks.
         self.over = False
         self.over_waiters: list[Any] = []
+        #: BRIEF 960: `when_heard`'s one-shot callbacks, called at the stamp
+        #: that says this reply reached him (`heard_final`).
+        self.heard_waiters: list[Any] = []
         #: BRIEF 693 (b): when this run's audio first opened (monotonic), and
         #: the PCM sent for it so far, as milliseconds (`note_audio_ms`): the
         #: audio's expected end (`expected_end`).
@@ -579,6 +588,58 @@ class SpeechOutcomeRecorder:
             log.exception("speech outcome: could not wait on run %r's reply", run_id)
         _fire([callback], str(run_id or ""))
 
+    def when_heard(self, run_id: str | None, callback: Any) -> None:
+        """BRIEF 960: call `callback(turn_id, outcome, spoken_chars)` once, at
+        the stamp that says this run's reply REACHED HIM (`heard_final`): its
+        audio ran to its end after the run's terminal (`spoken`, the reply
+        over), or his barge-in cut it with some of it heard (`cut`). A run
+        never spoken (an inner pass, a dropped reply) never calls it. The
+        briefing tool is the caller: a read is given only when it was said.
+        Never raises."""
+        try:
+            rid = str(run_id or "")
+            if not rid:
+                return
+            with self._lock:
+                self._state(rid).heard_waiters.append(callback)
+        except Exception:  # noqa: BLE001 - a lost waiter never breaks a reply
+            log.exception("speech outcome: could not wait on run %r being heard", run_id)
+
+    @staticmethod
+    def heard_final(outcome: str, *, over: bool) -> bool:
+        """BRIEF 960: does this stamp say the reply reached him, for good? A
+        `cut` is final (his barge-in ended it, some of it heard); a `spoken`
+        is final only once the reply is over -- an audio end before the run's
+        terminal is a tool turn's opening line, the answer still to come.
+        PURE."""
+        return outcome == "cut" or (outcome == "spoken" and over)
+
+    def _heard(self, turn_id: int, run_id: str, outcome: str,
+               spoken_chars: int | None) -> None:
+        """BRIEF 960: fire `when_heard`'s waiters on a final heard stamp.
+        Outside the lock; never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id))
+                if state is None or not self.heard_final(outcome, over=state.over):
+                    return
+                waiters, state.heard_waiters = state.heard_waiters, []
+                listeners = list(HEARD_LISTENERS)
+        except Exception:  # noqa: BLE001
+            log.exception("speech outcome: reading run %r's heard waiters failed", run_id)
+            return
+        for callback in waiters:
+            try:
+                callback(int(turn_id), outcome, spoken_chars)
+            except Exception:  # noqa: BLE001 - a waiter never breaks a reply
+                log.exception("speech outcome: a heard waiter raised for run %r", run_id)
+        #: BRIEF 960 (A): every reply heard, whatever it read from.
+        for listener in listeners:
+            try:
+                listener(int(turn_id), str(run_id), outcome, spoken_chars)
+            except Exception:  # noqa: BLE001 - a listener never breaks a reply
+                log.exception("speech outcome: a heard listener raised for run %r", run_id)
+
     @staticmethod
     def _over(state: _Audio) -> list[Any]:
         """Mark the reply over and take its waiters. Under `_lock`."""
@@ -752,6 +813,8 @@ class SpeechOutcomeRecorder:
             }}, writer=self._writer)
         except Exception:  # noqa: BLE001 - a stamp never breaks a reply
             log.exception("speech outcome: stamping turn %s failed", turn_id)
+        #: BRIEF 960: what this reply carried is GIVEN at its last spoken token.
+        self._heard(turn_id, run_id, outcome, spoken_chars)
 
     @staticmethod
     def _turn_for(store: StoreLike, run_id: str) -> int | None:
