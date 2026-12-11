@@ -193,8 +193,9 @@ def test_live_shaped_rows_fit_the_ceiling():
         #: BRIEF 943 (d): the prelude reads the goals' standing row.
         "mind.standing.goals": {"goal_line": "Working toward: Audit internal search tool "
                        "reliability (next: Run three specific queries in the internal "
-                       "search tool that have known, verifiable answers in recent logs/files, and log any "
-                       "discrepancies between the returned data and reality.)"},
+                       "search tool that have known, verifiable answers in recent "
+                       "logs/files, and log any discrepancies between the returned data "
+                       "and reality.)"},
         "mind.intentions": {"intentions": [{
             "status": "open", "do": "Ask Ryan how the album sounded on the good speakers",
             "trigger": {"kind": "event", "classes": ["ryan at the desk"], "verbs": [],
