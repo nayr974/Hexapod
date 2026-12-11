@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -710,8 +711,77 @@ def load(store: StoreLike) -> dict[str, Any]:
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> None:
-    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`)."""
-    save_guarded(store, STATE, state, writer=WRITER)
+    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`).
+    BRIEF 943 (d): stamped, and the standing row written from the row as it
+    landed. Every write of `mind.taste` is this one (the verdicts, the
+    concepts' decay, the promoted opinions' notes, 930's retire)."""
+    whole = {**state, WRITTEN_AT: time.time()}
+    if save_guarded(store, STATE, whole, writer=WRITER):
+        write_standing(store, whole)
+
+
+# ------------------------------------------------------- the standing row
+
+#: BRIEF 943 (d) (decision 393, as 941 split the pages): THE TURN READS THE
+#: TASTES BY THEIR STANDING ROW, NEVER WHOLE. The whole row keeps every target
+#: it ever held (930's retired ones with their marks) and each target's
+#: history (evidence, receipts, sources, gloss), and stays the record, read
+#: off the turn (`load`: the verdict miner, the cull and its retire, the
+#: concepts' decay, the console). The turn-side readers (the self block's
+#: Taste and concept lines, relief's `What you like`, music's `_taste_match`,
+#: the gate's taste gain) read `mind.standing.taste`: the two precomputed
+#: lines and the targets not retired, each with only `STANDING_FIELDS`. The
+#: row's one writer (`save`) writes it after the whole row lands.
+STANDING_STATE = "mind.standing.taste"
+#: The whole row's own stamp, put on by every landing write, so a standing
+#: row from an EARLIER landing never overwrites a later one's.
+WRITTEN_AT = "written_at"
+#: A target's fields the turn-side readers use (`gated`, `_label`).
+STANDING_FIELDS: tuple[str, ...] = ("label", "charge", "conf")
+
+
+def standing_row(state: Mapping[str, Any]) -> dict[str, Any]:
+    """The standing row of a whole taste row: the lines and the targets not
+    retired, cut to `STANDING_FIELDS`. Pure."""
+    targets = state.get("targets") if isinstance(state.get("targets"), Mapping) else {}
+    return {"line": str(state.get("line") or ""),
+            "concept_line": str(state.get("concept_line") or ""),
+            "targets": {str(k): {f: row[f] for f in STANDING_FIELDS if f in row}
+                        for k, row in targets.items()
+                        if isinstance(row, Mapping) and not retired(row)},
+            "row_ts": state.get(WRITTEN_AT)}
+
+
+def _later(held: object, mine: object) -> bool:
+    try:
+        return float(held) > float(mine)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
+def write_standing(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    """Write the standing row from the whole row as it landed; one from a
+    LATER landing is kept. Never raises."""
+    row = standing_row(state)
+    held = read_state(store, STANDING_STATE)
+    if isinstance(held, Mapping) and _later(held.get("row_ts"), row.get("row_ts")):
+        return False
+    return write_state(store, STANDING_STATE, row, writer=WRITER)
+
+
+def load_standing(store: StoreLike) -> dict[str, Any]:
+    """THE TURN-SIDE READ: the standing row in `load`'s shape (`line`,
+    `concept_line`, `targets`). A store whose standing row was never written
+    (before 943 (d)'s catch-up) is read whole once and cut to the standing
+    face, so the turn never sees a retired taste either way. Never raises."""
+    row = read_state(store, STANDING_STATE)
+    if not isinstance(row, Mapping):
+        whole = read_state(store, STATE)
+        row = standing_row(whole) if isinstance(whole, Mapping) else {}
+    targets = row.get("targets") if isinstance(row.get("targets"), Mapping) else {}
+    return {"line": str(row.get("line") or ""),
+            "concept_line": str(row.get("concept_line") or ""),
+            "targets": {str(k): dict(v) for k, v in targets.items() if isinstance(v, Mapping)}}
 
 
 def resolve(store: StoreLike, key: str, *, exclude_kinds: Sequence[str] = ()) -> float:

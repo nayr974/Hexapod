@@ -1370,8 +1370,9 @@ def self_rows(now: float = SELF_NOW) -> dict:
         "mind.soma": {"updated": now - 60,
                       "vitals": {"disk": {"line": "The disk is filling up."}}},
         "rest": {"w": 0.32, "resting": False, "depth": 0.6, "ts": _iso(now, 30)},
-        "mind.taste": {"line": "Still on the Reich record.",
-                       "concept_line": "How a room sounds when it is empty."},
+        #: BRIEF 943 (d): the self block reads the tastes' standing row.
+        "mind.standing.taste": {"line": "Still on the Reich record.",
+                                "concept_line": "How a room sounds when it is empty."},
         "mind.route_intents_durable": {"intents": [
             {"ts": now - 600, "speaker": "Ryan", "intent": "ask about the delivery",
              "when_hint": "tomorrow", "status": "open"}]},

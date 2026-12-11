@@ -837,10 +837,11 @@ def music_candidates(store: Any) -> list[dict[str, Any]]:
 
 
 def _taste_match(store: Any, artists: set[str]) -> str | None:
-    """A positive gated taste whose label IS an artist the robot has heard."""
+    """A positive gated taste whose label IS an artist the robot has heard.
+    BRIEF 943 (d): read by the tastes' standing row, never the whole one."""
     from mind import taste as taste_engine
 
-    state = read_state(store, taste_engine.STATE) or {}
+    state = taste_engine.load_standing(store)
     best: tuple[float, str] | None = None
     for key, row in (state.get("targets") or {}).items():
         if not isinstance(row, Mapping):
@@ -853,6 +854,14 @@ def _taste_match(store: Any, artists: set[str]) -> str | None:
         if charge > 0 and (best is None or charge > best[0]):
             best = (charge, label)
     return None if best is None else best[1]
+
+
+def _relief_tastes(store: Any) -> str:
+    """Relief's `What you like`: the taste line over the tastes' standing row
+    (BRIEF 943 (d)), never the whole row."""
+    from mind import taste as taste_engine
+
+    return taste_engine.taste_line(taste_engine.load_standing(store))
 
 
 def take_readings(
@@ -2054,7 +2063,6 @@ class Activities:
         from mind import interests as interests_engine
         from mind import mood as mood_engine
         from mind import music as music_engine
-        from mind import taste as taste_engine
 
         from . import residents
 
@@ -2107,8 +2115,7 @@ class Activities:
                                 if isinstance(v, (int, float)) and k != "restless"),
             "who": (f"{r.people} known, {r.unknowns} unknown"
                     + (f" ({r.presence_why})" if r.presence_why else "")),
-            "tastes": str(safe(lambda: taste_engine.taste_line(
-                read_state(self.store, taste_engine.STATE) or {}), "") or ""),
+            "tastes": str(safe(lambda: _relief_tastes(self.store), "") or ""),
             "artists": artists[:6],
             "last_played": played,
             "candidates": (safe(lambda: music_candidates(self.store), [])
