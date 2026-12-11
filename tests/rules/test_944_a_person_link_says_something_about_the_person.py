@@ -75,9 +75,25 @@ def _ground(a: dict, b: dict, text: str) -> list[dict]:
 
 
 ONLY_THEIRS = {"keep": True, "why": "it is hers", "refs": ["g1"],
-               "about": "only that it is theirs"}
+               "about": "no more than theirs, done or said by them"}
 WHAT_LIKE = {"keep": True, "why": "she is patient when she teaches", "refs": ["g1"],
-             "about": "what they are like"}
+             "about": "a preference or habit"}
+#: 935b's pair judgement, as it stood at 912ef507: a pair with no person's
+#: page is told exactly these bytes (944b (a)).
+JUDGE_SYSTEM_935B = (
+    "You keep the topic pages of a robot's memory. Rule on one question: do the two "
+    "pages' subjects connect, so that one would naturally lead to the other? Keep the "
+    "pair only if the subjects connect, naming the connection in one short clause and "
+    "citing in refs the ground shown below that supports it (a day's digest is not "
+    "support). Rule: a shared surface word, a hub page or a third subject in the ground "
+    "is not a connection. Otherwise refuse it (keep false). Reply as JSON.")
+RULING_HEADER_935B = (
+    "Proposed links to other pages of mine. Rule on each in `links`: do this page's "
+    "subject and the other page's subject connect, so that one would naturally lead to "
+    "the other? Keep it only if the subjects connect, naming the connection in one short "
+    "clause and citing in refs the row shown above that supports it (a day's digest is "
+    "not support); otherwise refuse it. Rule: a shared surface word, a hub page or a "
+    "third subject in the row is not a connection:")
 
 
 def test_a_person_link_whose_ground_is_only_that_it_is_theirs_is_not_kept() -> None:
@@ -86,9 +102,9 @@ def test_a_person_link_whose_ground_is_only_that_it_is_theirs_is_not_kept() -> N
     assert ONLY_THEIRS["about"] == page_links.ABOUT_ONLY_THEIRS
     ok, why, _ = page_links.judge_verdict(ONLY_THEIRS, allison, chess, grounds)
     assert ok is False and "theirs" in why
-    #: A keep naming nothing about the person is not kept either.
+    #: 944b: the drop side is narrow: a keep naming no `about` is not dropped.
     bare = {k: v for k, v in ONLY_THEIRS.items() if k != "about"}
-    assert page_links.judge_verdict(bare, chess, allison, grounds)[0] is False
+    assert page_links.judge_verdict(bare, chess, allison, grounds)[0] is True
     #: His page, by its id, is a person's page like any other.
     him = pages.empty_page(pages.PRIMARY, name="Ryan")
     assert page_links.judge_verdict(ONLY_THEIRS, him, chess, grounds)[0] is False
@@ -99,6 +115,23 @@ def test_a_person_link_whose_ground_says_what_the_person_is_like_is_kept() -> No
     grounds = _ground(allison, chess, "Allison is patient when she teaches me chess")
     ok, why, refs = page_links.judge_verdict(WHAT_LIKE, allison, chess, grounds)
     assert ok is True and why == WHAT_LIKE["why"] and refs == ["t1"]
+    #: 944b: the first bar dropped "Allison is a housemate" as only hers.
+    house = {**WHAT_LIKE, "why": "Allison is his housemate", "about": "a relation"}
+    assert page_links.judge_verdict(house, allison, chess, grounds)[0] is True
+    for about in page_links.PERSON_ABOUT[:-1]:
+        assert page_links.judge_verdict({**WHAT_LIKE, "about": about}, allison, chess,
+                                        grounds)[0] is True, about
+
+
+def test_the_person_rule_names_the_keep_side_concretely_and_the_drop_side_narrowly() -> None:
+    rule = page_links.JUDGE_PERSON_RULE
+    for words in ("KEPT when its ground tells something about the person",
+                  "a relation (a housemate, a coworker, a friend)", "a preference or habit",
+                  "a standing fact", "a want",
+                  "DROPPED only when the ground says no more than that the thing is theirs, "
+                  "was done by them, or was said by them"):
+        assert words in rule, words
+    assert "beyond" not in rule and "beyond" not in page_links.RULING_PERSON_RULE
 
 
 def test_the_person_rule_is_told_in_general_terms_on_a_person_pair_only() -> None:
@@ -107,7 +140,6 @@ def test_the_person_rule_is_told_in_general_terms_on_a_person_pair_only() -> Non
     system = msgs[0]["content"]
     assert system.startswith(page_links.JUDGE_SYSTEM.removesuffix(" Reply as JSON."))
     assert page_links.JUDGE_PERSON_RULE in system
-    assert "same person is not a connection" in page_links.JUDGE_PERSON_RULE
     assert "Page A (a person's page)" in msgs[1]["content"]
     assert page_links.judge_schema(allison, chess) is page_links.JUDGE_PERSON_SCHEMA
     for words in (page_links.JUDGE_PERSON_RULE, page_links.RULING_PERSON_RULE):
@@ -118,7 +150,8 @@ def test_a_non_person_link_is_judged_as_before() -> None:
     bees, honey = pages.empty_page("bees", name="Bees"), pages.empty_page("honey", name="Honey")
     grounds = _ground(bees, honey, "the bees made honey")
     msgs = page_links.judge_messages(bees, honey, grounds)
-    assert msgs[0]["content"] == page_links.JUDGE_SYSTEM
+    assert msgs[0]["content"] == page_links.JUDGE_SYSTEM == JUDGE_SYSTEM_935B, "byte for byte"
+    assert page_links.RULING_HEADER == RULING_HEADER_935B
     assert "person" not in msgs[1]["content"]
     assert page_links.judge_schema(bees, honey) is page_links.JUDGE_SCHEMA
     reply = {"keep": True, "why": "bees make honey", "refs": ["g1"]}

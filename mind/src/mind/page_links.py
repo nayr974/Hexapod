@@ -791,13 +791,12 @@ RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`
 #: among those ruled on (`pages.is_person_page`): one line after the
 #: proposals. The header stays 935b's, word for word.
 PERSON_PAGE_MARK = "(a person's page)"
-RULING_PERSON_RULE = ("Rule: that two pages concern the same person is not a connection "
-                      "between their subjects. A link to or from a person's page (this "
-                      f"page if it is one, or one marked {PERSON_PAGE_MARK}) is kept only "
-                      "when the row says something about the PERSON beyond the thing being "
-                      "theirs or done by them: what they are like, what they want, a "
-                      "relation to someone, or a standing fact about them; a row that says "
-                      "only that it is theirs is refused.")
+RULING_PERSON_RULE = ("A link to or from a person's page (this page if it is one, or one "
+                      f"marked {PERSON_PAGE_MARK}) is KEPT when the row tells something about "
+                      "the person: a relation (a housemate, a coworker, a friend), a "
+                      "preference or habit, a standing fact, or a want; that is its "
+                      "connection. It is REFUSED only when the row says no more than that "
+                      "the thing is theirs, was done by them, or was said by them.")
 
 
 def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
@@ -959,12 +958,12 @@ JUDGE_SYSTEM = ("You keep the topic pages of a robot's memory. Rule on one quest
                 "it (a day's digest is not support). Rule: a shared surface word, a hub page "
                 "or a third subject in the ground is not a connection. Otherwise refuse it "
                 "(keep false). Reply as JSON.")
-#: BRIEF 944 (decision 394): what a ground may say of a person beyond the
-#: thing being theirs; the judge names which in `about`.
-ABOUT_ONLY_THEIRS = "only that it is theirs"
-PERSON_ABOUT: tuple[str, ...] = ("what they are like", "what they want",
-                                 "a relation to someone", "a standing fact about them",
-                                 ABOUT_ONLY_THEIRS)
+#: BRIEF 944 (decision 394): what a ground tells of a person; the judge names
+#: which in `about`. 944b: the keep side concrete, the drop side NARROW (the
+#: first bar dropped "Allison is a housemate" as "only that it is theirs").
+ABOUT_ONLY_THEIRS = "no more than theirs, done or said by them"
+PERSON_ABOUT: tuple[str, ...] = ("a relation", "a preference or habit", "a standing fact",
+                                 "a want", ABOUT_ONLY_THEIRS)
 #: A pair with a person's page: 935b's reply and `about`, bounded the same way.
 JUDGE_PERSON_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -974,14 +973,13 @@ JUDGE_PERSON_SCHEMA: dict[str, Any] = {
 #: BRIEF 944: told IN GENERAL TERMS, for any person's page and not his by name
 #: (no hub list, no page named); added to `JUDGE_SYSTEM` only for a pair with
 #: a person's page, so a pair without one is judged exactly as before.
-JUDGE_PERSON_RULE = ("Rule: that two pages concern the same person is not a connection "
-                     f"between their subjects. A page marked {PERSON_PAGE_MARK} is about "
-                     "that person; a link to it is kept only when the ground says something "
-                     "about the PERSON beyond the thing being theirs or done by them: what "
-                     "they are like, what they want, a relation to someone, or a standing "
-                     "fact about them. Name which in `about`; when the ground says only that "
-                     f"the thing is theirs or was done by them, `about` is "
-                     f"\"{ABOUT_ONLY_THEIRS}\" and keep is false.")
+JUDGE_PERSON_RULE = (f"A page marked {PERSON_PAGE_MARK} is about that person. A link to "
+                     "a person's page is KEPT when its ground tells something about the "
+                     "person: a relation (a housemate, a coworker, a friend), a preference "
+                     "or habit, a standing fact, or a want; that is its connection. It is "
+                     "DROPPED only when the ground says no more than that the thing is "
+                     "theirs, was done by them, or was said by them. Name which in `about` "
+                     f"(\"{ABOUT_ONLY_THEIRS}\" only for a drop).")
 GROUND_CHARS = 300
 
 
@@ -1066,13 +1064,11 @@ def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
     if not why:
         return False, "kept with no reason", []
     if person_pair(a, b):
-        #: BRIEF 944: a link to a person's page stands only on a ground that
-        #: says something about the person beyond the thing being theirs.
+        #: BRIEF 944b: the drop side is narrow: a keep is dropped only when
+        #: the judge names its ground as no more than theirs, done or said.
         about = " ".join(str(reply.get("about") or "").split()).lower()
-        if about not in PERSON_ABOUT[:-1]:
-            return False, (f"kept ({why}) but its ground says {ABOUT_ONLY_THEIRS}"
-                           if about == ABOUT_ONLY_THEIRS else
-                           f"kept ({why}) naming nothing about the person"), []
+        if about == ABOUT_ONLY_THEIRS:
+            return False, f"kept ({why}) but its ground says {ABOUT_ONLY_THEIRS}", []
     by_token = {str(g["token"]): g for g in grounds}
     raw = [*page_cards._ref_items(reply.get("refs")), why]
     cited = [by_token[t] for t in dict.fromkeys(
