@@ -5618,7 +5618,13 @@ LINKS PER PAGE after: 190 linked pages, median 4, p90 13 (Ryan 116, his feedback
 48, Work 26). The Alec pages' kept links: alec 17 -> 14, alec-alex 30 -> 24; several still read thin
 (Tongue Twisters, Household/Real Estate, Play the Spire): the held-links judgement re-asks them; its dry run
 was restarted on the settled set. Recorded 2026-12-11 02:26Z.
-Next: the held-links dry run to the planner -> the cull run again with its journal, then the caught by name to him -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+THE HELD LINKS, JUDGED AND APPLIED 12-11 02:44:44Z (between stop and start; 0.059 s stop; nothing deleted),
+on the planner's word: 361 held links under 935b's judgement (Tier A, 3.0 s median): shared 285 kept, 74
+withdrawn; goal 0 kept, 2 withdrawn. After, by each page's own list: 199 linked pages, 1,813 entries, median
+5, p90 20. THE RYAN PAGE keeps 113 pairs: the judge keeps a link to him when "Ryan is the subject of both";
+no hub rule is built; put to him (should a page about something of his link to his own page for that alone).
+Recorded 2026-12-11 02:45Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
