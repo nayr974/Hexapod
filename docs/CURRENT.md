@@ -5801,7 +5801,15 @@ the night files the day's rows (1,466 on 12-10, onto 97 and 84 pages) and the ca
 HIS REPORT 12-11: the console's noticed lines are "often slightly incorrect" ("he said my name, Runa, after
 I corrected him": he corrected himself; it swaps him and the robot): brief 956, a blind measure of 80 first.
 Recorded 2026-12-11 15:35Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 952's one rework (claims held to their cites by a second read) -> 956 (a noticing pass sees the exchange and who spoke) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+HIS RULINGS 12-11 (decisions 401 to 409): the taste pass is applied (158 caught retired, 230 states moved,
+five signs corrected by name); an invented memory is character and never a record of fact (957); links to
+people shown apart (958); no change to addressing inside an open conversation; the Tier B key in bench
+reads is fine; music may play to an empty room; retired rows may be deleted (held for now); its mood still
+a little slow; the repo is not renamed. He power-cycled the OAK 4 (its address is read once); the README's
+first diagram loads. 956's MEASURE, 80 turn-citing notices marked blind: right 43, who swapped 4, small
+misread 16, not in the turns 17 (camera content on a turn cite); a pass sees his lines unlabelled and the
+two sides cut apart. Recorded 2026-12-11 15:54Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 952's one rework (claims held to their cites by a second read) -> 956 (a noticing pass sees the exchange and who spoke) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

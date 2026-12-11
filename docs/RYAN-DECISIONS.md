@@ -13,6 +13,42 @@ each section.
 
 ## Answered
 
+### 409. The repo is not renamed to Reachy (his own session; recorded 2026-12-11 15:54Z)
+**His words.** "And we'll not rename the repo to Reachy, since we might rename the robot to Runa."
+**Effect.** The repo stays Hexapod; the alignment question is closed. The robot's name is open (Runa).
+
+### 408. Its mood swings: still a little slow (his own session; recorded 2026-12-11 15:54Z)
+**His words.** "The mood swings still feel a little slow, but the taste work might change that."
+**Effect.** No change briefed. Judged again after 947b and 949 (a taste raised in talk moves mood at once).
+
+### 407. Retired things may be physically deleted (his own session; recorded 2026-12-11 15:54Z)
+**His words.** "I'm fine if retired things are physically deleted."
+**Effect.** Permission, not an order: rows retired, withdrawn, unfiled or joined by row may be deleted. The planner holds them for now: the judgements that retire them were right on 70 to 90 percent of blind marks on 2026-12-11, and a retired row is how a wrong one is brought back. A deletion still lists what it removes and asserts the live count equals the dry run.
+
+### 406. It may play music to an empty room (his own session; recorded 2026-12-11 15:54Z)
+**His words.** "The robot may play music in an empty room."
+**Effect.** No presence gate on its own music. Its own play stays at volume 8 and its own-initiative ceiling at 10.
+
+### 405. The Tier B key in bench reads is fine (his own session; recorded 2026-12-11 15:54Z)
+**His words.** Told the worker had read `BRAIN_TIER_B_KEY` by name through the repo's env reader for a bench session, never printed: "It's fine."
+**Effect.** Reading that key by its exact name through the non-executing parser for a bench is allowed. Never printed, never on a command line.
+
+### 404. Meeting talk inside an open conversation: no change (his own session; recorded 2026-12-11 15:54Z)
+**His words.** "This happens once or twice a day and is annoying but I don't know how we could possibly have the robot understand this on its own so I haven't ordered any change. I just mute it by hand."
+**Effect.** Addressing inside an open conversation stays as it is. No count is owed. Known consequence: meeting lines admitted this way are stored as his voice turns and reach the day's summaries as his.
+
+### 403. Links to a person's page are shown separately (his own session; recorded 2026-12-11 15:54Z)
+**His words.** Offered two display options after 944 closed unlanded: "Maybe show person links seperately?"
+**Effect.** Brief 958: the console lists and draws a page's links to people apart from its links to subjects. No link is withdrawn by it.
+
+### 402. An invented memory is character, never a record of fact (his own session; recorded 2026-12-11 15:54Z)
+**His words.** On the dream diary it made up for "Do you dream?" and then took as fact: "If that's an invented memory as part of it's tiered memory summary job, then yes I think it should be prevented if possible but I don't know how it it's possible. Otherwise, it's fine character so long as it's not stored as record of fact."
+**Effect.** The invention in a reply stands. Brief 957: what it said in a reply about its own past is not ground for a stored fact, finding, moment or belief, and its inner life reads its own line as something it said, not something that happened. The summary job's inventions are 952's.
+
+### 401. The taste pass is applied (his own session; recorded 2026-12-11 15:54Z)
+**His words.** Shown the full pass's table by name (158 caught, 230 states of its own, 19 the call read as opposed, of which the planner named five stored backwards) and asked whether to retire the caught, move the states and flip the five: "1. Looking good."
+**Effect.** By row, nothing deleted: the 158 caught are retired; the 230 states of its own move to the circumstance kind (decision 395); being called Richie, the heat and being called a state become dislikes, being talked to and salt on the potato become likings, on every row of each. The 154 none-shown and the one unclear are left. 947a's join dry run follows.
+
 ### 400. The taste design is built as specified (his own session; recorded 2026-12-11 06:52Z)
 **His words.** On 397 to 399 as first briefed: "let's put a bit more thought into this, write a spec, have a review done on it". On how fast a taste is kept: "Probably. I think less for stronger reactions, more for weaker reactions - however judged I'm not sure." On a one-day burst: "A phase is fine, subseqent re-enforcment can push it up." On the remaining four questions: "I'll take your judgement on those." Shown the reviewed spec and its three things to know (a single reaction never returned to is gone in about three months; the list will look thin at first; an old favourite draws a quarter of the attention and all of the feeling): "yes, build the spec"
 **Effect.** `docs/research/taste-depth-design-2026-12-11.md` is the design of record for briefs 947a (a reaction finds its taste), 947b (occasions, strength, kept and recent, one keyspace, every reader) and 949 (a taste raised in talk). The planner's rulings on questions 3 to 6 are in its section 5. The review's findings and what changed are in its section 7.
