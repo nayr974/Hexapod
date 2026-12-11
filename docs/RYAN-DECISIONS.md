@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 410. Overheard talk on a subject page sits apart, marked unconfirmed (his own session; recorded 2026-12-11 17:05Z)
+**His words.** Shown 953's first sample (overheard rows the loosest filings, 6 of 9 loose or wrong; 5 of 30 page summaries telling overheard talk as told to it) and asked whether overheard talk should stop being filed onto subject pages: "yes, unless it it's own section that clearly differentiates it as unconfirmed and unreliable"
+**Effect.** Brief 961: an overheard row is never part of what a page knows. It is held in a section of its own on the page, marked overheard and unconfirmed; the card's summary is written from the other members alone; where it reaches a reply it carries that mark; it proposes no link.
+
 ### 409. The repo is not renamed to Reachy (his own session; recorded 2026-12-11 15:54Z)
 **His words.** "And we'll not rename the repo to Reachy, since we might rename the robot to Runa."
 **Effect.** The repo stays Hexapod; the alignment question is closed. The robot's name is open (Runa).

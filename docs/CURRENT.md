@@ -5827,7 +5827,12 @@ the pass saw (a measuring fault of the planner's). HIS REPORTS 12-11: the reply 
 notice built on a misheard "Rena" rode as his words; the reply cannot tell typed from heard: 959); a
 briefing given on a presence turn was offered again (`_mark_read` runs only on voice and web turns; 2 days
 of 7: 960). 917 moved up (review/917b). Recorded 2026-12-11 16:49Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 960 (a briefing spoken on any turn is marked given), 917b (the last on-loop store calls), 952c (the summaries' parts that passed), 956's one rework (a noticing pass sees the exchange and who spoke) -> 959 (the reply knows a typed line from a heard one) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
+953 PROVEN: the day job's first run (16:08Z to the 16:47:49Z stop) wrote 2,875 `page.match_judged` rows as
+it judged, 1,617 onto a page (2,227 pairs); due 3,908 -> 1,257; the stop lost nothing. THE BLIND 30 owed
+since 932: belongs 18, loose 10, wrong 2; overheard rows 3 / 5 / 1 (the loosest); in 5 of 30 the page's
+summary tells overheard talk as told to it. DECISION 410: overheard talk sits apart on a page, marked
+unconfirmed: brief 961. Recorded 2026-12-11 17:05Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 960 (a briefing spoken on any turn is marked given), 917b (the last on-loop store calls), 952c (the summaries' parts that passed), 956's one rework (a noticing pass sees the exchange and who spoke) -> 959 (the reply knows a typed line from a heard one) -> 961 (overheard rows sit apart on a page, unconfirmed) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
