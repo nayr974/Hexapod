@@ -39,6 +39,16 @@ it holds and reads their verdicts back, so a stop loses nothing and the final
 output is a single run's. A line for an item no longer held is ignored; a
 failed call is not journaled (it is asked again).
 
+BRIEF 930b: the cap is reckoned on the reply as the engine writes it
+(indented), so a reply at every bound is never cut; a judgement whose cite
+the check refuses is asked again ONCE with the cite rule restated, and
+refused twice is `undecided` (never retired). The same call answers
+`names_a_thing` (the tool's own `TOOL_SCHEMA`; the write path's has no such
+field). The output carries the FULL caught list by kind (`caught_by_kind`:
+ungated / gated- / gated+ / opinion, each `target +/-`), every example
+tagged with its kind, and `names_a_thing` counts by class and by kind with
+`NAMES_NO` of the "no" by name.
+
 USAGE
     tools/catch_up_930_taste_cull.py [--db PATH] [--env PATH] [--url URL] [--limit N]
         [--journal PATH]
@@ -64,7 +74,11 @@ BRAIN_UNIT = "brain.service"
 #: The bench session the calls carry (CLAUDE.md: never the robot's).
 SESSION = "bench930-taste-cull"
 EXAMPLES = 40
-CLASSES = ("own", "shared", "caught", "refused", "failed")
+CLASSES = ("own", "shared", "caught", "refused", "undecided", "failed")
+#: BRIEF 930b: the kinds every held item is tagged with.
+KINDS = ("ungated", "gated-", "gated+", "opinion")
+#: BRIEF 930b: how many of the `names_a_thing` "no" are listed by name.
+NAMES_NO = 40
 
 
 def env_value(path: str | Path, name: str) -> str:
@@ -102,6 +116,8 @@ def live_session(env: str | Path) -> str:
 def class_of(result: Mapping[str, Any]) -> str:
     if result.get("failed"):
         return "failed"
+    if result.get("undecided"):
+        return "undecided"
     if result.get("refused"):
         return "refused"
     return str(result.get("origin"))
@@ -145,7 +161,7 @@ async def judge_all(store: Any, gateway: Any, items: Sequence[dict[str, Any]], *
     journal already holds is not judged again: its verdict is read back. A
     journal line for an item no longer held is ignored. A `failed` call is
     not journaled, so a resumed run asks it again."""
-    from brain.mind_loop.taste_verdict import origin_request
+    from brain.mind_loop.taste_verdict import judge_origin
 
     from mind import taste_origin
 
@@ -159,12 +175,13 @@ async def judge_all(store: Any, gateway: Any, items: Sequence[dict[str, Any]], *
                 out.append({**item, "result": done[key]})
                 continue
             evidence = taste_origin.subject_evidence(store, item, session_id=session_id)
-            messages = taste_origin.messages(target=item["target"], polarity=item["polarity"],
-                                             line=item["line"], evidence=evidence)
             try:
-                reply = await gateway.complete_json(origin_request(
-                    messages, tags={"consumer": "tools.catch_up_930", "session": SESSION}))
-                result = taste_origin.check(reply, evidence)
+                #: BRIEF 930b: a refused cite asked again once; `names_a_thing`
+                #: in the same call (the tool's own schema).
+                result = await judge_origin(
+                    gateway.complete_json, evidence, target=item["target"],
+                    polarity=item["polarity"], line=item["line"], names=True,
+                    tags={"consumer": "tools.catch_up_930", "session": SESSION})
             except Exception as exc:  # noqa: BLE001 - a failed call is counted, not retired
                 result = {"origin": None, "grounds": [], "why": "",
                           "refused": "", "failed": f"{type(exc).__name__}: {exc}"[:200]}
@@ -178,27 +195,58 @@ async def judge_all(store: Any, gateway: Any, items: Sequence[dict[str, Any]], *
     return out
 
 
+def kind_of(item: Mapping[str, Any]) -> str:
+    """BRIEF 930b: an item's kind, one of `KINDS`."""
+    if item["what"] != "taste":
+        return "opinion"
+    return "gated+" if item["gated"] > 0 else "gated-" if item["gated"] < 0 else "ungated"
+
+
+def signed(item: Mapping[str, Any]) -> str:
+    """BRIEF 930b: the target with its sign, `jazz +`."""
+    return f"{item['target']} {'+' if item['polarity'] > 0 else '-'}"
+
+
 def report(judged: Sequence[Mapping[str, Any]], *, examples: int) -> dict[str, Any]:
+    """The counts by class and kind, `examples` of each class (each tagged
+    with its kind), and (BRIEF 930b) the FULL caught list by kind and the
+    `names_a_thing` counts by class and kind with `NAMES_NO` of the "no"."""
     by_class = {c: 0 for c in CLASSES}
     by_what: dict[str, dict[str, int]] = {}
     shown: dict[str, list[dict[str, Any]]] = {c: [] for c in CLASSES}
+    caught: dict[str, list[str]] = {k: [] for k in KINDS}
+    names_class: dict[str, dict[str, int]] = {}
+    names_kind: dict[str, dict[str, int]] = {}
+    names_no: list[dict[str, str]] = []
     for j in judged:
         c = class_of(j["result"])
         by_class[c] = by_class.get(c, 0) + 1
-        sign = "gated+" if j["gated"] > 0 else "gated-" if j["gated"] < 0 else "ungated"
-        what = f"taste:{sign}" if j["what"] == "taste" else "opinion"
+        kind = kind_of(j)
+        what = f"taste:{kind}" if j["what"] == "taste" else "opinion"
         by_what.setdefault(what, {}).setdefault(c, 0)
         by_what[what][c] += 1
+        if c == "caught":
+            caught[kind].append(signed(j))
+        named = j["result"].get("names_a_thing")
+        if named in ("yes", "no"):
+            for table, at in ((names_class, c), (names_kind, kind)):
+                table.setdefault(at, {"yes": 0, "no": 0})[named] += 1
+            if named == "no" and len(names_no) < NAMES_NO:
+                names_no.append({"target": signed(j), "kind": kind})
         if len(shown.setdefault(c, [])) < examples:
             r = j["result"]
-            shown[c].append({"what": j["what"], "key": j["key"], "target": j["target"],
+            shown[c].append({"kind": kind, "what": j["what"], "key": j["key"],
+                             "target": j["target"], "names_a_thing": named,
                              "polarity": j["polarity"], "line": j["line"],
                              "why": r.get("why"), "refused": r.get("refused") or None,
                              "failed": r.get("failed"),
                              "grounds": [f"{g['kind']} {g['ref']}: {g['text']}"
                                          for g in r.get("grounds") or ()]})
     return {"held": len(judged), "by_class": by_class, "by_what": by_what,
-            "to_retire": by_class["caught"], "examples": shown}
+            "to_retire": by_class["caught"], "caught_by_kind": caught,
+            "names_a_thing": {"by_class": names_class, "by_kind": names_kind,
+                              "no": names_no},
+            "examples": shown}
 
 
 def brain_active() -> str:
