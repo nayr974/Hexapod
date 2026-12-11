@@ -158,6 +158,11 @@ PROMPT_RULES: tuple[str, ...] = (
     " was heard only in part; an unmarked reply was spoken in full. Repetition"
     " in the record may be the robot's own replies being cut off and retried,"
     " not the person repeating themselves.",
+    # BRIEF 957: its own reply is something it SAID. Reply t61682 (12-11)
+    # told of a diary and a dream "last night"; nothing of the kind happened.
+    "A reply of the robot's is something it said, not a record of what"
+    " happened: a dream, a diary, a memory or something it did that a reply"
+    " tells of is not an event of the day unless another row shows it.",
     # BRIEF 471 (2): the interest engine's source. The themes came back as
     # sentences about the robot and none was carried by his turns (results 462 B).
     #: BRIEF 613: "one to four words" was a bound nothing kept.

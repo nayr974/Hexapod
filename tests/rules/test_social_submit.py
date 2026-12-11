@@ -468,7 +468,7 @@ def test_the_GROUNDING_BLOCK_is_unchanged_for_every_ordinary_row(store):
                            "text": "not yet", "run_id": "r1"}, writer="w")
     block = deliver.grounding_block(store, 1000.0, SESSION)
     assert "- Ryan: did you water them" in block
-    assert "- you (out loud): not yet" in block
+    assert "- you said (out loud): not yet" in block  # BRIEF 957
     assert "unprompted" not in block
 
 
