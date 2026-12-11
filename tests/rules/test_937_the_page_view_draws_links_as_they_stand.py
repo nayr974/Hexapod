@@ -80,8 +80,10 @@ def test_a_refused_and_a_withdrawn_pair_are_not_in_the_diagrams_data(store) -> N
     links = body["links"]
     #: The diagram and the kept table draw `kept`: the one link that stands.
     assert [x["to"] for x in links["kept"]] == ["kept"]
-    #: Nothing else the diagram could draw is sent.
-    assert set(links) == {"kept", "not_drawn", "apart"}
+    #: Nothing else the diagram could draw is sent. BRIEF 958: `people`, the
+    #: links that stand to a person's page, here none.
+    assert set(links) == {"kept", "people", "not_drawn", "apart"}
+    assert links["people"] == []
     #: The rest are listed apart, each with its state and reason.
     by_to = {x["to"]: x for x in links["not_drawn"]}
     assert {to: x["state"] for to, x in by_to.items()} == {

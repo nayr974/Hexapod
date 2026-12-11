@@ -439,6 +439,16 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
     for other in ties["withdrawn"]:
         rec = _retracted(row, other) or _retracted(others.get(other) or {}, pid) or {}
         when[other] = {"rule": rec.get("rule") or "", "at": rec.get("retracted_at")}
+    #: BRIEF 958 (decision 403): the links that stand, split by the OTHER
+    #: page: a person's page (`pages.is_person_page`) is listed apart from
+    #: the subjects. Nothing is withdrawn by it: the two lists are the links
+    #: that stand, as before. A link whose page could not be read stays a
+    #: subject's (it is named in `missing`).
+    standing_links = [{**dict(x), "strength_now": round(mind_links.strength(x, time.time()), 4)}
+                      for x in (row.get("links") or ())
+                      if isinstance(x, Mapping) and str(x.get("to")) in ties["kept"]]
+    to_people = [x for x in standing_links
+                 if mind_pages.is_person_page(others.get(str(x.get("to"))) or {})]
     page_row = {k: v for k, v in row.items() if k not in ("members", "unfiled")}
     #: BRIEF 937: the page's related list as it stands: kept links only.
     page_row["related"] = [x for x in (row.get("related") or ())
@@ -454,11 +464,11 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         #: and the pages this one is held apart from. BRIEF 937: `kept` is the
         #: links that STAND only (the diagram and the table draw it); a pair
         #: refused, withdrawn or still proposed is not drawn and is listed
-        #: under `not_drawn` with its state and reason.
+        #: under `not_drawn` with its state and reason. BRIEF 958: `kept` is
+        #: the links to subjects, `people` the links to people's pages.
         "links": {
-            "kept": [{**dict(x), "strength_now": round(mind_links.strength(x, time.time()), 4)}
-                     for x in (row.get("links") or ())
-                     if isinstance(x, Mapping) and str(x.get("to")) in ties["kept"]],
+            "kept": [x for x in standing_links if x not in to_people],
+            "people": to_people,
             "not_drawn": [{"to": other, "state": state, "why": why,
                            "rule": (when.get(other) or {}).get("rule", ""),
                            "at": (when.get(other) or {}).get("at")}

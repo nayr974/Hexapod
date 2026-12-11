@@ -16,10 +16,15 @@ Each test here was seen RED on the pre-779 tree (review/775).
 
 from __future__ import annotations
 
+import contextlib
+import datetime as _dt
+import itertools
 import json
 import pathlib
 import re
 import shutil
+import time
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -27,6 +32,7 @@ from brain.context import history as history_mod
 from brain.context.assembly import ContextAssembler, LiveBlockSource
 from brain.gateway import TextDelta
 from brain.store import Store
+from brain.store import store as store_mod
 from brain.turn import ManualClock, RunEngine
 from brain.turn.turns import Turn
 
@@ -79,10 +85,48 @@ def _note(stood: str, first: str | None, second: str | None) -> None:
         readings_mod.READINGS.note(SESSION, stood, first, second)
 
 
+def a_wall() -> float:
+    """One wall instant for a test's runs: this run's clock, at the start of
+    its minute plus a second, so a run's stamps never straddle a minute."""
+    now = time.time()
+    return now - now % 60.0 + 1.0
+
+
+@contextlib.contextmanager
+def pinned_stamps(wall: float) -> Iterator[None]:
+    """BRIEF 958 (4): THE STORE'S STAMPS ON A STEPPED CLOCK FROM `wall`, a
+    millisecond a row. The tail's idle rule (`history.tail_start`,
+    `TAIL_IDLE_S` 300 s) reads the gap between the rows' own stamps, which
+    the store took from the WALL while the engine ran on its `ManualClock`;
+    a stalled shard that put 300 s between two of one run's turns rolled his
+    first exchange into the region on that run only, and the two runs'
+    histories differed (red once in the +180 clock arm's shard on 12-11).
+    The stamps are the test's now, the same on both runs."""
+    real = store_mod.utcnow
+    step = itertools.count()
+
+    def stamp() -> str:
+        at = _dt.datetime.fromtimestamp(wall + next(step) / 1000.0, _dt.UTC)
+        return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    store_mod.utcnow = stamp
+    try:
+        yield
+    finally:
+        store_mod.utcnow = real
+
+
 async def _three_turns(tmp_path: pathlib.Path, *, first: str | None,
-                       second: str | None) -> tuple[list[Any], list[str]]:
+                       second: str | None, wall: float | None = None
+                       ) -> tuple[list[Any], list[str]]:
     """A turn, then `STOOD` with the two listens' texts noted, then a third
     turn; the three requests' messages and the stored user texts."""
+    with pinned_stamps(a_wall() if wall is None else wall):
+        return await _three_turns_pinned(tmp_path, first=first, second=second)
+
+
+async def _three_turns_pinned(tmp_path: pathlib.Path, *, first: str | None,
+                              second: str | None) -> tuple[list[Any], list[str]]:
     if readings_mod is not None:
         readings_mod.READINGS.clear()
     with Store.open(tmp_path / "bench-779.db") as store:
@@ -168,8 +212,9 @@ async def test_the_history_block_is_byte_identical_with_and_without(tmp_path):
     with_dir, without_dir = tmp_path / "with", tmp_path / "without"
     with_dir.mkdir()
     without_dir.mkdir()
-    shown, said_shown = await _three_turns(with_dir, first=FIRST, second=STOOD)
-    plain, said_plain = await _three_turns(without_dir, first=None, second=None)
+    wall = a_wall()
+    shown, said_shown = await _three_turns(with_dir, first=FIRST, second=STOOD, wall=wall)
+    plain, said_plain = await _three_turns(without_dir, first=None, second=None, wall=wall)
     #: Not vacuous: the reading was shown on the one side.
     assert LINE_HEAD in _his_message(shown[1])
     assert LINE_HEAD not in _his_message(plain[1])

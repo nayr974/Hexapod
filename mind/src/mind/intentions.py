@@ -1373,6 +1373,55 @@ def _drop_agenda(store: StoreLike, ident: str, *, now: float) -> None:
                     exc_info=True)
 
 
+def is_recurring_task(row: Mapping[str, Any]) -> bool:
+    """A task whose schedule repeats (the briefing's included). PURE."""
+    return is_task(row) and (row.get(SCHEDULE_FIELD) or {}).get("repeat") != "once"
+
+
+def today_status(row: Mapping[str, Any], *, now: float,
+                 upcoming: float | None = None) -> Any:
+    """BRIEF 958 (3): a RECURRING task's status is TODAY's occurrence (the
+    robot-day of `now`), never the series' "open": "given today at 8:30 am"
+    (the briefing's `given` mark; "given in part" while the rest is due),
+    "skipped today", "stopped today", "done today at ...", "due since ..."
+    (today's, from its due time), "missed" (an earlier day's still held
+    undone, its time still in `due_since`, or today's listed missed), "due today
+    at ..." (later today), else "not due today". The series is its
+    `schedule`. A once task, a timer, or a series no longer open keeps its
+    own status. PURE."""
+    status = row.get("status")
+    if status != "open" or not is_recurring_task(row) or is_timer(row):
+        return status
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    today = robot_day(now, tz)
+
+    def clock(at: float) -> str:
+        return clock_words(_local_hhmm(at, row))
+
+    given = given_today(row, now=now)
+    if given is not None and as_float(given.get("at")):
+        head = "given today" if given.get("whole") else "given in part today"
+        return f"{head} at {clock(as_float(given.get('at')))}"
+    due = row.get(DUE_FIELD) if isinstance(row.get(DUE_FIELD), Mapping) else None
+    done = as_float(row.get("done_ts"))
+    if due is None and done and robot_day(done, tz) == today:
+        by = row.get("done_by")
+        if by == BY_SKIPPED:
+            return "skipped today"
+        if by == BY_STOPPED:
+            return "stopped today"
+        return f"done today at {clock(done)}"
+    if due is not None:
+        if str(due.get("day")) == today.isoformat():
+            return f"due since {clock(as_float(due.get('since')))}"
+        return "missed"
+    if today.isoformat() in [str(d) for d in row.get("missed") or ()]:
+        return "missed"
+    if upcoming and robot_day(upcoming, tz) == today:
+        return f"due today at {clock(upcoming)}"
+    return "not due today"
+
+
 def task_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
     """What a task is, for the tool's list and the console: what, schedule,
     next due, due since, origin. PURE."""
@@ -1383,7 +1432,8 @@ def task_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
     if isinstance(row.get(HELD_FIELD), Mapping):
         upcoming = as_float(row[HELD_FIELD].get("at")) or upcoming  # BRIEF 770 (2)
     return {
-        "id": row.get("id"), "what": row.get("do"), "status": row.get("status"),
+        "id": row.get("id"), "what": row.get("do"),
+        "status": today_status(row, now=now, upcoming=upcoming),
         "schedule": schedule_words(schedule),
         "next_due": when_words(upcoming, tz) if row.get("status") == "open" else "",
         "due_since": when_words(as_float(due.get("since")), tz) if due else "",

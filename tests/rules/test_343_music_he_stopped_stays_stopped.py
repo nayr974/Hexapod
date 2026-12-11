@@ -743,13 +743,14 @@ def test_the_hold_refuses_music_though_every_other_clause_passes():
     assert chosen.name != act.MUSIC
 
 
-def test_SEVEN_CLAUSES_AND_HIS_HAND_IS_TESTED_BEFORE_THE_LIBRARY():
+def test_SIX_CLAUSES_AND_HIS_HAND_IS_TESTED_BEFORE_THE_LIBRARY():
     """The count is a fact about the body, not about the sentence above it.
 
     MUTATION: the pre-343 docstring, which said FIVE while the body had six --
     the content clause arrived and the sentence did not move, and brief 343
     inherited the miscount. Every clause is driven to a DISTINCT refusal here,
-    so an eighth cannot arrive quietly either.
+    so a seventh cannot arrive quietly either. BRIEF 958 (decision 406): the
+    presence clause is gone, seven to six; an empty room refuses nothing.
     """
     hand = at_local(act.MUSIC_FROM_H + 1.0)
     until = act.window_end(hand, TZ_NAME)
@@ -758,22 +759,22 @@ def test_SEVEN_CLAUSES_AND_HIS_HAND_IS_TESTED_BEFORE_THE_LIBRARY():
         act.music_refusal(passing_readings(conversation_open=True)),
         act.music_refusal(passing_readings(music_zone="Bedroom")),
         act.music_refusal(passing_readings(local_hour=act.MUSIC_FROM_H - 1.0)),
-        act.music_refusal(passing_readings(present=False)),
         act.music_refusal(passing_readings(music_hand_at=hand,
                                            music_held_until=until)),
         act.music_refusal(passing_readings(content=None)),
     ]
     assert all(w for w in whys), whys
-    assert len(set(whys)) == 7, "two clauses answer the same sentence"
+    assert len(set(whys)) == 6, "two clauses answer the same sentence"
+    assert act.music_refusal(passing_readings(present=False, people=0)) is None
     doc = act.music_refusal.__doc__ or ""
-    assert "SEVEN clauses" in doc, (
+    assert "SIX clauses" in doc, (
         "the docstring's count and the body's disagree, which is how the "
         "pre-343 miscount survived")
     #: **THE ORDER: HIS HAND BEFORE THE LIBRARY.** With nothing to play AND a
     #: hold in force, the reason he is owed is his own.
     both = passing_readings(music_hand_at=hand, music_held_until=until,
                             content=None)
-    assert act.music_refusal(both) == whys[5]
+    assert act.music_refusal(both) == whys[4]
 
 
 # --------------------------------------------------------------- 4. the window

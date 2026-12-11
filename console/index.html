@@ -8583,12 +8583,15 @@ PAGE_LIST_PARTS.push(r => {
 //: One page and the pages it is linked to, as a small graph. A line is a
 //: kept link, thicker the stronger it is now (937: the server sends only the
 //: links that stand). Each end is named, and the sentence under the picture
-//: says the same.
-function linkGraph(name, K) {
-  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now]);
+//: says the same. 958 (decision 403): the subjects are drawn by default; the
+//: links to people are their own group, drawn only when the toggle asks.
+function linkGraph(name, K, withPeople) {
+  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now])
+    .concat(withPeople ? (K.people || []).map(x => [x.to, "person", x.strength_now]) : []);
   if (!far.length) return null;
   const W = 420, H = 190, says = num(name) + " is linked to "
-    + far.map(f => f[0] + " (" + f[1] + (isNum(f[2]) ? " " + fmtNum(f[2]) : "") + ")").join(", ");
+    + far.map(f => f[0] + " (" + (f[1] === "person" ? "a person, kept" : f[1])
+      + (isNum(f[2]) ? " " + fmtNum(f[2]) : "") + ")").join(", ");
   const node = (x, y, label, on) => [
     svg("circle", { cx: x, cy: y, r: 5, fill: on ? "var(--accent)" : "var(--panel)", stroke: "var(--accent)" }),
     svg("text", { x, y: y + (y > H / 2 ? 15 : -9), "text-anchor": "middle" }, txt(num(label)))];
@@ -8597,9 +8600,11 @@ function linkGraph(name, K) {
       far.map((f, i) => {
         const a = 2 * Math.PI * i / far.length - Math.PI / 2;
         const x = W / 2 + 150 * Math.cos(a), y = H / 2 + 68 * Math.sin(a);
-        return [svg("line", { x1: W / 2, y1: H / 2, x2: x.toFixed(1), y2: y.toFixed(1), stroke: "var(--dim)",
-          "stroke-width": f[1] === "kept" ? (1 + 3 * Math.max(0, Math.min(1, f[2] || 0))).toFixed(1) : 1,
-          "stroke-dasharray": f[1] === "kept" ? null : f[1] === "proposed" ? "5 3" : "1 4" }),
+        const held = f[1] === "kept" || f[1] === "person";
+        return [svg("line", { x1: W / 2, y1: H / 2, x2: x.toFixed(1), y2: y.toFixed(1),
+          stroke: f[1] === "person" ? "var(--accent)" : "var(--dim)",
+          "stroke-width": held ? (1 + 3 * Math.max(0, Math.min(1, f[2] || 0))).toFixed(1) : 1,
+          "stroke-dasharray": held ? null : f[1] === "proposed" ? "5 3" : "1 4" }),
           node(Number(x.toFixed(1)), Number(y.toFixed(1)), f[0], f[1] === "kept")];
       }), node(W / 2, H / 2, name, true)),
     el("p", { class: "note dim2" }, says + ". Thicker is stronger now."));
@@ -8680,10 +8685,22 @@ PAGE_PARTS.push(r => {
   // Landing 8: links kept and refused, with reasons; proposals; apart.
   const K = r.links || {};
   box.appendChild(el("h3", null, "links"));
-  box.appendChild(linkGraph((r.summary || {}).name || (r.summary || {}).id, K) || txt(""));
-  box.appendChild(table(["to", "why", "source", "strength_now", "refs"], K.kept || [],
+  // 958 (decision 403): subjects drawn by default; people a group behind a toggle.
+  const graphAt = el("div"), who = (r.summary || {}).name || (r.summary || {}).id;
+  const drawPeople = el("input", { type: "checkbox" });
+  const redraw = () => { graphAt.replaceChildren(linkGraph(who, K, drawPeople.checked) || txt("")); };
+  drawPeople.addEventListener("change", redraw);
+  redraw();
+  box.appendChild(graphAt);
+  box.appendChild(el("label", { class: "note dim2" }, drawPeople,
+    " draw the people too (" + (K.people || []).length + ")"));
+  const linkRows = rows => table(["to", "why", "source", "strength_now", "refs"], rows || [],
     (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" },
-      col === "refs" ? j(x.refs || []) : num(x[col]))));
+      col === "refs" ? j(x.refs || []) : num(x[col])));
+  box.appendChild(el("h4", null, "links to subjects (" + (K.kept || []).length + ")"));
+  box.appendChild(linkRows(K.kept));
+  box.appendChild(el("h4", null, "links to people (" + (K.people || []).length + ")"));
+  box.appendChild(linkRows(K.people));
   box.appendChild(el("p", { class: "note dim2" }, "held apart from: " + ((K.apart || []).join(", ") || "none")));
   // 937: the pairs that are not links, collapsed, each with its reason.
   const nd = K.not_drawn || [];
