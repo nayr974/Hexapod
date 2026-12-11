@@ -621,8 +621,13 @@ def scan_entities(store: Any, *, persons: int = PERSON_SCAN,
 
     Ordering is `render_room`'s job (`_entity_sort_key`), so this concatenates
     and does not sort. A store error in either read is the caller's to swallow.
+
+    BRIEF 941 (a), decision 393: the person read takes STANDING people only
+    (`retired_mark` '': no `merged_into`, no `retired_reason`), on migration
+    0034's `entities_person_standing`, so a merged or retired row never sits
+    inside the LIMIT and pushes a live person off the roster.
     """
-    rows = list(store.query("entities", where={"kind": "person"},
+    rows = list(store.query("entities", where={"kind": "person", "retired_mark": ""},
                             order="last_seen desc", limit=persons))
     rows += list(store.query("entities", where={"kind": "object"},
                              order="last_seen desc", limit=objects))

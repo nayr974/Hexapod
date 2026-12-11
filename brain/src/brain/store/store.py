@@ -206,6 +206,13 @@ _EXPR_COLUMNS: dict[tuple[str, str], str] = {
     #: purpose: a bound `> ?` range on the value plans as the whole scan.
     ("state", "merged_into_type"): "json_type(json, '$.merged_into')",
     ("state", "resolved_at_type"): "json_type(json, '$.resolved_at')",
+    #: BRIEF 941 (a), migration 0034 (decision 393): an entity row's
+    #: retirement as one value, '' while it stands (no `merged_into`, no
+    #: `retired_reason`). `retired_mark: ""` beside `kind` SEARCHes
+    #: `entities_person_standing (kind, mark, last_seen)`, so the roster's
+    #: person read takes its LIMIT of standing people and walks no dead row.
+    ("entities", "retired_mark"):
+        "(coalesce(merged_into, '') || coalesce(retired_reason, ''))",
 }
 
 #: Columns the contract annotates "(json)". The store owns their encoding in
