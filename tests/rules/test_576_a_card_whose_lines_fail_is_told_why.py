@@ -344,8 +344,8 @@ def test_a_sound_gist_and_summary_on_a_page_of_thoughts_is_stored_in_one_call(st
 
 def test_a_page_that_still_fails_stays_due_and_logs_each_reason(store, caplog) -> None:
     """Both replies rest the gist on a line citing a token never shown:
-    failed, due, and each WARNING (555) and the kept attempt name the line
-    and why."""
+    failed, not due again on the same rows (955), and each WARNING (555)
+    and the kept attempt name the line and why."""
     at = allison(store)
     bad = H.card_reply(known=[("She is his partner", ["!r99"])], gist="Allison: his partner",
                        summary="Allison is his partner.")
@@ -355,7 +355,9 @@ def test_a_page_that_still_fails_stays_due_and_logs_each_reason(store, caplog) -
 
     assert out["failed"].get("allison", "").startswith(page_cards.EMPTY_CARD)
     page = pages.load_page(store, "allison")
-    assert page_cards.wants_card(page, H.night_now(at))
+    #: BRIEF 955: refused by the cite check, it is not asked again on the
+    #: same members (it was due again every night before).
+    assert not page_cards.wants_card(page, H.night_now(at))
     assert all("r99" in t["why"] and "not a token shown" in t["why"]
                for t in page["card_try"]["tries"])
     warned = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING

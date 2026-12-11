@@ -351,7 +351,10 @@ def test_an_oversized_page_stays_due_until_it_is_under_the_bound(store, small_bo
     and the card then cleared `dirty`, so a page still over the bound was
     not due again until its want cleared its bar (weeks) while the writer
     was shown a cut of its rows. It stays due (`digest_due`) until the rows
-    no digest holds fit one call."""
+    no digest holds fit one call.
+
+    BRIEF 955: its digests go on a span a night, but its CARD is not cut
+    again from the same members (the live nights cut it after every digest)."""
     at, keys = many_rows(store)
     small_bound()
     for n in range(4):
@@ -360,13 +363,14 @@ def test_an_oversized_page_stays_due_until_it_is_under_the_bound(store, small_bo
     H.night(store, at, H.Gateway(digest_reply, card()))
     page = pages.load_page(store, "allison")
     assert len(page_cards.live_digests(page)) == 1 and page.get("digest_due") is True
-    assert page_cards.wants_card(page, H.night_now(at))
+    assert not page_cards.wants_card(page, H.night_now(at))
+    assert page_cards.digest_owed(page)
 
-    gateway = H.Gateway(digest_reply, card())
+    gateway = H.Gateway(digest_reply)
     out = H.run_cards(store, at + H.DAY, gateway)
 
-    assert [c["consumer"] for c in gateway.calls] == [page_cards.DIGEST_CONSUMER,
-                                                       page_cards.CONSUMER], out
+    assert [c["consumer"] for c in gateway.calls] == [page_cards.DIGEST_CONSUMER], out
+    assert out["written"] == [] and out["digested"] == ["allison"], out
     assert len(page_cards.live_digests(pages.load_page(store, "allison"))) == 2
 
 
