@@ -135,24 +135,32 @@ def task(store: Any, arguments: dict[str, Any], *, now: float, run_id: str = "r-
         memory_tool.TASK_CLOCK[0] = time.time
 
 
-def _spoken(store: Any, run_id: str, text: str) -> None:
-    """BRIEF 960: the reply of `run_id`, spoken to its end (the gateway's calls)."""
+def _spoken(store: Any, run_id: str, text: str, *, now: float) -> None:
+    """BRIEF 960 -> 960b: the reply of `run_id`, its `briefing_read` row as the
+    engine writes it, spoken to its end (the gateway's calls) with the
+    brain's heard listener bound, at `now`."""
     from types import SimpleNamespace
 
+    from brain.mind_loop import speech_outcome
     from brain.mind_loop.speech_outcome import RECORDER
 
+    store.append("tool_calls", {"run_id": run_id, "name": "briefing_read",
+                                "arguments": "{}", "result": json.dumps({"ok": True}),
+                                "ms": 1, "error": None}, writer=WRITER)
     store.append("turns", {"session_id": SESSION, "role": "assistant", "source": "voice",
                            "run_id": run_id, "text": text}, writer=WRITER)
     obs = SimpleNamespace(run_id="", progress=SimpleNamespace(
         spoken_chars=len(text), emitted_chars=len(text)))
-    was = RECORDER._store
+    was, listeners = RECORDER._store, list(speech_outcome.HEARD_LISTENERS)
     RECORDER.bind(store)
+    briefing_module.bind_delivery(store, clock=lambda: utc(now))
     try:
         RECORDER.note_terminal(obs, "final", run_id=run_id)
         RECORDER.note_audio(obs, True, "audio.start", run_id=run_id)
         RECORDER.note_audio(obs, False, "audio.end", run_id=run_id, spoken_ms=4000)
     finally:
         RECORDER.bind(was)
+        speech_outcome.HEARD_LISTENERS[:] = listeners
 
 
 async def _read(store: Any, *, now: float, source: str = "voice",
@@ -224,7 +232,7 @@ def test_done_by_briefing_read_on_his_turn_and_still_listed(store):
     assert out["ok"] is True
     #: BRIEF 960: read TO HIM is the reply SPOKEN: the call alone gives nothing.
     assert row_of(store).get("due"), "read, not yet said"
-    _spoken(store, "r-read", "Here's the news. " + SUMMARY_TEXT)
+    _spoken(store, "r-read", "Here's the news. " + SUMMARY_TEXT, now=at(day, "09:02"))
     row = row_of(store)
     assert "due" not in row and row["done_by"] == "his_ask", "513's own word for it"
     assert row["status"] == "open", "the job's row stands for tomorrow"
