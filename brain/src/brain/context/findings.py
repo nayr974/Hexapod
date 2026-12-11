@@ -59,6 +59,10 @@ log = logging.getLogger("brain.context.findings")
 WRITER = "brain.context.findings"
 FTS = "finding_fts"
 VECTORS = "finding_vectors"
+#: BRIEF 943 (c1), migration 0037: the STANDING findings' twins of the two,
+#: rowid the ledger id, which the search reads (`search`); kept by `settle`.
+STANDING_FTS = "standing_finding_fts"
+STANDING_VECTORS = "standing_finding_vectors"
 #: The two finding events and their sources (migration 0026's condition, held
 #: equal by test).
 LOOKUP_EVENT = "goals.lookup"
@@ -114,6 +118,12 @@ class Finding:
 def available(store: Any) -> bool:
     """True when the store carries migration 0026's index."""
     return FTS in (getattr(store, "tables", None) or ())
+
+
+def standing_available(store: Any) -> bool:
+    """True when the store carries migration 0037's standing indexes."""
+    tables = getattr(store, "tables", None) or ()
+    return STANDING_FTS in tables and STANDING_VECTORS in tables
 
 
 # -------------------------------------------------------------- the writers
@@ -189,17 +199,118 @@ def embed_text(payload: Mapping[str, Any]) -> str:
 
 
 def missing_vector_ids(store: Any) -> list[int]:
-    """The finding rows with no vector yet, oldest first."""
+    """The STANDING finding rows with no vector yet, oldest first. BRIEF 943
+    (c1): a withdrawn finding is never embedded (the night's work follows
+    what stands)."""
     if not available(store):
         return []
     rows = store.query("ledger", where={"source": list(FINDING_SOURCES),
                                         "event": list(FINDING_EVENTS)}, order="id")
-    ids = [p["_id"] for p in _payloads(rows) if is_finding(p["_source"], p)]
-    if not ids:
+    payloads = [p for p in _payloads(rows) if is_finding(p["_source"], p)]
+    if not payloads:
         return []
     held = {int(r.get("source_id") or 0) for r in store.query(VECTORS, where={
         "source_table": "ledger"})}
-    return [i for i in ids if i not in held]
+    lacking = [p for p in payloads if p["_id"] not in held]
+    if not lacking:
+        return []
+    alive = _standing_of(store, lacking)
+    return [p["_id"] for p in lacking if p["_id"] in alive]
+
+
+# ------------------------------------------------- the standing indexes (943)
+
+
+def _standing_of(store: Any, payloads: Sequence[Mapping[str, Any]]) -> set[int]:
+    """The ids of `payloads` (finding rows as `_payloads` gives them) that
+    STAND by the one rule `search` keeps (`_finding`, and a page forgotten on
+    request that keeps it with no live page beside)."""
+    if not payloads:
+        return set()
+    goals_state = _goals(store)
+    pages = _page_index(store)
+    out: set[int] = set()
+    for p in payloads:
+        if not is_finding(p.get("_source"), p):
+            continue
+        found = _finding(store, p, goals_state)
+        if found is None:
+            continue
+        page = pages.get(found.ref)
+        if page is not None and not page[2]:
+            continue
+        out.add(int(p["_id"]))
+    return out
+
+
+def standing(store: Any, ids: Iterable[int]) -> set[int]:
+    """BRIEF 943 (c1): which of the finding rows `ids` stand."""
+    want = sorted({int(i) for i in ids})
+    if not want:
+        return set()
+    return _standing_of(store, _payloads(store.query("ledger", where={"id": want})))
+
+
+def _ref_parts(refs: Iterable[str]) -> tuple[set[str], set[str], set[int]]:
+    """A finding ref as the goal it is of, the question key, or the ledger id
+    (`_finding`'s three spellings)."""
+    from mind import goals as mind_goals
+
+    goal_ids, keys, ids = set(), set(), set()
+    for ref in refs:
+        name = str(ref or "")
+        if not name:
+            continue
+        if "@" in name:
+            keys.add(name.rpartition("@")[0])
+        elif re.fullmatch(r"l\d+", name):
+            ids.add(int(name[1:]))
+        else:
+            ident = mind_goals.goal_of_key(name)
+            if ident:
+                goal_ids.add(str(ident).strip())
+    return goal_ids, keys, ids
+
+
+def finding_ids(store: Any, *, goals: Iterable[str] = (), keys: Iterable[str] = (),
+                refs: Iterable[str] = ()) -> set[int]:
+    """The ledger ids of the findings of the goals `goals`, of the questions
+    `keys`, and of the refs `refs`."""
+    goal_ids, key_set, out = _ref_parts(refs)
+    goal_ids |= {str(g).strip() for g in goals if str(g or "").strip()}
+    key_set |= {str(k) for k in keys if k}
+    if goal_ids:
+        for p in _payloads(store.query("ledger", where={"source": LOOKUP_SOURCE,
+                                                        "event": LOOKUP_EVENT})):
+            if str(p.get("goal") or "").strip() in goal_ids:
+                out.add(int(p["_id"]))
+    if key_set:
+        for p in _payloads(store.query("ledger", where={"source": CURIOSITY_SOURCE,
+                                                        "event": CURIOSITY_EVENT})):
+            if str(p.get("key") or "") in key_set:
+                out.add(int(p["_id"]))
+    return out
+
+
+def settle(store: Any, *, ids: Iterable[int] = (), goals: Iterable[str] = (),
+           keys: Iterable[str] = (), refs: Iterable[str] = (),
+           writer: str = WRITER) -> dict[str, int]:
+    """BRIEF 943 (c1): the standing indexes made to match the findings named:
+    the withdrawn ones taken out, the ones that stand put back where they are
+    missing (a page woken). `Store.settle_findings`' body; never on a turn.
+    Returns `{"named", "standing", "dropped", "stood"}`."""
+    out = {"named": 0, "standing": 0, "dropped": 0, "stood": 0}
+    if not standing_available(store):
+        return out
+    named = {int(i) for i in ids} | finding_ids(store, goals=goals, keys=keys, refs=refs)
+    if not named:
+        return out
+    alive = standing(store, named)
+    out["named"], out["standing"] = len(named), len(alive)
+    out["dropped"] = int(store.drop_findings(sorted(named - alive)) or 0)
+    if alive:
+        out["stood"] = int(store.stand_findings(sorted(alive), writer=writer) or 0)
+    return out
 
 
 async def embed_rows(store: Any, gateway: Any, ids: Sequence[int], *,
@@ -229,6 +340,9 @@ async def embed_rows(store: Any, gateway: Any, ids: Sequence[int], *,
                 gateway, [text for _, text in batch], f"embed:{consumer}",
                 deadline_s=EMBED_DEADLINE_S, priority=priority, tags={"consumer": consumer})
             wrote += await asyncio.to_thread(_write_vectors, store, batch, list(vectors))
+            #: BRIEF 943 (c1): the vector of a finding that stands joins the
+            #: standing index (a withdrawn one's is kept in the record only).
+            await asyncio.to_thread(_stand_written, store, [rid for rid, _ in batch])
     except HolderStopped:
         #: BRIEF 938: the job's stop ended the encode at a batch's edge; the
         #: batches written are kept, the rest have no vector and are the
@@ -259,6 +373,14 @@ def _write_vectors(store: Any, batch: Sequence[tuple[int, str]],
                                "source_id": int(row_id), "text": text}, writer=WRITER)
         wrote += 1
     return wrote
+
+
+def _stand_written(store: Any, ids: Sequence[int]) -> None:
+    if not standing_available(store) or not callable(getattr(store, "stand_findings", None)):
+        return
+    alive = standing(store, ids)
+    if alive:
+        store.stand_findings(sorted(alive), writer=WRITER)
 
 
 def newest_curiosity_finding(store: Any) -> int:
@@ -327,13 +449,22 @@ def search(store: Any, query: str, *, vector: Sequence[float] | None = None,
 
     if not available(store) or k <= 0:
         return []
+    #: BRIEF 943 (c1, decision 393): the STANDING findings' indexes (0037),
+    #: so the k is k standing rows and no withdrawn one is read; the whole
+    #: indexes only on a store without them, and the whole vectors while the
+    #: standing ones are empty (before the catch-up's first run).
+    fts, vectors = FTS, VECTORS
+    if standing_available(store):
+        fts = STANDING_FTS
+        if store.query(STANDING_VECTORS, limit=1):
+            vectors = STANDING_VECTORS
     scores: dict[int, tuple[float, tuple[str, ...]]] = {}
     match = match_query(query)
     if match:
-        for i, row in enumerate(store.query(FTS, where={FTS: match}, order="rank", limit=k)):
+        for i, row in enumerate(store.query(fts, where={fts: match}, order="rank", limit=k)):
             scores[int(row["id"])] = (recall.FTS_BASE - i * recall.FTS_STEP, ("fts",))
     if vector is not None:
-        for row in store.query(VECTORS, where={"embedding": list(vector)}, limit=k):
+        for row in store.query(vectors, where={"embedding": list(vector)}, limit=k):
             score = 1.0 - float(row.get("distance") or 0.0)
             if score < recall.MIN_SCORE:
                 continue

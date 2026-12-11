@@ -48,6 +48,7 @@ from .common import (
     note_read,
     read_state,
     rebase,
+    settle_findings,
     slug,
     truncate,
     write_state,
@@ -657,7 +658,15 @@ def write_index(store: StoreLike, page: Mapping[str, Any]) -> bool:
     held = read_state(store, key)
     if isinstance(held, Mapping) and _later(held.get("page_ts"), row.get("page_ts")):
         return False
-    return write_state(store, key, row, writer=WRITER)
+    wrote = write_state(store, key, row, writer=WRITER)
+    #: BRIEF 943 (c1): a page forgotten (or woken) settles the findings it
+    #: keeps in the standing findings' index, by the page's one writer.
+    was = bool(held.get("forgotten")) if isinstance(held, Mapping) else False
+    if wrote and was != bool(row.get("forgotten")):
+        refs = {*(row.get("findings") or ()),
+                *((held.get("findings") or ()) if isinstance(held, Mapping) else ())}
+        settle_findings(store, writer=WRITER, refs=sorted(str(r) for r in refs if r))
+    return wrote
 
 
 def page_index(store: StoreLike) -> list[dict[str, Any]]:

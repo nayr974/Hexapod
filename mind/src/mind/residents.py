@@ -59,6 +59,7 @@ from .common import (
     pressure,
     pressure_clears_at,
     read_state,
+    settle_findings,
     slug,
     truncate,
     write_state,
@@ -1879,6 +1880,10 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
     row = cas_row(store, key, change, writer=WRITER)
     if row is None:
         return
+    #: BRIEF 943 (c1): a question archived as retracted or forgotten (or
+    #: stamped `retracted_by`) takes its findings out of the standing index.
+    if curiosity_withdrawn(row):
+        settle_findings(store, writer=WRITER, keys=[key])
     #: AFTER the write, so a row that failed to archive leaves no record saying
     #: it did; and never raising, because accounting must not cost the drop.
     try:

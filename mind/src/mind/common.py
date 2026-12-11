@@ -946,6 +946,23 @@ def once(key: Any, fn: Callable[[], Any]) -> Any:
     return memo[key]
 
 
+def settle_findings(store: StoreLike, *, writer: str, **named: Any) -> None:
+    """BRIEF 943 (c1): a writer that kills a finding (a retracted goal or goal
+    finding, a retired or archived question, a forgotten page) tells the
+    store, which takes it out of the standing findings' indexes
+    (`Store.settle_findings`, migration 0037) and puts back any that stand
+    again. `named` is `ids`, `goals`, `keys` or `refs`. A store without it (a
+    double) is left alone. Never raises: the kill has landed either way, and
+    the reader's own check still drops a withdrawn finding."""
+    settle = getattr(store, "settle_findings", None)
+    if not callable(settle) or not any(named.values()):
+        return
+    try:
+        settle(writer=writer, **{k: list(v) for k, v in named.items()})
+    except Exception:  # noqa: BLE001 - the standing index is the reader's speed
+        log.warning("findings: the standing index was not settled", exc_info=True)
+
+
 # ------------------------------- BRIEF 552: the other rows two processes write
 
 

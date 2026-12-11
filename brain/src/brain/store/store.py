@@ -144,10 +144,16 @@ APPEND_TABLES = frozenset(
 EMBEDDING_DIM = 384
 
 _VECTOR_COLUMN = {"embeddings": "embedding", "finding_vectors": "embedding",
-                  "scene_vectors": "embedding", "turn_vectors_standing": "embedding"}
+                  "scene_vectors": "embedding", "turn_vectors_standing": "embedding",
+                  "standing_finding_vectors": "embedding"}
 #: BRIEF 942 (b2), migration 0035: the standing turns' vectors, rowid the
 #: turn's id; written by `stand_turn_vector`, deleted by `mark_superseded`.
 TURN_VECTORS_STANDING = "turn_vectors_standing"
+#: BRIEF 943 (c1), migration 0037: the standing findings' two indexes, rowid
+#: the finding's ledger id; kept by `stand_findings`/`drop_findings` (through
+#: `settle_findings`, which the four writers that kill a finding call).
+FINDING_VECTORS_STANDING = "standing_finding_vectors"
+FINDING_FTS_STANDING = "standing_finding_fts"
 #: Selectable only when the query carries a MATCH; SQLite errors on them if not.
 _MATCH_COLUMNS = {
     "embeddings": ("distance",),
@@ -162,10 +168,14 @@ _MATCH_COLUMNS = {
     "scene_vectors": ("distance",),
     # BRIEF 942 (b2), migration 0035: the standing turns' vectors.
     "turn_vectors_standing": ("distance",),
+    # BRIEF 943 (c1), migration 0037: the standing findings' two indexes.
+    "standing_finding_fts": ("rank",),
+    "standing_finding_vectors": ("distance",),
 }
 #: vec0's k-nearest constraint reads like a column but is not one.
 _PSEUDO_COLUMNS = {"embeddings": ("k",), "finding_vectors": ("k",),
-                   "scene_vectors": ("k",), "turn_vectors_standing": ("k",)}
+                   "scene_vectors": ("k",), "turn_vectors_standing": ("k",),
+                   "standing_finding_vectors": ("k",)}
 
 #: TASK 112 B.6. `where` keys that are not columns but SQL EXPRESSIONS over one,
 #: with the expression written here and nowhere else.
@@ -1092,6 +1102,71 @@ class Store:
                 "text, ts, writer) VALUES (?, ?, 'turns', ?, ?, ?, ?)",
                 (int(turn_id), blob, int(turn_id), str(text), utcnow(), writer))
         return True
+
+    def stand_findings(self, ids: Iterable[int], *, writer: str) -> int:
+        """BRIEF 943 (c1), migration 0037: the findings `ids` (ledger ids)
+        put back in the standing indexes: the words from `finding_fts`, the
+        newest vector from `finding_vectors`, each only where not held. The
+        caller has decided they stand (`findings.settle`). Returns the rows
+        added (words and vectors)."""
+        want = sorted({int(i) for i in ids})
+        if not want:
+            return 0
+        marks = ", ".join("?" for _ in want)
+        with self._lock:
+            words = self._conn.execute(
+                f"INSERT INTO {FINDING_FTS_STANDING} (rowid, text, event) "
+                f"SELECT rowid, text, event FROM finding_fts WHERE rowid IN ({marks}) "
+                f"AND rowid NOT IN (SELECT rowid FROM {FINDING_FTS_STANDING} "
+                f"WHERE rowid IN ({marks}))", (*want, *want)).rowcount
+            held = {int(r[0]) for r in self._conn.execute(
+                f"SELECT id FROM {FINDING_VECTORS_STANDING} WHERE id IN ({marks})",
+                tuple(want)).fetchall()}
+            vectors = 0
+            for eid, sid in self._conn.execute(
+                    f"SELECT max(id), source_id FROM finding_vectors WHERE "
+                    f"source_table = 'ledger' AND source_id IN ({marks}) GROUP BY source_id",
+                    tuple(want)).fetchall():
+                if int(sid) in held:
+                    continue
+                self._conn.execute(
+                    f"INSERT INTO {FINDING_VECTORS_STANDING} (id, embedding, source_table, "
+                    "source_id, text, ts, writer) SELECT source_id, embedding, 'ledger', "
+                    "source_id, text, ?, ? FROM finding_vectors WHERE id = ?",
+                    (utcnow(), writer, int(eid)))
+                vectors += 1
+        return max(int(words or 0), 0) + vectors
+
+    def drop_findings(self, ids: Iterable[int]) -> int:
+        """BRIEF 943 (c1), migration 0037: the findings `ids` (ledger ids)
+        taken out of the standing indexes; `finding_fts`, `finding_vectors`
+        and the ledger keep them. Returns the rows removed."""
+        gone = sorted({int(i) for i in ids})
+        if not gone:
+            return 0
+        marks = ", ".join("?" for _ in gone)
+        with self._lock:
+            words = self._conn.execute(
+                f"DELETE FROM {FINDING_FTS_STANDING} WHERE rowid IN ({marks})",
+                tuple(gone)).rowcount
+            vectors = self._conn.execute(
+                f"DELETE FROM {FINDING_VECTORS_STANDING} WHERE id IN ({marks})",
+                tuple(gone)).rowcount
+        return max(int(words or 0), 0) + max(int(vectors or 0), 0)
+
+    def settle_findings(self, *, ids: Iterable[int] = (), goals: Iterable[str] = (),
+                        keys: Iterable[str] = (), refs: Iterable[str] = (),
+                        writer: str) -> dict[str, int]:
+        """BRIEF 943 (c1): what the four writers that kill a finding call (a
+        retracted goal or goal finding, a retired or archived question, a
+        forgotten page): the findings named (ledger ids, goal ids, question
+        keys, finding refs) are read again by the one rule that withdraws a
+        finding (`brain.context.findings.standing`) and the standing indexes
+        made to match: the dead taken out, any that stand again put back."""
+        from ..context import findings
+
+        return findings.settle(self, ids=ids, goals=goals, keys=keys, refs=refs,
+                               writer=writer)
 
     def mark_overheard(self, *, run_id: str, writer: str) -> list[int]:
         """BRIEF 904 (a): his line of `run_id` was not addressed to the robot

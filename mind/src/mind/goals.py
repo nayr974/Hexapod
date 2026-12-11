@@ -71,6 +71,7 @@ from .common import (
     row_writer,
     save_guarded,
     search_words,
+    settle_findings,
     slug,
     truncate,
 )
@@ -588,7 +589,26 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     #: BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`): a
     #: row the other process moved since the writer read it is raised
     #: (`RowMoved`) and the writer runs again from its read.
-    return save_guarded(store, STATE, state, writer=WRITER)
+    wrote = save_guarded(store, STATE, state, writer=WRITER)
+    #: BRIEF 943 (c1): a retracted goal or goal finding leaves the standing
+    #: findings' indexes, told by the row's one writer as it lands.
+    if wrote:
+        settle_findings(store, writer=WRITER, goals=_retracted_goal_ids(state))
+    return wrote
+
+
+def _retracted_goal_ids(state: Mapping[str, Any]) -> list[str]:
+    """BRIEF 943 (c1): the goals that are retracted or hold a retracted
+    finding (`RETRACTED_FIELD`). Pure."""
+    out = []
+    for goal in [*(state.get("goals") or ()), *(state.get("archived") or ())]:
+        if not isinstance(goal, Mapping) or not str(goal.get("id") or "").strip():
+            continue
+        if goal.get(RETRACTED_FIELD) is not None or any(
+                isinstance(f, Mapping) and f.get(RETRACTED_FIELD) is not None
+                for f in (goal.get(FINDINGS_FIELD) or ())):
+            out.append(str(goal.get("id")).strip())
+    return out
 
 
 def active_goals(state: Mapping[str, Any]) -> list[dict[str, Any]]:

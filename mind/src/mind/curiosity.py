@@ -44,6 +44,7 @@ from .common import (
     read_state,
     row_writer,
     save_guarded,
+    settle_findings,
     slug,
     truncate,
     write_state,
@@ -688,7 +689,11 @@ def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
         return {**now_row, **stamp}
 
     #: BRIEF 546: the closed row's stamp, a compare-and-set.
-    return cas_row(store, key, change, writer=residents.WRITER) is not None
+    stamped = cas_row(store, key, change, writer=residents.WRITER) is not None
+    if stamped:
+        #: BRIEF 943 (c1): its findings leave the standing index with it.
+        settle_findings(store, writer=residents.WRITER, keys=[key])
+    return stamped
 
 
 def armed(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
@@ -1441,7 +1446,9 @@ def take_back(store: StoreLike, key: str, *, run_id: str, why: str = "",
             return None
         return {**now_row, **stamp}
 
-    cas_row(store, key, change, writer=ROW_WRITER)
+    if cas_row(store, key, change, writer=ROW_WRITER) is not None:
+        #: BRIEF 943 (c1): its findings leave the standing index with it.
+        settle_findings(store, writer=ROW_WRITER, keys=[key])
     from . import pages
 
     for ref in (key, f"{key}{ANSWER_REF_SUFFIX}"):
