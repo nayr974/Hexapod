@@ -5610,7 +5610,15 @@ cut-off replies were the cap, not the schema: positions `TEST_MAX_TOKENS` 725 ->
 236 at 6 candidates; the taste origin 252 -> 341. The origin judgement is asked twice, then undecided.
 `FORM_MAX_TOKENS` 900 and `TAG_MAX_TOKENS` 600 are set by hand and may cut off the same way: a rider. 936's
 dry run started on the old 191 cap; its journal re-asks the failed. Recorded 2026-12-11 02:23Z.
-Next: the held-links dry run to the planner -> the cull run again with its journal, then the caught by name to him; 936's dry run to the planner beside them -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+936's UNFILING, APPLIED 12-11 between the stop of 02:24:39Z and the restart of 02:24:43Z (0/0), on the
+planner's word, nothing deleted. The dry run judged 2,845 matched memberships of more than one word (698 ms
+median; 4 failed on the old cap, re-asked clean): kept 1,350, elsewhere 952, nowhere 228, no target 313.
+UNFILED 1,180; HELD BACK 2; 460 of them now on no page. 935a's catch-up then withdrew 125 of 794 link pairs.
+LINKS PER PAGE after: 190 linked pages, median 4, p90 13 (Ryan 116, his feedback on its persona 55, someone
+48, Work 26). The Alec pages' kept links: alec 17 -> 14, alec-alex 30 -> 24; several still read thin
+(Tongue Twisters, Household/Real Estate, Play the Spire): the held-links judgement re-asks them; its dry run
+was restarted on the settled set. Recorded 2026-12-11 02:26Z.
+Next: the held-links dry run to the planner -> the cull run again with its journal, then the caught by name to him -> 942 (decision 393: quick recall's indexes, the finding vectors, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
