@@ -773,15 +773,24 @@ def _widest_indented(schema: Mapping[str, Any], indent: int, depth: int) -> int:
                            for key, sub in (schema.get("properties") or {}).items())
 
 
-def cap_of(schema: Mapping[str, Any], *, indent: int | None = None) -> int:
+#: BRIEF 930b: the engine writes its structured reply INDENTED by 2 (the 930
+#: dry run's 30 cuts: "Unterminated string starting at: line ~33-37 column
+#: 10"), so every cap is reckoned on the reply as it is written: a cap
+#: reckoned compact is short by the whitespace, and a short cap cuts.
+REPLY_INDENT = 2
+
+
+def cap_of(schema: Mapping[str, Any], *, indent: int | None = REPLY_INDENT) -> int:
     """BRIEF 927: the call's `max_tokens` from its schema's bounds: the
     widest reply they allow, at `REPLY_CHARS_PER_TOKEN`, so a reply inside
-    its bounds is never cut at the cap. BRIEF 930b: `indent` for an engine
-    that writes its reply indented (its whitespace is characters too). Pure."""
+    its bounds is never cut at the cap. BRIEF 930b: reckoned INDENTED
+    (`REPLY_INDENT`; its whitespace is characters too); `indent=None` is
+    the compact reckoning. Pure."""
     return math.ceil(_widest(schema, indent) / REPLY_CHARS_PER_TOKEN)
 
 
-#: BRIEF 927: was 900 by hand; now from the bounds.
+#: BRIEF 927: was 900 by hand; now from the bounds. BRIEF 930b: 725 when
+#: reckoned compact; now indented.
 TEST_MAX_TOKENS = cap_of(TEST_SCHEMA)
 
 
