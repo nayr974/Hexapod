@@ -37,6 +37,11 @@ from ..row_keys import (
     ABORTED_IN,
     ABORTED_IN_IN_FLIGHT,
     ABORTED_IN_WAITING,
+    FINISH_LENGTH,
+    STRUCTURED,
+    STRUCTURED_CONSUMER,
+    STRUCTURED_CUT_OFF,
+    STRUCTURED_SCHEMA,
     SWALLOWED_SITE_AMBIENT_HOLD,
     UNCACHED_DERIVED,
     UNCACHED_DERIVED_FROM,
@@ -415,6 +420,16 @@ class _Call:
 
     def row(self, error: BaseException | None) -> LedgerRow:
         row = _with_derived_uncached(_with_extra(self.req, self._row(error)))
+        if isinstance(self.req, JsonRequest):
+            #: BRIEF 943 (e): a structured call's row says so, with its
+            #: consumer, and a `length` finish marks it cut off -- the
+            #: gateway's own facts, after the caller's extra.
+            marks: dict[str, Any] = {
+                STRUCTURED: True, STRUCTURED_SCHEMA: str(self.req.schema_name),
+                STRUCTURED_CONSUMER: str((self.req.tags or {}).get("consumer") or "")}
+            if self.finish == FINISH_LENGTH:
+                marks[STRUCTURED_CUT_OFF] = True
+            row = replace(row, extra={**dict(row.extra or {}), **marks})
         if self.aborted_in is None:
             return row
         #: BRIEF 817: the gateway's own fact, after the caller's extra, so a

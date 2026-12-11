@@ -480,6 +480,11 @@ __all__ = [
     "ABORTED_IN_IN_FLIGHT",
     "ABORTED_BY",
     "ABORTED_BY_PREEMPT",
+    "STRUCTURED",
+    "STRUCTURED_SCHEMA",
+    "STRUCTURED_CONSUMER",
+    "STRUCTURED_CUT_OFF",
+    "FINISH_LENGTH",
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
@@ -3015,6 +3020,21 @@ ABORTED_IN_IN_FLIGHT = "in_flight"
 #: `PoolPreempted` with no `aborted_in` at all. Absent when `aborted_in` is.
 ABORTED_BY = "aborted_by"
 ABORTED_BY_PREEMPT = "preempt"
+
+#: BRIEF 943 (e): on the model-gateway row of a STRUCTURED call (a
+#: `JsonRequest`, `complete_json` and `stream_json` alike: the streamed one's
+#: method is `stream_turn`), the gateway's own marks, after the caller's
+#: extra: `structured` true, its `schema_name`, the `consumer` (the request's
+#: `tags.consumer`, top level so a count groups by it without a path), and
+#: `cut_off` true when the engine's `finish_reason` was `length` -- the reply
+#: its token ceiling cut, which `BadJson` or a short object follows. One row
+#: per call, so "how many structured calls were cut off in 7 days" is a count
+#: of these rows. Absent on every other row.
+STRUCTURED = "structured"
+STRUCTURED_SCHEMA = "schema_name"
+STRUCTURED_CONSUMER = "consumer"
+STRUCTURED_CUT_OFF = "cut_off"
+FINISH_LENGTH = "length"
 
 
 # =====================================================================
