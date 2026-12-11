@@ -159,7 +159,7 @@ def mind_rows() -> dict[str, Any]:
         "mind.need_lane": need_row(),
         "mind.soma": soma_row(),
         "rest": rest_row(resting=True, w=0.1, depth=0.62),
-        "mind.taste": taste_row(),
+        "mind.standing.taste": taste_row(),  # BRIEF 943 (d): the standing row
         "mind.route_intents_durable": durable_row(),
     }
 
@@ -395,9 +395,10 @@ def test_rest_is_withheld_when_the_row_is_stale_or_the_gate_is_off():
 def test_the_taste_and_concept_lines_are_rule_120s_two_precomputed_lines():
     """§6 lines 7 and 8, both bare and both "non-empty". `mind.taste` writes
     them on every save, so the block never recomputes taste."""
-    got = lines({"mind.taste": taste_row()})
+    #: BRIEF 943 (d): read by the tastes' standing row, never the whole one.
+    got = lines({"mind.standing.taste": taste_row()})
     assert got == [taste_row()["line"], taste_row()["concept_line"]]
-    assert lines({"mind.taste": {"line": "", "concept_line": ""}}) == []
+    assert lines({"mind.standing.taste": {"line": "", "concept_line": ""}}) == []
     assert lines({}) == []
 
 

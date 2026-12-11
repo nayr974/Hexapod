@@ -221,8 +221,9 @@ def taste_signal(store: Any, appraisal: Appraisal, kinds: tuple[str, ...]) -> fl
     #: which is the "a name is searched in every spelling it takes" rule.
     if conf < gate_engine.TASTE_CONF_SOLO:
         return 0.0
-    state = read_state(store, taste_engine.STATE)
-    if not state:
+    #: BRIEF 943 (d): the tastes' standing row, never the whole one.
+    state = taste_engine.load_standing(store)
+    if not state["targets"]:
         return 0.0
     return taste_engine.resolve_concept(state, concept) * conf
 

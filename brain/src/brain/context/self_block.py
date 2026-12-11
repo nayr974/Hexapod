@@ -130,7 +130,10 @@ _LOG = logging.getLogger(__name__)
 #: shape that fault takes. The alias keeps this module's own name.
 MOOD_KEY = MOOD_STATE_KEY
 SOMA_KEY = "mind.soma"
-TASTE_KEY = "mind.taste"
+#: BRIEF 943 (d): the tastes' STANDING row (`taste.STANDING_STATE`, held
+#: equal by test): the two lines and the targets not retired, never the whole
+#: row with its retired targets and their history.
+TASTE_KEY = "mind.standing.taste"
 DURABLE_INTENT_KEY = _route.DURABLE_STATE
 DURABLE_INTENT_MEMBER = _route.DURABLE_MEMBER
 REST_KEY = "rest"

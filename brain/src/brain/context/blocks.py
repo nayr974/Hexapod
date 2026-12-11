@@ -1275,7 +1275,8 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     ("mind.route", "Route"),
     ("mind.soma", "Body"),                # §6 line 4, `mind.soma`
     ("rest", "Rest"),                     # §6 line 5, `state.rest`
-    ("mind.taste", "Taste"),              # §6 lines 7-8, `mind.taste`
+    #: BRIEF 943 (d): the tastes' standing row, never the whole one.
+    ("mind.standing.taste", "Taste"),     # §6 lines 7-8, `mind.taste`
     #: TASK 324: §6 line 11, `mind.goals.goal_line`. THIS TUPLE IS THE READ
     #: SET -- `LiveBlockSource.self_block` fetches exactly these keys -- so
     #: the line could not appear without an entry here however `self_block.py`
