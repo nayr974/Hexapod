@@ -5669,7 +5669,29 @@ line, relief's "What you like", music's taste match, the gate's gain. `mind.opin
 turn and is not split. LIVE: `taste.read` 1.08 -> 0.46 ms. DECISION 393 AS BUILT (940 to 943): facts, asks,
 page rows, On my mind; the page index; the roster; the turn matrix, the vector side table and the text
 index; findings; moments; goals, asks, tastes. Recorded 2026-12-11 05:41Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 945 (decisions 395, 396: a thing, a state of its own or unclear; its reaction to what is done to it is its own; the gather reads the exchange whole) with the full pass over every held taste (running; its table to him) -> 946 (a taste's sign is read from the exchange) -> 948 (the appraisal's trace multiplier cannot run away) -> 947 (decision 397: strength read from what it says; a depth that builds) -> 949 (decision 398: a taste raised in talk moves the mood at once) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+THE TASTE WORK OF 12-11, in order. The cull's rerun (930b, journaled): held 1,219: own 954, shared 9, caught
+165, refused 87, failed 4; shown to him by name. HIS WORDS: decision 396 (its reaction to what he calls it or
+proposes for it is its own); "the butter plan" read from its rows: stored as a LIKING in three places from
+one joke line after two angry refusals (the miner reads one line; the origin judge does not check the sign):
+brief 946. THE GATHER WAS THIN (930, the planner's brief: his last six turns cut at 200 characters and a
+word match), so the 165 and the 87 rest on thin evidence and are superseded. 946's bar on cut text read 18
+of 30 as showing no reaction; re-marked on the full exchange: of 40, 29 carry the sign the exchange shows,
+10 show none, 1 is opposite; corrected to him. No taste was declined at write since 930 went live.
+LANDED, 945 30b51c486 (GREEN; the first land refused at test_580's stub), LIVE 12-11 06:27:27Z (0/0):
+`taste_origin.exchange_turns` and `gather` read the exchange whole by turn id (16 turns at most, a 20-minute
+gap ends it) and its own record by link; the judgement answers origin under 396, `target_is` (thing / state
+of its own / unclear, with `target_named`), `own_ground_found` (own or shared refused when it is not yes)
+and `shown_sign` (asked, not yet acted on: 946); a state of its own is written as the circumstance kind,
+read by the mulling and recall and by no taste reader. Still by word match, named in the row: findings,
+positions, the soul, his known likes. THE FULL PASS over every held taste and opinion (`--full-pass`,
+journaled, one Tier A call at a time, about 4 a minute) is running across the nightly; its table goes to him
+and nothing is applied before his word.
+HIS WORDS 12-11: decisions 397 (strength and a depth that builds), 398 (a taste raised in talk moves the
+mood at once), 399 (neither built without limit nor un-liked by disuse: depth is kept, freshness fades).
+THE TASTES-AND-MOOD READ (7 days): the exchange appraisal landed 212 of 797 (one move of 3.65 from an
+unbounded trace multiplier of 58: brief 948); a track playing 0; a seen object 273; rule 57 has no caller;
+no path from a taste raised in talk to the mood. Recorded 2026-12-11 06:29Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> 946 (a taste's sign is read from the exchange) -> 948 (the appraisal's trace multiplier cannot run away) -> 947 (decision 397: strength read from what it says; a depth that builds) -> 949 (decision 398: a taste raised in talk moves the mood at once) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
