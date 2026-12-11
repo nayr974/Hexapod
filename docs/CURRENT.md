@@ -5704,7 +5704,19 @@ not shaped.
 (`SIGN_MAX_TOKENS` too small for the indented reply); back to its builder.
 THE TASTE DESIGN: `docs/research/taste-depth-design-2026-12-11.md`, written, reviewed independently (four
 blockers, all taken: section 7) and accepted by him (decision 400). Recorded 2026-12-11 06:53Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> 946 (a taste's sign is read from the exchange) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 946c 06e29f5b1 (GREEN 07:14:43Z), LIVE 12-11 07:14:48Z (0/0): `REPLY_OVERHEAD_TOKENS` 16 on every
+`cap_of` (a 25-character reply had an 11-token cap with no room for the engine's own tokens); `test_942r`
+walks every structured call: each reckoned cap is indented and a reply filled to every bound parses under it.
+946's SIGN READ, CLOSED UNLANDED after its one rework: on the 40 full-text marks it agreed on 29 both times
+(bar 34) and read 9 of 12 dislikes (bar 11); the second run used the marker's instruction word for word, so
+the bar and the brief asked the same thing; the misses moved (plain mentions called a liking; real dislikes
+called none). A dedicated one-field call does not read the sign reliably. OPEN: the origin call's
+`shown_sign` on the same 40, joined from the full pass's journal (10 of 13 so far; 5 of 5 dislikes).
+944's BAR (60 person-page links marked blind: 16 about the person, 44 only that it is theirs): the first
+build kept 0 of 16 and regressed 935b's bar (2 of 7 related kept): one rework, both bars unchanged. The
+engagement-key rider is green and lands alone: on 12-06 engagement's lively rises (260 before 03:33Z) pushed
+under the appraisal's cause key "speaker_1:talking with me". Recorded 2026-12-11 07:16Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 944 (decision 394: that a page is about something of a person's is no link to that person's page) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
