@@ -45,9 +45,17 @@ A PERSON the robot knows (`brain.social.known_names.read`; the page's id or
 name tokens against those names) whose text names that person (word
 boundary) is `held_back`: it stays filed, never planned.
 
+THE JOURNAL (`--journal PATH`, brief 936's rider): the members are judged
+one at a time and each verdict is appended to an append-only JSONL file as
+it is made (one line per membership, its key `ref@page` and verdict, flushed
+per line); a rerun with the same journal skips the memberships it holds and
+reads their verdicts back into the counts, examples and plan, so a stop
+loses nothing and the output is a single run's. A line for a membership no
+longer held is ignored; a failed call is not journaled (it is asked again).
+
 USAGE
     tools/catch_up_932_one_word_members.py [--db PATH] [--env PATH] [--url URL]
-        [--plan PATH] [--all-words]         # dry run
+        [--plan PATH] [--all-words] [--journal PATH]   # dry run
     tools/catch_up_932_one_word_members.py --apply --plan PATH --expect N
 """
 
@@ -217,36 +225,121 @@ def item_of(store: Any, member: Mapping[str, Any], *, context: Any = None) -> di
     return item
 
 
-async def judge(store: Any, gw: Any, members: Sequence[Mapping[str, Any]], *,
-                contexts: Sequence[Any] | None = None) -> dict[str, Any]:
-    """Each membership judged by `page_reads.plan_matched`; NOTHING WRITTEN.
-    `{rows: [{...member, verdict, answered: {pid: words}}], calls, ms}`."""
-    from brain.context import page_reads
+class _HeldEmbeds:
+    """The gateway with its `embed` held per text, so judging one item at a
+    time embeds the pages once (as the single batch did). Everything else is
+    the gateway's own."""
 
-    items = [item_of(store, m, context=(contexts[k] if contexts else None))
-             for k, m in enumerate(members)]
-    got = await page_reads.plan_matched(store, gw, items)
-    words: dict[str, dict[str, str]] = {}
+    def __init__(self, gw: Any) -> None:
+        self._gw = gw
+        self._held: dict[str, Any] = {}
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._gw, name)
+
+    async def embed(self, texts: Sequence[str], **kw: Any) -> list[Any]:
+        todo = [t for t in dict.fromkeys(texts) if t not in self._held]
+        if todo:
+            got = await self._gw.embed(todo, **kw)
+            if got is None or len(got) != len(todo):
+                return []  # nothing held from a short answer: the texts go unjudged
+            self._held.update(zip(todo, got, strict=True))
+        return [self._held[t] for t in texts]
+
+
+def journal_key(member: Mapping[str, Any]) -> str:
+    """The journal's key for a membership: its row and its page."""
+    return f"{member['ref']}@{member['page']}"
+
+
+def read_journal(path: str | Path | None) -> dict[str, dict[str, Any]]:
+    """THE RIDER: the verdicts already made, by `journal_key`. A missing file
+    is empty; a line that does not parse (a stop mid-write) is skipped; the
+    last line for a key wins."""
+    out: dict[str, dict[str, Any]] = {}
+    if not path:
+        return out
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            got = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(got, dict) and got.get("key") and got.get("verdict") in VERDICTS:
+            out[str(got["key"])] = got
+    return out
+
+
+def _verdict(m: Mapping[str, Any], key: str, got: Mapping[str, Any]) -> tuple[str, dict]:
+    words: dict[str, str] = {}
     for item, pid, said in got["filings"]:
-        words.setdefault(str(item["key"]), {})[pid] = said
+        if str(item["key"]) == key:
+            words[pid] = said
     judged = {str(item["key"]): answered for item, answered, _ids in got["judged"]}
     failed = {str(item["key"]) for item, _why in got["failed"]}
-    rows = []
-    for m, item in zip(members, items, strict=True):
-        key = str(item["key"])
-        cands = got["candidates"].get(key)
-        if key in failed:
-            verdict = "failed"
-        elif cands is not None and m["page"] not in cands:
-            verdict = "no_target"
-        elif m["page"] in judged.get(key, ()):
-            verdict = "kept"
-        elif judged.get(key):
-            verdict = "elsewhere"
-        else:
-            verdict = "nowhere"
-        rows.append({**m, "verdict": verdict, "answered": words.get(key, {})})
-    return {"rows": rows, "calls": got["calls"], "ms": got["ms"]}
+    cands = got["candidates"].get(key)
+    if key in failed:
+        verdict = "failed"
+    elif cands is not None and m["page"] not in cands:
+        verdict = "no_target"
+    elif m["page"] in judged.get(key, ()):
+        verdict = "kept"
+    elif judged.get(key):
+        verdict = "elsewhere"
+    else:
+        verdict = "nowhere"
+    return verdict, words
+
+
+async def judge(store: Any, gw: Any, members: Sequence[Mapping[str, Any]], *,
+                contexts: Sequence[Any] | None = None,
+                journal: str | Path | None = None) -> dict[str, Any]:
+    """Each membership judged by `page_reads.plan_matched`, ONE AT A TIME;
+    NOTHING WRITTEN to the store.
+    `{rows: [{...member, verdict, answered: {pid: words}}], calls, ms}`.
+
+    THE RIDER (`journal`): each verdict is appended to the JSONL journal as
+    it is made (`{key, verdict, answered, calls, ms}`, flushed per line), and
+    a membership the journal already holds is not judged again: its verdict
+    is read back. A line for a membership no longer held is ignored. A
+    `failed` call is not journaled, so a resumed run asks it again. The
+    hold-back is applied after, on the read-back verdicts as on the new."""
+    from brain.context import page_reads
+
+    done = read_journal(journal)
+    held = _HeldEmbeds(gw)
+    fh = open(journal, "a", encoding="utf-8") if journal else None  # noqa: SIM115
+    rows: list[dict[str, Any]] = []
+    calls = 0
+    ms: list[float] = []
+    try:
+        for k, m in enumerate(members):
+            key = journal_key(m)
+            if key in done:
+                line = done[key]
+                calls += int(line.get("calls") or 0)
+                ms.extend(float(x) for x in line.get("ms") or ())
+                rows.append({**m, "verdict": line["verdict"],
+                             "answered": dict(line.get("answered") or {})})
+                continue
+            item = item_of(store, m, context=(contexts[k] if contexts else None))
+            got = await page_reads.plan_matched(store, held, [item])
+            verdict, words = _verdict(m, str(item["key"]), got)
+            calls += got["calls"]
+            ms.extend(got["ms"])
+            if fh is not None and verdict != "failed":
+                fh.write(json.dumps({"key": key, "verdict": verdict, "answered": words,
+                                    "calls": got["calls"], "ms": got["ms"]},
+                                   ensure_ascii=False) + "\n")
+                fh.flush()
+            rows.append({**m, "verdict": verdict, "answered": words})
+    finally:
+        if fh is not None:
+            fh.close()
+    return {"rows": rows, "calls": calls, "ms": ms}
 
 
 def report(got: Mapping[str, Any]) -> list[str]:
@@ -312,6 +405,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"(default {PLAN}, or {PLAN_936} with --all-words)")
     ap.add_argument("--all-words", action="store_true",
                     help="brief 936: route 3's other members (any number of words but one)")
+    ap.add_argument("--journal", default="", help="dry run: append-only JSONL of the "
+                    "verdicts made; a rerun with the same path resumes from it")
     ap.add_argument("--apply", action="store_true", help="unfile the plan (default: dry run)")
     ap.add_argument("--expect", default=None, help="N, the dry run's plan size; with --apply")
     args = ap.parse_args(argv)
@@ -336,7 +431,8 @@ def main(argv: list[str] | None = None) -> int:
     gw = gateway_from(args)
     with Store.open_read_only(args.db) as store:
         rows = other_members(store) if args.all_words else one_word_members(store)
-        got = hold_back(asyncio.run(judge(store, gw, rows)), known_names(store))
+        got = hold_back(asyncio.run(judge(store, gw, rows, journal=args.journal or None)),
+                        known_names(store))
     got["what"] = "other matched" if args.all_words else "one-word"
     print("\n".join(report(got)))
     plan = drops(got, why=WHY_936 if args.all_words else WHY)
