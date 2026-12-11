@@ -88,9 +88,12 @@ def gateway_from(args: argparse.Namespace) -> Any:
     return ModelGateway(GatewayConfig(a=tier, b=tier))
 
 
-async def ask_pair(gw: Any, messages: Sequence[Mapping[str, Any]]) -> tuple[Any, str, float]:
+async def ask_pair(gw: Any, messages: Sequence[Mapping[str, Any]], *,
+                   schema: Mapping[str, Any] | None = None, session: str = SESSION,
+                   deadline_s: float = DEADLINE_S) -> tuple[Any, str, float]:
     """ONE call, the card writer's tier and sampling (JUDGING; a structured
-    call carries presence 0, `JsonRequest`), bounded by `cap_of`.
+    call carries presence 0, `JsonRequest`), bounded by `cap_of` of its
+    schema (935b's by default; BRIEF 944: a person pair's carries `about`).
     `(reply, why, ms)`; never raises."""
     from brain.gateway import AMBIENT_PRIORITY, JsonRequest
     from brain.turn import sampling
@@ -98,11 +101,12 @@ async def ask_pair(gw: Any, messages: Sequence[Mapping[str, Any]]) -> tuple[Any,
 
     from mind import page_links
 
+    schema = dict(schema if schema is not None else page_links.JUDGE_SCHEMA)
     request = JsonRequest(
-        tier="a", priority=AMBIENT_PRIORITY, deadline_s=DEADLINE_S,
-        tags={"consumer": CONSUMER, "component": "bench", "session_id": SESSION},
-        messages=[dict(m) for m in messages], schema=dict(page_links.JUDGE_SCHEMA),
-        schema_name="link", max_tokens=cap_of(page_links.JUDGE_SCHEMA),
+        tier="a", priority=AMBIENT_PRIORITY, deadline_s=float(deadline_s),
+        tags={"consumer": CONSUMER, "component": "bench", "session_id": session},
+        messages=[dict(m) for m in messages], schema=schema,
+        schema_name="link", max_tokens=cap_of(schema),
         **sampling.request_kwargs(sampling.JUDGING))
     t0 = time.monotonic()
     try:
@@ -119,15 +123,19 @@ def _payload(reply: Any) -> Any:
 
 async def judge_pair(store: Any, gw: Any, a: Mapping[str, Any], b: Mapping[str, Any],
                      refs: Sequence[str], *, card_a: str = "", card_b: str = "",
-                     grounds: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                     grounds: Sequence[Mapping[str, Any]] | None = None,
+                     session: str = SESSION, deadline_s: float = DEADLINE_S
+                     ) -> dict[str, Any]:
     """The new judgement on one pair: `{survives, why, refs, grounds, ms,
-    failed}`. Writes nothing."""
+    failed}`. BRIEF 944: a pair with a person's page is asked with
+    `page_links.judge_schema`'s `about`. Writes nothing."""
     from mind import page_links
 
     shown = list(grounds) if grounds is not None else page_links.judge_grounds(
         store, a, b, refs)
     reply, failed, ms = await ask_pair(
-        gw, page_links.judge_messages(a, b, shown, card_a=card_a, card_b=card_b))
+        gw, page_links.judge_messages(a, b, shown, card_a=card_a, card_b=card_b),
+        schema=page_links.judge_schema(a, b), session=session, deadline_s=deadline_s)
     if failed:
         return {"survives": None, "why": failed, "refs": [], "grounds": shown, "ms": ms,
                 "failed": True}
