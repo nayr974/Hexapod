@@ -614,8 +614,9 @@ PROMISES: dict[str, Promise] = {
                "`fact.<who>.<kind>.<slug>`, the kind defaulting to `state`.",
         #: BRIEF 669: a fact about him is filed to his page as it is written
         #: (`pages.file_fact`), which mints his interest entry and page row.
+        #: BRIEF 941: and the page's index row beside it (`pages.write_index`).
         state=("fact.ryan.state.he-drinks-his-coffee-black", "mind.interests",
-               "mind.page.ryan"),
+               "mind.page.ryan", "mind.page_index.ryan"),
         own_ledger=True,
     ),
     "mark_moment": Promise(

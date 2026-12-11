@@ -384,22 +384,21 @@ def _goals(store: Any) -> dict[str, Mapping[str, Any]]:
 
 def _page_index(store: Any) -> dict[str, tuple[str, str, bool]]:
     """Each finding ref a page keeps: `(page id, page name, live)`. A live page
-    wins over a forgotten one that still lists the ref."""
-    from mind import page_links
+    wins over a forgotten one that still lists the ref. BRIEF 941: off the
+    pages' INDEX rows (`pages.page_index`: a forgotten page's row keeps the
+    finding refs it names), never the page rows with their history."""
     from mind import pages as mind_pages
 
     out: dict[str, tuple[str, str, bool]] = {}
-    for page in mind_pages.all_pages(store):
-        if page.get("merged_into"):
+    for row in mind_pages.page_index(store):
+        if row.get("merged_into"):
             continue
-        live = page_links.live(page)
-        name = str(page.get("name") or page.get("id") or "")
-        for m in mind_pages.members(page):
-            if str(m.get("kind") or "") != mind_pages.K_FINDING:
-                continue
-            ref = str(m.get("ref") or "")
+        live = not row.get("forgotten")
+        name = str(row.get("name") or row.get("id") or "")
+        for held in row.get("findings") or ():
+            ref = str(held or "")
             if ref and (ref not in out or (live and not out[ref][2])):
-                out[ref] = (str(page.get("id") or ""), name, live)
+                out[ref] = (str(row.get("id") or ""), name, live)
     return out
 
 

@@ -18,6 +18,10 @@ THE READERS:
   pages       `pages.all_pages` (his_subject_cards, findings' page index):
               before, `key LIKE 'mind.page.%'` (a table scan); after, the
               key range.
+  recall.about  BRIEF 941: `recall_memory(about=<him>)`'s read (`lookup`,
+              his facts, `his_subject_cards`), `cards` alone and the
+              findings' page index: before, every page row whole; after,
+              the index rows (`pages.standing_index`/`page_index`).
   warm        the warm memory's per-turn search over its matrix
               (`WarmMemory.search`): the items before (every fact with words,
               every ask) and after (standing only), and the search's median.
@@ -43,6 +47,77 @@ def _median_ms(fn, n: int) -> tuple[float, object]:
         out = fn()
         took.append((time.perf_counter() - t0) * 1e3)
     return statistics.median(took), out
+
+
+def _recall_about(store, n: int) -> None:
+    """BRIEF 941 (the page split): `recall_memory(about=<him>)`'s read as the
+    tool awaits it (`mind_pages.lookup`, then `_recall_him`'s `read`: his
+    facts and `his_subject_cards`) and the findings' page index, old (every
+    page row whole, `all_pages`) against new (the index rows), alternating,
+    the same store, no engine call, no ledger row written (mode=ro)."""
+    from collections import Counter
+
+    from brain.context import findings
+    from brain.tools import memory
+
+    from mind import interests, page_cards, pages
+
+    def old_cards(query: str) -> list[str]:
+        """`his_subject_cards` before 941: every page row decoded whole."""
+        want = memory._terms(query)
+        scored = []
+        for page in pages.all_pages(store):
+            if (page.get("kind") != interests.KIND_SUBJECT or page.get("forgotten")
+                    or page.get("merged_into") or not page_cards.has_card(page)):
+                continue
+            gist = page_cards.gist_of(page)
+            score = len(want & memory._terms(f"{page.get('name')} {gist} {page.get('summary')}"))
+            if want and not score:
+                continue
+            scored.append((score, float(page.get("charge") or 0.0), gist))
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [g for _, _, g in scored[:memory.HIS_SUBJECT_CARDS]]
+
+    def old_page_index() -> int:
+        """`findings._page_index` before 941: the finding members, page by page."""
+        return sum(1 for p in pages.all_pages(store) for m in pages.members(p)
+                   if str(m.get("kind") or "") == pages.K_FINDING)
+
+    query = "what does he drink coffee or tea"
+
+    def about(cards):
+        def call():
+            pages.lookup(store, "Ryan")
+            lines = memory._recall_facts(store, query, "Ryan", None, Counter())
+            return lines + cards(query)
+        return call
+
+    held = store.read_sql("SELECT count(*), coalesce(sum(length(json)), 0) FROM state "
+                          "WHERE key >= ? AND key < ?",
+                          (pages.INDEX_PREFIX, pages.INDEX_PREFIX[:-1] + "/"))[0]
+    print(f"pages.index      {held[0]} index rows, {held[1]} bytes"
+          + ("   (none held: run tools/catch_up_941_page_index.py --apply first)"
+             if not held[0] else ""))
+    for name, old_fn, new_fn in (
+            ("recall.about", about(old_cards), about(lambda q: memory.his_subject_cards(store, q))),
+            ("cards", lambda: old_cards(query), lambda: memory.his_subject_cards(store, query)),
+            ("findings.pages", old_page_index, lambda: findings._page_index(store))):
+        t_old, t_new = [], []
+        got_old = got_new = None
+        for i in range(2 * n):
+            t0 = time.perf_counter()
+            if i % 2 == 0:
+                got_old = old_fn()
+                t_old.append((time.perf_counter() - t0) * 1e3)
+            else:
+                got_new = new_fn()
+                t_new.append((time.perf_counter() - t0) * 1e3)
+        print(f"{name:16} before {statistics.median(t_old):8.2f} ms ({_size(got_old)})   "
+              f"after {statistics.median(t_new):8.2f} ms ({_size(got_new)})")
+
+
+def _size(got) -> int:
+    return got if isinstance(got, int) else len(got or ())
 
 
 def main() -> int:
@@ -117,6 +192,8 @@ def main() -> int:
             plan = " | ".join(str(r[3]) for r in store.read_sql(
                 "EXPLAIN QUERY PLAN " + sql, params))
             print(f"pages.plan.{label:6} {plan}")
+
+        _recall_about(store, n)
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()

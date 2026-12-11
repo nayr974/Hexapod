@@ -486,7 +486,8 @@ def test_a_save_that_merged_over_a_withdrawal_still_marks_the_digest(small_bound
     rows = Rows()
     assert pages.save_page(rows, page, now=1.0)
 
-    (saved,) = [v["json"] for v in rows.rows.values()]
+    #: BRIEF 941: the index row is written beside the page row.
+    saved = rows.rows[pages.page_key(str(page["id"]))]["json"]
     g2, g3 = saved["digests"][1], saved["digests"][2]
     assert g2["stale"] is True and g3["stale"] is True
     assert "t21" not in g2["refs"] and "t21" not in g3["refs"]

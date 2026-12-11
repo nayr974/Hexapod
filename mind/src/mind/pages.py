@@ -500,6 +500,9 @@ def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
         page["at"] = iso(now)
         wrote = cas_state(store, key, page, writer=WRITER)
         if wrote is not None:
+            if wrote:
+                #: BRIEF 941: the index row follows the page as it landed.
+                write_index(store, page)
             if wrote and due:
                 _card_due(page)
             return wrote
@@ -590,6 +593,92 @@ def all_pages(store: StoreLike) -> list[dict[str, Any]]:
             page.update(payload)
             out.append(page)
     return out
+
+
+# ------------------------------------------------------------- the index row
+
+#: BRIEF 941 (decision 393, the page split): THE TURN READS A PAGE BY ITS
+#: INDEX ROW, NEVER WHOLE. A page row carries its link list, its unfiled
+#: members, its refused and retracted lists, its jumps and work: 940 read 354
+#: rows as 10.3 MB of JSON (the largest 349 KB) and the turn-side callers
+#: (`brain.tools.memory.his_subject_cards`, `brain.context.findings.
+#: _page_index`) decoded all of it, ~110 ms inside a `recall_memory` call.
+#: Beside each page row the page's one writer (`save_page`, under
+#: `interests.one_writer`) keeps `mind.page_index.<id>`: the id, the name, the
+#: kind, the card line, the vector key, the refs of its finding members. Its
+#: size is the page's standing face, not its history. The page row stays the
+#: whole record, read only off the turn (`all_pages`, `load_page`); nothing is
+#: deleted. A dead page's index row is a mark only (merged: its target;
+#: forgotten: the finding refs a forgotten page still names, so a finding
+#: kept there is still kept back), and `standing_index` leaves it out.
+INDEX_PREFIX = "mind.page_index."
+
+
+def index_key(pid: str) -> str:
+    return f"{INDEX_PREFIX}{pid}"
+
+
+def finding_refs(page: Mapping[str, Any]) -> list[str]:
+    """The refs of the page's finding members, in order. Pure."""
+    return [str(m.get("ref")) for m in members(page)
+            if str(m.get("kind") or "") == K_FINDING and m.get("ref")]
+
+
+def index_row(page: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 941: the page's index row: what a turn-side reader needs and
+    nothing of its history. Pure."""
+    from . import page_cards
+
+    pid = str(page.get("id") or "")
+    row: dict[str, Any] = {"id": pid, "vector_key": vector_key(pid), "page_ts": page.get("ts")}
+    if page.get("merged_into"):
+        return {**row, "merged_into": str(page.get("merged_into"))}
+    if page.get("forgotten"):
+        return {**row, "forgotten": True, "findings": finding_refs(page)}
+    carded = page_cards.has_card(page)
+    return {**row, "name": str(page.get("name") or ""), "kind": str(page.get("kind") or ""),
+            "card": page_cards.gist_of(page) if carded else "",
+            "summary": " ".join(str(page.get("summary") or "").split()) if carded else "",
+            "charge": float(page.get("charge") or 0.0), "findings": finding_refs(page)}
+
+
+def _later(held: object, mine: object) -> bool:
+    try:
+        return float(held) > float(mine)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
+def write_index(store: StoreLike, page: Mapping[str, Any]) -> bool:
+    """Write the page's index row from the page as it landed. A row written
+    from a LATER save of the page (another process's) is kept. Never raises."""
+    key = index_key(str(page.get("id") or ""))
+    row = index_row(page)
+    held = read_state(store, key)
+    if isinstance(held, Mapping) and _later(held.get("page_ts"), row.get("page_ts")):
+        return False
+    return write_state(store, key, row, writer=WRITER)
+
+
+def page_index(store: StoreLike) -> list[dict[str, Any]]:
+    """Every index row (dead marks too), ordered by page id, by a key range.
+    The turn-side read. Never raises."""
+    try:
+        rows = store.query("state", where={"key": {
+            ">=": INDEX_PREFIX, "<": INDEX_PREFIX[:-1] + chr(ord(INDEX_PREFIX[-1]) + 1)}},
+            order="key")
+    except Exception:  # noqa: BLE001 - a read never costs the caller
+        log.warning("pages: the page index could not be read", exc_info=True)
+        return []
+    return [dict(row["json"]) for row in rows
+            if isinstance(row.get("json"), Mapping)
+            and str(row.get("key") or "").startswith(INDEX_PREFIX)]
+
+
+def standing_index(store: StoreLike) -> list[dict[str, Any]]:
+    """The index rows of the pages that stand: no merged, no forgotten."""
+    return [r for r in page_index(store)
+            if not r.get("merged_into") and not r.get("forgotten")]
 
 
 def members(page: Mapping[str, Any], *, held: str | None = None) -> list[dict[str, Any]]:
