@@ -1828,6 +1828,15 @@ class ReadAhead:
         self._wrote(table, key, landed=bool(landed))
         return landed
 
+    def set_if_many(self, table: str, writes: Any, *, writer: str) -> Any:
+        """BRIEF 938: the store's chunked compare-and-set, counted as `set_if`."""
+        for key in writes:
+            self._mine(("set", table), ("set", table, key))
+        landed = self._store.set_if_many(table, writes, writer=writer)
+        for key in writes:
+            self._wrote(table, key, landed=key in landed)
+        return landed
+
     def _wrote(self, table: str, key: str, *, landed: bool = True) -> None:
         """BRIEF 557: on the serving thread, keep what a `set` wrote. A
         `set_if` that did not land keeps nothing: the row moved under it, and

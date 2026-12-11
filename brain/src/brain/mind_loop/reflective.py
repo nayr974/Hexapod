@@ -1356,8 +1356,12 @@ class ReflectiveJobs:
         """`IV:2551-2555`, `curiosity.py:538-591`: the decay commit."""
         if not self.config.curiosity_decay:
             return {"skipped": KNOB_OFF}
+        #: BRIEF 938: the pass reads the mind's stop between its batches, so
+        #: `stop.mind` waits one batch for it, never the whole pass.
+        from ..store.holders import stopping
+
         return await asyncio.to_thread(
-            mind_residents.decay_curiosities, self.store, self.now()
+            mind_residents.decay_curiosities, self.store, self.now(), should_stop=stopping
         )
 
     async def run_rest_beats(self) -> dict[str, Any]:

@@ -52,6 +52,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..store.holders import HolderStopped
+
 log = logging.getLogger("brain.context.findings")
 
 WRITER = "brain.context.findings"
@@ -227,6 +229,12 @@ async def embed_rows(store: Any, gateway: Any, ids: Sequence[int], *,
                 gateway, [text for _, text in batch], f"embed:{consumer}",
                 deadline_s=EMBED_DEADLINE_S, priority=priority, tags={"consumer": consumer})
             wrote += await asyncio.to_thread(_write_vectors, store, batch, list(vectors))
+    except HolderStopped:
+        #: BRIEF 938: the job's stop ended the encode at a batch's edge; the
+        #: batches written are kept, the rest have no vector and are the
+        #: next pass's (`_rows_to_embed` skips the held ones).
+        log.info("findings: %d vector(s) written before the stop; the rest are the "
+                 "next pass's", wrote)
     except Exception as exc:  # noqa: BLE001 - a vector is garnish on a kept row
         log.warning("findings: vectors not written (%s: %s)", type(exc).__name__, exc)
     return wrote

@@ -142,6 +142,16 @@ def bound(holder: Holder | None) -> Iterator[None]:
         HOLDER.reset(token)
 
 
+def stopping() -> bool:
+    """BRIEF 938: has the stop of the holder whose work this is begun? Read by
+    a long job's thread BETWEEN its batches (the decay pass, a long encode),
+    so it ends at the next batch's edge and the stop's wait is one batch, not
+    the whole pass. `asyncio.to_thread` runs the thread in a copy of the
+    caller's context, so the holder is the job's. False for nobody's work."""
+    holder = HOLDER.get()
+    return holder is not None and holder.stopping.is_set()
+
+
 #: BRIEF 930 (rider): the job whose work the current context is (the
 #: scheduler binds it beside the holder), named when a stop waits on its thread.
 JOB: contextvars.ContextVar[str | None] = contextvars.ContextVar("store_job", default=None)
@@ -223,4 +233,4 @@ def install(loop: asyncio.AbstractEventLoop | None = None) -> bool:
 
 
 __all__ = ["HOLDER", "JOB", "HeldExecutor", "Holder", "HolderStopped", "bind", "bind_job",
-           "bound", "call_name", "install", "job_bound", "unbind", "unbind_job"]
+           "bound", "call_name", "install", "job_bound", "stopping", "unbind", "unbind_job"]

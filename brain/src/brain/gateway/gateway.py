@@ -771,16 +771,58 @@ class _EmbedHalt:
         return self._stop.is_set()
 
 
+#: BRIEF 938: the texts one `encode` carries on the batch path, and so the
+#: most a stop waits on: 8 of `note_lines`' 500-character texts.
+EMBED_STOP_BATCH = 8
+
+
+def _stopped_at(made: list[list[float]], total: int) -> BaseException:
+    """BRIEF 938: the encode ended at its holder's stop, `made` kept on it."""
+    from ..store.holders import HolderStopped
+
+    stopped = HolderStopped(f"embed: stopped at the stop after {len(made)} of {total} "
+                            "text(s); the rest are the next tick's")
+    stopped.partial = made  # type: ignore[attr-defined]
+    return stopped
+
+
+def _encode_batched(embedder: Any, items: list[str], query: bool
+                    ) -> tuple[list[list[float]], int | None]:
+    """BRIEF 938: `encode` in batches of `EMBED_STOP_BATCH`, reading the job's
+    holder's stop between them (`holders.stopping`). Live 12-10 23:31:33Z the
+    inner life's one-call encode was 22.2 s in flight at `stop.mind`. The
+    vectors, in order, and the tokens counted; at a stop `HolderStopped`
+    carrying those made."""
+    from ..store.holders import stopping
+
+    out: list[list[float]] = []
+    tokens = 0
+    count = getattr(embedder, "count_tokens", None)
+    for start in range(0, len(items), EMBED_STOP_BATCH):
+        if start and stopping():
+            raise _stopped_at(out, len(items))
+        out.extend(embedder.encode(items[start:start + EMBED_STOP_BATCH], query=query))
+        if callable(count):
+            with contextlib.suppress(Exception):
+                tokens += int(count() or 0)
+    return out, (tokens if callable(count) else None)
+
+
 def _encode_until(embedder: Any, items: list[str], query: bool,
                   halt: _EmbedHalt) -> list[list[float]]:
     """BRIEF 600: `encode`, one text at a time, until `halt` is set. The
-    vectors made, in order; the worker thread's whole body."""
+    vectors made, in order; the worker thread's whole body. BRIEF 938: and
+    until the job's holder stops (`HolderStopped`, those made on it)."""
+    from ..store.holders import stopping
+
     out: list[list[float]] = []
     tokens = 0
     count = getattr(embedder, "count_tokens", None)
     for text in items:
         if halt.stopped():
             break
+        if out and stopping():
+            raise _stopped_at(out, len(items))
         out.extend(embedder.encode([text], query=query))
         if callable(count):
             with contextlib.suppress(Exception):
@@ -1773,10 +1815,10 @@ class ModelGateway:
                     stopped.partial = vectors  # type: ignore[attr-defined]
                     raise stopped
             else:
-                vectors = await asyncio.wait_for(
-                    asyncio.to_thread(embedder.encode, items, query=query), deadline_s
+                #: BRIEF 938: in batches, each reading the job's stop.
+                vectors, call.tokens = await asyncio.wait_for(
+                    asyncio.to_thread(_encode_batched, embedder, items, query), deadline_s
                 )
-                call.tokens = getattr(embedder, "count_tokens", lambda: None)()
             for vector in vectors:
                 if len(vector) != EMBED_DIM:
                     raise EngineError(

@@ -39,6 +39,7 @@ from .common import (
     cas_row,
     decay,
     epoch,
+    forget_row,
     iso,
     read_state,
     row_writer,
@@ -1878,9 +1879,32 @@ def _decayed(now: float, could_ask: bool) -> Any:
     return change
 
 
+#: BRIEF 938: the open rows one batched write carries, and the most a stop
+#: waits on (on the synthesized 1,400-row store a batch is a few ms quiet).
+DECAY_BATCH = 50
+#: The fields whose change is the row's value moving (`moves`).
+MOVING_FIELDS = ("salience", HELD_FIELD, HELD_TOUCH_FIELD)
+
+
+def moves(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
+    """BRIEF 938: does one decay step change what the row holds -- its
+    salience as stored, whether it is held, the touch its held seconds count
+    from -- or is the row not yet stamped at all? A row that does not move
+    is not written: its `last_decay_ts` stays, and the next step ages it
+    from there by the same rule (the decay composes; the held seconds are
+    the time since that stamp). PURE."""
+    if before.get("last_decay_ts") is None:
+        return True
+    return any(before.get(name) != after.get(name) for name in MOVING_FIELDS)
+
+
 def decay_curiosities(store: StoreLike, now: float, *,
-                      could_ask: bool | None = None) -> dict[str, Any]:
+                      could_ask: bool | None = None,
+                      should_stop: Any = None) -> dict[str, Any]:
     """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
+
+    BRIEF 938: `should_stop` (no arguments; True once the job's stop began)
+    is read between batches of `DECAY_BATCH` rows; see the loop.
 
     One pass: decay every open row from its own `last_decay_ts` (durable by a
     ten-day half-life toward zero, ephemeral by a 2,700 s one) and abandon what
@@ -1926,11 +1950,59 @@ def decay_curiosities(store: StoreLike, now: float, *,
         archived_kinds[kind] = archived_kinds.get(kind, 0) + 1
 
     live: list[tuple[str, dict[str, Any], float]] = []
-    #: BRIEF 648: the pass decays the live rows; a closed one was skipped
-    #: below before it was read in SQL, and still is.
-    for key, row in read_live_curiosities(store):
-        if row.get("status") in CLOSED_STATUSES:
-            continue
+    #: BRIEF 938: THE PASS IS ONE READ AND A BATCHED WRITE PER `DECAY_BATCH`
+    #: ROWS, AND ONLY OF THE ROWS WHOSE VALUE MOVES. Live 12-10 23:31:33Z it
+    #: was 24.2 s at the stop and abandoned there (27.1 s): about 1,400 open
+    #: rows, each a `get` and a `set_if` of its own, every row restamped every
+    #: 300 s, and each of the 2,800 calls handing the GIL back and waiting a
+    #: switch interval for it beside the brain's busy threads. A row whose
+    #: salience and held state stand is not written: its `last_decay_ts`
+    #: stays, so the next pass ages it from there (the decay composes, so
+    #: nothing is lost and nothing is decayed twice). Between batches the
+    #: pass reads `should_stop` (the mind's holder's stop) and ends at the
+    #: batch's edge: the batches done are written, the rest keep their own
+    #: stamps and are the next tick's.
+    pending: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
+    stopped = 0
+
+    def flush() -> None:
+        if not pending:
+            return
+        batch = dict(pending)
+        pending.clear()
+        many = getattr(store, "set_if_many", None)
+        landed: set[str] = set()
+        if callable(many):
+            try:
+                landed = set(many("state", {key: ({"json": after}, {"json": before})
+                                            for key, (before, after) in batch.items()},
+                                  writer=ROW_WRITER))
+            except Exception:  # noqa: BLE001 - each row is tried alone below
+                log.warning("curiosity: a decay batch could not be written; each row "
+                            "is tried alone", exc_info=True)
+        for key, (_before, after) in batch.items():
+            if key in landed:
+                forget_row("state", key)
+                live.append((key, after, after["salience"]))
+                continue
+            #: BRIEF 546: a row the other process moved since the read (or a
+            #: store without the batch) is put on the row AS IT IS NOW.
+            got = cas_row(store, key, _decayed(now, could_ask), writer=ROW_WRITER)
+            if got is not None:
+                live.append((key, got, got["salience"]))
+
+    rows = [(k, r) for k, r in read_live_curiosities(store)
+            if r.get("status") not in CLOSED_STATUSES]
+    for index, (key, row) in enumerate(rows):
+        if index and index % DECAY_BATCH == 0:
+            flush()
+            if should_stop is not None and should_stop():
+                stopped = len(rows) - index
+                log.info("curiosity: the decay pass stopped at the stop after %d of %d "
+                         "open rows; the rest keep their stamps and are the next tick's",
+                         index, len(rows))
+                break
+        before = json.loads(json.dumps(row))
         open_before += 1
         kind_source[curiosity_kind(row)[1]] += 1
         #: **439: STALENESS IS READ BEFORE THE PASS STAMPS ANYTHING**, and from
@@ -1963,10 +2035,12 @@ def decay_curiosities(store: StoreLike, now: float, *,
         #: and-set), so a row the other process resolved, or touched, since
         #: the pass read it is never written back to open or to the older
         #: touch. A row that closed meanwhile is out of the budgets.
-        landed = cas_row(store, key, _decayed(now, could_ask), writer=ROW_WRITER)
-        if landed is None:
-            continue
-        live.append((key, landed, landed["salience"]))
+        #: BRIEF 938: the row is batched only when its value moves.
+        if moves(before, row):
+            pending[key] = (before, row)
+        else:
+            live.append((key, row, row["salience"]))
+    flush()
 
     #: **295: THE ROW DECIDES, NOT THE KEY**, and STEP 2 adds the fourth
     #: budget. `curiosity_budget` is the one owner of "which budget is this
@@ -2034,9 +2108,14 @@ def decay_curiosities(store: StoreLike, now: float, *,
             #: NAME, never a key.
             "open_by_budget": {name: len(by_budget[name]) - archived_kinds.get(
                 f"over_cap:{name}", 0) for name in BUDGET_NAMES},
+            #: BRIEF 938: the open rows a stop left to the next tick (0: whole).
+            "stopped": stopped,
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("curiosity: the decay row was not written", exc_info=True)
+    if stopped:
+        #: BRIEF 938: at the stop the render is the next boot's first pass.
+        return {**counts, "stopped": stopped}
     _render(store, now)
     return counts
 

@@ -711,6 +711,58 @@ class Store:
             self._fire_view_hooks(table, key)
         return same
 
+    def set_if_many(self, table: str,
+                    writes: Mapping[str, tuple[dict, Mapping[str, Any] | None]], *,
+                    writer: str) -> list[str]:
+        """BRIEF 938: `set_if` for a CHUNK of keyed rows: each `key` maps to
+        `(value, expect)`, and each row is written ONLY IF it is still what
+        the caller read (`expect`, as `set_if`'s). A row that moved is left as
+        it is. Returns the keys written. All of them in ONE `BEGIN IMMEDIATE`
+        transaction (`delete_if`'s rule), so a caller chunks: the decay pass
+        over 1,400 open questions was 1,400 `get`s and 1,400 transactions, one
+        GIL hand-back each. Not a socket method (`acl` refuses it)."""
+        info = self._require(table, "keyed", "set_if_many")
+        for _value, expect in writes.values():
+            for column in expect or {}:
+                if column not in info.columns:
+                    raise ColumnError(f"{table} has no column {column!r} to compare")
+        landed: list[tuple[str, Any]] = []
+        with self._lock:
+            conn = self._conn
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for key, (value, expect) in writes.items():
+                    cur = conn.execute(
+                        f"SELECT {info.select} FROM {_q(table)} WHERE {_q('key')} = ?",
+                        (key,))
+                    try:
+                        row = cur.fetchone()
+                    finally:
+                        cur.close()
+                    now = None if row is None else self._decode(info, row)
+                    if expect is None:
+                        same = now is None
+                    else:
+                        same = now is not None and all(
+                            now.get(c) == v for c, v in expect.items())
+                    if not same:
+                        continue
+                    sql, params = self._upsert(info, key, value, writer)
+                    cur = conn.execute(sql, params)
+                    try:
+                        landed.append((str(key), cur.fetchone()))
+                    finally:
+                        cur.close()
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+        for key, written in landed:
+            self._note_set(info, key, written)
+            self._fire_view_hooks(table, key)
+        return [key for key, _ in landed]
+
     def delete_if(self, table: str, expect_by_key: Mapping[str, Mapping[str, Any]]
                   ) -> list[str]:
         """BRIEF 831: delete each keyed row ONLY IF it is still what the caller

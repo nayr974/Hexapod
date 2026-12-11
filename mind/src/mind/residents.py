@@ -1904,7 +1904,8 @@ def _write(store: StoreLike, key: str, payload: Mapping[str, Any]) -> None:
 
 
 def decay_curiosities(store: StoreLike, now: float, *,
-                      could_ask: bool | None = None) -> dict[str, Any]:
+                      could_ask: bool | None = None,
+                      should_stop: Any = None) -> dict[str, Any]:
     """The decay commit and the three budgets. MOVED to `mind.curiosity`.
 
     Task 18 built this here, beside the row helpers. Task 20 Part B.4 built the
@@ -1919,7 +1920,8 @@ def decay_curiosities(store: StoreLike, now: float, *,
     from .curiosity import decay_curiosities as _impl
 
     #: BRIEF 625: `could_ask` None reads whether he could be asked now.
-    return _impl(store, now, could_ask=could_ask)
+    #: BRIEF 938: `should_stop`, read between the pass's batches.
+    return _impl(store, now, could_ask=could_ask, should_stop=should_stop)
 
 
 # --------------------------------------------------------------- rest beats
