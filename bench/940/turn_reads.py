@@ -22,6 +22,9 @@ THE READERS:
               his facts, `his_subject_cards`), `cards` alone and the
               findings' page index: before, every page row whole; after,
               the index rows (`pages.standing_index`/`page_index`).
+  turns       BRIEF 942 (b1): the warm turn matrix's load and `nearest`:
+              before, every `embeddings` row; after, standing turns only;
+              and how many of each k are superseded turns.
   warm        the warm memory's per-turn search over its matrix
               (`WarmMemory.search`): the items before (every fact with words,
               every ask) and after (standing only), and the search's median.
@@ -116,6 +119,52 @@ def _recall_about(store, n: int) -> None:
               f"after {statistics.median(t_new):8.2f} ms ({_size(got_new)})")
 
 
+def _turn_matrix(store, n: int) -> None:
+    """BRIEF 942 (b1): quick recall's warm turn matrix, old (every
+    `embeddings` row, `_TURNS_SQL`) against new (standing turns only,
+    `_STANDING_TURNS_SQL`): each load once, then `nearest` alternating on a
+    fixed unit vector (no embed), and how many superseded turns each returns
+    in its k."""
+    from brain.context import warm_memory as wm
+
+    dead = {int(r[0]) for r in store.read_sql(wm._DEAD_TURNS_SQL)}
+    old, new = wm.TurnMatrix(), wm.TurnMatrix()
+    old_sql = wm._STANDING_TURNS_SQL
+    t0 = time.perf_counter()
+    wm._STANDING_TURNS_SQL = wm._TURNS_SQL
+    try:
+        old.load(store)
+    finally:
+        wm._STANDING_TURNS_SQL = old_sql
+    old_ms = (time.perf_counter() - t0) * 1e3
+    old._dropped.clear()
+    t0 = time.perf_counter()
+    new.load(store)
+    new_ms = (time.perf_counter() - t0) * 1e3
+    print(f"turns.load       before {old_ms:8.2f} ms ({old.size} rows)   "
+          f"after {new_ms:8.2f} ms ({new.size} rows); superseded turns {len(dead)}")
+    unit = [0.0] * wm.DIMENSIONS
+    unit[0] = 1.0
+    k = 12
+    t_old, t_new = [], []
+    got_old = got_new = []
+    for i in range(2 * n):
+        t0 = time.perf_counter()
+        if i % 2 == 0:
+            got_old = old.nearest(unit, k)
+            t_old.append((time.perf_counter() - t0) * 1e3)
+        else:
+            got_new = new.nearest(unit, k)
+            t_new.append((time.perf_counter() - t0) * 1e3)
+
+    def dead_in(got) -> int:
+        return sum(1 for h in got if h["source_table"] == "turns" and h["source_id"] in dead)
+
+    print(f"turns.nearest    before {statistics.median(t_old):8.2f} ms "
+          f"({dead_in(got_old)} of {k} superseded)   after {statistics.median(t_new):8.2f} ms "
+          f"({dead_in(got_new)} of {k} superseded)")
+
+
 def _size(got) -> int:
     return got if isinstance(got, int) else len(got or ())
 
@@ -194,6 +243,7 @@ def main() -> int:
             print(f"pages.plan.{label:6} {plan}")
 
         _recall_about(store, n)
+        _turn_matrix(store, n)
 
         warm = wm.WarmMemory(store)
         t0 = time.perf_counter()

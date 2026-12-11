@@ -3526,6 +3526,10 @@ class Brain:
         #: BRIEF 600 (planning's ruling 2(ii)): a run waits for its session's
         #: history fold only at the context's hard edge (`await_history`).
         self.engine.history_gate = self.await_history
+        #: BRIEF 942 (b1): the merge's supersede mark drops the line he
+        #: talked past from quick recall's warm turn matrix.
+        if self.turn_matrix is not None:
+            self.engine.on_superseded = self.turn_matrix.drop
         #: BRIEF 842 (1): a turn of his answered without speech while Tier A
         #: is down gets a glance. Late-bound: the gaze relay is built later.
         self.engine.quiet_ack = self._offline_glance
