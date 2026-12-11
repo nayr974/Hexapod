@@ -64,7 +64,10 @@ class OneAtATime:
             await asyncio.sleep(self.call_s)
             self.served += 1
         content = json.dumps({"verdict": q.VERDICT_LIKES, "target": "blue mug"})
-        if b"taste_origin" in request.content:
+        if b"taste_sign" in request.content:
+            #: BRIEF 946 (1): the exchange's sign, read before the origin.
+            content = json.dumps({"sign": "liking"})
+        elif b"taste_origin" in request.content:
             #: BRIEF 930: the origin judgement asked before a liking is
             #: written: `own`, citing the earlier line of its own shown.
             #: BRIEF 945/946: answered as a real own taste of a thing is: the

@@ -196,6 +196,8 @@ RETIRED = "retired"
 #: BRIEF 930: the ledger event of a verdict the origin judgement did not let
 #: be written (`taste` source: `taste.declined`), and of a cull's retirement.
 DECLINED_EVENT = "declined"
+#: BRIEF 946 (2): an origin result with no `shown_sign` key at all (930's).
+_NOT_ASKED = object()
 RETIRED_EVENT = "retired"
 #: BRIEF 930: the origins a written taste carries (`taste_origin`).
 ORIGIN_OWN = "own"
@@ -824,6 +826,7 @@ def tick(
     primed: Sequence[str] = (),
     limit: int = VERDICT_BATCH,
     judge: Callable[[Mapping[str, Any], str, Verdict], Mapping[str, Any]] | None = None,
+    sign: Callable[[Mapping[str, Any], str, Verdict], Verdict] | None = None,
 ) -> dict[str, Any]:
     """The verdict miner's scan. Cadence: every 15 min, 06:00-23:00 (`jobs.yaml:53`).
 
@@ -855,6 +858,13 @@ def tick(
         #: BRIEF 930: a verdict that would be written is judged for its
         #: origin first (`taste_origin`); no answer is rule 125's stop.
         origin = None
+        try:
+            #: BRIEF 946 (1): the exchange's sign, read before the origin.
+            if sign is not None and accept_verdict(verdict, primed=primed):
+                verdict = sign(row, text, verdict)
+        except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+            failed(plan)
+            break
         if judge is not None and accept_verdict(verdict, primed=primed):
             try:
                 origin = judge(row, text, verdict)
@@ -962,8 +972,26 @@ def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Ver
 
         kind = taste_origin.target_kind(origin)
         named = str(origin.get(taste_origin.NAMED_FIELD) or "").strip()
+        #: BRIEF 946 (2): the reaction the judgement's own cited rows show.
+        #: A result with no such key is 930's (an engine test's own), as before.
+        shown = origin.get(taste_origin.SIGN_FIELD, _NOT_ASKED)
+        shown_polarity = {taste_origin.SIGN_LIKING: 1,
+                          taste_origin.SIGN_DISLIKING: -1}.get(str(shown))
+        if shown_polarity is not None and shown_polarity != verdict.polarity \
+                and not origin.get("refused"):
+            #: the stored sign must agree, or the shown one is written.
+            from dataclasses import replace as _replace
+
+            verdict = _replace(verdict, polarity=shown_polarity)
+            summary["sign_corrected"] = summary.get("sign_corrected", 0) + 1
         if origin.get("refused") or origin.get("origin") not in WRITTEN_ORIGINS:
             declined, minted = dict(origin), False
+        elif shown is not _NOT_ASKED and shown not in (taste_origin.SIGN_LIKING,
+                                                       taste_origin.SIGN_DISLIKING):
+            #: mixed, none (or no answer of the four): no sign, nothing written.
+            declined = {**dict(origin), "reason": taste_origin.NO_SIGN_REASON}
+            minted = False
+            summary["no_sign"] = summary.get("no_sign", 0) + 1
         elif kind == taste_origin.TARGET_UNCLEAR and not has_content_word(named):
             #: BRIEF 945 (amendment): an unclear target is written as neither
             #: kind: one `taste.declined` row, reason `unclear_target`.

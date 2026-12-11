@@ -75,6 +75,9 @@ class Gateway:
     async def complete_json(self, req):
         if req.schema_name == q.VERDICT.kind:
             return {tv.ANSWER_KEY: q.VERDICT_LIKES, tv.TARGET_KEY: "the butter plan"}
+        if req.schema_name == tv.SIGN_SCHEMA_NAME:
+            #: BRIEF 946 (1): the exchange's sign, read before the origin.
+            return {tv.SIGN_KEY: "disliking"}
         self.origin.append(req)
         return {"target_is": "thing", "own_ground_found": "no", "shown_sign": "disliking",
                 "origin": "caught", "cites": [], "why": "-"}

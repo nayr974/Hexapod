@@ -61,6 +61,14 @@ class Gateway:
     async def complete_json(self, req):
         if req.schema_name == q.VERDICT.kind:
             return {tv.ANSWER_KEY: self.verdict, tv.TARGET_KEY: self.target}
+        #: BRIEF 946: the exchange's sign and the origin's shown sign,
+        #: answered as the verdict's own (the sign is not what is tested).
+        sign = "liking" if self.verdict == q.VERDICT_LIKES else "disliking"
+        if req.schema_name == tv.SIGN_SCHEMA_NAME:
+            return {tv.SIGN_KEY: sign}
+        return {"shown_sign": sign, **self._origin(req)}
+
+    def _origin(self, req):
         self.origin_requests.append(req)
         rows = ROW.findall(req.messages[-1]["content"])
         own = [{"row": t, "kind": k} for t, k in rows if k in taste_origin.OWN_KINDS][:1]
@@ -202,6 +210,12 @@ def test_recheck_caught_rejudges_only_the_caught_into_a_new_journal(tmp_path) ->
     assert {n["target"] for n in full["names"]["caught"]} == {"the 2001 remaster +",
                                                               "rain +"}
     assert len(full["names"]["none_shown"]) == 2 and full["sign_opposed_count"] == 0
+    #: BRIEF 946 (3): the counts from the full pass's journal, no model call.
+    with Store.open_read_only(db) as store:
+        counts = mod.sign_counts(store, tmp_path / "full.jsonl", examples=40)
+    assert counts["mode"] == "946-sign-counts" and counts["asked"] == 3
+    assert counts["stored_by_shown"] == {"+": {"liking": 1, "none": 2}, "-": {}}
+    assert counts["none_shown_count"] == 2 and counts["sign_opposed_count"] == 0
     with pytest.raises(SystemExit, match="dry run"):
         mod.run(str(db), apply=True, now=NOW, gateway=gw, session_id=SESSION,
                 full_pass=True)

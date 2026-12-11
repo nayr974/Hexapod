@@ -70,6 +70,14 @@ USAGE
     tools/catch_up_930_taste_cull.py --target --from-journal 930b.jsonl --journal 945.jsonl
         [--apply]
     tools/catch_up_930_taste_cull.py --replay bar.jsonl
+    tools/catch_up_930_taste_cull.py --sign-replay bar946.json [--deadline S] [--journal P]
+    tools/catch_up_930_taste_cull.py --sign-counts --from-journal full.jsonl
+
+BRIEF 946: `--sign-replay FILE` (the bar): a JSON list of `{item, target,
+exchange: [{who, text}]}` taken as is, one `{item, shown_sign}` line printed
+per item through the miner's own sign read (`taste_verdict.read_sign`); no
+store read. `--sign-counts --from-journal FULL` (946 (3)): the counts by
+stored and shown sign from a finished `--full-pass` journal, no model call.
 """
 
 from __future__ import annotations
@@ -490,6 +498,97 @@ def read_replay(path: str | Path) -> list[dict[str, Any]]:
     return out
 
 
+# ------------------------------------------- BRIEF 946: the bar's sign replay
+
+
+SIGN_CONSUMER = "tools.catch_up_946_sign"
+
+
+def read_sign_replay(path: str | Path) -> list[dict[str, Any]]:
+    """The bar's items as given: a JSON list of `{item, target, exchange:
+    [{who, text}]}`. `who` "robot" (or "assistant") is the robot's line;
+    anything else is his. Taken as is."""
+    got = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(got, list):
+        raise SystemExit("--sign-replay needs a JSON list of {item, target, exchange}")
+    return [g for g in got if isinstance(g, dict)]
+
+
+def _exchange(item: Mapping[str, Any]) -> list[dict[str, str]]:
+    return [{"role": "assistant" if str(t.get("who") or "").lower() in ("robot", "assistant")
+             else "user", "text": str(t.get("text") or "")}
+            for t in item.get("exchange") or () if isinstance(t, Mapping)]
+
+
+async def sign_replay(gateway: Any, items: Sequence[Mapping[str, Any]], *,
+                      deadline_s: float = DEADLINE_S,
+                      journal: str | Path | None = None) -> list[dict[str, Any]]:
+    """BRIEF 946, THE BAR'S REPLAY: per item, the miner's own sign read
+    (`taste_verdict.read_sign`, the write path's call) and `{item,
+    shown_sign}`. Read only: no store. Journaled (`{item, shown_sign}` per
+    line); a rerun reads an item's answer back; a failed call is `failed`
+    and not journaled."""
+    from brain.mind_loop.taste_verdict import read_sign
+
+    done: dict[str, str] = {}
+    if journal and Path(journal).exists():
+        for text in Path(journal).read_text(encoding="utf-8").splitlines():
+            try:
+                got = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(got, dict) and got.get("item") is not None:
+                done[str(got["item"])] = str(got.get("shown_sign"))
+    fh = open(journal, "a", encoding="utf-8") if journal else None  # noqa: SIM115
+    out = []
+    try:
+        for item in items:
+            key = str(item.get("item"))
+            if key in done:
+                out.append({"item": item.get("item"), "shown_sign": done[key]})
+                continue
+            try:
+                sign = await read_sign(gateway.complete_json, target=str(item.get("target")
+                                                                         or ""),
+                                       exchange=_exchange(item), deadline_s=deadline_s,
+                                       tags={"consumer": SIGN_CONSUMER, "session": SESSION})
+            except Exception as exc:  # noqa: BLE001 - a failed call is counted
+                out.append({"item": item.get("item"), "shown_sign": "failed",
+                            "failed": f"{type(exc).__name__}: {exc}"[:200]})
+                continue
+            row = {"item": item.get("item"), "shown_sign": sign}
+            if fh is not None:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                fh.flush()
+            out.append(row)
+    finally:
+        if fh is not None:
+            fh.close()
+    return out
+
+
+def sign_counts(store: Any, from_journal: str | Path, *, examples: int) -> dict[str, Any]:
+    """BRIEF 946 (3)'s counts, from a finished `--full-pass` journal and the
+    held rows, with NO model call: `full_report` over the journaled items
+    (by answer; the sign-opposed every one, `examples` none-shown), plus each
+    held item's stored sign against the shown one. Read only."""
+    from mind import taste_origin
+
+    done = read_journal(from_journal)
+    judged = [{**i, "result": done[journal_key(i)]} for i in taste_origin.held_all(store)
+              if journal_key(i) in done]
+    out = full_report(judged, examples=examples)
+    by_stored: dict[str, dict[str, int]] = {"+": {}, "-": {}}
+    for j in judged:
+        shown = str(j["result"].get("shown_sign") or "missing")
+        table = by_stored["+" if j["polarity"] > 0 else "-"]
+        table[shown] = table.get(shown, 0) + 1
+    return {**out, "mode": "946-sign-counts", "from_journal": str(from_journal),
+            "stored_by_shown": by_stored,
+            "none_shown_count": out["counts"]["shown_sign"].get("none", 0),
+            "mixed_shown_count": out["counts"]["shown_sign"].get("mixed", 0)}
+
+
 def brain_active() -> str:
     got = subprocess.run(["systemctl", "--user", "is-active", BRAIN_UNIT],
                          capture_output=True, text=True, timeout=10, check=False)
@@ -579,7 +678,30 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--replay", default="",
                     help="brief 945's bar: a JSONL of {key, target}; prints one "
                     "{key, kind, target_named} line per key (read-only)")
+    ap.add_argument("--sign-replay", default="",
+                    help="brief 946's bar: a JSON list of {item, target, exchange: "
+                    "[{who, text}]}; prints one {item, shown_sign} line per item "
+                    "through the miner's sign read (read-only; --deadline, --journal)")
+    ap.add_argument("--sign-counts", action="store_true",
+                    help="brief 946 (3): the counts by stored and shown sign from a "
+                    "finished --full-pass journal (--from-journal); no model call")
     args = ap.parse_args(argv)
+    if args.sign_replay:
+        got = asyncio.run(sign_replay(gateway_from(args), read_sign_replay(args.sign_replay),
+                                      deadline_s=args.deadline,
+                                      journal=args.journal or None))
+        for row in got:
+            print(json.dumps(row, ensure_ascii=False))
+        return 0
+    if args.sign_counts:
+        from brain.store import Store
+
+        if not args.from_journal:
+            raise SystemExit("--sign-counts needs --from-journal (the --full-pass journal)")
+        with Store.open_read_only(args.db) as store:
+            print(json.dumps(sign_counts(store, args.from_journal, examples=args.examples),
+                             indent=1, ensure_ascii=False))
+        return 0
     if args.replay:
         from brain.store import Store
 

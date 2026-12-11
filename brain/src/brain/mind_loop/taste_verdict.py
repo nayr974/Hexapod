@@ -90,7 +90,10 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from mind.position import cap_of
 from mind.taste import Verdict
+
+from mind import taste_origin as _origin
 
 from ..decision import questions as _q
 from ..gateway import JsonRequest
@@ -496,6 +499,131 @@ class OriginJudge:
         return {"by_origin": dict(self.by_origin)}
 
 
+# ------------------------------------------- BRIEF 946 (1): the sign read
+
+
+#: BRIEF 946 (1): THE MINER READS THE SIGN FROM THE EXCHANGE, NOT ONE LINE.
+#: The line call above is the trigger (cheap, one line, most lines mint
+#: nothing); a line it reads as a verdict is read again across its exchange
+#: (`taste_origin.exchange_turns`, the shape the origin judge is shown): the
+#: robot's lines on the target, his around them, one call answering what the
+#: exchange shows. The stored sign is the shown one; mixed and none write no
+#: taste. The butter exchange ("Please don't smear butter on my joints." ...
+#: "so it must be good") is a disliking, not the last line's liking.
+SIGN_KEY = "sign"
+SIGN_SCHEMA_NAME = "taste_sign"
+#: The answers are `taste_origin.SIGNS`, declared once. ROOM FOR ONE MORE
+#: FIELD (brief 947's strength, in this same call): the cap is `cap_of` this
+#: schema reckoned indented, so a field added here moves the cap with it.
+SIGN_SCHEMA: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {SIGN_KEY: {"type": "string", "enum": list(_origin.SIGNS)}},
+    "required": [SIGN_KEY],
+    "additionalProperties": False,
+}
+SIGN_MAX_TOKENS = cap_of(SIGN_SCHEMA, indent=_origin.INDENT)
+#: The exchange is longer than one line (at most 16 turns, whole).
+SIGN_DEADLINE_S = 20.0
+SIGN_SYSTEM = (
+    "You read one exchange between Ryan and the robot and say what reaction "
+    "the ROBOT shows toward the target across all of its own lines in it, "
+    "read together, not from any one line alone. His lines are there so you "
+    "can follow the talk; his feelings are not the robot's. Answer liking when "
+    "its lines, taken together, show it likes the target; disliking when they "
+    "show it dislikes it (a refusal, a plea, annoyance, a complaint); mixed "
+    "when they plainly show both; none when they show no reaction of its own "
+    "(a joke, a turn of phrase, wordplay, echoing him, losing the thread). A "
+    "last line that turns the subject into a joke does not undo a reaction "
+    "its earlier lines showed."
+)
+ROBOT_ROLES = frozenset({"assistant", "robot"})
+
+
+def sign_messages(*, target: str, exchange: Sequence[Mapping[str, Any]]
+                  ) -> list[dict[str, str]]:
+    """The sign read's messages. Pure. `exchange` is oldest first, each
+    `{role, text}` (`exchange_turns`' shape; `role` "assistant" is the
+    robot), every line whole."""
+    shown = "\n".join(
+        f"{'Robot' if str(t.get('role') or '') in ROBOT_ROLES else 'Ryan'}: "
+        f"{' '.join(str(t.get('text') or '').split())}" for t in exchange) or "(no lines)"
+    return [{"role": "system", "content": SIGN_SYSTEM},
+            {"role": "user", "content": f"The target: {target}\nThe exchange:\n{shown}"}]
+
+
+def sign_request(messages: Sequence[Mapping[str, str]], *, tier: str = TIER,
+                 deadline_s: float = SIGN_DEADLINE_S,
+                 tags: Mapping[str, str] | None = None) -> JsonRequest:
+    """BRIEF 946 (1): the one structured call that reads the sign."""
+    return JsonRequest(
+        tier=tier, priority=PRIORITY, deadline_s=deadline_s, messages=list(messages),
+        schema=SIGN_SCHEMA, schema_name=SIGN_SCHEMA_NAME, max_tokens=SIGN_MAX_TOKENS,
+        **_sampling.request_kwargs(_sampling.JUDGING),
+        tags=dict(tags or {"consumer": "mind.taste_sign"}))
+
+
+async def read_sign(ask: Callable[[Any], Any], *, target: str,
+                    exchange: Sequence[Mapping[str, Any]],
+                    deadline_s: float = SIGN_DEADLINE_S,
+                    tags: Mapping[str, str] | None = None) -> str:
+    """THE MINER'S SIGN READ, one call: liking / disliking / mixed / none.
+    The write path (`SignReader`) and the bar's replay (the cull tool's
+    `--sign-replay`) both come here. A reply with no answer of the four is
+    `none` (it shows nothing that can be written); `ask` raising is the
+    caller's."""
+    reply = await ask(sign_request(sign_messages(target=target, exchange=exchange),
+                                   deadline_s=deadline_s, tags=tags))
+    got = str((reply or {}).get(SIGN_KEY) or "").strip().lower() \
+        if isinstance(reply, Mapping) else ""
+    return got if got in _origin.SIGNS else "none"
+
+
+def signed_verdict(verdict: Verdict, sign: str) -> Verdict:
+    """The verdict as the exchange shows it: liking +1, disliking -1; mixed
+    and none polarity 0 (`accept_verdict` refuses it: no taste), the target
+    kept so the shadow row says what was not written, the answer
+    `shown_<sign>` so it never reads as the line's `neither`."""
+    from dataclasses import replace
+
+    if sign == "liking":
+        return replace(verdict, polarity=1, answer=_q.VERDICT_LIKES)
+    if sign == "disliking":
+        return replace(verdict, polarity=-1, answer=_q.VERDICT_DISLIKES)
+    return replace(verdict, polarity=0, answer=f"shown_{sign}")
+
+
+class SignReader:
+    """BRIEF 946 (1): before a minted verdict is judged for its origin, its
+    sign is read across the exchange (`exchange_turns`, a store read off the
+    loop). No answer raises `VerdictUnavailable` (rule 125)."""
+
+    def __init__(self, store: Any, ask: Callable[[Any], Any], *, session_id: str) -> None:
+        self.store = store
+        self._ask = ask
+        self.session_id = session_id
+        self.by_sign: dict[str, int] = {}
+        self.turned = 0
+
+    async def ajudge(self, row: Mapping[str, Any], text: str, verdict: Verdict) -> Verdict:
+        exchange = await asyncio.to_thread(
+            _origin.exchange_turns, self.store, session_id=self.session_id,
+            ref=row.get("id"), target=str(verdict.target))
+        if not exchange:
+            exchange = [{"id": row.get("id"), "role": "assistant", "text": text}]
+        try:
+            sign = await read_sign(self._ask, target=str(verdict.target), exchange=exchange)
+        except Exception as exc:  # noqa: BLE001 - every failure is no answer
+            raise VerdictUnavailable(
+                f"the sign was not read ({type(exc).__name__})") from exc
+        self.by_sign[sign] = self.by_sign.get(sign, 0) + 1
+        got = signed_verdict(verdict, sign)
+        self.turned += 1 if got.polarity not in (0, verdict.polarity) else 0
+        return got
+
+    def counters(self) -> dict[str, Any]:
+        return {"by_sign": dict(self.by_sign), "sign_turned": self.turned}
+
+
 def gateway_ask_request(gateway: Any, *, hold_bound: Callable[[], float] | None = None
                         ) -> Callable[[Any], Any]:
     """BRIEF 930: `gateway_ask_async`'s hold wait, for a built request."""
@@ -551,6 +679,15 @@ __all__ = [
     "origin_request",
     "MAX_TOKENS",
     "PRIORITY",
+    "SIGN_KEY",
+    "SIGN_MAX_TOKENS",
+    "SIGN_SCHEMA",
+    "SIGN_SCHEMA_NAME",
+    "SignReader",
+    "read_sign",
+    "sign_messages",
+    "sign_request",
+    "signed_verdict",
     "STATE_CANDIDATES_MAX",
     "SYSTEM",
     "TARGET_CHARS",

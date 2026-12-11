@@ -834,6 +834,8 @@ class MindLoop:
         self._taste_classifier: Any = None
         #: BRIEF 930: the origin judgement, built beside the classifier.
         self._taste_origin: Any = None
+        #: BRIEF 946 (1): the exchange's sign read, built beside them.
+        self._taste_sign: Any = None
         self.clock = clock or time.time
         #: BRIEF 513: the own-hand task runs in flight, by task id, so a spin
         #: never starts a second reading of one task while the first runs.
@@ -1142,6 +1144,13 @@ class MindLoop:
         self._taste_origin = OriginJudge(
             self.store, gateway_ask_request(self.gateway, hold_bound=self._taste_hold_bound),
             session_id=self.config.session_id)
+        #: BRIEF 946 (1): built with them, so no verdict is judged or written
+        #: on one line's sign: the exchange's is read first.
+        from .taste_verdict import SignReader
+
+        self._taste_sign = SignReader(
+            self.store, gateway_ask_request(self.gateway, hold_bound=self._taste_hold_bound),
+            session_id=self.config.session_id)
         log.info(
             "mind: taste verdicts ON (BRAIN_MIND_TASTE_VERDICTS) -- "
             "VerdictClassifier built on the model gateway (TASK 314), "
@@ -1183,6 +1192,11 @@ class MindLoop:
                     break
                 try:
                     verdict = await classifier.ajudge(text, plan["candidates"])
+                    #: BRIEF 946 (1): the sign is the exchange's, not the
+                    #: line's; mixed or none is polarity 0 and writes nothing.
+                    sign = self._taste_sign
+                    if sign is not None and taste_engine.accept_verdict(verdict, primed=()):
+                        verdict = await sign.ajudge(row, text, verdict)
                     #: BRIEF 930 (a): a verdict that would be written is
                     #: judged for its origin first; caught is not written.
                     origin = None
@@ -1267,6 +1281,8 @@ class MindLoop:
         if classifier is not None:
             payload.update(classifier.counters())
             summary["classifier"] = classifier.counters()
+            if self._taste_sign is not None:
+                payload.update(self._taste_sign.counters())
         append_ledger(self.store, taste_engine.LEDGER_SOURCE, payload, writer=WRITER)
         return summary
 

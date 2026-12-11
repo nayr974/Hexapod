@@ -68,10 +68,15 @@ def gateway(verdict: str, origin):
 
         async def complete_json(self, req):
             self.requests.append(req)
+            #: BRIEF 946: the exchange's sign, and the origin's shown sign,
+            #: answered as the verdict's own (the sign is not what is tested).
+            sign = "liking" if verdict == q.VERDICT_LIKES else "disliking"
+            if req.schema_name == tv.SIGN_SCHEMA_NAME:
+                return {tv.SIGN_KEY: sign}
             if req.schema_name != q.VERDICT.kind:  # the origin judgement
                 #: BRIEF 945: the write path's two more required answers.
                 return {"target_is": "thing", "own_ground_found": "yes",
-                        **origin(rows_of(req))}
+                        "shown_sign": sign, **origin(rows_of(req))}
             return {tv.ANSWER_KEY: verdict, tv.TARGET_KEY: TARGET}
 
     return _Gateway()

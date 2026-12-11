@@ -77,9 +77,14 @@ class Gateway:
 
     async def complete_json(self, req):
         self.requests.append(req)
+        #: BRIEF 946: the exchange's sign and the origin's shown sign,
+        #: answered as the verdict's own (the sign is not what is tested).
+        sign = "liking" if self.verdict == q.VERDICT_LIKES else "disliking"
+        if req.schema_name == tv.SIGN_SCHEMA_NAME:
+            return {tv.SIGN_KEY: sign}
         if req.schema_name != q.VERDICT.kind:
             self.origin_calls += 1
-            return self.origin(rows_of(req), self.origin_calls)
+            return {"shown_sign": sign, **self.origin(rows_of(req), self.origin_calls)}
         return {tv.ANSWER_KEY: self.verdict, tv.TARGET_KEY: self.target}
 
 

@@ -457,6 +457,8 @@ CALLERS: tuple[Caller, ...] = (
     Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
     #: BRIEF 930: a liking's origin (own / shared / caught), judged.
     Caller("taste origin", "a", JUDGING, "brain.mind_loop.taste_verdict", "origin_request"),
+    #: BRIEF 946 (1): the sign a verdict's exchange shows, read.
+    Caller("taste sign", "a", JUDGING, "brain.mind_loop.taste_verdict", "sign_request"),
     Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),
     Caller("social interpret", "b", JUDGING, "brain.social.l4", "interpret_request"),
     Caller("camera detail", "b", DESCRIBING, "brain.tools.camera", "camera"),

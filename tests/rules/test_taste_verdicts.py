@@ -169,8 +169,14 @@ def gateway_stub(engine) -> object:
     class _Gateway:
         def __init__(self) -> None:
             self.requests: list[object] = []
+            self.last: object = None
 
         async def complete_json(self, req):
+            #: BRIEF 946: the exchange's sign and the origin's shown sign,
+            #: answered as the line's own verdict (these arms test the line).
+            sign = "disliking" if self.last == q.VERDICT_DISLIKES else "liking"
+            if req.schema_name == tv.SIGN_SCHEMA_NAME:
+                return {tv.SIGN_KEY: sign}
             if req.schema_name != q.VERDICT.kind:
                 #: BRIEF 930: the origin judgement the loop asks before it
                 #: writes a liking: `own`, citing the robot's own earlier
@@ -179,11 +185,14 @@ def gateway_stub(engine) -> object:
                 own = re.findall(r"^\[(E\d+)\] \((own_line|taste|opinion)\) ",
                                  req.messages[-1]["content"], re.M)
                 return {"target_is": "thing", "own_ground_found": "yes",  # BRIEF 945
+                        "shown_sign": sign,
                         "origin": "own", "cites": [{"row": t, "kind": k} for t, k in own[:1]],
                         "why": "it said so before"}
             self.requests.append(req)
             state = req.messages[-1]["content"]
-            return engine(state)
+            got = engine(state)
+            self.last = got.get(tv.ANSWER_KEY) if isinstance(got, dict) else None
+            return got
 
     return _Gateway()
 
