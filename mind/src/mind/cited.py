@@ -52,6 +52,7 @@ NAME_CHARS = 40
 OVERHEARD_CHARS = 140
 TOKEN_CHARS = 10
 CITES_MAX = 3
+SUBJECTS_MAX = 3
 LIST_MAX = {"events": 8, "people": 4, "themes": 3, "reactions": 3, "questions": 3,
             "intentions": 3, "subjects": 4, "overheard": 3}
 
@@ -69,10 +70,15 @@ def _cites() -> dict[str, Any]:
 
 
 def _claim(chars: int) -> dict[str, Any]:
+    #: Planning (952, decision 371): who a claim is about is the call's own
+    #: answer (`subjects`, from the people it was shown), never a word list.
     return {"type": "object", "additionalProperties": False,
             "properties": {"text": {"type": "string", "maxLength": chars},
-                           "cites": _cites()},
-            "required": ["text", "cites"]}
+                           "cites": _cites(),
+                           "subjects": {"type": "array", "maxItems": SUBJECTS_MAX,
+                                        "items": {"type": "string",
+                                                  "maxLength": NAME_CHARS}}},
+            "required": ["text", "cites", "subjects"]}
 
 
 def _list(field: str, chars: int) -> dict[str, Any]:
@@ -112,9 +118,10 @@ CITE_RULES: tuple[str, ...] = (
     f" (\"t123\", \"m45\"), at most {CITES_MAX}. An item with no shown token is thrown"
     " away. Yesterday, the roster and the story carry no tokens: they are never"
     " a source.",
-    "Write only what the cited rows say. Anything about him (what he said, did,"
-    " wants or feels) cites a line of his said to you; a line of someone else, or"
-    " of someone not named, is never his.",
+    "Each item names in `subjects` who it is about, from 'People in these rows'"
+    " (empty when it is about no one). Write only what the cited rows say."
+    " Anything about him (what he said, did, wants or feels) cites a line of his"
+    " said to you; a line of someone else, or of someone not named, is never his.",
     "Lines under 'Overheard in the room' were not said to you: they go only in"
     " `overheard`, a few short items citing them, and never in people, the"
     " feel, intentions or anything said of him. A name heard only there is not"
@@ -133,7 +140,12 @@ JOIN_SYSTEM = (
     " side by side. Overheard items stay in `overheard` only."
 )
 
-_HIM_WORDS = re.compile(r"\b(he|him|his|himself|he's|he'd|he'll)\b", re.IGNORECASE)
+#: Why a claim fell, as the dry run lists it.
+DROP_UNCITED = "uncited"
+DROP_NOT_SHOWN = "cite not shown"
+DROP_OVERHEARD = "overheard only, outside the overheard section"
+DROP_NOT_HIS = "about him without his turn"
+DROP_NO_GROUND = "person without ground"
 
 
 def tokens_in(text: str) -> list[str]:
@@ -152,11 +164,14 @@ def row_info(*, kind: str, who: str, at: str, text: str, table: str,
             "id": int(row_id), "overheard": kind == KIND_OVERHEARD}
 
 
-def about_him(text: str, his_name: str = HIS_NAME) -> bool:
-    """Does a claim speak of him: his name, or he/him/his (another person's
-    'he' is held to the same bar, which only ever drops)."""
-    words = f" {slug(text)} "
-    return f" {slug(his_name)} " in words or bool(_HIM_WORDS.search(str(text or "")))
+def about_him(subjects: Iterable[Any], text: str = "", his_name: str = HIS_NAME) -> bool:
+    """Is a claim about him: the call's own answer (`subjects` names him),
+    with his name in the text as the one backstop. Never a pronoun list
+    (decision 371): "he" in a claim about Alec is Alec."""
+    him = slug(his_name)
+    if any(slug(s) == him for s in subjects or ()):
+        return True
+    return f" {him} " in f" {slug(text)} "
 
 
 def _cited(raw: Any, given: Iterable[str]) -> list[str]:
@@ -169,6 +184,18 @@ def _cited(raw: Any, given: Iterable[str]) -> list[str]:
             if tok in allowed and tok not in out:
                 out.append(tok)
     return out
+
+
+def _raw_cites(raw: Any) -> list[str]:
+    """The cites as the model wrote them, verbatim."""
+    if isinstance(raw, str):
+        return [raw]
+    return [str(c) for c in raw] if isinstance(raw, Sequence) else []
+
+
+def _subjects(item: Any) -> list[str]:
+    value = item.get("subjects") if isinstance(item, Mapping) else None
+    return [str(s) for s in value] if isinstance(value, list) else []
 
 
 def _text(item: Any, key: str = "text") -> str:
@@ -192,42 +219,57 @@ class Checker:
         self.rows = rows
         self.his_name = his_name
         self.dropped: dict[str, int] = {}
+        #: Each dropped claim, verbatim, with its reason (the dry run lists them).
+        self.dropped_claims: list[dict[str, Any]] = []
 
-    def _drop(self, why: str) -> None:
+    def _drop(self, why: str, field: str, text: str, raw: Any, name: str) -> None:
         self.dropped[why] = self.dropped.get(why, 0) + 1
+        item: dict[str, Any] = {"field": field, "text": text, "reason": why,
+                                "cites_given": _raw_cites(raw)}
+        if name:
+            item["name"] = name
+        self.dropped_claims.append(item)
 
     def _kind(self, tok: str) -> str:
         return str((self.rows.get(tok) or {}).get("kind") or "")
 
-    def claim(self, field: str, text: str, raw: Any, *, name: str = "") -> list[str] | None:
+    def claim(self, field: str, text: str, raw: Any, *, name: str = "",
+              subjects: Iterable[Any] = ()) -> list[str] | None:
         """The claim's cites when it stands, else None (counted by why)."""
         if not text:
             return None
+
+        def drop(why: str) -> None:
+            self._drop(why, field, text, raw, name)
+
+        named = _raw_cites(raw)
         cites = _cited(raw, self.given)
+        if not cites:
+            drop(DROP_NOT_SHOWN if any(tokens_in(c) for c in named) else DROP_UNCITED)
+            return None
         if field == OVERHEARD_FIELD:
             cites = [t for t in cites if self._kind(t) == KIND_OVERHEARD]
             if not cites:
-                self._drop("uncited")
+                drop(DROP_NOT_SHOWN)
                 return None
             return cites
-        had = bool(cites)
         cites = [t for t in cites if self._kind(t) in ADDRESSED]
         if not cites:
-            self._drop("overheard_only" if had else "uncited")
+            drop(DROP_OVERHEARD)
             return None
         his = [t for t in cites if self._kind(t) == KIND_HIS]
         if field == "people":
             own = [t for t in cites if self._kind(t) == KIND_SAID
                    and slug((self.rows.get(t) or {}).get("who")) == slug(name)]
-            if not his and not own:
-                self._drop("not_his")
+            if about_him([name, *subjects], "", self.his_name) and not his:
+                drop(DROP_NOT_HIS)
                 return None
-            if (about_him(name, self.his_name) or about_him(text, self.his_name)) and not his:
-                self._drop("not_his")
+            if not his and not own:
+                drop(DROP_NO_GROUND)
                 return None
             return cites
-        if (field in HIS_FIELDS or about_him(text, self.his_name)) and not his:
-            self._drop("not_his")
+        if (field in HIS_FIELDS or about_him(subjects, text, self.his_name)) and not his:
+            drop(DROP_NOT_HIS)
             return None
         return cites
 
@@ -241,21 +283,25 @@ class Checker:
                              ("emotional_texture", TEXTURE_CHARS)):
             item = reply.get(field)
             text = truncate(_text(item), chars)
+            about = _subjects(item)
             cites = self.claim(field, text, (item or {}).get("cites")
-                               if isinstance(item, Mapping) else None)
+                               if isinstance(item, Mapping) else None, subjects=about)
             out[field] = text if cites else ""
             if cites:
-                out["claims"].append({"field": field, "text": text, "cites": cites})
+                out["claims"].append({"field": field, "text": text, "cites": cites,
+                                      **({"subjects": about} if about else {})})
         for field in LIST_FIELDS:
             kept: list[str] = []
             for item in _items(reply.get(field))[:LIST_MAX[field]]:
                 text = truncate(_text(item), SUBJECT_CHARS if field == "subjects"
                                 else CLAIM_CHARS)
+                about = _subjects(item)
                 cites = self.claim(field, text, item.get("cites")
-                                   if isinstance(item, Mapping) else None)
+                                   if isinstance(item, Mapping) else None, subjects=about)
                 if cites and text not in kept:
                     kept.append(text)
-                    out["claims"].append({"field": field, "text": text, "cites": cites})
+                    out["claims"].append({"field": field, "text": text, "cites": cites,
+                                          **({"subjects": about} if about else {})})
             out[field] = kept
         people: list[dict[str, str]] = []
         for item in _items(reply.get("people"))[:LIST_MAX["people"]]:
@@ -276,6 +322,7 @@ class Checker:
             if cites:
                 out["overheard"].append({"text": text, "cites": cites})
         out["dropped"] = dict(self.dropped)
+        out["dropped_claims"] = list(self.dropped_claims)
         return out
 
 
@@ -305,8 +352,10 @@ def join_messages(parts: Sequence[Mapping[str, Any]], labels: Sequence[str] = ()
         body += [f"## Part {n}: {label}"]
         for claim in part.get("claims") or ():
             who = f" {claim['name']}:" if claim.get("name") else ""
+            about = (f" (about: {', '.join(claim['subjects'])})"
+                     if claim.get("subjects") else "")
             body.append(f"- {claim['field']}:{who} [{', '.join(claim['cites'])}] "
-                        f"{claim['text']}")
+                        f"{claim['text']}{about}")
         for item in part.get(OVERHEARD_FIELD) or ():
             body.append(f"- overheard: [{', '.join(item['cites'])}] {item['text']}")
         body.append("")

@@ -283,8 +283,8 @@ def test_a_long_requests_budget_grows_to_its_cap(tmp_path, loop) -> None:
         engine = Engine(limit=10_000)
         assert becoming.nightly(store, context(engine, loop, day), day).get("ok") is True
         big = engine.sent[-1]["max_tokens"]
-        cap = getattr(becoming, "COMPREHEND_MAX_TOKENS_CAP", becoming.COMPREHEND_MAX_TOKENS)
-        assert becoming.COMPREHEND_MAX_TOKENS < big <= cap, (big, cap)
+        #: BRIEF 952: every comprehend call asks the bounded schema's cap (942r).
+        assert big == becoming.COMPREHEND_CAP > becoming.COMPREHEND_MAX_TOKENS, big
 
 
 # ------------------------------------- (4) a leg that cannot finish says why
