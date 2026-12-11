@@ -5782,7 +5782,14 @@ in the room were not said to me". Distortions: a claim adds a named fact its 1 t
 (events 17/17/3, reactions 5/9/1, people 3/4); six claims cut off mid-sentence; "someone" rows credited to
 him. The checker dropped 118, 107 by an about-him rule that over-drops. One rework, bar unchanged.
 THE TASTE PASS'S TABLE is with him (a private page); nothing applied until his word. Recorded 2026-12-11 14:41Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 954 (`due_matched` computes each text once) -> 955 (a card is due only when its page changed) -> 952's one rework (claims held to their cites by a second read) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 954 7fd678fbb (GREEN 15:12:59Z, 20,014 tests), LIVE 12-11 15:13:13Z (0/0): `collect_matched`
+prepares each row and each page's names once (`prepare_text`, `prepare_page`, `match_prepared`); `MatchMemo`
+keeps the last run per row and is cleared by any change to what a match reads, so a day-job kick with nothing
+new matches nothing. On gx10-1, niced, 3,908 rows due: 66.77 s -> 15.55 s, and 0.49 s on a second pass; the
+same sha256 over every item's nominees in all four runs.
+953 STILL UNPROVEN: 0 `match_judged` rows; the day job has not been kicked since 14:38Z (0 `pages.matched`
+calls); its first write comes at the next kick or in tonight's window. Recorded 2026-12-11 15:14Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 955 (a card is due only when its page changed) -> 952's one rework (claims held to their cites by a second read) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
