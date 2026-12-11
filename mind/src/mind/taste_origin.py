@@ -98,6 +98,22 @@ SCHEMA: Mapping[str, Any] = {
     "required": ["origin", "cites", "why"],
     "additionalProperties": False,
 }
+#: BRIEF 930b: the engine writes its reply INDENTED by 2 (the 930 dry run's
+#: 30 cuts: "Unterminated string starting at: line ~33-37 column 10", the
+#: `why` opening after ~400 characters of indented cites), so the cap is
+#: reckoned on the reply as it is written (`position.cap_of(..., indent=)`).
+INDENT = 2
+
+#: BRIEF 930b, the cull TOOL only (never the write path's `SCHEMA`): does the
+#: target, read alone with no conversation, say what is liked or disliked.
+NAMES_FIELD = "names_a_thing"
+NAMES: tuple[str, ...] = ("yes", "no")
+TOOL_SCHEMA: Mapping[str, Any] = {
+    **SCHEMA,
+    "properties": {**SCHEMA["properties"],
+                   NAMES_FIELD: {"type": "string", "enum": list(NAMES)}},
+    "required": [*SCHEMA["required"], NAMES_FIELD],
+}
 
 SYSTEM = (
     "You decide where one of the robot's likings or dislikings comes from, "
@@ -112,6 +128,20 @@ SYSTEM = (
     "and SHARED must cite a row of the robot's own (taste, "
     "opinion, own_line, finding, position, soul); SHARED also cites one of "
     "his (his_turn, his_fact). Give the why plainly."
+)
+#: BRIEF 930b: the tool's one more question, in the same call.
+NAMES_ASK = (
+    " Also answer names_a_thing: read the target ALONE, with no conversation "
+    "around it. Does it say what is liked or disliked? yes when it names a "
+    "thing, a kind of thing or an idea; no when it only points at something "
+    "the talk supplied (such as 'that', 'that one', 'you', 'last Tuesday', "
+    "'the best option')."
+)
+#: BRIEF 930b: the cite rule, restated when a judgement's cite was refused.
+CITE_RULE = (
+    "Your last answer was refused: {reason}. The rule: cite ONLY rows shown "
+    "above, each by its token (E1, E2, ...) and its kind exactly as written "
+    "in its brackets. Answer again."
 )
 
 
@@ -243,26 +273,38 @@ def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
 
 
 def messages(*, target: str, polarity: int, line: str,
-             evidence: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
-    """The judgement's messages. Pure."""
+             evidence: Sequence[Mapping[str, Any]], names: bool = False,
+             refused: str = "") -> list[dict[str, str]]:
+    """The judgement's messages. Pure. BRIEF 930b: `names` (the tool's
+    `TOOL_SCHEMA`) asks `names_a_thing` too; `refused` (the retry) restates
+    the cite rule with what was refused."""
     leaning = "likes" if polarity > 0 else "dislikes"
     shown = "\n".join(f"[{r['token']}] ({r['kind']}) {r['text']}" for r in evidence) \
         or "(no rows)"
-    return [{"role": "system", "content": SYSTEM},
+    again = f"\n\n{CITE_RULE.format(reason=refused)}" if refused else ""
+    return [{"role": "system", "content": SYSTEM + (NAMES_ASK if names else "")},
             {"role": "user", "content": (
                 f"The robot {leaning}: {target}\n"
                 f"What it said: {truncate(line, TEXT_CHARS)}\n"
-                f"Evidence rows:\n{shown}")}]
+                f"Evidence rows:\n{shown}{again}")}]
 
 
 def check(reply: Any, evidence: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The judgement held in code. `{origin, grounds, why, refused}`:
     `refused` is "" when it stands, else the reason it does not (then
-    nothing is written). Pure."""
-    out: dict[str, Any] = {"origin": None, "grounds": [], "why": "", "refused": ""}
+    nothing is written). Pure.
+
+    BRIEF 930b: `cite_fault` is True when the refusal is a cite's (a row not
+    shown, or the wrong kind): the one refusal asked again once. A reply
+    with `names_a_thing` (the tool's) carries it through, yes/no or None."""
+    out: dict[str, Any] = {"origin": None, "grounds": [], "why": "", "refused": "",
+                           "cite_fault": False}
     if not isinstance(reply, Mapping):
         out["refused"] = "the reply was not an object"
         return out
+    if NAMES_FIELD in reply:
+        named = str(reply.get(NAMES_FIELD) or "").strip().lower()
+        out[NAMES_FIELD] = named if named in NAMES else None
     origin = str(reply.get("origin") or "").strip().lower()
     out["origin"] = origin or None
     out["why"] = truncate(str(reply.get("why") or ""), WHY_CHARS)
@@ -281,9 +323,11 @@ def check(reply: Any, evidence: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         row = by_token.get(token)
         if row is None:
             out["refused"] = f"it cites row {token!r}, which does not exist"
+            out["cite_fault"] = True
             return out
         if row["kind"] != kind:
             out["refused"] = f"it cites row {token} as {kind!r}; it is {row['kind']!r}"
+            out["cite_fault"] = True
             return out
         grounds.append({"row": token, "kind": kind, "ref": row["ref"],
                         "text": truncate(str(row["text"]), 120)})
@@ -398,7 +442,8 @@ def retire(store: StoreLike, judged: Iterable[Mapping[str, Any]], *,
 
 
 __all__ = [
-    "CITES_MAX", "HIS_KINDS", "KINDS", "ORIGINS", "OWN_KINDS", "SCHEMA", "SYSTEM",
+    "CITES_MAX", "CITE_RULE", "HIS_KINDS", "INDENT", "KINDS", "NAMES", "NAMES_ASK",
+    "NAMES_FIELD", "ORIGINS", "OWN_KINDS", "SCHEMA", "SYSTEM", "TOOL_SCHEMA",
     "WHY_CHARS", "check", "gather", "held", "messages", "retire", "stands",
     "subject_evidence",
 ]

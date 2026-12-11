@@ -390,11 +390,13 @@ class VerdictClassifier:
 
 
 #: BRIEF 930: the origin judgement's cap, from its schema's bounds (927).
-def _origin_cap() -> int:
+#: BRIEF 930b: reckoned on the reply INDENTED as the engine writes it
+#: (`taste_origin.INDENT`), so a reply at every bound is never cut.
+def _origin_cap(schema: Mapping[str, Any] | None = None) -> int:
     from mind.position import cap_of
-    from mind.taste_origin import SCHEMA
+    from mind.taste_origin import INDENT, SCHEMA
 
-    return cap_of(SCHEMA)
+    return cap_of(SCHEMA if schema is None else schema, indent=INDENT)
 
 
 ORIGIN_SCHEMA_NAME = "taste_origin"
@@ -404,17 +406,46 @@ ORIGIN_DEADLINE_S = 20.0
 
 def origin_request(messages: Sequence[Mapping[str, str]], *, tier: str = TIER,
                    deadline_s: float = ORIGIN_DEADLINE_S,
-                   tags: Mapping[str, str] | None = None) -> JsonRequest:
+                   tags: Mapping[str, str] | None = None,
+                   schema: Mapping[str, Any] | None = None) -> JsonRequest:
     """BRIEF 930: the one structured Tier A call that decides a liking's
     origin. Presence 0 is the request type's own (924); `max_tokens` is
-    `cap_of` the schema."""
+    `cap_of` the schema. BRIEF 930b: `schema` is the write path's `SCHEMA`
+    unless given (the cull tool's `TOOL_SCHEMA`)."""
     from mind.taste_origin import SCHEMA
 
+    schema = SCHEMA if schema is None else schema
     return JsonRequest(
         tier=tier, priority=PRIORITY, deadline_s=deadline_s,
-        messages=list(messages), schema=SCHEMA, schema_name=ORIGIN_SCHEMA_NAME,
-        max_tokens=_origin_cap(), **_sampling.request_kwargs(_sampling.JUDGING),
+        messages=list(messages), schema=schema, schema_name=ORIGIN_SCHEMA_NAME,
+        max_tokens=_origin_cap(schema), **_sampling.request_kwargs(_sampling.JUDGING),
         tags=dict(tags or {"consumer": "mind.taste_origin"}))
+
+
+async def judge_origin(ask: Callable[[Any], Any], evidence: Sequence[Mapping[str, Any]], *,
+                       target: str, polarity: int, line: str,
+                       tags: Mapping[str, str] | None = None,
+                       names: bool = False) -> dict[str, Any]:
+    """BRIEF 930b: the origin asked, and a judgement the cite check refused
+    (a row not shown, or the wrong kind) asked again ONCE with the cite rule
+    restated. Refused twice, it stays UNDECIDED (`undecided` True): refused,
+    so neither written nor retired. `names` (the cull tool only) asks
+    `names_a_thing` too under `TOOL_SCHEMA`. `ask` raising is the caller's."""
+    from mind import taste_origin
+
+    schema = taste_origin.TOOL_SCHEMA if names else None
+    refused = ""
+    for attempt in (1, 2):
+        messages = taste_origin.messages(target=target, polarity=polarity, line=line,
+                                         evidence=evidence, names=names, refused=refused)
+        reply = await ask(origin_request(messages, tags=tags, schema=schema))
+        result = taste_origin.check(reply, evidence)
+        result["asked"] = attempt
+        if not result["cite_fault"]:
+            return result
+        refused = result["refused"]
+    result["undecided"] = True
+    return result
 
 
 class OriginJudge:
@@ -437,16 +468,15 @@ class OriginJudge:
         evidence = await asyncio.to_thread(
             taste_origin.gather, self.store, target=str(verdict.target),
             session_id=self.session_id, ref=row.get("id"))
-        messages = taste_origin.messages(target=str(verdict.target),
-                                         polarity=verdict.polarity, line=text,
-                                         evidence=evidence)
         try:
-            reply = await self._ask(origin_request(messages))
+            #: BRIEF 930b: a refused cite is asked again once.
+            result = await judge_origin(self._ask, evidence, target=str(verdict.target),
+                                        polarity=verdict.polarity, line=text)
         except Exception as exc:  # noqa: BLE001 - every failure is no answer
             raise VerdictUnavailable(
                 f"the origin was not judged ({type(exc).__name__})") from exc
-        result = taste_origin.check(reply, evidence)
-        key = "refused" if result["refused"] else str(result["origin"])
+        key = "undecided" if result.get("undecided") else \
+            "refused" if result["refused"] else str(result["origin"])
         self.by_origin[key] = self.by_origin.get(key, 0) + 1
         return result
 
@@ -505,6 +535,7 @@ __all__ = [
     "DEADLINE_S",
     "OriginJudge",
     "gateway_ask_request",
+    "judge_origin",
     "origin_request",
     "MAX_TOKENS",
     "PRIORITY",

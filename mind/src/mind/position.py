@@ -726,9 +726,13 @@ def over_bound(value: Any, schema: Mapping[str, Any] | None, path: str = "reply"
     return ""
 
 
-def _widest(schema: Mapping[str, Any]) -> int:
+def _widest(schema: Mapping[str, Any], indent: int | None = None, depth: int = 0) -> int:
     """The most characters a reply held to `schema`'s bounds can take,
-    compact. ValueError on a field with no bound. Pure."""
+    compact, or (BRIEF 930b) indented by `indent` as an engine that writes
+    its JSON indented does: each member on its own line at its depth, a
+    space after each colon. ValueError on a field with no bound. Pure."""
+    if indent is not None:
+        return _widest_indented(schema, indent, depth)
     if "enum" in schema:
         return max(len(str(e)) + 2 for e in schema["enum"])
     kind = schema.get("type")
@@ -752,11 +756,29 @@ def _widest(schema: Mapping[str, Any]) -> int:
     raise ValueError(f"no bound for a {kind!r}")
 
 
-def cap_of(schema: Mapping[str, Any]) -> int:
+def _widest_indented(schema: Mapping[str, Any], indent: int, depth: int) -> int:
+    """`_widest` indented (BRIEF 930b): a member costs its newline, its
+    indentation and its comma; a container its closing line. Pure."""
+    kind = schema.get("type")
+    if "enum" in schema or kind not in ("array", "object"):
+        return _widest(schema)
+    inner = indent * (depth + 1)
+    close = 1 + indent * depth
+    if kind == "array":
+        if "maxItems" not in schema:
+            raise ValueError("an array with no maxItems")
+        item = _widest(schema["items"], indent, depth + 1)
+        return 2 + close + int(schema["maxItems"]) * (1 + inner + item + 1)
+    return 2 + close + sum(1 + inner + len(key) + 5 + _widest(sub, indent, depth + 1)
+                           for key, sub in (schema.get("properties") or {}).items())
+
+
+def cap_of(schema: Mapping[str, Any], *, indent: int | None = None) -> int:
     """BRIEF 927: the call's `max_tokens` from its schema's bounds: the
     widest reply they allow, at `REPLY_CHARS_PER_TOKEN`, so a reply inside
-    its bounds is never cut at the cap. Pure."""
-    return math.ceil(_widest(schema) / REPLY_CHARS_PER_TOKEN)
+    its bounds is never cut at the cap. BRIEF 930b: `indent` for an engine
+    that writes its reply indented (its whitespace is characters too). Pure."""
+    return math.ceil(_widest(schema, indent) / REPLY_CHARS_PER_TOKEN)
 
 
 #: BRIEF 927: was 900 by hand; now from the bounds.
