@@ -38,6 +38,8 @@ from mind import becoming
 from .test_562_a_held_single_call_leg_is_offered_again import (
     DIGEST,
     MOOD,
+    READ_ALL,
+    cited_reply,
     seed_turn,
     served_runner,
     the_day,
@@ -85,7 +87,11 @@ def until(predicate, timeout: float = 5.0) -> bool:
 
 def _wire(hold: SpeechHold) -> Wire:
     def reply(req):
-        return DIGEST if "comprehend" in str((req.tags or {}).get("consumer")) else MOOD
+        #: BRIEF 952: the digest as cited claims; 952r (1): their second read.
+        consumer = str((req.tags or {}).get("consumer"))
+        if "comprehend" in consumer:
+            return cited_reply(DIGEST)
+        return READ_ALL if "second_read" in consumer else MOOD
     return Wire(hold, reply)
 
 
@@ -144,6 +150,7 @@ def test_a_nightly_call_in_flight_is_aborted_held_and_asked_again_after_the_repl
     on_loop(loop, _over, hold)
     _answer(loop, wire, 2)
     _answer(loop, wire, 3)
+    _answer(loop, wire, 4)  # 952r (1): comprehend, its second read, then mood
     thread.join(10)
     runs = _runs(box)
     assert runs["becoming"]["state"] == DONE, runs["becoming"]
@@ -165,6 +172,7 @@ def test_a_nightly_call_due_while_a_reply_is_coming_starts_after_its_last_audio(
     on_loop(loop, _over, hold)
     _answer(loop, wire, 1)
     _answer(loop, wire, 2)
+    _answer(loop, wire, 3)  # 952r (1): comprehend, its second read, then mood
     thread.join(10)
     assert _runs(box)["becoming"]["state"] == DONE
 
