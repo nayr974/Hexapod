@@ -36,7 +36,6 @@ job fills `state.briefing`, and the tool arrives with the summarize job.
 
 from __future__ import annotations
 
-import collections
 import hashlib
 import html
 import json
@@ -1515,12 +1514,6 @@ def stories_told(stories: list[str], spoken: str) -> list[int]:
     return out
 
 
-def _spoken_text(store: Any, turn_id: int, outcome: str, spoken_chars: int | None) -> str:
-    """The reply as he heard it: the turn's text, cut at his barge-in."""
-    rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
-    return _heard_text((rows[0] if rows else {}).get("text"), outcome, spoken_chars)
-
-
 def _heard_text(text: Any, outcome: str, spoken_chars: int | None) -> str:
     from ..context.emotion_tags import strip_tags
 
@@ -1530,35 +1523,127 @@ def _heard_text(text: Any, outcome: str, spoken_chars: int | None) -> str:
     return said
 
 
-def _given_when_heard(store: Any, run_id: str, *, clock: Any = None) -> None:
-    """BRIEF 960: THE PATH THAT SPOKE IT MARKS IT. Today's briefing read on
-    this run is GIVEN when the run's reply reaches him (`RECORDER.when_heard`:
-    spoken to its end, or cut with some of it heard) -- his turn, an arrival's
-    or any other unasked turn alike; a reply never spoken (an inner pass, a
-    dropped reply) gives nothing. What the reply told of the summary's stories
-    is the mark's `told`; the rest stays his. Never raises."""
-    from ..mind_loop.speech_outcome import RECORDER
+#: BRIEF 960b: THE SUMMARIES OF THE DAY, newest last, so a reply is read
+#: against the summary that was current when it was said. On 12-11 the 16:20Z
+#: re-summary replaced the 13:20Z one the robot had read out, and the settle
+#: matched both deliveries against the wrong five stories. Stories only, the
+#: last `HISTORY_KEEP`; written beside `SUMMARY_KEY` by the summarise job.
+SUMMARY_HISTORY_KEY = "briefing.summary_history"
+HISTORY_KEEP = 16
 
-    def heard(turn_id: int, outcome: str, spoken_chars: int | None) -> None:
+
+def _iso_utc(epoch_s: float) -> str:
+    """The store's own ISO form (milliseconds, Z), for a `ts` comparison."""
+    return _dt_utc(epoch_s).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _json_of(value: Any) -> Any:
+    if isinstance(value, str):
         try:
-            from mind import intentions
-
-            stories = summary_state(store, now=clock)["stories"]
-            spoken = _spoken_text(store, turn_id, outcome, spoken_chars)
-            intentions.briefing_given(
-                store, now=_epoch_now(clock), stories=stories,
-                told=stories_told(stories, spoken), run_id=run_id, turn_id=int(turn_id),
-                outcome=outcome, by="briefing_read")
-        except Exception:  # noqa: BLE001 - a lost mark never costs the reply
-            log.warning("briefing: today's briefing was not marked given", exc_info=True)
-
-    _READ_RUNS.append(run_id)
-    RECORDER.when_heard(run_id, heard)
+            return json.loads(value)
+        except ValueError:
+            return None
+    return value
 
 
-#: BRIEF 960 (A): the runs whose reply the tool's own waiter marks, so the
-#: listener below does not mark the same reply twice. Bounded.
-_READ_RUNS: collections.deque[str] = collections.deque(maxlen=64)
+def ok_reads(store: Any, *, since: float | None = None,
+             run_id: str | None = None) -> list[dict[str, Any]]:
+    """BRIEF 960b (1): the ok `briefing_read` calls, from the `tool_calls`
+    TABLE (one row per call, written by the engine right after it): name
+    `briefing_read`, error null, the answer's `ok` not false; since `since`
+    and/or on `run_id`. Unbounded by count -- a bounded ledger scan found one
+    of 12-11's three. `{run_id, at, stories}`, oldest first."""
+    from mind.common import epoch
+
+    where: dict[str, Any] = {"name": TOOL_NAME}
+    if run_id:
+        where["run_id"] = str(run_id)
+    if since is not None:
+        where["ts"] = {">=": _iso_utc(since)}
+    out = []
+    for row in store.query("tool_calls", where=where, order="id"):
+        if row.get("error") not in (None, ""):
+            continue
+        result = _json_of(row.get("result"))
+        if isinstance(result, Mapping) and result.get("ok") is False:
+            continue
+        stories = [str(s) for s in ((result or {}).get("stories") or ())] \
+            if isinstance(result, Mapping) else []
+        out.append({"run_id": str(row.get("run_id") or ""), "at": epoch(row.get("ts")),
+                    "summary_at": epoch((result or {}).get("at"))
+                    if isinstance(result, Mapping) else None, "stories": stories})
+    return out
+
+
+def summary_at(store: Any, when: float) -> list[str]:
+    """BRIEF 960b (2): the stories of the summary CURRENT at `when`: the newest
+    at or before it among the summary history (`SUMMARY_HISTORY_KEY`), the
+    current row, and the summaries the tool answered with that day (their
+    `tool_calls` results). [] when none was."""
+    from mind.common import epoch
+
+    found: list[tuple[float, list[str]]] = []
+    hist = (store.get("state", SUMMARY_HISTORY_KEY) or {}).get("json")
+    for item in (hist or {}).get("summaries") or () if isinstance(hist, Mapping) else ():
+        if isinstance(item, Mapping):
+            found.append((epoch(item.get("at")) or 0.0, list(item.get("stories") or ())))
+    current = summary_state(store, now=lambda: _dt_utc(when))
+    if current["present"]:
+        found.append((epoch(current["at"]) or 0.0, list(current["stories"])))
+    for read in ok_reads(store, since=float(when) - 86400.0):
+        if read["summary_at"] and read["stories"]:
+            found.append((float(read["summary_at"]), read["stories"]))
+    before = [f for f in found if f[0] and f[0] <= float(when) and f[1]]
+    return max(before, key=lambda f: f[0])[1] if before else []
+
+
+def _keep_history(store: Any, payload: Mapping[str, Any], *, writer: str) -> None:
+    """BRIEF 960b: this summary appended to the history. Never raises."""
+    try:
+        hist = (store.get("state", SUMMARY_HISTORY_KEY) or {}).get("json")
+        items = list((hist or {}).get("summaries") or ()) if isinstance(hist, Mapping) else []
+        items.append({"at": payload.get("at"), "sha": payload.get("sha"),
+                      "stories": list(payload.get("stories") or ())})
+        store.set("state", SUMMARY_HISTORY_KEY,
+                  {"json": {"summaries": items[-HISTORY_KEEP:]}}, writer=writer)
+    except Exception:  # noqa: BLE001 - the summary is worth more than its history
+        log.warning("briefing: the summary history was not written", exc_info=True)
+
+
+def _delivery(store: Any, turn: Mapping[str, Any], outcome: str,
+              spoken_chars: int | None) -> dict[str, Any] | None:
+    """BRIEF 960b: what one reply that reached him gave. A run with an ok
+    `briefing_read` whose reply was SPOKEN is a delivery by that fact alone
+    (all of the read's stories); one he CUT gave what he heard of it. A reply
+    with no read is matched by its text against the summary current at its
+    time, and is a delivery only when it told a story. None otherwise."""
+    from mind.common import epoch
+
+    at = epoch(turn.get("ts"))
+    if at is None:
+        return None
+    run_id = str(turn.get("run_id") or "")
+    reads = ok_reads(store, run_id=run_id) if run_id else []
+    cite = {"at": float(at), "turn_id": int(turn["id"]), "run_id": run_id}
+    if reads:
+        stories = reads[-1]["stories"] or summary_at(store, at)
+        if outcome == "spoken":
+            return {**cite, "stories": stories, "told": list(range(len(stories))),
+                    "by": "briefing_read"}
+        heard = _heard_text(turn.get("text"), outcome, spoken_chars)
+        return {**cite, "stories": stories, "told": stories_told(stories, heard),
+                "by": "briefing_read"}
+    stories = summary_at(store, at)
+    told = stories_told(stories, _heard_text(turn.get("text"), outcome, spoken_chars))
+    return {**cite, "stories": stories, "told": told, "by": "spoken"} if told else None
+
+
+def _give(store: Any, got: Mapping[str, Any], *, outcome: str) -> dict[str, Any] | None:
+    from mind import intentions
+
+    return intentions.briefing_given(store, now=got["at"], stories=got["stories"],
+                                     told=got["told"], run_id=got["run_id"],
+                                     turn_id=got["turn_id"], outcome=outcome, by=got["by"])
 
 
 def _due_today(store: Any, now: float) -> bool:
@@ -1582,20 +1667,18 @@ def heard_listener(store: Any, *, clock: Any = None) -> Any:
 
     def listen(turn_id: int, run_id: str, outcome: str, spoken_chars: int | None) -> None:
         try:
-            if run_id in _READ_RUNS:
-                return
             now = _epoch_now(clock)
             if not _due_today(store, now):
                 return
-            stories = summary_state(store, now=clock)["stories"]
-            told = stories_told(stories, _spoken_text(store, turn_id, outcome, spoken_chars))
-            if not told:
+            rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
+            if not rows:
                 return
-            from mind import intentions
-
-            intentions.briefing_given(store, now=now, stories=stories, told=told,
-                                      run_id=run_id, turn_id=int(turn_id), outcome=outcome,
-                                      by="spoken")
+            #: BRIEF 960b: given at its last spoken token -- now, not the
+            #: row's own `ts` (written when the run ended).
+            turn = {**rows[0], "ts": _iso_utc(now)}
+            got = _delivery(store, turn, outcome, spoken_chars)
+            if got is not None:
+                _give(store, got, outcome=outcome)
         except Exception:  # noqa: BLE001 - a lost mark never costs the reply
             log.warning("briefing: a heard reply was not read for the briefing",
                         exc_info=True)
@@ -1603,73 +1686,29 @@ def heard_listener(store: Any, *, clock: Any = None) -> Any:
     return listen
 
 
-#: BRIEF 960 (C): how far back the restart's settle looks (newest first).
-SETTLE_SCAN = 400
-
-
-def spoken_record(store: Any, *, now: float) -> dict[str, Any] | None:
-    """BRIEF 960 (C), (B): TODAY'S SPEECH RECORD of the briefing, while today's
-    is due: the assistant turns since it came due whose `speech_outcome` is
-    `spoken`, read against the summary's stories, plus any such turn whose run
-    called `briefing_read` ok. `{at, told, stories, turn_id, run_id}` for the
-    last delivering turn, or None when nothing of it was spoken. A cut turn is
-    not counted here (its cut point is the live path's)."""
-    from mind.common import epoch
-
+def spoken_record(store: Any, *, now: float) -> list[dict[str, Any]]:
+    """BRIEF 960 (C), (B) -> 960b: TODAY'S DELIVERIES, while today's is due:
+    every assistant turn since it came due whose `speech_outcome` is `spoken`
+    and that `_delivery` counts -- a run with an ok `briefing_read` (the
+    `tool_calls` table) by that fact, else its text against the summary
+    current at its time. Oldest first; [] when nothing of it was spoken. A cut
+    turn is not counted here (its cut point is the live path's)."""
     from mind import intentions
 
-    state = intentions.load(store)
-    due = intentions.briefing_due(state, now=now)
+    due = intentions.briefing_due(intentions.load(store), now=now)
     if not due["due"]:
-        return None
-    since = float(due["since"] or 0.0)
-    stories = summary_state(store, now=lambda: _dt_utc(now))["stories"]
-    turns = store.query("turns", where={"role": "assistant", "speech_outcome": "spoken"},
-                        order="id desc", limit=SETTLE_SCAN)
-    read_runs = _briefing_read_runs(store, since)
-    told: set[int] = set()
-    last: dict[str, Any] | None = None
-    for turn in turns:
-        at = epoch(turn.get("ts"))
-        if at is None or at < since:
-            break
-        got = stories_told(stories, _heard_text(turn.get("text"), "spoken", None))
-        if got or str(turn.get("run_id") or "") in read_runs:
-            told.update(got)
-            if last is None:
-                last = {"at": float(at), "turn_id": int(turn["id"]),
-                        "run_id": str(turn.get("run_id") or "")}
-    if last is None:
-        return None
-    return {**last, "told": sorted(told), "stories": stories}
+        return []
+    since = _iso_utc(float(due["since"] or 0.0))
+    turns = store.query("turns", where={"role": "assistant", "speech_outcome": "spoken",
+                                        "ts": {">=": since}}, order="id")
+    return [got for turn in turns
+            if (got := _delivery(store, turn, "spoken", None)) is not None]
 
 
 def _dt_utc(epoch_s: float) -> Any:
     import datetime as _dt
 
     return _dt.datetime.fromtimestamp(float(epoch_s), _dt.UTC)
-
-
-def _briefing_read_runs(store: Any, since: float) -> set[str]:
-    """The runs with an ok `briefing_read` call after `since` (tool-call rows)."""
-    from mind.common import epoch
-
-    out: set[str] = set()
-    for row in store.query("ledger", where={"source": rk.TOOL_CALL_SOURCE}, order="id desc",
-                           limit=SETTLE_SCAN):
-        at = epoch(row.get("ts"))
-        if at is None or at < since:
-            break
-        payload = row.get("json")
-        if isinstance(payload, str):
-            try:
-                payload = json.loads(payload)
-            except ValueError:
-                continue
-        if isinstance(payload, Mapping) and payload.get(rk.TOOL_CALL_NAME) == TOOL_NAME \
-                and payload.get(rk.TOOL_CALL_OK) is True:
-            out.add(str(payload.get(rk.TOOL_CALL_RUN_ID) or ""))
-    return out
 
 
 def bind_delivery(store: Any, *, clock: Any = None) -> dict[str, Any] | None:
@@ -1695,18 +1734,15 @@ def settle_from_record(store: Any, *, now: float) -> dict[str, Any] | None:
     open task does not survive a restart. None when nothing was spoken or
     nothing is due. Never raises."""
     try:
-        got = spoken_record(store, now=now)
-        if got is None:
-            return None
-        from mind import intentions
-
-        row = intentions.briefing_given(store, now=got["at"], stories=got["stories"],
-                                        told=got["told"], run_id=got["run_id"],
-                                        turn_id=got["turn_id"], outcome="spoken",
-                                        by="speech_record")
-        if row is not None:
-            log.info("briefing: today's briefing was spoken (turn %s): marked given at start",
-                     got["turn_id"])
+        row = None
+        for got in spoken_record(store, now=now):
+            #: In order, as they were said: two parts add up (`briefing_given`),
+            #: a whole closes it and the later ones find nothing due.
+            row = _give(store, {**got, "by": f"speech_record:{got['by']}"},
+                        outcome="spoken") or row
+            if row is not None:
+                log.info("briefing: today's briefing was spoken on run %s (turn %s): "
+                         "marked given at start", got["run_id"], got["turn_id"])
         return row
     except Exception:  # noqa: BLE001 - a start never fails on this
         log.warning("briefing: settling today's briefing from the record failed",
@@ -1767,12 +1803,10 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
             answer["calendar_stale"] = not cal["fresh"]
             age = cal.get("age_s")
             answer["calendar_age_hours"] = None if age is None else round(age / 3600.0, 1)
-        #: BRIEF 678b (2) -> 960: READ TO HIM IS DONE, and READ TO HIM is
-        #: the reply SPOKEN, on any turn (his, or an unasked one on his
-        #: arrival): the mark waits on this run's speech outcome, never on
-        #: the turn's source or the call alone.
-        if answer.get("ok") and getattr(ctx, "run_id", ""):
-            _given_when_heard(target, str(ctx.run_id), clock=clock)
+        #: BRIEF 678b (2) -> 960 -> 960b: READ TO HIM IS DONE, and READ TO
+        #: HIM is the reply SPOKEN, on any turn: the heard listener
+        #: (`heard_listener`, bound at start) finds this call's `tool_calls`
+        #: row by the run when its reply reaches him. Nothing is marked here.
         return answer
 
     async def _answer(target: Any) -> dict[str, Any]:
@@ -2030,6 +2064,10 @@ def summarize_handler(
         except Exception:  # noqa: BLE001
             log.warning("briefing: state.%s could not be written", SUMMARY_KEY,
                         exc_info=True)
+        #: BRIEF 960b: the day's summaries kept, so a reply is read against
+        #: the one current when it was said.
+        if payload.get("stories"):
+            _keep_history(store, payload, writer=writer)
 
     def _last_run(payload: dict[str, Any]) -> None:
         if store is None:

@@ -46,6 +46,11 @@ SUMMARY_TEXT = ("A wet morning on the island.\n\n## Highlights\n\n"
                 f"{STORM}\n\n{TRANSIT}")
 
 
+#: The test's wall clock (epoch), set by each step; the heard listener and
+#: the tool read it.
+CLOCK = [0.0]
+
+
 @pytest.fixture
 def store(tmp_path):
     from brain.mind_loop import speech_outcome
@@ -54,6 +59,11 @@ def store(tmp_path):
         was = RECORDER._store
         listeners = list(getattr(speech_outcome, "HEARD_LISTENERS", []))
         RECORDER.bind(handle)
+        CLOCK[0] = at(_day(), "06:00")
+        #: The brain's start (960b: the listener is the one live marker).
+        bind = getattr(briefing_module, "bind_delivery", None)
+        if bind is not None:
+            bind(handle, clock=lambda: utc(CLOCK[0]))
         try:
             yield handle
         finally:
@@ -78,11 +88,14 @@ def utc(epoch: float) -> dt.datetime:
 
 
 class StubGateway:
+    def __init__(self, text: str = SUMMARY_TEXT) -> None:
+        self.text = text
+
     async def complete(self, request):
-        return type("R", (), {"text": SUMMARY_TEXT})()
+        return type("R", (), {"text": self.text})()
 
 
-def run_job(store: Any, when: float) -> None:
+def run_job(store: Any, when: float, text: str = SUMMARY_TEXT) -> None:
     """The REAL summarise job, its fetch's cache fresh: it makes today's task."""
     store.set("state", briefing_module.CACHE_KEY, {"json": {
         "fetched_at": utc(when).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -90,14 +103,45 @@ def run_job(store: Any, when: float) -> None:
         "items": [{"title": f"headline {i}", "source": "https://feed.example"}
                   for i in range(3)], "ok": 1}}, writer=WRITER)
     asyncio.run(briefing_module.summarize_handler(
-        store=store, gateway=StubGateway(), clock=lambda: utc(when))())
+        store=store, gateway=StubGateway(text), clock=lambda: utc(when))())
     assert intentions.briefing_row(intentions.load(store))["due"], "the fixture's task"
 
 
+def stamp_ts(store: Any, table: str, rid: int, when: float) -> None:
+    """`ts` is the store's to write; a row's instant is set from the test day."""
+    import sqlite3
+
+    con = sqlite3.connect(store.path)
+    try:
+        con.execute(f"UPDATE {table} SET ts = ? WHERE id = ?",  # noqa: S608 - test's own
+                    (utc(when).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                     rid))
+        con.commit()
+    finally:
+        con.close()
+
+
 def read_on(store: Any, *, now: float, run_id: str, source: str) -> None:
+    """The tool on a run, with the rows the engine and the registry write for
+    it: one `tool_calls` row (the answer) and the `tool_call` ledger row."""
+    import json
+
+    from brain import row_keys as rk
+
+    CLOCK[0] = now
     (tool,) = briefing_module.build_tools(store, clock=lambda: utc(now))
     ctx = ToolContext(store=store, session_id=SESSION, run_id=run_id, turn_source=source)
-    assert asyncio.run(tool.executor({}, ctx))["ok"] is True
+    answer = asyncio.run(tool.executor({}, ctx))
+    assert answer["ok"] is True
+    rid = store.append("tool_calls", {"run_id": run_id, "name": "briefing_read",
+                                      "arguments": "{}", "result": json.dumps(answer),
+                                      "ms": 1, "error": None}, writer=WRITER)
+    stamp_ts(store, "tool_calls", int(rid), now)
+    lid = store.append("ledger", {"source": rk.TOOL_CALL_SOURCE, "json": {
+        "event": rk.TOOL_CALL_EVENT, rk.TOOL_CALL_FAMILY: "briefing",
+        rk.TOOL_CALL_NAME: "briefing_read", rk.TOOL_CALL_OK: True,
+        rk.TOOL_CALL_RUN_ID: run_id, "session_id": SESSION}}, writer=WRITER)
+    stamp_ts(store, "ledger", int(lid), now)
 
 
 def reply(store: Any, run_id: str, text: str, source: str) -> None:
@@ -181,11 +225,13 @@ def test_the_context_after_delivery_says_it_gave_it_and_when(store):
 def test_a_part_given_offers_only_the_rest(store):
     day = _day()
     run_job(store, at(day, "06:20"))
-    #: A greeting with the weather and the first story, on his arrival.
+    #: A read on his arrival that he cut after the weather and the first
+    #: story (960b: a read SPOKEN to its end is all of it, by that fact).
     part = f"Hey Ryan. Partly cloudy here, high of 7. {STORM}"
+    whole = f"{part} And {TRANSIT}"
     read_on(store, now=at(day, "08:30"), run_id="r-part", source="presence")
-    reply(store, "r-part", part, "presence")
-    speak("r-part", part)
+    reply(store, "r-part", whole, "presence")
+    cut("r-part", whole, heard=len(part))
     row = row_of(store)
     assert row.get("due"), "a part given leaves THE REST due"
     given = row[intentions.GIVEN_FIELD]
@@ -346,3 +392,114 @@ def test_C_a_briefing_spoken_before_a_restart_is_given_at_start(store):
     from brain import app
 
     assert "bind_delivery(self.store)" in inspect.getsource(app)
+
+
+# ======================================================= 960b: the live misses
+
+PRICE = ("Vancouver's benchmark home price slipped again in November, the sixth "
+         "monthly drop in a row.")
+WINDOWS = "Microsoft pushed a Windows update that broke printing for some offices."
+MCLEAN = "Don McLean announced a farewell tour with a stop in Victoria next spring."
+FIRST = f"An uneasy morning.\n\n## Highlights\n\n{PRICE}\n\n{WINDOWS}\n\n{MCLEAN}"
+LATER = ("A quiet afternoon.\n\n## Highlights\n\n"
+         "Ferry sailings were cancelled after a mechanical fault on the Coastal Renaissance.\n\n"
+         "The legislature passed a housing bill after a late-night sitting.\n\n"
+         "A rare snowy owl was spotted near the airport for a third day.\n\n"
+         "Hydro crews restored service across the peninsula by evening.\n\n"
+         "City council delayed a vote on the bike lane network until January.")
+
+
+def said_at(store: Any, run_id: str, text: str, when: float, *,
+            outcome: str = "spoken") -> int:
+    """An assistant turn of the record, its audio's outcome already written."""
+    rid = store.append("turns", {"session_id": SESSION, "role": "assistant",
+                                 "source": "presence", "run_id": run_id, "text": text,
+                                 "speech_outcome": outcome}, writer=WRITER)
+    stamp_ts(store, "turns", int(rid), when)
+    return int(rid)
+
+
+def restart(store: Any, when: float) -> None:
+    CLOCK[0] = when
+    briefing_module.bind_delivery(store, clock=lambda: utc(CLOCK[0]))
+
+
+def test_960b_a_delivery_of_the_first_of_two_summaries_settles_at_start(store):
+    """12-11: read on his arrival (rb40bc4044e14, 15:30:45Z, spoken t61696),
+    then the 16:20Z re-summary replaced the stories it had read."""
+    day = _day()
+    run_job(store, at(day, "06:20"), FIRST)
+    #: The record as the live brain left it (no listener heard it then).
+    from brain.mind_loop import speech_outcome
+
+    speech_outcome.HEARD_LISTENERS[:] = []
+    read_on(store, now=at(day, "08:30"), run_id="r-arrive", source="presence")
+    said_at(store, "r-arrive", "Hey Ryan. Partly cloudy here, high of 7. The usual "
+            "rundown is in.", at(day, "08:30"))
+    run_job(store, at(day, "10:20"), LATER)
+    assert row_of(store).get("due")
+    restart(store, at(day, "11:00"))
+    row = row_of(store)
+    assert "due" not in row, "a spoken briefing_read is a delivery by that fact"
+    assert row[intentions.GIVEN_FIELD]["run_id"] == "r-arrive"
+    assert "gave him today's briefing at 08:30" in self_lines(store, at(day, "11:05"))[0]
+
+
+def test_960b_three_ok_reads_are_all_found_past_500_ledger_rows(store):
+    from brain.mind_loop import speech_outcome
+
+    from brain import row_keys as rk
+
+    day = _day()
+    run_job(store, at(day, "06:20"), FIRST)
+    speech_outcome.HEARD_LISTENERS[:] = []
+    read_on(store, now=at(day, "08:30"), run_id="r-1", source="presence")
+    said_at(store, "r-1", "Morning, Ryan. Here's the rundown.", at(day, "08:30"))
+    for i in range(500):
+        store.append("ledger", {"source": rk.TOOL_CALL_SOURCE, "json": {
+            "event": rk.TOOL_CALL_EVENT, rk.TOOL_CALL_NAME: "camera", rk.TOOL_CALL_OK: True,
+            rk.TOOL_CALL_RUN_ID: f"r-cam-{i}"}}, writer=WRITER)
+    read_on(store, now=at(day, "09:23"), run_id="r-2", source="inner_life")
+    read_on(store, now=at(day, "12:26"), run_id="r-3", source="inner_life")
+    found = briefing_module.ok_reads(store, since=at(day, "06:20"))
+    assert [r["run_id"] for r in found] == ["r-1", "r-2", "r-3"]
+    restart(store, at(day, "13:00"))
+    assert "due" not in row_of(store), "the first, spoken, is found and settles"
+
+
+def test_960b_a_no_tool_read_out_matches_the_summary_current_then(store):
+    """12-11 16:02:45Z (t61738): read out of context, no tool, from the 13:20
+    summary; the 16:20 re-summary is not what it is matched against."""
+    from brain.mind_loop import speech_outcome
+
+    day = _day()
+    run_job(store, at(day, "06:20"), FIRST)
+    speech_outcome.HEARD_LISTENERS[:] = []
+    said_at(store, "r-ctx", f"Here it is now: partly cloudy, high of 7. {PRICE} {WINDOWS} "
+            f"And {MCLEAN}", at(day, "09:02"))
+    run_job(store, at(day, "10:20"), LATER)
+    got = briefing_module.spoken_record(store, now=at(day, "11:00"))
+    assert [g["run_id"] for g in got] == ["r-ctx"]
+    assert got[0]["told"] == [0, 1, 2] and len(got[0]["stories"]) == 3, "the earlier one"
+    #: The same words said after the re-summary tell none of ITS stories.
+    said_at(store, "r-late", f"Earlier: {PRICE} {WINDOWS} And {MCLEAN}", at(day, "10:40"))
+    got = briefing_module.spoken_record(store, now=at(day, "11:00"))
+    assert [g["run_id"] for g in got] == ["r-ctx"]
+    restart(store, at(day, "11:00"))
+    assert "due" not in row_of(store)
+
+
+def test_960b_a_read_whose_reply_was_never_spoken_does_not_count(store):
+    from brain.mind_loop import speech_outcome
+
+    day = _day()
+    run_job(store, at(day, "06:20"), FIRST)
+    speech_outcome.HEARD_LISTENERS[:] = []
+    read_on(store, now=at(day, "08:30"), run_id="r-drop", source="voice")
+    said_at(store, "r-drop", f"Here's the news. {PRICE}", at(day, "08:30"),
+            outcome="cancelled")
+    assert [r["run_id"] for r in briefing_module.ok_reads(store, since=at(day, "06:20"))] \
+        == ["r-drop"]
+    assert briefing_module.spoken_record(store, now=at(day, "09:00")) == []
+    restart(store, at(day, "09:00"))
+    assert row_of(store).get("due"), "read, never spoken: not given"

@@ -2421,11 +2421,11 @@ def _briefing_given_close(store: Any, ctx: Any, arguments: Mapping[str, Any],
         return {"ok": True, "id": mind_intentions.BRIEFING_TASK_ID, "kind": "task",
                 "status": "given today", "said": mind_intentions.BRIEFING_SAID["given"]}
     record = briefing_integration.spoken_record(store, now=now)
-    if not he_says and record is None and given is None:
+    if not he_says and not record and given is None:
         return {"ok": False, "status": "refused",
                 "error": "no record says today's briefing was spoken to him: it is marked "
                          "given on his word that he had it, or once it has been read to him"}
-    stories = (record or {}).get("stories") \
+    stories = (record[-1]["stories"] if record else []) \
         or briefing_integration.summary_state(store)["stories"]
     row = mind_intentions.briefing_given(
         store, now=now, stories=stories, told=list(range(len(stories))),
