@@ -44,7 +44,7 @@ from mind.nightly import (
 )
 from mind.nightly import Digest as Context
 
-from mind import becoming, daynotes, nightly
+from mind import becoming, cited, daynotes, nightly
 
 TZ_NAME = becoming.DEFAULT_TZ
 TZ = ZoneInfo(TZ_NAME)
@@ -63,9 +63,14 @@ class Engine:
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self.sent: list[dict[str, Any]] = []
+        #: BRIEF 952r (1): the second read's requests, each claim kept whole.
+        self.reads: list[dict[str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
+        if cited.READ_HEAD in str(body["messages"][0]["content"]):
+            self.reads.append(body)
+            return sse(read_all(body["messages"]), "stop")
         self.sent.append(body)
         user = "\n".join(str(m.get("content") or "") for m in body["messages"]
                          if m.get("role") == "user")
@@ -107,18 +112,29 @@ class Engine:
         finish = "stop"
         if len(seen) > self.limit:
             content, finish = content[: len(content) // 2], "length"
-        half = len(content) // 2
-        chunks = [{"choices": [{"index": 0, "delta": {"content": part},
-                                "finish_reason": None}]}
-                  for part in (content[:half], content[half:])]
-        chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": finish}]})
-        chunks.append({"choices": [], "usage": {"prompt_tokens": 10,
-                                                "completion_tokens": 10,
-                                                "total_tokens": 20}})
-        text = "".join(f"data: {json.dumps({'id': 'chatcmpl-850', **c})}\n\n"
-                       for c in chunks) + "data: [DONE]\n\n"
-        return httpx.Response(200, content=text.encode(),
-                              headers={"content-type": "text/event-stream"})
+        return sse(content, finish)
+
+
+def read_all(messages: list[dict[str, Any]]) -> str:
+    """BRIEF 952r (1): the second read's answer, every claim "all"."""
+    user = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
+    return json.dumps({"verdicts": [{"n": int(n), "verdict": "all", "text": ""}
+                                    for n in re.findall(r"^Claim (\d+) ", user, re.M)]})
+
+
+def sse(content: str, finish: str) -> httpx.Response:
+    half = len(content) // 2
+    chunks = [{"choices": [{"index": 0, "delta": {"content": part},
+                            "finish_reason": None}]}
+              for part in (content[:half], content[half:])]
+    chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": finish}]})
+    chunks.append({"choices": [], "usage": {"prompt_tokens": 10,
+                                            "completion_tokens": 10,
+                                            "total_tokens": 20}})
+    text = "".join(f"data: {json.dumps({'id': 'chatcmpl-850', **c})}\n\n"
+                   for c in chunks) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=text.encode(),
+                          headers={"content-type": "text/event-stream"})
 
 
 @pytest.fixture()
