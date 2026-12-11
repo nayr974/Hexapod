@@ -70,6 +70,7 @@ from mind.seen_activity import is_refused as is_refused_activity
 
 from mind import fragment as fragment_mod
 from mind import hearing as hearing_mod
+from mind import own_word
 from mind import residents as residents_mod
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
@@ -3326,6 +3327,18 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     for effect in effects:
         kind = str(effect.get("kind"))
         text = str(effect.get("text") or "")
+        #: BRIEF 957: A CLAIM OF ITS OWN PAST RESTS ON WHAT HAPPENED. A moment,
+        #: a finding or a question that says what it dreamt, kept in a diary
+        #: or did last night needs a row of what happened among the refs its
+        #: line gives (`own_word.gate`); its own reply alone is something it
+        #: said, and the line is refused. A SELF line is `selfhood.offer`'s.
+        if kind in OWN_WORD_KINDS:
+            if own_word.gate(store, site=f"inner_life.{kind.lower()}",
+                             text=f"{text} {effect.get('to_him') or ''}".strip(),
+                             refs=[text, str(effect.get("source") or "")], now=now,
+                             premise=kind == "WONDER", writer=WRITER):
+                drop(f"{kind.lower()}_{own_word.WHY}")
+                continue
         if kind == "FEEL":
             tag = str(effect.get("tag") or "")
             if tag not in EMOTION_TAGS:
@@ -4918,6 +4931,9 @@ class InnerLife:
         #: says again what a recent mull left is not applied, nor its THOUGHT
         #: noted; counted on the row's drops by name.
         gist = "" if slipped else deliver.parse_thought(text)
+        if gist and own_word.claims_own_past(gist):
+            #: BRIEF 957: a gist of its own past needs a row of what happened.
+            gist = await asyncio.to_thread(kept_gist, self.store, gist, now=now)
         repeated = 0
         if getattr(self, "_mulling", False):
             effects, gist, repeated = without_repeats(
@@ -6527,6 +6543,24 @@ def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, A
 #: brain's context package never imports the mind (`blocks.py`'s own rule), so
 #: the two sides share a declared constant rather than two string literals.
 LAST_THOUGHT = "last_thought"
+
+#: BRIEF 957: the lines that store a claim (a moment, a finding, a question's
+#: premise), each asked `own_word.gate` before it is applied.
+OWN_WORD_KINDS = frozenset({"NOTE", "REFLECT", "REMEMBER", "RESOLVE", "DETAIL", "WONDER"})
+
+
+def kept_gist(store: Any, gist: str, *, now: float) -> str:
+    """BRIEF 957: the pass's closing line, or "" when it states its own past
+    (a diary, a dream, last night) with no row of what happened among the
+    refs it gives: 12-11's "The shelf made it into last night's diary ..."
+    rested on its own reply alone and was kept as the thought. Refused by
+    `own_word.gate` (its row says `inner_life.gist`). Reads the store only for
+    such a line."""
+    if not gist or not own_word.claims_own_past(gist):
+        return gist
+    why = own_word.gate(store, site="inner_life.gist", text=gist, refs=[gist], now=now,
+                        writer=WRITER)
+    return "" if why else gist
 
 
 def note_thought(store: Any, gist: str, *, trigger: str, now: float) -> dict[str, Any] | None:

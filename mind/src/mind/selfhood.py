@@ -657,6 +657,16 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
         if why:
             _ledger(store, EVENT_REFUSED, {"origin": origin, "why": why})
             return {"outcome": "refused", "why": why}
+        #: BRIEF 957: 789's ground, WIDENED. An observation of its own past
+        #: (a dream, a diary, last night) needs a row of what happened; its
+        #: own reply is evidence of how it talks, never of what it tells of.
+        from . import own_word
+
+        why = own_word.gate(store, site=f"selfhood.{origin}", text=text, refs=list(refs),
+                            now=now)
+        if why:
+            _ledger(store, EVENT_REFUSED, {"origin": origin, "why": why})
+            return {"outcome": "refused", "why": why}
     got = {r: resolve(store, r, tz=tz) for r in dict.fromkeys(str(r) for r in refs)}
     items = [e for e in got.values() if e is not None]
     record = _refs_record(raw, refs, got)

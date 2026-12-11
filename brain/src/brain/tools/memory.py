@@ -112,6 +112,7 @@ from mind.people import fact_key as people_fact_key
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from mind import intentions as mind_intentions
+from mind import own_word as mind_own_word
 
 from .config import ToolsConfig
 from .registry import INNER_LIFE_SOURCE, Tool, unknown_arguments
@@ -367,6 +368,14 @@ def _hearing_ground(store: Any, ctx: Any, question: str, why: str, cites: Any,
 
 #: The site's name on the refusal row (`mind.fragment.SITE_NOTE_CURIOSITY`).
 SITE_NOTE_CURIOSITY = "note_curiosity"
+
+#: BRIEF 957: what a write answers when it states the robot's own past (a
+#: dream, a diary, what it did last night) on nothing but its own words.
+OWN_WORD_REFUSED = ("not kept: what you said of your own past (a dream, a diary, "
+                    "something you did) is something you said, not a record of what "
+                    "happened; it stays in the talk and is never stored as fact.")
+#: BRIEF 957: the names a fact about the robot itself is filed under.
+SELF_WHO = frozenset({"me", "myself", "self", "i", "reachy", "robot", "the robot"})
 
 
 #: BRIEF 803: what `note_curiosity` answers when the question rests on a turn
@@ -2885,6 +2894,13 @@ def build(config: ToolsConfig) -> list[Tool]:
                                   "use the key shown")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
+        #: BRIEF 957: A FACT OF ITS OWN PAST (filed under itself) rests on what
+        #: happened, among the refs its words name; its own word is not that.
+        if who.strip().lower() in SELF_WHO and mind_own_word.claims_own_past(fact):
+            why = await asyncio.to_thread(mind_own_word.gate, ctx.store, site="remember_fact",
+                                          text=fact, refs=[fact])
+            if why:
+                return {"ok": False, "status": "refused", "error": OWN_WORD_REFUSED}
 
         now = _now()
         turn_source = getattr(ctx, "turn_source", None)
@@ -3137,6 +3153,15 @@ def build(config: ToolsConfig) -> list[Tool]:
             )
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
+        #: BRIEF 957: A MOMENT OF ITS OWN PAST RESTS ON WHAT HAPPENED. One that
+        #: tells of a dream, a diary or what it did last night needs a row of
+        #: what happened among the refs it names (`turn 12`, `tool 4`); its
+        #: own reply is something it said. Refused, and said so.
+        if mind_own_word.claims_own_past(moment):
+            why = await asyncio.to_thread(mind_own_word.gate, ctx.store, site="mark_moment",
+                                          text=moment, refs=[moment])
+            if why:
+                return {"ok": False, "status": "refused", "error": OWN_WORD_REFUSED}
 
         entry = dict(_base(ctx, MOMENT_EVENT))
         entry.update({"moment": moment, "significance": significance, "at": _now()})
@@ -3402,6 +3427,17 @@ def build(config: ToolsConfig) -> list[Tool]:
         if heard_why:
             return {"ok": False, "status": "refused", "reason": heard_why,
                     "error": HEARING_REFUSED}
+        #: BRIEF 957: A QUESTION PREMISED ON ITS OWN PAST ("What does the
+        #: diary say about tonight?") rests on what happened: the pass's cites
+        #: or the refs its words name; its own reply alone is not that.
+        premise = f"{question} {why or ''}"
+        if mind_own_word.claims_own_past(premise, premise=True):
+            own_why = await asyncio.to_thread(
+                mind_own_word.gate, ctx.store, site=SITE_NOTE_CURIOSITY, text=premise,
+                refs=[*(payload.get("cites") or ()), premise], premise=True)
+            if own_why:
+                return {"ok": False, "status": "refused", "reason": own_why,
+                        "error": OWN_WORD_REFUSED}
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 

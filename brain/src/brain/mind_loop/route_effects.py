@@ -444,6 +444,15 @@ def note_curiosity_outcome(
     #: new question on the topic asks what the answer does not hold.
     if answered(store, question):
         return WONDER_ANSWERED, None
+    #: BRIEF 957: A QUESTION PREMISED ON ITS OWN PAST ("What does the diary
+    #: say about tonight?", 12-11: thirteen of them on one reply's diary)
+    #: rests on what happened, among the refs its words or its why name.
+    from mind import own_word
+
+    premise = " ".join(str(p or "") for p in (question, thought, why)).strip()
+    if own_word.gate(store, site="note_curiosity", text=premise, refs=[premise], now=now,
+                     premise=True, writer=WRITER):
+        return WONDER_REFUSED, None
 
     from ..tools.memory import curiosity_key
 

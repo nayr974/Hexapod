@@ -445,7 +445,8 @@ def test_the_proposer_turn_carries_the_frame_the_directive_and_read_only(store):
     assert deliver.IV_PROPOSER_FRAME in turn.system_context
     assert deliver.WAKE_TOOL_DIRECTIVE in turn.system_context
     assert deliver.GROUNDING_HEADER in turn.system_context
-    assert "you (out loud): I put it back on" in turn.system_context
+    #: BRIEF 957: its own line is something it SAID.
+    assert "you said (out loud): I put it back on" in turn.system_context
 
 
 def test_the_delivery_turn_is_priority_15_on_the_voice_session(store):
