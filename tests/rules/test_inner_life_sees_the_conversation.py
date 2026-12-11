@@ -200,7 +200,7 @@ def test_AN_ENDED_PASS_IS_HANDED_THE_CONVERSATION_IN_THE_ROBOTS_ZONE(store):
     for line in HIS_LINES + ITS_LINES:
         assert line in context, f"the pass cannot see: {line}"
     assert context.index(HIS_LINES[0]) < context.index(ITS_LINES[1])
-    assert "Ryan:" in context and "you (out loud):" in context
+    assert "Ryan:" in context and "you said (out loud):" in context  # BRIEF 957
 
     #: THE ZONE IS THE ROBOT'S, through task 211's one renderer. The UTC
     #: spelling of the same instant must be absent, which is the half of

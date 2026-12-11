@@ -80,6 +80,8 @@ from mind.common import as_float, as_int, heard_mark, iso, read_state, truncate,
 #: reader that already spells `deliver.tokens`.
 from mind.cooling import STOP, tokens
 
+from mind import own_word
+
 from ..turn.states import IV_PROPOSAL_DELIVER_TRIGGER, IV_PROPOSAL_TRIGGER, SOCIAL_SOURCE
 
 log = logging.getLogger("brain.mind_loop.deliver")
@@ -838,7 +840,10 @@ def attribute_turn(row: Mapping[str, Any], text: str) -> tuple[str, str]:
     if robot is not None:
         who, marker = robot
         return who, (marker if marker is not None else text)
-    return ("Ryan" if role == "user" else "you (out loud)"), text
+    #: BRIEF 957: ITS OWN REPLY IS SOMETHING IT SAID (`own_word.SAID_WHO`),
+    #: never shown as what happened; each block that shows one says so once
+    #: (`own_word.SAID_NOTE`).
+    return ("Ryan" if role == "user" else own_word.SAID_WHO), text
 
 
 def is_his_turn(row: Mapping[str, Any]) -> bool:
@@ -891,7 +896,13 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
             lines.append(f"- you DID: {name} {args}".rstrip())
     if not lines:
         return ""
-    return GROUNDING_HEADER + "\n" + "\n".join(lines[-(GROUNDING_TURNS + 6):])
+    shown = lines[-(GROUNDING_TURNS + 6):]
+    return "\n".join([GROUNDING_HEADER, *_said_note(shown), *shown])
+
+
+def _said_note(lines: list[str]) -> list[str]:
+    """BRIEF 957: `own_word.SAID_NOTE` once, when a line of its own is shown."""
+    return [own_word.SAID_NOTE] if any(f"{own_word.SAID_WHO}:" in ln for ln in lines) else []
 
 
 # ------------------------------------- task 214: the conversation, for a pass
@@ -1075,8 +1086,8 @@ def conversation_block(store: Any, *, now: float, tz: Any,
     if ended_at is not None:
         minutes = max(0, int((float(now) - float(ended_at)) // 60))
         head = f"{head} ({'just now' if minutes < 1 else f'ended {minutes} min ago'})"
-    body = "\n".join(f"- {stamp} {who}: {text}" for stamp, who, text in lines)
-    return f"{head}\n{body}"
+    rows = [f"- {stamp} {who}: {text}" for stamp, who, text in lines]
+    return "\n".join([head, *_said_note(rows), *rows])
 
 
 def observation_for(
