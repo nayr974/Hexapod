@@ -5567,7 +5567,23 @@ print "queued for Xs, running for Ys", the running clock from the job's START; `
 the stop before each key, page and the moments query. THE STOP AT THIS RESTART (938's code): "shutdown
 finished in 0.157 s (budget 3.0 s, last step 'stop.store')", nothing awaited or abandoned. The embedder's
 22 s stays unproven until a stop catches it under the new line. Recorded 2026-12-11 00:44Z.
-Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 940 (decision 393: what no longer stands never reaches the turn or costs it time) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+HIS WORD 12-11 (decision 393): what is refused, refuted, retired or expired never reaches the turn or costs
+it time; the record is kept for the work off the turn.
+LANDED, 940 020dcaf1 (GREEN, clock arms), LIVE 12-11 01:15:17Z (2 WARNING, post-boot loop holds of 355 and
+211 ms; 0 ERROR; the stop 0.063 s): THE TURN'S READERS TAKE ONLY WHAT STANDS. CENSUS standing / not (live,
+`mode=ro`): facts 669 / 53; curiosities 1,421 / 3,275; pages 303 / 51; page members 8,776 / 17,846; page
+links 3,018 / 13,241; interests 261 / 93; goals 133 / 40; asks 1 / 3; PEOPLE 53 / 1,329; turns 60,684 / 340.
+FIXED: warm memory's facts (`fact_in_force`: 722 -> 669), its asks (`TALK_STATES` only), `recall_memory`'s
+fact leg (`standing_facts_where`, a status index), `all_pages` by key range, withdrawn questions and
+findings on a page's rows, a dead fact in On my mind. The gate, late context, speculation, the working block
+and the page section were already standing-only. FOUND: `all_pages` costs about 110 ms inside a
+`recall_memory` call (on a thread): 354 page rows are 10.3 MB and the time is JSON decode of whole pages,
+their refused and retracted lists included. LEFT FOR 941, in order: the page split (a small standing-only
+index row per page), the roster (`scan_entities`, LIMIT 12 over 1,329 dead people), quick recall's turn
+vectors and `ledger_recall_fts`, `finding_vectors` and `_recall_moments`, the aggregate rows read whole
+(`mind.goals`, `mind.asked`, `mind.taste`). 936b BUILT: the bulk judging tools journal each verdict and
+resume. Recorded 2026-12-11 01:17Z.
+Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 941 (decision 393's larger readers: the page split first, the roster, quick recall, the aggregate rows) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

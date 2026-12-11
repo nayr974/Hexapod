@@ -2037,7 +2037,7 @@ if it was made from the turns it replaces, so one handed back unchanged is refus
 the turns stay for the next try. Only at the model's context limit does the main model
 write it and the reply wait (602, 604, 605).
 <a id="s7-2"></a>
-**7.2 Recall that arrives on its own, and on request.** Memory reaches
+**7.2 Recall that arrives on its own, and on request.** What no longer stands never reaches a turn and never costs it time (decision 393, Ryan, 2026-12-11: "refused, refuted or expired items anywhere in the database do not get returned or slow down the search or recall for active turns"): a retracted or superseded fact, a closed ask, a withdrawn question or finding and a refused or withdrawn link are kept as the record the nightly work, the mulling and the console read, and the turn's readers take only what stands (940; the page split, the roster and the search indexes follow in 941). Memory reaches
 conversation without a tool call, and the robot can also ask its own memory a
 question when the conversation refers to something the automatic recall did
 not carry (`recall_memory`, 254, under the same scoping and exclusions, so a
