@@ -392,14 +392,16 @@ def still_linked(page: Mapping[str, Any], other: Mapping[str, Any] | None) -> bo
     return link is not None and live(other) and not twin_withdrawn(other or {}, pid, link)
 
 
+@interests.one_writer
 def ground_gone(store: StoreLike, page: dict[str, Any], ref: str, *, why: str,
                 now: float) -> int:
     """BRIEF 935a: A LINK FOLLOWS ITS GROUND. `ref` was unfiled from `page`:
     each of its links citing it loses it, and one left resting on no row
     about both (`unfounded`) is WITHDRAWN from this page by row: moved to
     `retracted_links` (nothing deleted), ONE `page.link_withdrawn` row with
-    `GROUND_GONE_RULE`. The other page's twin follows at the next link pass
-    (`retract`). The caller saves. Returns the links withdrawn."""
+    `GROUND_GONE_RULE`. BRIEF 942 (rider): the other page's twin is withdrawn
+    and saved in the same call (`retract` still catches a side left over by
+    an older write). The caller saves this page. Returns the links withdrawn."""
     out = 0
     for link in list(page.get("links") or ()):
         if not isinstance(link, Mapping) or ref not in (link.get("refs") or ()):
@@ -415,6 +417,14 @@ def ground_gone(store: StoreLike, page: dict[str, Any], ref: str, *, why: str,
             continue
         reason = truncate(f"its ground {ref} was unfiled: {' '.join(str(why).split())}", 200)
         _withdraw_side(page, link, why=reason, now=now)
+        #: BRIEF 942 (rider): the other page's side goes IN THE SAME WRITE,
+        #: not at the next link pass, so both lists hold the pairs that stand.
+        oid, pid = str(link.get("to") or ""), str(page.get("id") or "")
+        other = pages.load_page(store, oid) if oid and oid != pid else None
+        twin = link_of(other, pid) if other is not None else None
+        if twin is not None:
+            _withdraw_side(other, twin, why=reason, now=now)
+            pages.save_page(store, other, now=now)
         append_ledger(store, pages.LEDGER_SOURCE, {
             "event": pages.EV_LINK_WITHDRAWN, "page": str(page.get("id")),
             "other": str(link.get("to")), "refs": [str(r) for r in link.get("refs") or ()],
@@ -1011,6 +1021,42 @@ def judge_verdict(reply: Any, a: Mapping[str, Any], b: Mapping[str, Any],
         if not g.get("rollup") and {str(p) for p in g.get("on") or ()} & {ida, idb}:
             return True, why, [str(g["ref"]) for g in cited]
     return False, f"kept ({why}) but {NO_SUPPORT_WHY}", [str(g["ref"]) for g in cited]
+
+
+def stale_twins(held: Mapping[str, Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """BRIEF 942 (rider): every (page, other) whose side still holds a link
+    the other page withdrew with its ground (`twin_withdrawn`): the sides a
+    one-sided `ground_gone` left out of step. Pure."""
+    out = []
+    for pid in sorted(held):
+        page = held[pid]
+        if not live(page):
+            continue
+        for link in page.get("links") or ():
+            oid = str(link.get("to")) if isinstance(link, Mapping) else ""
+            if oid in held and twin_withdrawn(held[oid], pid, link):
+                out.append((pid, oid))
+    return out
+
+
+@interests.one_writer
+def withdraw_stale_twins(store: StoreLike, *, now: float) -> int:
+    """BRIEF 942 (rider): the catch-up's write: each stale side
+    (`stale_twins`) withdrawn as `retract` would at the next link pass, with
+    the other side's reason, and its page saved. Returns the sides withdrawn."""
+    held = {str(p["id"]): p for p in pages.all_pages(store)}
+    done = 0
+    for pid, oid in stale_twins(held):
+        page, link = held[pid], link_of(held[pid], oid)
+        if link is None:
+            continue
+        why = next((str(x.get("retracted_why") or "")
+                    for x in reversed(held[oid].get("retracted_links") or ())
+                    if isinstance(x, Mapping) and str(x.get("to")) == pid), "")
+        _withdraw_side(page, link, why=why, now=now)
+        pages.save_page(store, page, now=now)
+        done += 1
+    return done
 
 
 @interests.one_writer
