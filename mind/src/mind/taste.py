@@ -956,16 +956,43 @@ def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Ver
     #: from the other refusals.
     declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
     declined = None
-    if minted and origin is not None and (
-            origin.get("refused") or origin.get("origin") not in WRITTEN_ORIGINS):
-        declined, minted = dict(origin), False
+    felt = None
+    if minted and origin is not None:
+        from . import taste_origin
+
+        kind = taste_origin.target_kind(origin)
+        named = str(origin.get(taste_origin.NAMED_FIELD) or "").strip()
+        if origin.get("refused") or origin.get("origin") not in WRITTEN_ORIGINS:
+            declined, minted = dict(origin), False
+        elif kind == taste_origin.TARGET_UNCLEAR and not has_content_word(named):
+            #: BRIEF 945 (amendment): an unclear target is written as neither
+            #: kind: one `taste.declined` row, reason `unclear_target`.
+            declined = {**dict(origin), "reason": taste_origin.UNCLEAR_REASON}
+            minted = False
+            summary["unclear"] = summary.get("unclear", 0) + 1
+        elif kind == taste_origin.TARGET_UNCLEAR:
+            #: ... unless the evidence named it: written as a thing under the
+            #: standing name the judge gave.
+            from dataclasses import replace
+
+            verdict = replace(verdict, target=named)
+            summary["named"] = summary.get("named", 0) + 1
+        elif kind == taste_origin.TARGET_STATE:
+            #: BRIEF 945 (a): a state of its own is a feeling about its
+            #: circumstances (`mind.circumstance`), never a taste or opinion.
+            felt = {"words": str(verdict.target), "sign": 1 if verdict.polarity > 0 else -1,
+                    "origin": origin.get("origin"), "why": origin.get("why"),
+                    "grounds": [dict(g) for g in origin.get("grounds") or ()],
+                    "ref": turn_id, "spoken": truncate(text, 160)}
+            minted = False
+            summary["felt"] = summary.get("felt", 0) + 1
     in_room = minted and slug(str(verdict.target)) in plan["room"]
     plan["judged"].append({"turn_id": turn_id, "text": text, "verdict": verdict,
                            "minted": minted, "in_room": in_room,
                            "date": _turn_date(row, now),
                            "declined_pronoun": declined_pronoun,
                            "origin": dict(origin) if origin is not None else None,
-                           "declined": declined})
+                           "declined": declined, "felt": felt})
     if minted:
         summary["minted"] += 1
         summary["concepts"] += 0 if in_room else 1
@@ -987,6 +1014,14 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
     #: TASK 300, step 4: "a minted verdict is also an opinion", saved through
     #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`.
     minted_opinions = _verdicts_onto_opinions(store, judged_rows)
+    #: BRIEF 945 (a): the states of its own, onto their own row (and one
+    #: `taste.felt` ledger row each, outside the guarded run).
+    felt = [j["felt"] for j in judged_rows if j.get("felt")]
+    if felt:
+        from . import circumstance
+
+        circumstance.note(store, felt, now=now)
+        circumstance.felt_rows(store, felt, now=now)
     for j in judged_rows:
         verdict = j["verdict"]
         if j.get("declined") is not None:
@@ -997,6 +1032,8 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
                 "event": DECLINED_EVENT, "id": j["turn_id"], "target": verdict.target,
                 "polarity": verdict.polarity, "spoken": truncate(j["text"], 160),
                 "origin": got.get("origin"), "refused": got.get("refused") or None,
+                #: BRIEF 945: `unclear_target` for an unclear target; None else.
+                "reason": got.get("reason") or None,
                 "why": got.get("why"), "grounds": list(got.get("grounds") or ()),
                 "ts": now}, writer=WRITER)
         append_ledger(

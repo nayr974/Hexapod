@@ -69,7 +69,9 @@ def gateway(verdict: str, origin):
         async def complete_json(self, req):
             self.requests.append(req)
             if req.schema_name != q.VERDICT.kind:  # the origin judgement
-                return origin(rows_of(req))
+                #: BRIEF 945: the write path's two more required answers.
+                return {"target_is": "thing", "own_ground_found": "yes",
+                        **origin(rows_of(req))}
             return {tv.ANSWER_KEY: verdict, tv.TARGET_KEY: TARGET}
 
     return _Gateway()

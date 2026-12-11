@@ -425,25 +425,37 @@ def origin_request(messages: Sequence[Mapping[str, str]], *, tier: str = TIER,
 async def judge_origin(ask: Callable[[Any], Any], evidence: Sequence[Mapping[str, Any]], *,
                        target: str, polarity: int, line: str,
                        tags: Mapping[str, str] | None = None,
-                       names: bool = False) -> dict[str, Any]:
+                       names: bool = False,
+                       deadline_s: float = ORIGIN_DEADLINE_S) -> dict[str, Any]:
     """BRIEF 930b: the origin asked, and a judgement the cite check refused
     (a row not shown, or the wrong kind) asked again ONCE with the cite rule
     restated. Refused twice, it stays UNDECIDED (`undecided` True): refused,
-    so neither written nor retired. `names` (the cull tool only) asks
-    `names_a_thing` too under `TOOL_SCHEMA`. `ask` raising is the caller's."""
+    so neither written nor retired. `names` (the cull tool's 930b mode) asks
+    `names_a_thing` too under `TOOL_SCHEMA`. `ask` raising is the caller's.
+
+    BRIEF 945: the write path's `SCHEMA` also asks the target's kind and
+    `own_ground_found`; own or shared with it "no" (`ground_fault`, THE
+    RIDER) is asked again once too, with the ground rule restated, then
+    undecided. `ground_refused` counts the attempts refused that way (the
+    cull's count of what the new check would have refused). `deadline_s`:
+    the request's (945's tool passes its `--deadline`)."""
     from mind import taste_origin
 
     schema = taste_origin.TOOL_SCHEMA if names else None
-    refused = ""
+    refused, ground, ground_refused = "", False, 0
     for attempt in (1, 2):
         messages = taste_origin.messages(target=target, polarity=polarity, line=line,
-                                         evidence=evidence, names=names, refused=refused)
-        reply = await ask(origin_request(messages, tags=tags, schema=schema))
-        result = taste_origin.check(reply, evidence)
+                                         evidence=evidence, names=names, refused=refused,
+                                         ground=ground)
+        reply = await ask(origin_request(messages, tags=tags, schema=schema,
+                                         deadline_s=deadline_s))
+        result = taste_origin.check(reply, evidence, whole=not names)
+        ground_refused += 1 if result.get("ground_fault") else 0
         result["asked"] = attempt
-        if not result["cite_fault"]:
+        result["ground_refused"] = ground_refused
+        if not result["cite_fault"] and not result.get("ground_fault"):
             return result
-        refused = result["refused"]
+        refused, ground = result["refused"], bool(result.get("ground_fault"))
     result["undecided"] = True
     return result
 
