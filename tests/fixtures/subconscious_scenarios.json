@@ -1,7 +1,7 @@
 [
   {
     "id": "coffee_after_mention",
-    "changed": "EVENTS\n- Ryan picks up the coffee mug and drinks (strong, 3s ago)\nROOM\nScene: a man at a desk with a keyboard, a mug and a notebook.\nHERE\n- Ryan, 1h 40m, at the desk, not looking at you\nTHE TALK\n[t611] 7 min ago, Ryan (spoken): I keep forgetting my coffee, it's going to be cold again.\nME\nmood: content; need: company (mild)\nFRAME: attached",
+    "changed": "EVENTS\n- Ryan picks up the coffee mug and drinks (strong, 3s ago)\nROOM\nScene: a man at a desk with a keyboard, a mug and a notebook.\nHERE\n- Ryan, 1h 40m, at the desk, not looking at you\nTHE TALK\n1. 7 min ago, Ryan (spoken): I keep forgetting my coffee, it's going to be cold again.\nME\nmood: content; need: company (mild)\nFRAME: attached",
     "wants": ["[q1] question: what is the green notebook for?", "[g1] goal: learn his morning routine (next: note when he starts work)"],
     "day_so_far": ["- changed: Ryan sat down and started typing\n  thought (nothing 1): he's in, straight to the keys"],
     "expect_kind": ["notice"],
@@ -204,7 +204,7 @@
     },
   {
     "id": "repeated_connect",
-    "changed": "EVENTS\n- [t812] new in THE TALK below\nHERE\n- Ryan, 9m, at the desk, looking at you\nTHE TALK\n[t809] 1 min ago, Ryan (spoken): what's on your mind?\n[t812] just now, Ryan (spoken): what's on your mind?\nME\nmood: content; need: company (mild)",
+    "changed": "EVENTS\n- line 2, in THE TALK below\nHERE\n- Ryan, 9m, at the desk, looking at you\nTHE TALK\n1. 1 min ago, Ryan (spoken): what's on your mind?\n2. just now, Ryan (spoken): what's on your mind? [same words as line 1]\nME\nmood: content; need: company (mild)",
     "wants": [],
     "day_so_far": [
       "- changed: [t809] he said to you: \"what's on your mind?\"\n  thought (connect 6): he asks what's on my mind again; the cycle is broken"
@@ -216,7 +216,7 @@
   },
   {
     "id": "restated_question",
-    "changed": "EVENTS\n- [t815] new in THE TALK below\nHERE\n- Ryan, 12m, at the desk, looking at you\nTHE TALK\n[t815] just now, Ryan (spoken): why did you get angry?\nME\nmood: content; need: none",
+    "changed": "EVENTS\n- line 1, in THE TALK below\nHERE\n- Ryan, 12m, at the desk, looking at you\nTHE TALK\n1. just now, Ryan (spoken): why did you get angry?\nME\nmood: content; need: none",
     "wants": [],
     "day_so_far": [],
     "expect_kind": ["nothing"],
@@ -256,7 +256,7 @@
   },
   {
       "id": "greeting_loop",
-      "changed": "EVENTS\n- [t907] new in THE TALK below\nHERE\n- Ryan, 3m, at the desk, looking at you\nTHE TALK\n[t901] 1 min ago, Ryan (spoken): Good morning.\n[t902] 1 min ago, me (my reply): Morning.\n[t903] 1 min ago, Ryan (spoken): Good morning.\n[t904] 1 min ago, me (my reply): Morning.\n[t905] just now, Ryan (spoken): Good morning.\n[t906] just now, me (my reply): Morning.\n[t907] just now, Ryan (spoken): Good morning.\nME\nmood: content; need: company (mild)",
+      "changed": "EVENTS\n- line 7, in THE TALK below\nHERE\n- Ryan, 3m, at the desk, looking at you\nTHE TALK\n1. 1 min ago, Ryan (spoken): Good morning.\n2. 1 min ago, me (my reply): Morning. [same words as line 1]\n3. 1 min ago, Ryan (spoken): Good morning. [same words as line 1, 2]\n4. 1 min ago, me (my reply): Morning. [same words as line 1, 2, 3]\n5. just now, Ryan (spoken): Good morning. [same words as line 1, 2, 3, 4]\n6. just now, me (my reply): Morning. [same words as line 1, 2, 3, 4, 5]\n7. just now, Ryan (spoken): Good morning. [same words as line 1, 2, 3, 4, 5, 6]\nME\nmood: content; need: company (mild)",
       "robot_replies": [
           "Morning.",
           "Morning.",

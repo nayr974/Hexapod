@@ -343,9 +343,10 @@ def test_the_fixture_holds_the_loop():
     assert low >= 6 and high <= 10
     #: BRIEF 956: his lines of THE TALK, by the speaker on each.
     said = [line for line in loop["changed"].splitlines()
-            if line.startswith("[t") and ", me (" not in line]
+            if line[:1].isdigit() and ", me (" not in line]
     assert len(said) >= 4, "by the fourth repeat"
-    assert len({line.split(": ", 1)[1] for line in said}) == 1, "the same words each time"
+    assert len({line.split(": ", 1)[1].split(" [", 1)[0] for line in said}) == 1, \
+        "the same words each time"
     #: BRIEF 464: a reply under each answered turn; the last is the one judged.
     assert len(loop["robot_replies"]) == len(said) - 1
     assert len(set(loop["robot_replies"])) == 1, "the same answer each time"

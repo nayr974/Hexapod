@@ -65,7 +65,7 @@ def he_said(text: str) -> list[str]:
     block = text.split("\nTHE TALK\n", 1)[1]
     out = []
     for line in block.splitlines():
-        if not line.startswith("["):
+        if not line[:1].isdigit():
             break
         out.append(line)
     return out
@@ -93,9 +93,11 @@ async def test_a_turn_after_a_reply_renders_that_reply_as_text(store):  # noqa: 
     assert got["started"] is True
     await fac._task
     lines = he_said(user_text(gw.calls[0]))
-    assert lines[0].startswith(f"[t{first}] ")
-    assert is_mine(lines[1]) and words(lines[1]) == "Morning."
-    assert lines[2].startswith(f"[t{second}] ")
+    #: BRIEF 956 REWORK: numbered in order (the ids are the rows').
+    assert first < second
+    assert lines[0].startswith("1. ") and not is_mine(lines[0])
+    assert is_mine(lines[1]) and words(lines[1]).startswith("Morning.")
+    assert lines[2].startswith("3. ") and not is_mine(lines[2])
     assert len(lines) == 3, "his turn not yet answered has no reply under it"
 
 
@@ -183,8 +185,8 @@ def test_prompt_rule_7_names_his_words_repeating_and_the_robots_own_answer():
 def test_three_identical_replies_in_the_loop_fixture_expect_a_notice_of_6_or_more(store):  # noqa: F811
     scenarios = {s["id"]: s for s in json.loads(FIXTURE.read_text("utf-8"))}
     loop = scenarios["greeting_loop"]
-    mine = [words(line) for line in loop["changed"].splitlines()
-            if line.startswith("[t") and is_mine(line)]
+    mine = [words(line).split(" [", 1)[0] for line in loop["changed"].splitlines()
+            if line[:1].isdigit() and is_mine(line)]
     assert mine == ["Morning."] * 3, "by the third identical reply"
     assert loop["robot_replies"] == ["Morning."] * 3
     assert loop["expect_kind"] == ["notice"]
@@ -198,12 +200,11 @@ def test_three_identical_replies_in_the_loop_fixture_expect_a_notice_of_6_or_mor
     (row,) = store.query("turns", where={"id": last})
     now = epoch(row["ts"])
     rendered = mod.render_fresh([], room="", here=[], turns=[
-        s.line for s in mod.exchange(store, now, session=SESSION)])
+        s.line for s in mod.number_talk(mod.exchange(store, now, session=SESSION))])
 
     def shape(lines: list[str]) -> list[str]:
-        #: BRIEF 956: his name from the row ("he" with none seeded here).
-        return [re.sub(r"^\[t\d+\] [^,]+, (?:Ryan|he) ", "[t] Ryan ",
-                       re.sub(r"^\[t\d+\] [^,]+, me ", "[t] me ", x)) for x in lines]
+        #: BRIEF 956 REWORK: numbered, the time left out.
+        return [re.sub(r"^(\d+)\. [^,]+, ", r"\1. ", x) for x in lines]
 
     fixture_block = loop["changed"].split("THE TALK\n", 1)[1].split("\nME\n", 1)[0]
     assert shape(he_said(rendered)) == shape(fixture_block.splitlines())
