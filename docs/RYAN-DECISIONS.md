@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 395. How it feels about its own situation is valid and is not a taste (his own session; recorded 2026-12-11 05:01Z)
+**His words.** Shown that many tastes judged its own are feelings about its situation ("the dark", "this loop", "being in the dark for eighteen and a half hours", "being handed yesterday's words like they're new") and asked whether they belong among tastes; he asked for examples, then: "I don't know. I think they're valid, but you're right that they don't really fit under the \"tastes\" label"
+**Effect.** Brief 945, the planner's proposal on his steer, told to him as such: such a feeling is kept, as a kind of its own (how it feels about its circumstances), and is not a taste: it is read where its own notes and mood are read (the self-state, the mulling, recall) and by none of the taste readers (the gate's gain, the "What you like" line, its exploring, the music match). Judged at write and over the held list; the held ones are moved by row after a dry run shown to him with the cull; nothing deleted.
+
 ### 394. That a page is about something of his is no link to his own page (his own session; recorded 2026-12-11 04:59Z)
 **His words.** Asked whether pages about his things should link to his own page just because they are his (113 links stood on his page after the day's judging, kept where the judge read "Ryan is the subject of both"): "I don't have a preference, but it might just be noise if everything links to me."
 **Effect.** He left it open; the planner takes the stricter reading on his reason (noise). Brief 944: that two pages concern the same person is not a connection between their subjects; a link to a person's page is kept only when its ground says something about the person beyond the thing being theirs. Stated for any person's page, not his by name; no hub list. The held links to person pages are judged again, dry run first, nothing deleted.
