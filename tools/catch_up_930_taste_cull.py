@@ -402,6 +402,62 @@ async def _run_recheck(store: Any, gateway: Any, *, session_id: str, limit: int 
             "to_own": to_own, "still_caught": still}
 
 
+def opposed(item: Mapping[str, Any], shown: Any) -> bool:
+    """946: the stored sign against the shown one."""
+    return (shown == "liking" and item["polarity"] < 0) or \
+        (shown == "disliking" and item["polarity"] > 0)
+
+
+def full_report(judged: Sequence[Mapping[str, Any]], *, examples: int) -> dict[str, Any]:
+    """PLANNING'S RULING (945/946): the counts by each answer, and by name
+    EVERY caught, `examples` states of its own, `examples` unclear, EVERY
+    sign opposed, `examples` none-shown."""
+    counts: dict[str, dict[str, int]] = {f: {} for f in (
+        "origin", "target_is", "shown_sign", "own_ground_found")}
+    names: dict[str, list[dict[str, Any]]] = {k: [] for k in (
+        "caught", "state", "unclear", "sign_opposed", "none_shown")}
+    every = ("caught", "sign_opposed")
+    for j in judged:
+        r = j["result"]
+        answers = {"origin": class_of(r), "target_is": target_of(r),
+                   "shown_sign": r.get("shown_sign") or "missing",
+                   "own_ground_found": r.get("own_ground_found") or "missing"}
+        for f, a in answers.items():
+            counts[f][a] = counts[f].get(a, 0) + 1
+        row = {"target": signed(j), "what": j["what"], "key": j["key"], "kind": kind_of(j),
+               **answers, "target_named": r.get("target_named") or None,
+               "why": r.get("why"), "grounds": [f"{g['kind']} {g['ref']}: {g['text']}"
+                                                for g in r.get("grounds") or ()]}
+        for name, hit in (("caught", answers["origin"] == "caught"),
+                          ("state", answers["target_is"] == "state"),
+                          ("unclear", answers["target_is"] == "unclear"),
+                          ("sign_opposed", opposed(j, r.get("shown_sign"))),
+                          ("none_shown", r.get("shown_sign") == "none")):
+            if hit and (name in every or len(names[name]) < examples):
+                names[name].append(row)
+    return {"dry_run": True, "mode": "945-full-pass", "asked": len(judged),
+            "counts": counts, "sign_opposed_count": len(names["sign_opposed"]),
+            "names": names}
+
+
+async def _run_full(store: Any, gateway: Any, *, session_id: str, limit: int | None,
+                    examples: int, journal: str | Path | None,
+                    deadline_s: float) -> dict[str, Any]:
+    """PLANNING'S RULING: every held taste and opinion (and the cull's caught
+    ones), one journaled call each under the write path's `SCHEMA` (origin
+    under 396, target_is + target_named, shown_sign, own_ground_found), the
+    judge shown the whole exchange. Read-only."""
+    from mind import taste_origin
+
+    items = taste_origin.held_all(store)
+    if limit is not None:
+        items = items[:limit]
+    judged = await judge_all(store, gateway, items, session_id=session_id, journal=journal,
+                             deadline_s=deadline_s, names=False,
+                             consumer="tools.catch_up_945_full")
+    return full_report(judged, examples=examples)
+
+
 async def replay(store: Any, gateway: Any, lines: Sequence[Mapping[str, Any]], *,
                  session_id: str, deadline_s: float = DEADLINE_S) -> list[dict[str, Any]]:
     """BRIEF 945, THE BAR'S REPLAY: per `{key, target}` (no marks), the write
@@ -444,9 +500,12 @@ async def _run(store: Any, gateway: Any, *, apply: bool, now: float, session_id:
                limit: int | None, examples: int,
                journal: str | Path | None = None, deadline_s: float = DEADLINE_S,
                target: bool = False, from_journal: str | Path | None = None,
-               recheck_caught: bool = False) -> dict[str, Any]:
+               recheck_caught: bool = False, full_pass: bool = False) -> dict[str, Any]:
     from mind import taste_origin
 
+    if full_pass:
+        return await _run_full(store, gateway, session_id=session_id, limit=limit,
+                               examples=examples, journal=journal, deadline_s=deadline_s)
     if recheck_caught:
         return await _run_recheck(store, gateway, session_id=session_id, limit=limit,
                                   journal=journal, from_journal=from_journal,
@@ -472,15 +531,15 @@ def run(db: str, *, apply: bool, now: float, gateway: Any, session_id: str,
         active: Any = brain_active, journal: str | Path | None = None,
         deadline_s: float = DEADLINE_S, target: bool = False,
         from_journal: str | Path | None = None,
-        recheck_caught: bool = False) -> dict[str, Any]:
+        recheck_caught: bool = False, full_pass: bool = False) -> dict[str, Any]:
     from brain.store import Store
 
     kw = {"apply": apply, "now": now, "session_id": session_id, "limit": limit,
           "examples": examples, "journal": journal, "deadline_s": deadline_s,
           "target": target, "from_journal": from_journal,
-          "recheck_caught": recheck_caught}
-    if recheck_caught and apply:
-        raise SystemExit("refused: --recheck-caught is a dry run only")
+          "recheck_caught": recheck_caught, "full_pass": full_pass}
+    if (recheck_caught or full_pass) and apply:
+        raise SystemExit("refused: --recheck-caught and --full-pass are dry runs only")
     if not apply:
         with Store.open_read_only(db) as store:
             return asyncio.run(_run(store, gateway, **kw))
@@ -513,6 +572,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="brief 945 rider: re-judge only the items --from-journal "
                     "classed CAUGHT under the restated instruction, into the NEW "
                     "--journal; a dry run (read-only)")
+    ap.add_argument("--full-pass", action="store_true",
+                    help="planning's ruling: every held taste and opinion (and the "
+                    "caught), one journaled call each: origin, target_is, shown_sign, "
+                    "own_ground_found; read-only, no apply")
     ap.add_argument("--replay", default="",
                     help="brief 945's bar: a JSONL of {key, target}; prints one "
                     "{key, kind, target_named} line per key (read-only)")
@@ -532,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
                          limit=args.limit, examples=args.examples,
                          journal=args.journal or None, deadline_s=args.deadline,
                          target=args.target, from_journal=args.from_journal or None,
-                         recheck_caught=args.recheck_caught),
+                         recheck_caught=args.recheck_caught, full_pass=args.full_pass),
                      indent=1, ensure_ascii=False))
     return 0
 

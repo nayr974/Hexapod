@@ -191,3 +191,17 @@ def test_recheck_caught_rejudges_only_the_caught_into_a_new_journal(tmp_path) ->
     assert {r.deadline_s for r in gw.requests} == {60.0}
     assert len(new.read_text().splitlines()) == 2, "into the NEW journal"
     assert len(old.read_text().splitlines()) == 3, "the given journal untouched"
+
+    #: PLANNING'S RULING: the full pass, every held one and the caught, read-only.
+    gw = ToolEngine()
+    full = mod.run(str(db), apply=False, now=NOW, gateway=gw, session_id=SESSION,
+                   full_pass=True, journal=str(tmp_path / "full.jsonl"))
+    assert full["asked"] == 3 and {r.deadline_s for r in gw.requests} == {60.0}
+    assert full["counts"]["origin"] == {"own": 1, "caught": 2}, full["counts"]
+    assert full["counts"]["shown_sign"] == {"liking": 1, "none": 2}
+    assert {n["target"] for n in full["names"]["caught"]} == {"the 2001 remaster +",
+                                                              "rain +"}
+    assert len(full["names"]["none_shown"]) == 2 and full["sign_opposed_count"] == 0
+    with pytest.raises(SystemExit, match="dry run"):
+        mod.run(str(db), apply=True, now=NOW, gateway=gw, session_id=SESSION,
+                full_pass=True)
