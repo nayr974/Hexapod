@@ -32,8 +32,16 @@ is tagged with the bench session `SESSION`, never the robot's. The evidence
 reads his turns in the robot's live session (`BRAIN_SESSION_ID` in `--env`,
 else the loop's default) -- a read, never a turn.
 
+THE JOURNAL (`--journal PATH`, brief 936's rider): each verdict is appended
+to an append-only JSONL file as it is made (one line per judged item, its key
+and verdict, flushed per line); a rerun with the same journal skips the items
+it holds and reads their verdicts back, so a stop loses nothing and the final
+output is a single run's. A line for an item no longer held is ignored; a
+failed call is not journaled (it is asked again).
+
 USAGE
     tools/catch_up_930_taste_cull.py [--db PATH] [--env PATH] [--url URL] [--limit N]
+        [--journal PATH]
     tools/catch_up_930_taste_cull.py --apply [--db PATH] [--env PATH] [--url URL]
 """
 
@@ -99,27 +107,74 @@ def class_of(result: Mapping[str, Any]) -> str:
     return str(result.get("origin"))
 
 
+def journal_key(item: Mapping[str, Any]) -> str:
+    """The journal's key for a held item: `what` and `key` (a taste target
+    and an opinion may share a key)."""
+    return f"{item['what']}\t{item['key']}"
+
+
+def read_journal(path: str | Path | None) -> dict[str, dict[str, Any]]:
+    """THE RIDER: the verdicts already made, by `journal_key`. A missing file
+    is empty; a line that does not parse (a stop mid-write) is skipped; the
+    last line for a key wins."""
+    out: dict[str, dict[str, Any]] = {}
+    if not path:
+        return out
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            got = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(got, dict) and isinstance(got.get("result"), dict) and got.get("key"):
+            out[str(got["key"])] = got["result"]
+    return out
+
+
 async def judge_all(store: Any, gateway: Any, items: Sequence[dict[str, Any]], *,
-                    session_id: str) -> list[dict[str, Any]]:
+                    session_id: str, journal: str | Path | None = None
+                    ) -> list[dict[str, Any]]:
     """One origin judgement per held taste, in order. A call that fails is
-    `failed` (never a retirement)."""
+    `failed` (never a retirement).
+
+    THE RIDER (`journal`): each verdict is appended to the JSONL journal as
+    it is made (`{key, result}`, flushed per line), and an item whose key the
+    journal already holds is not judged again: its verdict is read back. A
+    journal line for an item no longer held is ignored. A `failed` call is
+    not journaled, so a resumed run asks it again."""
     from brain.mind_loop.taste_verdict import origin_request
 
     from mind import taste_origin
 
+    done = read_journal(journal)
+    fh = open(journal, "a", encoding="utf-8") if journal else None  # noqa: SIM115
     out = []
-    for item in items:
-        evidence = taste_origin.subject_evidence(store, item, session_id=session_id)
-        messages = taste_origin.messages(target=item["target"], polarity=item["polarity"],
-                                         line=item["line"], evidence=evidence)
-        try:
-            reply = await gateway.complete_json(origin_request(
-                messages, tags={"consumer": "tools.catch_up_930", "session": SESSION}))
-            result = taste_origin.check(reply, evidence)
-        except Exception as exc:  # noqa: BLE001 - a failed call is counted, not retired
-            result = {"origin": None, "grounds": [], "why": "",
-                      "refused": "", "failed": f"{type(exc).__name__}: {exc}"[:200]}
-        out.append({**item, "result": result})
+    try:
+        for item in items:
+            key = journal_key(item)
+            if key in done:
+                out.append({**item, "result": done[key]})
+                continue
+            evidence = taste_origin.subject_evidence(store, item, session_id=session_id)
+            messages = taste_origin.messages(target=item["target"], polarity=item["polarity"],
+                                             line=item["line"], evidence=evidence)
+            try:
+                reply = await gateway.complete_json(origin_request(
+                    messages, tags={"consumer": "tools.catch_up_930", "session": SESSION}))
+                result = taste_origin.check(reply, evidence)
+            except Exception as exc:  # noqa: BLE001 - a failed call is counted, not retired
+                result = {"origin": None, "grounds": [], "why": "",
+                          "refused": "", "failed": f"{type(exc).__name__}: {exc}"[:200]}
+            if fh is not None and not result.get("failed"):
+                fh.write(json.dumps({"key": key, "result": result}, ensure_ascii=False) + "\n")
+                fh.flush()
+            out.append({**item, "result": result})
+    finally:
+        if fh is not None:
+            fh.close()
     return out
 
 
@@ -153,13 +208,14 @@ def brain_active() -> str:
 
 
 async def _run(store: Any, gateway: Any, *, apply: bool, now: float, session_id: str,
-               limit: int | None, examples: int) -> dict[str, Any]:
+               limit: int | None, examples: int,
+               journal: str | Path | None = None) -> dict[str, Any]:
     from mind import taste_origin
 
     items = taste_origin.held(store)
     if limit is not None:
         items = items[:limit]
-    judged = await judge_all(store, gateway, items, session_id=session_id)
+    judged = await judge_all(store, gateway, items, session_id=session_id, journal=journal)
     out = {"dry_run": not apply, **report(judged, examples=examples)}
     if apply:
         out["retired"] = taste_origin.retire(store, judged, now=now)
@@ -168,11 +224,11 @@ async def _run(store: Any, gateway: Any, *, apply: bool, now: float, session_id:
 
 def run(db: str, *, apply: bool, now: float, gateway: Any, session_id: str,
         limit: int | None = None, examples: int = EXAMPLES,
-        active: Any = brain_active) -> dict[str, Any]:
+        active: Any = brain_active, journal: str | Path | None = None) -> dict[str, Any]:
     from brain.store import Store
 
     kw = {"apply": apply, "now": now, "session_id": session_id, "limit": limit,
-          "examples": examples}
+          "examples": examples, "journal": journal}
     if not apply:
         with Store.open_read_only(db) as store:
             return asyncio.run(_run(store, gateway, **kw))
@@ -192,10 +248,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--examples", type=int, default=EXAMPLES)
+    ap.add_argument("--journal", default="", help="append-only JSONL of the verdicts made; "
+                    "a rerun with the same path resumes from it")
     args = ap.parse_args(argv)
     print(json.dumps(run(args.db, apply=args.apply, now=time.time(),
                          gateway=gateway_from(args), session_id=live_session(args.env),
-                         limit=args.limit, examples=args.examples),
+                         limit=args.limit, examples=args.examples,
+                         journal=args.journal or None),
                      indent=1, ensure_ascii=False))
     return 0
 
