@@ -68,17 +68,39 @@ def _doc(seq: int, ts: float, yaw: float) -> bytes:
                       ).encode("utf-8")
 
 
-class SlowPath:
-    """The relay's document path, whose read sleeps `SLOW_S` after the first.
-    Says which thread each read ran on and which document it returned."""
+#: BRIEF 943 (f): THE HELD-LOOP PROBE. A read in flight off the loop waits
+#: until the loop has made `PROBE_POLLS` polls on the document it holds,
+#: however slowly a loaded runner turns the loop (no deadline: the test's end
+#: releases a read still waiting, and that read is not counted). A read made
+#: ON the loop's thread holds the loop for as long as it takes and can never
+#: see a poll: it is said at once as 0 polls. Nothing is timed.
+PROBE_POLLS = 2
 
-    def __init__(self, path: pathlib.Path) -> None:
+
+class SlowPath:
+    """The relay's document path, whose every read after the first is held
+    in flight by the probe. Says which thread each read ran on, which
+    document it returned, and how many polls the loop made while it was in
+    flight (`polls_seen`)."""
+
+    def __init__(self, path: pathlib.Path, relay: GazeRelay, loop_thread: int) -> None:
         self.path = path
+        self.relay = relay
+        self.loop_thread = loop_thread
         self.reads: list[tuple[int, int]] = []   # (thread ident, seq)
+        self.polls_seen: list[int] = []
+        self.released = threading.Event()
 
     def read_bytes(self) -> bytes:
-        if self.reads:
-            time.sleep(SLOW_S)
+        if self.reads and threading.get_ident() == self.loop_thread:
+            self.polls_seen.append(0)
+        elif self.reads:
+            began = self.relay.counters.polls
+            while (self.relay.counters.polls - began < PROBE_POLLS
+                   and not self.released.is_set()):
+                self.released.wait(0.005)
+            if self.relay.counters.polls - began >= PROBE_POLLS:
+                self.polls_seen.append(self.relay.counters.polls - began)
         raw = self.path.read_bytes()
         self.reads.append((threading.get_ident(), json.loads(raw)["seq"]))
         return raw
@@ -87,15 +109,67 @@ class SlowPath:
         return str(self.path)
 
 
+#: BRIEF 943 (f): a loaded runner, made in-process. Each busy thread sorts a
+#: shuffled list, which holds the GIL for the whole sort (no bytecode runs in
+#: `list.sort` over ints, so the interpreter never offers the GIL), so the
+#: loop thread waits on them as it waits on a gate's other shards.
+#: The sort is grown until one holds the GIL at least `LOAD_HOLD_S`, longer
+#: than the loop watch's threshold, so the load is the same on any CPU.
+LOAD_THREADS = 1
+LOAD_ITEMS = 500_000
+LOAD_HOLD_S = 0.25
+#: Reads the probe must see through, and the bound on documents written.
+PROBES = 3
+MAX_WRITES = 600
+
+
+@pytest.fixture(params=["idle", "loaded"])
+def runner_load(request):
+    if request.param == "idle":
+        yield request.param
+        return
+    import random
+
+    stop = threading.Event()
+    size = LOAD_ITEMS
+    while True:
+        items = list(range(size))
+        random.Random(943).shuffle(items)
+        t0 = time.perf_counter()
+        sorted(items)
+        if time.perf_counter() - t0 >= LOAD_HOLD_S or size >= 16 * LOAD_ITEMS:
+            break
+        size *= 2
+
+    def busy() -> None:
+        while not stop.is_set():
+            sorted(items)
+
+    threads = [threading.Thread(target=busy, daemon=True, name=f"load-{n}")
+               for n in range(LOAD_THREADS)]
+    for t in threads:
+        t.start()
+    try:
+        yield request.param
+    finally:
+        stop.set()
+        for t in threads:
+            t.join(timeout=10)
+
+
 @pytest.mark.asyncio
 async def test_a_300_ms_read_leaves_the_loop_unheld_and_gaze_follows_the_held_document(
-        tmp_path, loop_reads) -> None:
-    """Every read but the first sleeps 300 ms. The relay polls at its period
-    on the last document it holds (more polls than reads came back), pushes
-    each new document's frame once, in order, and the live loop watch sees no
-    hold. MUTATION: read the file in `poll` again (`read_document(now=at)`
-    without `raw=self._held`, with `off_the_loop` bypassed) and the watch
-    holds the loop about 300 ms a read."""
+        tmp_path, loop_reads, runner_load) -> None:
+    """Every read but the first is held in flight by the probe (a slow read,
+    as the live 200-300 ms stalls were). The relay polls at its period on the
+    last document it holds -- the probe sees `PROBE_POLLS` polls during EVERY
+    read, whatever the runner's load -- pushes each new document's frame
+    once, in order. BRIEF 943 (f): run idle and under a loaded runner (busy
+    threads holding the GIL); the old assertion, the live loop watch's
+    wall-clock lag under 200 ms, was red under load with the relay unchanged.
+    MUTATION: read the file in `poll` again (`read_document(now=at)` without
+    `raw=self._held`, with `off_the_loop` bypassed) and the probe sees 0
+    polls in a read."""
     path = tmp_path / "gaze.json"
     at = time.time()
     path.write_bytes(_doc(1, at, 1.0))
@@ -103,23 +177,38 @@ async def test_a_300_ms_read_leaves_the_loop_unheld_and_gaze_follows_the_held_do
     hub.register(SESSION, "robot")
     relay = GazeRelay(hub, session_id=SESSION, path=path, poll_period_s=0.05,
                       clock=lambda: at)
-    slow = SlowPath(path)
+    slow = SlowPath(path, relay, threading.get_ident())
     relay.path = slow                                    # type: ignore[assignment]
     watch = _watch()
     relay.start()
+    #: Not a time: documents are written until `PROBES` reads have been seen
+    #: through (at least `int(RUN_S / 0.1)` idle, fewer under load, where
+    #: each loop turn waits on the GIL); `MAX_WRITES` bounds a broken relay.
+    least = int(RUN_S / 0.1) if runner_load == "idle" else 2
+    seq = 1
     try:
-        for seq in range(2, 2 + int(RUN_S / 0.1)):
+        while seq < MAX_WRITES and (seq <= least or len(slow.polls_seen) < PROBES):
+            seq += 1
             await asyncio.sleep(0.1)
-            path.write_bytes(_doc(seq, at, float(seq)))
+            #: Whole, by rename, as perception writes it: under load a read
+            #: between `write_bytes`' truncate and its write was a torn file.
+            fresh = tmp_path / "gaze.json.tmp"
+            fresh.write_bytes(_doc(seq, at, float(seq)))
+            fresh.replace(path)
     finally:
         await relay.stop()
         watch.stop()
+        slow.released.set()
 
-    assert watch.stalls == 0 and watch.worst_ms < LOOP_LAG_MS, watch.snapshot()
+    #: The load is real: under it the wall-clock watch (the assertion this
+    #: test made before 943) sees holds the relay did not make.
+    if runner_load == "loaded":
+        assert watch.stalls > 0, watch.snapshot()
     loop_thread = threading.get_ident()
     assert slow.reads and all(t != loop_thread for t, _ in slow.reads), slow.reads
-    #: The tick acted on the held value while a read was in flight.
-    assert relay.counters.polls > len(slow.reads) + 2, (relay.counters.polls, slow.reads)
+    #: The tick acted on the held value while EVERY read was in flight.
+    assert len(slow.polls_seen) >= PROBES and min(slow.polls_seen) >= PROBE_POLLS, \
+        slow.polls_seen
     #: Gaze followed: each document read came out once, the newest last.
     seqs = sorted({s for _, s in slow.reads})
     assert relay.counters.pushed >= 2
