@@ -88,7 +88,8 @@ def test_two_thoughts_of_one_tag_about_different_things_do_not_share_momentum(st
     #: (627's cross term), never the first's whole trace.
     other = first["traces"][next(iter(first["traces"]))]["t"] \
         * mood.half_life_factor(60.0, mood.HL_TRACE_MIN)
-    want = _nominal("affectionate", 5) * (1.0 + mood.TRACE_CROSS_W * other)
+    #: BRIEF 948: through the multiplier's saturating shape
+    want = _nominal("affectionate", 5) * mood.trace_mult(mood.TRACE_CROSS_W * other)
     assert second["fast_last"]["dv"] == pytest.approx(want, rel=1e-6)
 
 
@@ -106,7 +107,7 @@ def test_the_same_thing_seen_again_builds_on_one_cause(store):
     assert list(second["traces"]) == list(first["traces"]) == ["ryan:looking"]
     t = first["traces"]["ryan:looking"]["t"] * mood.half_life_factor(gap, mood.HL_TRACE_MIN)
     assert second["fast_last"]["dv"] == pytest.approx(
-        _nominal("affectionate", 5) * (1.0 + t), rel=1e-6)
+        _nominal("affectionate", 5) * mood.trace_mult(t), rel=1e-6)  # 948: one cause, its shape
 
 
 # ------------------------------------------------- (2) a filed duplicate
