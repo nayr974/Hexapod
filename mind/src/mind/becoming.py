@@ -1415,6 +1415,18 @@ def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
         out += [f"(He said {his_said} lines to it today; "
                 f"{len(heard)} lines of talk in the room were overheard, not said to it.)",
                 ""]
+    #: Planning's change to 952: who a claim is about is the call's own
+    #: answer (`subjects`), from the people these rows name as speakers.
+    shown = _cited.tokens_in(str(log_section.get("today") or "")
+                             + "\n" + str(log_section.get("thoughts") or ""))
+    rows = log_section.get("rows") or {}
+    people = [common.HIS_NAME]
+    for tok in shown:
+        who = str((rows.get(tok) or {}).get("who") or "")
+        if who and slug(who) not in {slug(p) for p in people} | {"me", "me thinking",
+                                                                 slug(UNATTRIBUTED)}:
+            people.append(who)
+    out += ["## People in these rows (for `subjects`)", "", ", ".join(people), ""]
     out += ["## Today, whole", "", "\n".join(said).strip() or "(no exchanges)", ""]
     if room:
         out += ["## Overheard in the room (not said to it; never his words to it)", "",
@@ -2029,6 +2041,8 @@ def _checked(payload: Mapping[str, Any], given: Sequence[str],
              rows: Mapping[str, Mapping[str, Any]], asked: dict[str, Any]) -> dict[str, Any]:
     """`cited.check`, its drops counted on `asked`."""
     out = _cited.check(payload, given, rows)
+    #: Planning's change: each dropped claim, verbatim, with its reason.
+    asked.setdefault("dropped_claims", []).extend(out.pop("dropped_claims", None) or ())
     for why, n in (out.pop("dropped", None) or {}).items():
         asked.setdefault("dropped", {})[why] = asked.get("dropped", {}).get(why, 0) + n
     return out
