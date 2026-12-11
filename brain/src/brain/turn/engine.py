@@ -849,6 +849,11 @@ def _seen_n_present(seen: Any) -> int:
 class RunEngine:
     """The turn state machine. One instance per brain process."""
 
+    #: BRIEF 942 (b1): told the ids `_mark_superseded` marked, so the warm
+    #: turn matrix drops their vectors (`TurnMatrix.drop`, set by the app).
+    #: Never raises into the turn.
+    on_superseded: Callable[[list[int]], Any] | None = None
+
     def __init__(
         self,
         *,
@@ -9165,6 +9170,15 @@ class RunEngine:
             return
         log.info("merge: turn %s replaces %s (runs %s)", row_id, list(marked or ()),
                  ",".join(over))
+        #: BRIEF 942 (b1): the writer that supersedes tells the turn matrix,
+        #: so quick recall's vector leg never returns the line he talked past.
+        tell = self.on_superseded
+        if marked and tell is not None:
+            try:
+                tell([int(t) for t in marked])
+            except Exception:  # noqa: BLE001 - a mark never costs the turn
+                log.warning("merge: the turn matrix was not told of %s", list(marked),
+                            exc_info=True)
 
     def _start_submit_legs(self, run: Run) -> None:
         """BRIEF 896: the run's admission-to-request stopwatch, started once

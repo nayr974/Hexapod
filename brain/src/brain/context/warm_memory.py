@@ -150,6 +150,15 @@ _KEPT_SQL = ('SELECT json_group_array("key"), json_group_array("text_hash"), '
 _TURNS_SQL = ('SELECT json_group_array(json_array("id", "source_table", "source_id", "text", '
               '"ts")), CAST(group_concat("embedding", \'\') AS BLOB) FROM "embeddings" '
               f'WHERE length("embedding") = {VECTOR_BYTES}')
+#: BRIEF 942 (b1): the boot load takes the standing turns' vectors only: a
+#: turn he talked past (`turns.superseded_by`, 687) is never in the matrix.
+#: Still ONE statement (799c): the superseded ids ride as a third column.
+_DEAD_TURNS_SQL = 'SELECT "id" FROM "turns" WHERE "superseded_by" IS NOT NULL'
+_STANDING_TURNS_SQL = (
+    _TURNS_SQL.replace(' FROM "embeddings" ',
+                       ', (SELECT json_group_array("id") FROM "turns" '
+                       'WHERE "superseded_by" IS NOT NULL) FROM "embeddings" ')
+    + f' AND NOT ("source_table" = \'turns\' AND "source_id" IN ({_DEAD_TURNS_SQL}))')
 
 PAGE, FACT, MOMENT = "page", "fact", "moment"
 #: BRIEF 859 (3): HIS ASKS (`mind.asked`): "did you think about X?" gets the
@@ -249,6 +258,17 @@ def _one_row(store: Any, sql: str, params: Sequence[Any] = ()) -> Sequence[Any] 
         return None
     rows = read(sql, tuple(params))
     return tuple(rows[0]) if rows else ()
+
+
+def _dead_turns(store: Any) -> set[int]:
+    """BRIEF 942 (b1): the ids of the turns superseded (687's mark), on a
+    store double with no raw read (the raw read takes them in its one row)."""
+    try:
+        return {int(r.get("id") or 0) for r in store.query(
+            "turns", {"superseded_by": {">": 0}})}
+    except Exception:  # noqa: BLE001 - a store with no turns table drops nothing
+        log.debug("warm: the superseded turns were not read", exc_info=True)
+        return set()
 
 
 def _json_list(text: Any) -> list[Any]:
@@ -374,7 +394,15 @@ class TurnMatrix:
     and `refresh` (the rows after the last id held, on an `embeddings`
     append) on a worker thread. `nearest` is `recall._vector_leg`'s k-nearest
     (cosine, `1 - cos` as vec0's `distance`) once `ready`; until then the leg
-    reads vec0 as before."""
+    reads vec0 as before.
+
+    BRIEF 942 (b1): ONLY STANDING TURNS. The boot load reads the vectors of
+    turns not superseded (`_STANDING_TURNS_SQL`), and the merge's supersede
+    mark tells the matrix (`drop`, from `RunEngine._mark_superseded`): the
+    row is taken out (the last row moved into its place), and its id kept in
+    `_dropped`, so a vector embedded after the mark is never taken in. A
+    search multiplies standing rows only; the `embeddings` row and the turn
+    stay for the off-turn readers."""
 
     #: The matrix grows by this share when full, so an append is not a copy.
     GROW = 1.5
@@ -386,8 +414,12 @@ class TurnMatrix:
         self._meta: list[tuple[str, int, str, Any]] = []
         self._last = 0
         self._dirty = False
+        #: BRIEF 942 (b1): turn id -> its row, and the superseded turn ids.
+        self._pos: dict[int, int] = {}
+        self._dropped: set[int] = set()
         self.ready = False
-        self.counters: dict[str, int] = {"loads": 0, "refreshes": 0, "searches": 0}
+        self.counters: dict[str, int] = {"loads": 0, "refreshes": 0, "searches": 0,
+                                         "dropped": 0}
 
     @property
     def size(self) -> int:
@@ -409,17 +441,21 @@ class TurnMatrix:
         import numpy as np
 
         self._dirty = False
-        got = _one_row(store, _TURNS_SQL)
+        got = _one_row(store, _STANDING_TURNS_SQL)
         if got is None:
+            dead = _dead_turns(store)
             rows = store.query("embeddings")
             with self._lock:
                 self._vecs, self._n, self._meta, self._last = None, 0, [], 0
+                self._pos = {}
+                self._dropped |= dead
                 self._take(rows)
                 self.ready = True
                 self.counters["loads"] += 1
             return self._n
         metas = _json_list(got[0]) if got else []
         vecs, ok = _unit_rows(got[1] if got else b"")
+        dead = {int(t) for t in _json_list(got[2] if len(got) > 2 else None)}
         n = min(len(metas), len(ok))
         ids = [int(metas[i][0] or 0) for i in range(n)]
         order = (range(n) if all(a < b for a, b in zip(ids, ids[1:], strict=False))
@@ -432,6 +468,11 @@ class TurnMatrix:
                  metas[i][4]) for i in keep]
         with self._lock:
             self._vecs, self._n, self._meta = held, len(keep), meta
+            self._pos = {m[1]: j for j, m in enumerate(meta) if m[0] == "turns"}
+            self._dropped |= dead
+            #: A drop told between the read and here is applied now.
+            for tid in [t for t in self._dropped if t in self._pos]:
+                self._remove(tid)
             self._last = max(ids, default=0)
             self.ready = True
             self.counters["loads"] += 1
@@ -462,6 +503,10 @@ class TurnMatrix:
             self._last = rid
             if unit is None:
                 continue
+            if (str(row.get("source_table") or "") == "turns"
+                    and int(row.get("source_id") or 0) in self._dropped):
+                #: BRIEF 942 (b1): embedded after its turn was superseded.
+                continue
             new.append((unit, (str(row.get("source_table") or ""),
                                int(row.get("source_id") or 0),
                                str(row.get("text") or ""), row.get("ts"))))
@@ -477,8 +522,38 @@ class TurnMatrix:
         for i, (unit, meta) in enumerate(new):
             self._vecs[self._n + i] = unit
             self._meta.append(meta)
+            if meta[0] == "turns":
+                self._pos[meta[1]] = self._n + i
         self._n = need
         return len(new)
+
+    def drop(self, turn_ids: Sequence[int]) -> int:
+        """BRIEF 942 (b1): the turns `turn_ids` were superseded (the merge's
+        mark, any thread): their rows leave the matrix at once and their ids
+        are kept, so a later refresh or load never takes them back in.
+        Returns the rows removed. No read."""
+        removed = 0
+        with self._lock:
+            for tid in (int(t) for t in turn_ids):
+                self._dropped.add(tid)
+                if tid in self._pos:
+                    self._remove(tid)
+                    removed += 1
+            self.counters["dropped"] += removed
+        return removed
+
+    def _remove(self, tid: int) -> None:
+        """Under the lock: the last row moves into `tid`'s place."""
+        at = self._pos.pop(tid)
+        last = self._n - 1
+        if at != last:
+            self._vecs[at] = self._vecs[last]
+            moved = self._meta[last]
+            self._meta[at] = moved
+            if moved[0] == "turns":
+                self._pos[moved[1]] = at
+        self._meta.pop()
+        self._n = last
 
     def nearest(self, vector: Sequence[float], k: int) -> list[dict[str, Any]]:
         """The `k` rows nearest `vector` (a worker thread), as vec0's k-nearest
@@ -494,13 +569,15 @@ class TurnMatrix:
             if not n:
                 return []
             scores = self._vecs[:n] @ query
-            meta = self._meta
+            k = min(int(k), n)
+            top = np.argpartition(-scores, k - 1)[:k]
+            top = top[np.argsort(-scores[top], kind="stable")]
+            #: BRIEF 942 (b1): read under the lock, since `drop` moves rows.
+            meta = [self._meta[i] for i in top]
             self.counters["searches"] += 1
-        k = min(int(k), n)
-        top = np.argpartition(-scores, k - 1)[:k]
-        top = top[np.argsort(-scores[top], kind="stable")]
-        return [{"source_table": meta[i][0], "source_id": meta[i][1], "text": meta[i][2],
-                 "ts": meta[i][3], "distance": 1.0 - float(scores[i])} for i in top]
+        return [{"source_table": m[0], "source_id": m[1], "text": m[2],
+                 "ts": m[3], "distance": 1.0 - float(scores[i])} for m, i in zip(meta, top,
+                                                                                 strict=True)]
 
     def health(self) -> dict[str, Any]:
         return {"ready": self.ready, "rows": self._n, "last_id": self._last, **self.counters}
