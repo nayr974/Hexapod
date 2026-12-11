@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from typing import Any
 
 import pytest
@@ -30,6 +31,7 @@ from brain.store.read_ahead import drain_store_writer, on_the_loop
 
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.store_call_census import REPO, census
+from tests.rules.test_playback_gates import clean_registries  # noqa: F401
 
 
 class Where:
@@ -156,6 +158,34 @@ async def test_the_diarization_row_inside_the_stt_read_is_written_off_the_loop()
     assert [r["event"] for r in rows] == [DIARIZATION_EVENT]
 
 
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("clean_registries")
+async def test_a_closed_socket_has_its_own_rows_written_when_its_close_returns():
+    """RED before 917b: the close queued its final diarization record and its
+    `mic_ingest` row on the store's writer and returned before either was
+    made (the land refusal at `test_playback_gates`). The close now waits for
+    its own rows, which are still made off the loop and in their old order.
+    No drain here: `aclose` returning is the only event the test waits on."""
+    from brain.gateway_voice.marks import DIARIZATION_EVENT
+
+    from tests.rules.test_playback_gates import PCM_100MS, mic_socket
+
+    rows: list[dict] = []
+    on_loop: dict[str, bool] = {}
+
+    def sink(row: dict, **_kw: Any) -> None:
+        on_loop[row.get("event")] = on_the_loop()
+        rows.append(row)
+
+    session = mic_socket(rows)
+    session.ledger = sink
+    await session.on_binary(PCM_100MS)
+    await session.aclose()
+    events = [r.get("event") for r in rows]
+    assert events[-2:] == [DIARIZATION_EVENT, "mic_ingest"], events
+    assert on_loop[DIARIZATION_EVENT] is False and on_loop["mic_ingest"] is False, on_loop
+
+
 # ---- (2) a large frame on the body's socket ----------------------------------------
 
 
@@ -180,7 +210,7 @@ def test_a_large_frame_on_the_body_socket_holds_the_loop_for_nothing(tmp_path, m
         return real_loads(s, *a, **k)
 
     monkeypatch.setattr(json, "loads", loads)
-    checks = Where(frames.validate_in)
+    checks = BySize(frames.validate_in)
     monkeypatch.setattr(frames, "validate_in", checks)
     seen: list[str] = []
     real_dispatch = body_server.dispatch
@@ -201,11 +231,64 @@ def test_a_large_frame_on_the_body_socket_holds_the_loop_for_nothing(tmp_path, m
             ws.send_text(text)
             ws.send_json({"type": "chat.telepathy"})
             ws.send_json({"type": "chat.telepathy"})
+            # The event (917b): the large frame checked; the bound only keeps
+            # a broken socket from hanging the suite.
+            assert checks.large_checked.wait(timeout=60)
     finally:
         store.close()
     assert loads_on_loop == [], loads_on_loop
-    assert checks.on_loop == 0 and checks.off_loop >= 1, (checks.on_loop, checks.off_loop)
+    assert checks.large == [False], checks.large  # the 256 KiB one, off the loop
     assert "chat.telepathy" in seen
+
+
+class BySize:
+    """`frames.validate_in`, recording whether each check ran on the loop,
+    split by the frame's size (a `pad` field marks the large one)."""
+
+    def __init__(self, real: Any) -> None:
+        self.real = real
+        self.large: list[bool] = []
+        self.small: list[bool] = []
+        self.large_checked = threading.Event()
+
+    def __call__(self, frame: Any) -> Any:
+        (self.large if "pad" in frame else self.small).append(on_the_loop())
+        if "pad" in frame:
+            self.large_checked.set()
+        return self.real(frame)
+
+
+def test_a_small_frame_on_the_body_socket_reaches_the_dispatcher_with_no_hop(
+        tmp_path, monkeypatch):
+    """RED before 917b: 917 checked EVERY inbound frame on a worker, so each
+    small frame took a thread hop between its read and `dispatch`, and a close
+    in that hop cancelled a frame already read (`test_body_telemetry`'s socket
+    test lost its touch, 1 run in 25 alone and once in the seam set). A small
+    frame is checked on the loop (its checker built at connect), as before
+    917; only a frame of `LARGE_FRAME_CHARS` or more goes to a worker."""
+    from brain.body import ConvergeState, Hub, build_app, frames
+    from fastapi.testclient import TestClient
+
+    checks = BySize(frames.validate_in)
+    monkeypatch.setattr(frames, "validate_in", checks)
+    store = Store.open(tmp_path / "hexapod.db")
+    try:
+        app = build_app(engine=object(), hub=Hub(),
+                        converge=ConvergeState(store, clock=lambda: 1_000.0),
+                        debug_frames=True, health=lambda: {"status": "ok"})
+        with TestClient(app) as client, client.websocket_connect("/robot") as ws:
+            while ws.receive_json()["type"] != "beeps":
+                pass
+            ws.send_json({"type": "chat.telepathy"})
+            ws.send_text(json.dumps({"type": "chat.telepathy",
+                                     "pad": "x" * (256 * 1024)}))
+            # The event: the large frame (read after the small one) checked.
+            # The bound only keeps a broken socket from hanging the suite.
+            assert checks.large_checked.wait(timeout=60)
+    finally:
+        store.close()
+    assert checks.small == [True], checks.small
+    assert checks.large == [False], checks.large
 
 
 # ---- (3) first-use loads at boot, on a worker -------------------------------------
