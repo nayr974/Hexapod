@@ -24,19 +24,24 @@ wants more of) mints an interest of origin `own` with that first finding and
 its source (`interests.mint_own`); each site it read is noted on its own short
 list of sources.
 
-ITS OWN SOURCES, kept by use and bounded by their shape (none is seeded):
-for a site `h`, `D_h` is the set of distinct local days it was read on (the
-newest `RETURN_DAYS` kept) and `last_h` its newest read.
+ITS OWN SOURCES GO BY USE (brief 928b; none is seeded, no threshold gates
+them). A site `h` carries a use `u_h` in [0, L) (`USE_LIMIT` L = 1) that
+fades continuously while unread and rises at each read by less the nearer it
+is to L (its shape, not a clamp):
 
-    listed(h)  <=>  |D_h| >= RETURN_DAYS  and  now - last_h < FADE_S
-    dropped(h) <=>  now - last_h >= FADE_S        (listed or not: it faded)
+    u(t)     = u(t0) * 0.5 ** ((t - t0) / H)        H = `USE_HL_S` (10 days)
+    u_read   = u + g * (L - u)                      g = `READ_GAIN` (0.2)
 
-and the whole list holds at most `SOURCES_MAX` sites (the least recently
-read go first, the unlisted before the listed) with at most `LIST_MAX` listed.
-A listed source the pass is exploring near is OPENED: fetched as web text
-(the feed's guarded read) and shown to the pass FENCED AS DATA
-(`goals.fenced_reading`); opening it is a read, so a source it keeps reading
-stays and one it never opens fades.
+Read every P, it settles (just after a read) at `g / (1 - (1-g) * 0.5**(P/H))`:
+0.789 under a read a day, 0.394 a week, 0.222 a month (30 d). The list is the
+sites most used first (`kept_sources`); every stored site is on it. Storage
+tidies a site whose use has faded under `USE_FLOOR` (0.001, about 76 days
+after one read): a storage tidy, not a gate, since below it the site is last
+on the list anyway. A source the pass is exploring near is OPENED (the most
+used near it): fetched as web text (the feed's guarded read) and shown to the
+pass FENCED AS DATA (`goals.fenced_reading`); opening it is a read, so a
+source it keeps reading stays used and one it never opens fades. ONE opened
+source per pass, `OPENED_CHARS` of it, is the PROMPT BUDGET (`OPEN_MAX`).
 """
 
 from __future__ import annotations
@@ -98,13 +103,19 @@ FEED_EDGE = 1.2
 #: The feed rows read: the day's.
 FEED_DAY_S = 86400.0
 
-#: THE SOURCE LIST'S SHAPE (module docstring).
-RETURN_DAYS = 3
-FADE_S = 14 * 86400.0
-SOURCES_MAX = 24
-LIST_MAX = 8
+#: THE SOURCE LIST'S SHAPE, by use (module docstring): its limit, the half-
+#: life of its fade, what a read adds of the room left under the limit.
+USE_LIMIT = 1.0
+USE_HL_S = 10 * 86400.0
+READ_GAIN = 0.2
+#: A STORAGE TIDY, NOT A GATE: a site whose use has faded under this is
+#: removed from the stored row (it would be last on the list anyway).
+USE_FLOOR = 0.001
+#: The grounds a site was read near (its labels), newest kept.
 ABOUT_MAX = 3
-#: A fetched source's text shown to the pass, fenced.
+#: THE PROMPT BUDGET: how many of its sources are opened into one pass's
+#: prompt, and a fetched source's text shown to the pass, fenced.
+OPEN_MAX = 1
 OPENED_CHARS = 1200
 
 #: The pass's yields, `mood.RELIEF_SHARES[mood.ACT_EXPLORE]`'s keys.
@@ -358,7 +369,8 @@ def load(store: StoreLike) -> dict[str, Any]:
     sources = row.get("sources") if isinstance(row.get("sources"), Mapping) else {}
     explored = row.get("explored") if isinstance(row.get("explored"), Mapping) else {}
     return {**{k: v for k, v in row.items() if k not in ("sources", "explored")},
-            "sources": {str(k): dict(v) for k, v in sources.items() if isinstance(v, Mapping)},
+            "sources": {str(k): (dict(v) if "use" in v else _seed_use(v))
+                        for k, v in sources.items() if isinstance(v, Mapping)},
             "explored": {str(k): float(v) for k, v in explored.items()
                          if isinstance(v, (int, float))}}
 
@@ -372,25 +384,54 @@ def host_of(url: object) -> str:
     return host.removeprefix("www.")
 
 
-def listed(entry: Mapping[str, Any], now: float) -> bool:
-    """`|D_h| >= RETURN_DAYS and now - last_h < FADE_S`."""
-    return (len(entry.get("days") or ()) >= RETURN_DAYS
-            and now - as_float(entry.get("last")) < FADE_S)
+def use_at(entry: Mapping[str, Any], now: float) -> float:
+    """A site's use now: its stored `use` faded from `at` by `USE_HL_S`."""
+    u = as_float(entry.get("use"))
+    dt = max(0.0, float(now) - as_float(entry.get("at"), float(now)))
+    return u * 0.5 ** (dt / USE_HL_S)
+
+
+def _read_use(u: float) -> float:
+    """One read: `u + READ_GAIN * (USE_LIMIT - u)`, less the nearer the limit."""
+    return u + READ_GAIN * (USE_LIMIT - u)
+
+
+def _seed_use(entry: Mapping[str, Any], tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """MIGRATION (928b): a 928 row kept its distinct read days (`days`, local
+    dates) and its newest read (`last`); its use is seeded by replaying one
+    read on each of those days, placed back from `last` by their distance in
+    days, so it fades from there as any read would."""
+    from datetime import date
+
+    out = {k: v for k, v in entry.items() if k not in ("days", "listed")}
+    last = as_float(entry.get("last"))
+    try:
+        newest = date.fromisoformat(local_date(last, tz))
+        back = sorted({(newest - date.fromisoformat(str(d))).days
+                       for d in entry.get("days") or ()}, reverse=True)
+    except ValueError:
+        back = [0]
+    u, at = 0.0, None
+    for k in back or [0]:
+        t = last - max(0, k) * 86400.0
+        u = _read_use(use_at({"use": u, "at": at if at is not None else t}, t))
+        at = t
+    out["use"], out["at"] = round(u, 6), round(last, 3)
+    return out
 
 
 def note_read(state: dict[str, Any], url: str, *, label: str, now: float,
               tz: str = DEFAULT_TZ) -> str:
-    """One read of a site on today's local day: kept by use. Returns the
-    host, or "" for no web address. Pure on `state`."""
+    """One read of a site: its use faded to now, then raised by a read.
+    Returns the host, or "" for no web address. Pure on `state`."""
+    del tz  # by use, not by day
     host = host_of(url)
     if not host:
         return ""
     sources = state.setdefault("sources", {})
-    entry = dict(sources.get(host) or {"url": str(url)[:300], "days": [], "about": []})
-    day = local_date(now, tz)
-    days = [d for d in entry.get("days") or () if d != day] + [day]
-    entry["days"] = sorted(days)[-RETURN_DAYS:]
-    entry["last"] = round(float(now), 3)
+    entry = dict(sources.get(host) or {"url": str(url)[:300], "about": []})
+    entry["use"] = round(_read_use(use_at(entry, now)), 6)
+    entry["at"] = entry["last"] = round(float(now), 3)
     about = [a for a in entry.get("about") or () if str(a).lower() != label.lower()]
     entry["about"] = ([*about, label] if label else about)[-ABOUT_MAX:]
     sources[host] = entry
@@ -398,41 +439,31 @@ def note_read(state: dict[str, Any], url: str, *, label: str, now: float,
 
 
 def fade(state: dict[str, Any], now: float) -> list[str]:
-    """The bound: every site unread for `FADE_S` is dropped; then the list
-    is cut to `SOURCES_MAX` (least recently read first, the unlisted before
-    the listed) and to `LIST_MAX` listed. Each entry's `listed` is set from
-    the equation. Returns the hosts dropped. Pure on `state`."""
+    """THE STORAGE TIDY (not a gate): a site whose use has faded under
+    `USE_FLOOR` is removed from the stored row. Returns the hosts removed.
+    Pure on `state`."""
     sources = state.setdefault("sources", {})
-    dropped = [h for h, e in sources.items() if now - as_float(e.get("last")) >= FADE_S]
+    dropped = [h for h, e in sources.items() if use_at(e, now) < USE_FLOOR]
     for h in dropped:
         sources.pop(h, None)
-    keep = sorted(sources, key=lambda h: (listed(sources[h], now),
-                                          as_float(sources[h].get("last"))), reverse=True)
-    for h in keep[SOURCES_MAX:]:
-        sources.pop(h, None)
-        dropped.append(h)
-    on = [h for h in keep[:SOURCES_MAX] if listed(sources[h], now)]
-    for h in sources:
-        sources[h]["listed"] = h in on[:LIST_MAX]
     return dropped
 
 
 def kept_sources(state: Mapping[str, Any], now: float) -> list[str]:
-    """Its own list: the sites listed now, most recently read first."""
+    """Its own list: every site it keeps, the most used now first."""
     sources = state.get("sources") or {}
-    on = [h for h, e in sources.items() if e.get("listed") and listed(e, now)]
-    return sorted(on, key=lambda h: -as_float(sources[h].get("last")))
+    return sorted(sources, key=lambda h: (-use_at(sources[h], now), h))
 
 
 def open_for(state: Mapping[str, Any], label: str, now: float) -> dict[str, str] | None:
-    """A listed source it read near `label`, least recently read first, as
-    `{host, url}`; None when none is."""
+    """The most used source it read near `label` (`OPEN_MAX`, the prompt
+    budget, is one), as `{host, url}`; None when none is."""
     sources = state.get("sources") or {}
     near = [h for h in kept_sources(state, now)
             if label.lower() in (str(a).lower() for a in sources[h].get("about") or ())]
     if not near:
         return None
-    host = min(near, key=lambda h: as_float(sources[h].get("last")))
+    host = near[:OPEN_MAX][0]
     return {"host": host, "url": str(sources[host].get("url") or f"https://{host}/")}
 
 
@@ -500,8 +531,8 @@ def take(store: StoreLike, plan: Mapping[str, Any], got: Mapping[str, Any], *,
 
 
 __all__ = [
-    "EVENT", "FADE_S", "GROUND_CARE", "GROUND_INTEREST", "GROUND_TASTE", "LIST_MAX",
-    "RETURN_DAYS", "SOURCES_MAX", "STATE", "VIA_FEED", "VIA_NEIGHBOUR", "damping",
-    "fade", "frame", "grounds", "host_of", "kept_sources", "likes", "listed", "load",
-    "note_read", "open_for", "pick", "take", "touches", "worth", "yield_of",
+    "EVENT", "GROUND_CARE", "GROUND_INTEREST", "GROUND_TASTE", "OPEN_MAX", "READ_GAIN",
+    "STATE", "USE_FLOOR", "USE_HL_S", "USE_LIMIT", "VIA_FEED", "VIA_NEIGHBOUR", "damping",
+    "fade", "frame", "grounds", "host_of", "kept_sources", "likes", "load",
+    "note_read", "open_for", "pick", "take", "touches", "use_at", "worth", "yield_of",
 ]

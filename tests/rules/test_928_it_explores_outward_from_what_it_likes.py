@@ -10,8 +10,9 @@ list, no exploring mull):
 2. a read it marks as wanting more of (a `FOUND:` line on a sourced finding)
    mints an interest of origin `own` with its finding and source, told as its
    own reading;
-3. a source read on three separate days is on its list, and one unread for
-   its fade is off; a listed source is opened and shown fenced as data;
+3. a source it reads is on its list by use (928b: no day count gates it),
+   one unread fades below a site just read and, under the storage floor, is
+   off the row; a source near the ground is opened and shown fenced as data;
 4. the project slot's ground shows the new interest;
 5. an exploring pass is cancelled by his turn and resumes, and eases by
    exploring's share.
@@ -157,12 +158,14 @@ async def test_a_source_read_on_three_days_is_kept_and_an_unread_one_fades(store
     now = in_window(store)
     plan = {"via": explore.VIA_NEIGHBOUR, "topic": f"a neighbour of {TASTE}",
             "ground": {"kind": explore.GROUND_TASTE, "label": TASTE, "weight": 0.8}}
-    for day in range(2):
+    explore.take(store, plan, _found(name="", run="d0"), now=now)
+    one = explore.use_at(explore.load(store)["sources"]["example.org"], now)
+    assert explore.kept_sources(explore.load(store), now) == ["example.org"], \
+        "928b: one read is use; no count of days gates its list"
+    for day in (1, 2):
         explore.take(store, plan, _found(name="", run=f"d{day}"), now=now + day * DAY)
-    assert explore.kept_sources(explore.load(store), now + DAY) == [], \
-        "two days is not yet coming back"
-    explore.take(store, plan, _found(name="", run="d2"), now=now + 2 * DAY)
     state = explore.load(store)
+    assert explore.use_at(state["sources"]["example.org"], now + 2 * DAY) > one
     assert explore.kept_sources(state, now + 2 * DAY) == ["example.org"]
     #: a listed source near the ground is opened, fetched as web text by the
     #: reader stand-in and shown FENCED as data
@@ -188,14 +191,19 @@ async def test_a_source_read_on_three_days_is_kept_and_an_unread_one_fades(store
     shown = explore.frame(picked, faculty.kw["exploring"]["opened"])
     fence = shown.split("```")
     assert len(fence) == 3 and "James P. Johnson" in fence[1], shown
-    #: unread for its fade, it is off the list (another site read keeps the
-    #: row moving)
-    later = now + 2 * DAY + explore.FADE_S + 60.0
+    #: 928b: unread, its use fades; a site just read outranks it, and once
+    #: its use is under the storage floor the row no longer keeps it
+    soon = now + 3 * DAY + 20 * DAY
+    explore.take(store, plan, _found(source="https://other.example.net/a", name="",
+                                     run="d8"), now=soon)
+    assert explore.kept_sources(explore.load(store), soon) == [
+        "other.example.net", "example.org"]
+    later = soon + 14 * explore.USE_HL_S
     explore.take(store, plan, _found(source="https://other.example.net/a", name="",
                                      run="d9"), now=later)
     state = explore.load(store)
     assert "example.org" not in state["sources"], state["sources"]
-    assert explore.kept_sources(state, later) == []
+    assert explore.kept_sources(state, later) == ["other.example.net"]
 
 
 # ------------------------------------------------------ 4. the slot's ground
