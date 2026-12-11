@@ -1255,8 +1255,11 @@ for on all 108.
     `Brain.start`'s embedder and camera median on `asyncio.to_thread`. The
     body socket (`/robot`) builds its checkers on a worker at connect
     (`frames._validators`' first use imported jsonschema on the loop,
-    219-1,170 ms after three boots), checks inbound frames there, and decodes
-    a frame of 64 KiB or more there. **THE REST IS NOT WORK ON THE LOOP.**
+    219-1,170 ms after three boots), and checks and decodes a frame of
+    64 KiB or more there. 917b: a voice socket's close awaits its own rows on
+    the writer (a closed socket's `mic_ingest` was missing when `aclose`
+    returned), and a small `/robot` frame is checked on the loop (a hop per
+    frame let a close cancel a frame already read). **THE REST IS NOT WORK ON THE LOOP.**
     Every other socket hold (`_read_ready__data_received`, `_read_from_self`,
     selector `register`/`unregister`, `stt.push`'s and `server._serve`'s
     socket `write`) shows the loop's thread running 3-16 ms of CPU across a

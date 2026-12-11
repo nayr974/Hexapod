@@ -56,6 +56,7 @@ abort, because only a `"robot"` client may end a run that way
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import contextlib
 import dataclasses
 import logging
@@ -191,6 +192,11 @@ from .turn_end import (
 from .vad import VadVote
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 917b: how long a socket's close waits for its own rows on the
+#: store's writer (`drain_store_writer_now`'s bound). A safety bound against
+#: a wedged writer, not an ordering: the close awaits the rows' futures.
+_CLOSE_WRITES_BOUND_S = 10.0
 
 #: BRIEF 388: the marks a turn of HIS writes before its final -- the VAD's end
 #: of speech, his first partial, the commit, the engine's final and the
@@ -978,6 +984,11 @@ class VoiceSession:
         #: socket, so the three-state record is one row per state per socket
         #: rather than one per event: `(speaker_epoch, state)`.
         self._diar_written: tuple[str | None, str, int] | None = None
+        #: BRIEF 917b: this socket's rows queued on the store's writer and
+        #: not yet made. `aclose` waits for them, so a closed socket's rows
+        #: (the final diarization record, `mic_ingest`) are in the ledger
+        #: when its close returns, as they were when they were written inline.
+        self._queued_writes: set[concurrent.futures.Future[Any]] = set()
         #: How many STT sockets this gateway socket has had. 0 is the first.
         self._stt_rotations = 0
 
@@ -1119,6 +1130,29 @@ class VoiceSession:
             await self.stt.aclose()
             self.stt = None
         self._close_ingest("closed")
+        await self._drain_queued_writes()
+
+    def _write_row(self, row: dict[str, Any]) -> None:
+        """BRIEF 917 (2): one row on the store's writer, in its order; its
+        future is kept until it is made, for `_drain_queued_writes`."""
+        done = write_off_the_loop(self.ledger, row)
+        if done is None:
+            return  # made here (off the loop), or refused and said
+        self._queued_writes.add(done)
+        done.add_done_callback(self._queued_writes.discard)
+
+    async def _drain_queued_writes(self) -> None:
+        """BRIEF 917b: the close waits (yielding the loop) for this socket's
+        own queued rows. Bounded only so a wedged writer cannot hold a close
+        forever; that bound is said when it is hit."""
+        pending = [asyncio.wrap_future(f) for f in list(self._queued_writes)]
+        if not pending:
+            return
+        _done, late = await asyncio.wait(pending, timeout=_CLOSE_WRITES_BOUND_S)
+        if late:
+            log.warning("voice: %d row(s) still queued on the store's writer "
+                        "%.0f s after the socket closed", len(late),
+                        _CLOSE_WRITES_BOUND_S)
 
     def _close_ingest(self, reason: str) -> None:
         """TASK 39 PART E: one `mic_ingest` row, then the counter is closed.
@@ -1137,8 +1171,7 @@ class VoiceSession:
             if self.ledger is not None:
                 #: BRIEF 917 (2): on the store's writer, behind the socket's
                 #: diarization row (written there too), in their old order.
-                write_off_the_loop(self.ledger,
-                                   build_mic_ingest_row(self.ingest, reason=reason))
+                self._write_row(build_mic_ingest_row(self.ingest, reason=reason))
         except Exception:  # noqa: BLE001 - the ledger never breaks a socket
             log.exception("voice: writing the mic_ingest row failed")
         finally:
@@ -1815,8 +1848,7 @@ class VoiceSession:
             #: BRIEF 917 (2): on the store's writer. This runs INSIDE the STT
             #: stream's read (`stt._read` -> `_on_message` -> ... -> here):
             #: its append held the loop 204 ms at 14:54:11Z 12-09.
-            write_off_the_loop(
-                self.ledger,
+            self._write_row(
                 build_diarization_row(
                     state=state,
                     reason=reason,
