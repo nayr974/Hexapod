@@ -149,22 +149,23 @@ def test_the_writer_is_shown_the_digest_and_not_the_rows_under_it(store, small_b
     shown = gateway.calls[1]["messages"][-1]["content"]
 
     digest = pages.load_page(store, "allison")["digests"][0]
-    assert "[d1.1] (digest, " in shown and "She likes several pastimes" in shown
-    under = [THINGS[keys.index(k)] for k in digest["refs"] if k in keys]
-    assert under and not any(f"Allison likes {thing}" in shown for thing in under)
+    #: BRIEF 952 (d): the digest is shown as FRAME, with no token to cite.
+    assert "[d1.1]" not in shown and "She likes several pastimes" in shown
+    assert "frame only" in shown
     assert PARTNER in shown, "a row a known line cites is still shown"
-    #: BRIEF 547: with the bound back where no budget cuts a row, the rows a
-    #: digest holds are still not shown raw (the draft's arm above passed
-    #: with the exclusion removed: the small budget cut the old rows anyway).
+    #: BRIEF 952 (d): a card cites rows, so the rows a digest holds are shown
+    #: raw when the budget has room (547 kept them out while the digest line
+    #: was itself citable).
     page_cards.INPUT_TOKENS = 100_000
     page = pages.load_page(store, "allison")
     raw = {r["ref"] for r in page_cards.rows_shown(store, page, day=H.day_of(at).isoformat())}
-    assert raw and not (raw & (set(digest["refs"]) - {k for line in page["known"]
-                                                       for k in line["refs"]}))
+    assert set(digest["refs"]) & set(keys) <= raw
 
 
-def test_a_card_line_may_rest_on_a_digest_line_and_is_stamped_from_its_rows(
+def test_a_card_line_resting_only_on_a_digest_line_is_refused(
         store, small_bound) -> None:
+    """BRIEF 952 (d): NO SUMMARY OF A SUMMARY AS A SOURCE. Before 952 a card
+    line could cite a digest line (`d1.1`) and was stamped from its rows."""
     at, keys, _ = distilled(store, small_bound)
     H.told_fact(store, "Allison", "Allison likes kayaking", kind="pref", run_id="run-k")
 
@@ -174,10 +175,8 @@ def test_a_card_line_may_rest_on_a_digest_line_and_is_stamped_from_its_rows(
                                              ("She has many pastimes", ["!d1.1"])])))
 
     page = pages.load_page(store, "allison")
-    line = next(k for k in page["known"] if k["text"] == "She has many pastimes")
-    assert sorted(line["refs"]) == sorted(page["digests"][0]["lines"][0]["refs"])
-    assert line["standing"] == pages.TOLD
-    assert page["run"]["lines_uncited"] == 0
+    assert not any(k["text"] == "She has many pastimes" for k in page["known"])
+    assert any(k["text"] == "She is his partner" for k in page["known"])
 
 
 def test_a_withdrawn_row_marks_its_digest_stale_and_it_is_distilled_again(
