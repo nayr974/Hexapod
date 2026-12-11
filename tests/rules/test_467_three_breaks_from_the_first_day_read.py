@@ -172,7 +172,8 @@ def test_the_schemas_longest_line_fits_under_the_cap():
     mod = sc()
     line = mod.longest_line()
     obj = json.loads(line)
-    assert set(obj) == set(mod.FIELDS)
+    #: BRIEF 956: and the two cite fields, each at its bound.
+    assert set(obj) == set(mod.FIELDS) | set(mod.CITE_FIELDS)
     assert len(obj["thought"].split()) == mod.THOUGHT_WORDS
     assert mod.validate(obj, touchable=[obj["touches"]], meetable=[obj["meets"]]).valid
     assert mod.MAX_TOKENS == mod.token_cap()

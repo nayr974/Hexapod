@@ -18,9 +18,12 @@ the camera and the room start a pass.
 **IT HEARS WHAT THE ROBOT SAID** (BRIEF 464): the robot's own replies and
 unprompted lines enter as TEXT, from the saved reply on the live session's
 `turns` rows with the tags stripped -- never from the microphone, so the echo
-cut (its own voice heard back) stands. Under HE SAID each of his turns is
-followed by the reply given to it, `I said: ...`, and an unprompted line is
-`I said, unasked: ...`; the day's stream keeps each once, as one line.
+cut (its own voice heard back) stands. BRIEF 956: both sides are ONE list,
+THE TALK, in order, each line labelled with who spoke it from the row (the
+robot's own `me`, `my reply` or `unasked`); the day's stream keeps each of
+its own lines once, as `I said: ...` / `I said, unasked: ...`. A thought
+cites the turns it rests on (`heard`, with who spoke each) and the scenes
+(`seen`) apart, and code keeps only what the pass was shown (`check_cites`).
 
 Three rules shape the flow, none of them a counter (decision 83):
 
@@ -78,7 +81,7 @@ import math
 import os
 import re
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -222,16 +225,64 @@ CARRY_LINES = 6
 #: Part 4: his turns of the last half hour, by turn id.
 HIS_TURNS_S = 1800.0
 HIS_TURNS_MAX = 8
-#: BRIEF 464: the robot's own lines under HE SAID, from the saved reply (never
-#: the microphone, so the echo cut stands), each at most this many words.
-REPLY_WORDS = 30
+#: BRIEF 464: the robot's own lines, from the saved reply (never the
+#: microphone, so the echo cut stands). The day's stream keeps each as one
+#: `I said: ...` line.
 I_SAID = "I said:"
 I_SAID_UNASKED = "I said, unasked:"
-#: How many of the session's newest rows the exchange is read from: his
-#: `HIS_TURNS_MAX` turns, a reply under each, and the robot's own note rows.
-EXCHANGE_SCAN = HIS_TURNS_MAX * 4
-TURN_CHARS = 160
-EVENT_CHARS = 160
+#: **BRIEF 956 (a): THE TALK IS ONE LIST IN ORDER.** Ryan, 12-11: the noticed
+#: lines "are often slightly incorrect ... Sometimes it inverses me and the
+#: robot". 956's read: HE SAID cut his eight turns and the robot's eight
+#: replies APART (`his[-8:] + mine[-8:]`) and sorted them, his lines carried
+#: no speaker, a cut line did not say it was cut, and his turn was shown twice
+#: (an EVENTS line at one cut and a HE SAID line at another); the measure's
+#: who-swaps all inverted who repeated whom. Now the exchange is ONE sequence
+#: under `TALK_LABEL`: the last `TALK_MAX` lines of both sides cut TOGETHER,
+#: oldest first, each `[t<id>] <ago>, <who> (<how>): <words>`, the who FROM
+#: THE ROW (his bound name, else his speaker tag, else `HIS_DEFAULT`; the
+#: robot's own `ME`), the how from the row (`spoken`/`typed` for his, `my
+#: reply`/`unasked` for its own). A line longer than `LINE_CHARS` is cut at a
+#: word and ends `CUT_MARK`; the cut holds a sentence. A turn of his that
+#: started the pass is pointed at from EVENTS (`IN_TALK`), never re-rendered.
+TALK_LABEL = "THE TALK"
+TALK_MAX = HIS_TURNS_MAX * 2
+LINE_CHARS = 280
+CUT_MARK = "[cut]"
+ME = "me"
+HIS_DEFAULT = "he"
+OTHER_DEFAULT = "someone else"
+HOW = {"voice": "spoken", "web": "typed"}
+HOW_REPLY = "my reply"
+HOW_UNASKED = "unasked"
+IN_TALK = "new in THE TALK below"
+#: How many of the session's newest rows the exchange is read from: the
+#: `TALK_MAX` lines and the robot's own note rows between them.
+EXCHANGE_SCAN = TALK_MAX * 4
+EVENT_CHARS = LINE_CHARS
+#: **BRIEF 956 (b), (c): A THOUGHT CITES WHAT IT RESTS ON, HEARD AND SEEN
+#: APART.** `heard` is the turns it rests on, each `{turn, who}` (every turn
+#: an "again", a count or an "after" rests on, the earlier one too); `seen`
+#: is the scenes, an EVENTS line's `[e<id>]`, `room` or `frame`. CODE keeps
+#: only what the pass was shown (`check_cites`): a heard cite to a turn not
+#: shown is dropped, a seen cite that is a turn is dropped, and a thought
+#: whose heard cite names a speaker other than the row's is dropped whole
+#: (`FILED_WHO`). The speaker is the row's, never the words'.
+CITES_MAX = 4
+TURN_REF_CHARS = 10
+SCENE_REF_CHARS = 12
+SCENE_ROOM = "room"
+SCENE_FRAME = "frame"
+FILED_WHO = "who"
+SIDE_HIS = "his"
+SIDE_MINE = "mine"
+SIDE_OVERHEARD = "overheard"
+#: The words a cite may name the robot's own line by.
+ME_WORDS = frozenset({"me", "i", "myself", "reachy"})
+#: The words a cite may name a turn of his by, beside his label.
+HIS_WORDS = frozenset({"he", "him", "his"})
+OTHER_WORDS = frozenset({"someone", "someone else"})
+DROP_NOT_SHOWN = "not shown"
+DROP_A_TURN_IS_HEARD = "a turn is heard, not seen"
 #: (6): the duplicate guard. BRIEF 460 (1): AT EVERY STRENGTH AND KIND --
 #: 457's `DUP_MAX_STRENGTH = 3` let one strength-6 sentence through three
 #: times in 75 s on the first present hour.
@@ -393,13 +444,22 @@ def _emotions() -> tuple[str, ...]:
 
 
 def schema() -> dict[str, Any]:
-    """The five fields, flat (appraise.py's `additionalProperties: false`)."""
+    """The fields (appraise.py's `additionalProperties: false`). BRIEF 956:
+    `heard` and `seen` right after the thought, so it names what it rests
+    on before it judges it, each bounded (`CITES_MAX`)."""
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["thought", "kind", "strength", "touches", "meets", "feeling"],
+        "required": list(REPLY_ORDER),
         "properties": {
             "thought": {"type": "string"},
+            "heard": {"type": "array", "maxItems": CITES_MAX, "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["turn", "who"],
+                "properties": {"turn": {"type": "string", "maxLength": TURN_REF_CHARS},
+                               "who": {"type": "string", "maxLength": TOUCH_CHARS}}}},
+            "seen": {"type": "array", "maxItems": CITES_MAX,
+                     "items": {"type": "string", "maxLength": SCENE_REF_CHARS}},
             "kind": {"type": "string", "enum": list(KINDS)},
             "strength": {"type": "integer", "minimum": 0, "maximum": 10},
             "touches": {"type": "string"},
@@ -626,10 +686,17 @@ class Thought:
     meets: str = ""
     #: BRIEF 466 (4): a filed thought is strength 0; the model's number is here.
     was: int | None = None
+    #: BRIEF 956: what it rests on. `heard`: `{turn, who}` (and, once checked,
+    #: the row's `side`); `seen`: scene refs. `dropped`: each cite code took
+    #: off, with why.
+    heard: list[dict[str, str]] = field(default_factory=list)
+    seen: list[str] = field(default_factory=list)
+    dropped: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
-                "touches": self.touches, "meets": self.meets, "feeling": self.feeling}
+                "touches": self.touches, "meets": self.meets, "feeling": self.feeling,
+                "heard": [dict(h) for h in self.heard], "seen": list(self.seen)}
 
 
 def met_want(strength: int | float) -> float:
@@ -645,6 +712,11 @@ def nothing(why: str) -> Thought:
 _TURN_ID = re.compile(r"t\d+")
 
 FIELDS = ("thought", "kind", "strength", "touches", "meets", "feeling")
+#: BRIEF 956: the cites, required by the schema and read when present (a
+#: reply without them cites nothing).
+CITE_FIELDS = ("heard", "seen")
+#: The reply's fields in the order the engine writes them.
+REPLY_ORDER = (FIELDS[0], *CITE_FIELDS, *FIELDS[1:])
 
 
 def validate(obj: Any, *, touchable: Sequence[str] = (),
@@ -701,7 +773,117 @@ def validate(obj: Any, *, touchable: Sequence[str] = (),
             return nothing("meets")
     elif meets:
         return nothing("meets")
-    return Thought(text, str(kind), int(strength), touches, feeling, meets=meets)
+    heard, seen = read_cites(obj)
+    if kind == KIND_NOTHING:
+        heard, seen = [], []
+    return Thought(text, str(kind), int(strength), touches, feeling, meets=meets,
+                   heard=heard, seen=seen)
+
+
+def read_cites(obj: Mapping[str, Any]) -> tuple[list[dict[str, str]], list[str]]:
+    """BRIEF 956: the reply's `heard` and `seen`, each entry in its shape or
+    left out, once each, at most `CITES_MAX`; absent is none. PURE."""
+    raw_heard = obj.get("heard")
+    raw_seen = obj.get("seen")
+    heard: list[dict[str, str]] = []
+    for h in raw_heard if isinstance(raw_heard, list) else ():
+        if not isinstance(h, Mapping):
+            continue
+        turn = str(h.get("turn") or "").strip().strip("[]").lower()
+        if turn.isdigit():
+            turn = f"t{turn}"
+        who = " ".join(str(h.get("who") or "").split())
+        if turn and all(x["turn"] != turn for x in heard):
+            heard.append({"turn": turn, "who": who})
+    seen: list[str] = []
+    for s in raw_seen if isinstance(raw_seen, list) else ():
+        ref = str(s or "").strip().strip("[]").lower()
+        if ref and ref not in seen:
+            seen.append(ref)
+    return heard[:CITES_MAX], seen[:CITES_MAX]
+
+
+@dataclass(frozen=True)
+class Speaker:
+    """BRIEF 956: who spoke a turn the pass was shown, FROM ITS ROW: the label
+    shown and the side (`SIDE_HIS`, `SIDE_MINE`, `SIDE_OVERHEARD`)."""
+
+    who: str
+    side: str
+
+
+def names_speaker(who: str, speaker: Speaker) -> bool:
+    """Does a cite's `who` name the row's speaker? The robot's own line by
+    `ME_WORDS` only; his by his label or `HIS_WORDS`; an overheard one by its
+    label or `OTHER_WORDS`. Never by the words of the line. PURE."""
+    said = " ".join(str(who or "").lower().split())
+    label = speaker.who.strip().lower()
+    if speaker.side == SIDE_MINE:
+        return said in ME_WORDS
+    if said in ME_WORDS:
+        return False
+    if speaker.side == SIDE_HIS:
+        return said == label or said in HIS_WORDS
+    return said == label or said in OTHER_WORDS
+
+
+def check_cites(t: Thought, shown: Mapping[str, Speaker], scenes: Sequence[str]) -> Thought:
+    """BRIEF 956 (b), (c): the thought's cites against what the pass was
+    shown. A heard cite to a turn not in `shown` is dropped; a seen cite that
+    is a turn, or not one of `scenes`, is dropped; a thought whose heard cite
+    names a speaker other than the row's is dropped WHOLE: filed `FILED_WHO`,
+    no feeling, no effect. The kept heard cites carry the row's side. PURE."""
+    if t.kind == KIND_NOTHING:
+        return t
+    dropped: list[dict[str, Any]] = list(t.dropped)
+    heard: list[dict[str, str]] = []
+    wrong: list[dict[str, Any]] = []
+    for h in t.heard:
+        speaker = shown.get(h["turn"])
+        if speaker is None:
+            dropped.append({"heard": dict(h), "why": DROP_NOT_SHOWN})
+            continue
+        if not names_speaker(h["who"], speaker):
+            wrong.append({"heard": dict(h), "why": FILED_WHO, "row_who": speaker.who,
+                          "row_side": speaker.side})
+            continue
+        heard.append({**h, "side": speaker.side})
+    seen: list[str] = []
+    allowed = {str(s).lower() for s in scenes}
+    for ref in t.seen:
+        if _TURN_ID.fullmatch(ref):
+            dropped.append({"seen": ref, "why": DROP_A_TURN_IS_HEARD})
+        elif ref not in allowed:
+            dropped.append({"seen": ref, "why": DROP_NOT_SHOWN})
+        else:
+            seen.append(ref)
+    if wrong:
+        out = _filed(t, FILED_WHO, keep_feeling=False)
+        out.heard, out.seen, out.dropped = heard, seen, dropped + wrong
+        return out
+    return Thought(t.thought, t.kind, t.strength, t.touches, t.feeling, valid=t.valid,
+                   filed=t.filed, meets=t.meets, was=t.was, heard=heard, seen=seen,
+                   dropped=dropped)
+
+
+def cited_source(t: Thought) -> str:
+    """BRIEF 956 (c): where a thought came from, BY ITS OWN CITES: his words
+    (a heard cite of his side), the camera (a seen cite), both, words
+    overheard, or its own (only its own lines heard); "" when it cites
+    nothing, and the starting rows say (`noticed_source`). PURE."""
+    sides = {h.get("side") for h in t.heard}
+    his, camera = SIDE_HIS in sides, bool(t.seen)
+    if his and camera:
+        return NOTICED_FROM_BOTH
+    if his:
+        return NOTICED_FROM_HIS
+    if camera:
+        return NOTICED_FROM_CAMERA
+    if SIDE_OVERHEARD in sides:
+        return NOTICED_FROM_OVERHEARD
+    if SIDE_MINE in sides:
+        return NOTICED_FROM_OWN
+    return ""
 
 
 def overlaps(a: str, b: str) -> bool:
@@ -798,7 +980,8 @@ def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
     8); the model's own number rides as `was`."""
     return Thought(t.thought, KIND_NOTHING, 0, t.touches,
                    t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="",
-                   was=t.strength)
+                   was=t.strength, heard=list(t.heard), seen=list(t.seen),
+                   dropped=list(t.dropped))
 
 
 def kept_entry(ledger_id: int | None, text: str, vector: Sequence[float], *,
@@ -1028,7 +1211,7 @@ H_DAY = "## YOUR DAY SO FAR"
 H_FRESH = "## WHAT JUST CHANGED"
 #: The fresh part's labels, each omitted when it has nothing; the scenario
 #: fixtures speak exactly these.
-FRESH_LABELS = ("EVENTS", "ROOM", "HERE", "HE SAID", "EXPECTED BUT NOT", "ME")
+FRESH_LABELS = ("EVENTS", "ROOM", "HERE", TALK_LABEL, "EXPECTED BUT NOT", "ME")
 FRAME_LINE = "FRAME: attached"
 #: BRIEF 476 (1): the large model's account of the frame, in place of the
 #: image, closing WHAT JUST CHANGED.
@@ -1082,17 +1265,48 @@ def carry_over(stream: Sequence[Mapping[str, Any]], carry: Sequence[str] = ()) -
     return lines[:CARRY_LINES]
 
 
+def cut_line(text: Any, limit: int = LINE_CHARS) -> str:
+    """BRIEF 956 (a): one line of the talk, whitespace folded; past `limit`
+    cut at a word and ending `CUT_MARK`, so a cut line says it is cut. PURE."""
+    flat = " ".join(str(text or "").split())
+    if len(flat) <= limit:
+        return flat
+    room = limit - len(CUT_MARK) - 1
+    head = flat[:room]
+    if " " in head and flat[room] != " ":
+        head = head.rsplit(" ", 1)[0]
+    return f"{head.rstrip()} {CUT_MARK}"
+
+
 def robot_line(text: Any) -> str:
     """BRIEF 464: the saved reply as it was spoken: tags stripped by the one
-    parser (`emotion_tags.strip_tags`, `SAY:` and unknown brackets with them),
-    at most `REPLY_WORDS` words."""
+    parser (`emotion_tags.strip_tags`, `SAY:` and unknown brackets with them).
+    BRIEF 956: cut by the talk's one rule (`cut_line`), as his lines are."""
     from ..context.emotion_tags import strip_tags
 
-    words = strip_tags(str(text or ""), head=True).split()
-    if len(words) > REPLY_WORDS:
-        words = words[:REPLY_WORDS]
-        words[-1] += "..."
-    return " ".join(words)
+    return cut_line(strip_tags(str(text or ""), head=True))
+
+
+def speaker_label(store: Any, row: Mapping[str, Any], default: str) -> str:
+    """BRIEF 956 (a): who spoke a user row, FROM THE ROW: the bound name for
+    its diarizer tag (`binder.label_for`), else the tag, else `default` (a
+    typed turn carries no tag). Never raises."""
+    speaker = row.get("speaker")
+    if not speaker:
+        return default
+    try:
+        from ..turn import binder
+
+        got = binder.label_for(store, speaker, row.get("speaker_epoch"), row.get("turn_seq"))
+    except Exception:  # noqa: BLE001 - a label never costs the pass
+        log.debug("subconscious: speaker label unresolved", exc_info=True)
+        got = None
+    return " ".join(str(got or speaker).split()) or default
+
+
+def _ago(now: float, at: float) -> str:
+    minutes = int(max(0.0, now - at) // 60)
+    return "just now" if minutes <= 0 else f"{minutes} min ago"
 
 
 def _unasked_sources() -> frozenset[str]:
@@ -1114,21 +1328,46 @@ class Said:
     at: float = 0.0
     #: BRIEF 703 (3): on his line, his words untruncated (`without_his_echo`).
     words: str = ""
+    #: BRIEF 956 (a): who spoke it, from the row (`ME` on its own), and how
+    #: it came (`HOW`, `HOW_REPLY`, `HOW_UNASKED`).
+    who: str = ""
+    how: str = ""
+    #: BRIEF 464: its own line as the day's stream keeps it (`I said: ...`).
+    day: str = ""
+
+    @property
+    def ref(self) -> str:
+        return f"t{self.turn_id}"
+
+    @property
+    def speaker(self) -> Speaker:
+        return Speaker(self.who, SIDE_MINE if self.mine else SIDE_HIS)
 
 
-def exchange(store: Any, now: float, *, session: str) -> list[Said]:
-    """HE SAID, both sides, oldest first: his turns of the last half hour by
-    turn id, and under each the reply the robot gave to it (`I said: ...`);
-    a line the robot spoke unprompted is `I said, unasked: ...` (BRIEF 464).
+def talk_line(turn_id: int, ago: str, who: str, how: str, text: str) -> str:
+    """BRIEF 956 (a): one line of THE TALK. PURE."""
+    return f"[t{turn_id}] {ago}, {who} ({how}): {text}"
+
+
+def exchange(store: Any, now: float, *, session: str,
+             until_id: int | None = None) -> list[Said]:
+    """THE TALK, both sides in ONE list, oldest first (BRIEF 956 (a)): the
+    session's last `TALK_MAX` lines of the last half hour, his and the
+    robot's cut TOGETHER, each labelled with who spoke it from the row and
+    how it came (his `spoken`/`typed`; its own `my reply`/`unasked`).
 
     The robot's lines are its SAVED REPLIES on this session's `turns` rows,
     never a transcript: the echo cut (the mic hearing its own voice) stands,
     and nothing here can make the robot's words his. Overheard speech is an
     EVENTS line of its own; the robot's directive rows (a remark's "nothing
-    was said to you") are notes, never lines."""
+    was said to you") are notes, never lines. `until_id` reads the talk as
+    it stood at that turn (the bar's rebuild); a row stamped after `now` is
+    not yet said."""
+    where: dict[str, Any] = {"session_id": session}
+    if until_id is not None:
+        where["id"] = {"<=": int(until_id)}
     try:
-        rows = store.query("turns", where={"session_id": session},
-                           order="id desc", limit=EXCHANGE_SCAN)
+        rows = store.query("turns", where=where, order="id desc", limit=EXCHANGE_SCAN)
     except Exception:  # noqa: BLE001
         log.debug("subconscious: turns unreadable", exc_info=True)
         return []
@@ -1136,30 +1375,76 @@ def exchange(store: Any, now: float, *, session: str) -> list[Said]:
     by_run = {r.get("run_id"): str(r.get("source") or "") for r in rows
               if r.get("role") == "user" and r.get("run_id")}
     unasked = _unasked_sources()
-    his: list[Said] = []
-    mine: list[Said] = []
+    talk: list[Said] = []
     for row in rows:
         at = epoch(row.get("ts"))
-        if at is None or now - at > HIS_TURNS_S:
+        if at is None or now - at > HIS_TURNS_S or (until_id is not None and at > now):
             continue
-        role = row.get("role")
+        tid = int(row["id"])
         if is_his_words(row):
-            minutes = int(max(0.0, now - at) // 60)
-            ago = "just now" if minutes <= 0 else f"{minutes} min ago"
-            his.append(Said(int(row["id"]),
-                            f"[t{row['id']}] {ago}: {truncate(row.get('text'), TURN_CHARS)}",
-                            at=at, words=str(row.get("text") or "").strip()))
-        elif role == "assistant":
+            who = speaker_label(store, row, HIS_DEFAULT)
+            how = HOW.get(str(row.get("source") or ""), "spoken")
+            words = str(row.get("text") or "").strip()
+            talk.append(Said(tid, talk_line(tid, _ago(now, at), who, how, cut_line(words)),
+                             at=at, words=words, who=who, how=how))
+        elif row.get("role") == "assistant":
             text = robot_line(row.get("text"))
             source = by_run.get(row.get("run_id")) if row.get("run_id") else None
             if not text:
                 continue
             if source in unasked:
-                mine.append(Said(int(row["id"]), f"{I_SAID_UNASKED} {text}", True, at))
+                how, day = HOW_UNASKED, f"{I_SAID_UNASKED} {text}"
             elif source is None or source in HIS_SOURCES:
-                mine.append(Said(int(row["id"]), f"{I_SAID} {text}", True, at))
-    kept = his[-HIS_TURNS_MAX:] + mine[-HIS_TURNS_MAX:]
-    return sorted(kept, key=lambda s: s.turn_id)
+                how, day = HOW_REPLY, f"{I_SAID} {text}"
+            else:
+                continue
+            talk.append(Said(tid, talk_line(tid, _ago(now, at), ME, how, text), True, at,
+                             who=ME, how=how, day=day))
+    return talk[-TALK_MAX:]
+
+
+def overheard_speakers(store: Any, events: Sequence[Event]) -> dict[str, Speaker]:
+    """BRIEF 956: who spoke each overheard EVENTS line, from its row
+    (`speaker_label`, else `OTHER_DEFAULT`). Never raises."""
+    out: dict[str, Speaker] = {}
+    for e in events:
+        if e.kind != EV_OVERHEARD or e.table != "turns":
+            continue
+        try:
+            rows = store.query("turns", where={"id": int(e.row_id)}, limit=1)
+        except Exception:  # noqa: BLE001
+            rows = []
+        out[e.ref] = Speaker(speaker_label(store, rows[0] if rows else {}, OTHER_DEFAULT),
+                             SIDE_OVERHEARD)
+    return out
+
+
+def read_talk(store: Any, now: float, *, session: str, events: Sequence[Event] = (),
+              until_id: int | None = None) -> tuple[list[Said], dict[str, Speaker]]:
+    """The talk and the overheard lines' speakers: one read, for a worker
+    thread (BRIEF 600)."""
+    return (exchange(store, now, session=session, until_id=until_id),
+            overheard_speakers(store, events))
+
+
+def shown_turns(talk: Sequence[Said], overheard: Mapping[str, Speaker]) -> dict[str, Speaker]:
+    """BRIEF 956 (b): every turn the pass was shown, by ref, with its row's
+    speaker: the talk's lines and the overheard EVENTS lines. PURE."""
+    out = {s.ref: s.speaker for s in talk}
+    out.update(overheard)
+    return out
+
+
+def scenes_shown(events: Sequence[Event], *, room: bool, frame: bool) -> list[str]:
+    """BRIEF 956 (c): what a `seen` cite may name: each camera EVENTS line's
+    `e<id>`, `room` when ROOM or HERE was shown, `frame` when the image or
+    its SEEN account was. PURE."""
+    out = [e.ref for e in events if e.kind in CAMERA_EVENTS and e.table == "ledger"]
+    if room:
+        out.append(SCENE_ROOM)
+    if frame:
+        out.append(SCENE_FRAME)
+    return out
 
 
 #: BRIEF 703 (5): the starting rows the camera gave (a scene event, a look, an
@@ -1193,23 +1478,62 @@ def his_turns(store: Any, now: float, *, session: str) -> list[tuple[int, str]]:
     return [(s.turn_id, s.line) for s in exchange(store, now, session=session) if not s.mine]
 
 
+def event_line(e: Event, *, in_talk: Collection[str] = (),
+               heard_as: Mapping[str, Speaker] | None = None) -> str:
+    """BRIEF 956: one EVENTS line. A turn of his that is in THE TALK is
+    pointed at by its id, never rendered a second time; an overheard line
+    names its speaker from the row; a camera line carries its `[e<id>]`, the
+    id a `seen` cite names. PURE."""
+    if e.table == "turns" and e.ref in in_talk:
+        return f"- [{e.ref}] {IN_TALK}"
+    if e.kind == EV_OVERHEARD:
+        who = (heard_as or {}).get(e.ref)
+        return (f"- [{e.ref}] overheard, {who.who if who else OTHER_DEFAULT}, not said to you: "
+                f"\"{cut_line(e.words or e.text)}\"")
+    if e.kind in CAMERA_EVENTS and e.table == "ledger":
+        return f"- [{e.ref}] {e.text}"
+    return f"- {e.text}"
+
+
 def render_fresh(events: Sequence[Event], *, room: str, here: Sequence[str],
                  turns: Sequence[str], expected: Sequence[str] = (),
-                 me: Sequence[str] = ()) -> str:
-    """Part 4 under the draft's labels, a label omitted when it is empty."""
+                 me: Sequence[str] = (), in_talk: Collection[str] = (),
+                 heard_as: Mapping[str, Speaker] | None = None) -> str:
+    """Part 4 under the draft's labels, a label omitted when it is empty.
+    BRIEF 956: `turns` is THE TALK's lines (`exchange`), `in_talk` their
+    refs, `heard_as` the overheard lines' speakers."""
     lines = [H_FRESH]
-    for label, items in (("EVENTS", [f"- {e.text}" for e in events]),
+    for label, items in (("EVENTS", [event_line(e, in_talk=in_talk, heard_as=heard_as)
+                                     for e in events]),
                          #: The room block's own `## ...` heading is dropped:
                          #: the prompt's three headings are the only ones.
                          ("ROOM", [x for x in room.strip().splitlines()
                                    if x.strip() and not x.startswith("## ")]),
                          ("HERE", [f"- {h}" for h in here]),
-                         ("HE SAID", list(turns)),
+                         (TALK_LABEL, list(turns)),
                          ("EXPECTED BUT NOT", [f"- {x}" for x in expected]),
                          ("ME", list(me))):
         if items:
             lines += [label, *items]
     return "\n".join(lines)
+
+
+def build_messages(prompt: str, state: Mapping[str, Any], *, fresh: str,
+                   frame: str | None = None, seen: str | None = None
+                   ) -> list[dict[str, Any]]:
+    """The pass's messages: the prompt (system), then wants, stream and the
+    fresh part as one user message (`Subconscious.messages`; BRIEF 956's bar
+    rebuilds a pass through it). PURE."""
+    tail = (f"\n{FRAME_LINE}" if frame else "") + (f"\n{SEEN_LABEL} {seen}" if seen else "")
+    user = "\n\n".join([render_wants(list(state.get("wants") or [])),
+                        render_stream(list(state.get("carry") or []),
+                                      list(state.get("stream") or [])),
+                        fresh + tail]) + USER_SUFFIX
+    content: Any = user
+    if frame:
+        content = [{"type": "text", "text": user},
+                   {"type": "image_url", "image_url": {"url": frame}}]
+    return [{"role": "system", "content": prompt}, {"role": "user", "content": content}]
 
 
 _REF = re.compile(r"\[[et]\d+\]")
@@ -1263,6 +1587,10 @@ CHARS_PER_TOKEN = 2.5
 #: The room above the longest valid line: whitespace the engine may put
 #: between the fields, and a word the estimate under-counts.
 TOKEN_MARGIN = 24
+#: BRIEF 956: the longest line is indented as the engine writes a reply
+#: (`mind.position.REPLY_INDENT`, held equal by test): the cites nest, and
+#: their whitespace is characters too.
+LINE_INDENT = 2
 
 
 def longest_line() -> str:
@@ -1271,6 +1599,10 @@ def longest_line() -> str:
     (the kind with a `meets`), strength 10, the longest touch, a want id one collision step long
     (`build_wants` adds two digits per step) and the longest feeling. PURE."""
     obj = {
+        #: BRIEF 956: every cite at its bound.
+        "heard": [{"turn": "t" + "9" * (TURN_REF_CHARS - 1), "who": "x" * TOUCH_CHARS}
+                  for _ in range(CITES_MAX)],
+        "seen": ["e" + "9" * (SCENE_REF_CHARS - 1) for _ in range(CITES_MAX)],
         "thought": " ".join(["w" * LONG_WORD_CHARS] * THOUGHT_WORDS),
         #: the one kind that carries `meets`
         "kind": KIND_CONNECT,
@@ -1279,7 +1611,7 @@ def longest_line() -> str:
         "meets": want_id("q", "longest", digits=WANT_ID_HEX + 2),
         "feeling": max(_emotions(), key=len),
     }
-    return json.dumps({k: obj[k] for k in FIELDS}, indent=1)
+    return json.dumps({k: obj[k] for k in REPLY_ORDER}, indent=LINE_INDENT)
 
 
 def line_tokens(text: str) -> int:
@@ -1920,17 +2252,7 @@ class Subconscious:
         """Four parts, cache order: who it is (system), wants, stream, fresh.
         BRIEF 476 (1): `seen` is Tier A's account of the frame, carried as text
         in place of the image."""
-        tail = (f"\n{FRAME_LINE}" if frame else "") + (
-            f"\n{SEEN_LABEL} {seen}" if seen else "")
-        user = "\n\n".join([render_wants(list(state.get("wants") or [])),
-                            render_stream(list(state.get("carry") or []),
-                                          list(state.get("stream") or [])),
-                            fresh + tail]) + USER_SUFFIX
-        content: Any = user
-        if frame:
-            content = [{"type": "text", "text": user},
-                       {"type": "image_url", "image_url": {"url": frame}}]
-        return [{"role": "system", "content": self.prompt}, {"role": "user", "content": content}]
+        return build_messages(self.prompt, state, fresh=fresh, frame=frame, seen=seen)
 
     async def _call(self, messages: list[dict[str, Any]], *, budget_s: float
                     ) -> tuple[Any, str | None]:
@@ -2015,7 +2337,8 @@ class Subconscious:
         #: BRIEF 600 (decision 216, the loop): his half-hour of turns is read
         #: and folded on a worker thread. On the loop it held it 269 ms on
         #: gx10-1 inside a reply (2026-11-23 02:19:57Z, `loop_watch`).
-        talk = await asyncio.to_thread(exchange, self.store, now, session=self._session())
+        talk, heard_as = await asyncio.to_thread(read_talk, self.store, now,
+                                                 session=self._session(), events=events)
         self.hear_own(state, talk)
         expected, me = self._standing(now)
         #: BRIEF 466 (3): a named person the roster holds in view but the
@@ -2037,8 +2360,10 @@ class Subconscious:
         if not shown:
             self._save(state)
             return {"ok": False, "why": SAME_UTTERANCE}
-        fresh = render_fresh(shown, room=without_phantoms(self._room(now), named), here=here,
-                             turns=[s.line for s in talk], expected=expected, me=me)
+        room_text = without_phantoms(self._room(now), named)
+        fresh = render_fresh(shown, room=room_text, here=here,
+                             turns=[s.line for s in talk], expected=expected, me=me,
+                             in_talk={s.ref for s in talk}, heard_as=heard_as)
         #: What a `connect` may meet: a want's id, and only that (BRIEF 466
         #: (2)); his turns stay under HE SAID for a later event to be seen
         #: beside, never as an end of a connection.
@@ -2112,6 +2437,9 @@ class Subconscious:
         latency_ms = int((time.monotonic() - started) * 1000)
         thought = validate(reply, touchable=self._touchable(
             list(state.get("wants") or []), events, names), meetable=meetable)
+        #: BRIEF 956 (b), (c): its cites against what this pass was shown.
+        thought = check_cites(thought, shown_turns(talk, heard_as), scenes_shown(
+            shown, room=bool(room_text.strip() or here), frame=bool(frame or seen)))
         #: BRIEF 753: a thought near in meaning to one still held reinforces
         #: it and is not a new thought; the held ones decay by half-life.
         meaning = await self._meaning_vector(thought)
@@ -2285,7 +2613,8 @@ class Subconscious:
         if not new:
             return 0
         state["stream"] = [*list(state.get("stream") or []),
-                           *({"at": s.at, "said": s.line, "turn_id": s.turn_id} for s in new)]
+                           *({"at": s.at, "said": s.day or s.line, "turn_id": s.turn_id}
+                             for s in new)]
         state["said_through"] = max(s.turn_id for s in new)
         return len(new)
 
@@ -2342,9 +2671,13 @@ class Subconscious:
             "filed": t.filed or None,
             #: BRIEF 466 (4): the model's strength on a filed thought.
             **({"was": t.was} if t.was is not None else {}),
-            #: Ids only: no text of his rides this row.
+            #: Ids only: no text of his rides this row. `cites` is what
+            #: STARTED the pass; BRIEF 956: `turn_ids` is the turns the thought
+            #: itself rests on (its `heard`), never a turn that only rode in.
             "cites": [e.cite() for e in events],
-            "turn_ids": [e.row_id for e in events if e.table == "turns"],
+            "turn_ids": [int(h["turn"][1:]) for h in t.heard
+                         if _TURN_ID.fullmatch(h["turn"])],
+            **({"dropped": list(t.dropped)} if t.dropped else {}),
             "frame": bool(frame),
             LOOK_EYE: eye or (EYE_B if frame else EYE_NONE),
             "latency_ms": latency_ms,
@@ -2366,7 +2699,8 @@ class Subconscious:
         if t.kind != KIND_NOTHING and t.strength >= SURFACE_FRESH_MIN_STRENGTH:
             line = {"text": t.thought, "at": now, "strength": t.strength,
                     "kind": t.kind, "ledger_id": ledger_id,
-                    NOTICED_SOURCE: noticed_source(events)}
+                    #: BRIEF 956 (c): from its own cites first.
+                    NOTICED_SOURCE: cited_source(t) or noticed_source(events)}
             surface = dict(read_state(self.store, SUBCONSCIOUS_SURFACE_KEY) or {})
             recent = [e for e in surface.get(NOTICED_RECENT) or () if isinstance(e, Mapping)]
             surface[NOTICED_RECENT] = [*recent, line][-SURFACE_RECENT_MAX:]
