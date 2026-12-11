@@ -5809,7 +5809,25 @@ a little slow; the repo is not renamed. He power-cycled the OAK 4 (its address i
 first diagram loads. 956's MEASURE, 80 turn-citing notices marked blind: right 43, who swapped 4, small
 misread 16, not in the turns 17 (camera content on a turn cite); a pass sees his lines unlabelled and the
 two sides cut apart. Recorded 2026-12-11 15:54Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> the full taste pass's table to him (running) -> the origin call's sign on the 40 marks (decides whether any sign is corrected by machine) -> 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> 952's one rework (claims held to their cites by a second read) -> 956 (a noticing pass sees the exchange and who spoke) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart) -> 950 (near-duplicate pages) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
+APPLIED, decision 401, the tool 2fa7c7354 (GREEN 16:47:26Z, 20,023 tests); brain stopped 16:47:49Z,
+back 16:47:51Z (0/0): THE TASTE PASS from its journal, no model call, dry run equal to applied: RETIRED 157
+(taste 87, opinion 70); MOVED to circumstance 204 (taste 129, opinion 75); SIGN CORRECTED 12 rows of five
+targets (`taste_origin.correct_sign`, `sign_was` kept, a `taste.sign_corrected` row): being called richie,
+the heat and being called a state now disliked; being talked to and the salt line now liked. Nothing
+deleted; a dry run after shows 0 / 0 / 0. 13 journal items were no longer held.
+952 CLOSED UNLANDED after its rework (review/952r f32530d29): supported 111 of 157 (70.7%; bar 85%),
+distorted 46 (29.3%; bar 5%), not found 0, overheard told as said 0; the second read passed one added word;
+the checker still over-dropped (69). 952c lands the parts that passed both runs (overheard kept apart, the
+count line, one final join, no cut-off text, the card writer's speaker and time and no summary as a
+source). The embellishing is this model's limit: the six days and marks are kept for the next model.
+956's FIRST BAR (review/956 1ccdc384f): who swapped 1 of 42 (pass), right 25 of 42 (60%; bar 85%), camera
+on a turn cite 17 -> 3; call p90 3.28 s, 8 of 80 over the 3 s deadline. One rework: lines numbered, repeats
+and order marked by code, the speaker from the row, a smaller prompt; the marker's window becomes the lines
+the pass saw (a measuring fault of the planner's). HIS REPORTS 12-11: the reply "Close. Runa." was wrong (a
+notice built on a misheard "Rena" rode as his words; the reply cannot tell typed from heard: 959); a
+briefing given on a presence turn was offered again (`_mark_read` runs only on voice and web turns; 2 days
+of 7: 960). 917 moved up (review/917b). Recorded 2026-12-11 16:49Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 960 (a briefing spoken on any turn is marked given), 917b (the last on-loop store calls), 952c (the summaries' parts that passed), 956's one rework (a noticing pass sees the exchange and who spoke) -> 959 (the reply knows a typed line from a heard one) -> 957 (its own reply is not ground for a record) -> 958 (person links shown apart; music to an empty room) -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the reply "Close. Runa." bothered him ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
