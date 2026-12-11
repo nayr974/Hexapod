@@ -5637,7 +5637,18 @@ both pages' lists in one write. A cut-off reply is recorded nowhere, so the view
 counted. LIVE, `mode=ro`, n=20, a busier box: `recall.about` 153.01 -> 18.59 ms; cards 137.33 -> 7.09;
 `turns.nearest` 3.06 -> 2.96 ms and `vec0.nearest` 26.66 -> 28.85 ms (the sample query met no dead turn: no
 gain shown; the removal is proven by its tests); the boot load 806 -> 847 ms. Recorded 2026-12-11 03:29Z.
-Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (decision 393: `finding_vectors`, `_recall_moments`, the `mind.goals` / `mind.asked` / `mind.taste` split; the flaky 573 timing test) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 943 (f) and (e) 525216efe, LIVE 12-11 04:19:27Z (0/0); (c1) and (c2) aae6105e3 (GREEN 04:54:01Z),
+LIVE 04:54:10Z (0/0), its finding catch-up between stop and start (1,569 findings: 1,548 standing, 21
+withdrawn). (f) test_573 measures by a held-loop probe, idle and under a GIL-holding load, no wall clock.
+(e) A CUT-OFF STRUCTURED REPLY IS RECORDED: every `JsonRequest` row carries `structured`, `schema_name`,
+`consumer` and `cut_off` on a `length` finish; the 7-day count by consumer is owed from 12-18. (c1) FINDINGS
+ARE SEARCHED THROUGH STANDING-ONLY TABLES (migration 0037: `standing_finding_fts`,
+`standing_finding_vectors`; `common.settle_findings` called by the four writers that end a finding: a
+retracted goal or goal finding, a retired or taken-back question, a forgotten page); the backfill embeds
+standing findings only. (c2) A MARKED MOMENT STANDS (the planner's ruling, told to him): unfiled from a page
+it still stands; it leaves `_recall_moments` only when its turn's run is superseded (a query-time join,
+nothing stored). (d), the `mind.goals` / `mind.asked` / `mind.taste` split, is building. Recorded 2026-12-11 04:55Z.
+Next: the cull's rerun (running, with its journal and `names_a_thing`), then the caught by name to him -> 943 (d) (decision 393: the `mind.goals` / `mind.asked` / `mind.taste` split) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
