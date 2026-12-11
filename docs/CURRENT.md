@@ -5560,7 +5560,14 @@ on the bench; contention or queueing, the holder's clock starting at submit): un
 `EMBED_STOP_BATCH` 8 with the same check. THIS RESTART'S STOP (the old code stopping) overran on a third
 job: `WarmMemory.refresh` was submitted as the stop began and ran the whole 3.0 s budget: rider 939.
 Recorded 2026-12-11 00:28Z.
-Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 939 (a stopping holder refuses new work; the embedder's 22 s) -> 940 (decision 393: what no longer stands never reaches the turn or costs it time) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
+LANDED, 939 496565d4f (GREEN, clock arms), LIVE 12-11 00:42:52Z stop (0/0): A STOPPING HOLDER REFUSES NEW WORK.
+`holders.Holder.start` declines a job that reaches its thread after the stop began (`HolderStopped`, logged
+at INFO; every holder, through the shared `Holder` and `HeldExecutor`); the awaiting and abandoned lines
+print "queued for Xs, running for Ys", the running clock from the job's START; `WarmMemory.refresh` checks
+the stop before each key, page and the moments query. THE STOP AT THIS RESTART (938's code): "shutdown
+finished in 0.157 s (budget 3.0 s, last step 'stop.store')", nothing awaited or abandoned. The embedder's
+22 s stays unproven until a stop catches it under the new line. Recorded 2026-12-11 00:44Z.
+Next: the taste cull's dry run to him -> 935b's bar -> 936's dry run to the planner -> 940 (decision 393: what no longer stands never reaches the turn or costs it time) -> 928 (sources of its own) -> 934 (near-duplicate pages, a read first) -> 917 -> 925 (last); 919's first-day read; the watch on pages ridden after 923; waiting on him: a power cycle of the OAK 4; `/tmp/.ses`; clips with other voices for 880; the antennas' return; whether the first diagram now loads; whether music may play to an empty room ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
