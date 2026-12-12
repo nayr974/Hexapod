@@ -175,6 +175,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from mind.common import append_ledger, epoch, iso, read_state, write_state
+from mind.robot_name import NAMES_LOWER as _ROBOT_NAMES
 
 from mind import curiosity as curiosity_engine
 from mind import topics
@@ -255,7 +256,7 @@ ASKS_THE_ROBOT: tuple[str, ...] = (
     "what's on your mind", "what is on your mind", "what do you want to know",
     "what are you thinking", "ask me", "what questions", "anything you want to",
 )
-_FILLER = ("so", "okay", "ok", "well", "um", "uh", "hey", "robot", "reachy", "alright")
+_FILLER = ("so", "okay", "ok", "well", "um", "uh", "hey", "robot", *_ROBOT_NAMES, "alright")
 
 PASS_EXCHANGE = "exchange"
 PASS_SWEEP = "sweep"
@@ -463,7 +464,7 @@ mute unmute sit stand follow focus drink sleep wake shout whisper count spell na
 """.split())
 _TURN_FILLER = frozenset((*_FILLER, "oh", "hmm", "hm", "ah", "yeah", "yes", "no", "nope",
                           "yep", "like", "and", "but", "now"))
-_VOCATIVE = frozenset(("robot", "reachy", "hey"))
+_VOCATIVE = frozenset(("robot", *_ROBOT_NAMES, "hey"))
 _SENTENCE_RE = re.compile(r"[^.!?]+[.!?]*")
 _WORD_RE = re.compile(r"[a-z0-9']+")
 #: The question words that open a question, after an "About X:" head.
@@ -481,8 +482,8 @@ could would will should shall may might must not no yes yeah yep nope okay ok oh
 well just like really kind sort thing things stuff something anything everything right
 now currently today actually basically maybe probably also too very there's that's
 i'm i've i'd i'll you're he's she's they're we're it'd got get gets one ones robot
-reachy ryan say says said tell told
-""".split())
+ryan say says said tell told
+""".split()) | frozenset(_ROBOT_NAMES)
 _POLAR = frozenset("yes yeah yep yup no nope nah not never none nothing neither nor".split())
 
 

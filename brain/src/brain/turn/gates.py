@@ -104,6 +104,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from mind.common import REST_CIRCADIAN_CURVE, circadian_mult
+from mind.robot_name import WAKE_MISHEARING
 from mind.vitals import room_unknown
 from mind.words import words_for_him
 
@@ -132,7 +133,7 @@ from ..row_keys import (
 from . import look_back
 from . import sampling as _sampling
 from .clock import Clock, LoopClock
-from .fixups import MISHEARD_AS_REACHY
+from .fixups import CANONICAL_NAME, FORMER_NAME, MISHEARD_AS_REACHY
 from .gate import GateDecision
 from .states import ROBOT_TRIGGERS, SPOKEN_ROBOT_TRIGGERS, WAKE_TRIGGERS, RunState
 from .turns import SILENCE_BE_QUIET, Run, Turn
@@ -213,7 +214,9 @@ UNPROMPTED_SPOKEN_TRIGGERS: tuple[str, ...] = tuple(
 
 #: Rules 3, "Wake names": `REST_NAMES`, word-boundary, case-insensitive. Task
 #: 11 Part B.2 seeds the knob with RRRobot's two spoken names.
-DEFAULT_WAKE_NAMES: tuple[str, ...] = ("Reggie", "Reachy")
+#: BRIEF 971 (decision 416): the robot is Runa and still answers to Reachy;
+#: `BRAIN_WAKE_NAMES` is how he drops the old name live.
+DEFAULT_WAKE_NAMES: tuple[str, ...] = (CANONICAL_NAME, FORMER_NAME, WAKE_MISHEARING)
 #: Rules 3, "Name aliases": "canonical union ASR fixup aliases, exact match,
 #: refreshed from the STT service" (`rest.py:129-139`). The source is
 #: `cortex/config/stt_substitutions.json:1-51` in RRRobot: every rule whose
@@ -462,18 +465,22 @@ LEDGER_SOURCE = "gateway"
 #   classifier IS the arbiter for exactly these -- the sentence encodes the
 #   'follow-ups keep working' promise."
 #
-# The name in the prompt is the robot's, and it stays "Reachy" because that is
-# the string the 13/14 probe was run against; changing it is a re-derivation,
-# not a port. The wake-name knob is a separate thing and does not rewrite it.
+# The name in the prompt is the robot's. It said "Reachy" because that is the
+# string the 13/14 probe was run against; BRIEF 971 (decision 416, Ryan:
+# "we are going to rename the robot to Runa") renames it, so the prompt reads
+# `CANONICAL_NAME` and names `FORMER_NAME` once, as the name it also answers
+# to. The wake-name knob is a separate thing and does not rewrite it.
 FLOOR_CLASSIFY_SYS = (
-    "You decide whether a robot named Reachy should speak, based on one overheard utterance and "
-    "the situation. Reachy is one participant in a room, not an assistant that must answer "
-    "everything. Reply with exactly one word: RESPOND — the utterance is addressed to Reachy or "
-    "invites it into the exchange; ACKNOWLEDGE — Reachy is referenced or relevant but a reply "
-    "isn't warranted; SILENT — other people talking among themselves. Bias toward SILENT when "
-    "several people are talking to each other and Reachy was not named or looked at. A short "
-    "follow-up or reaction from the person Reachy spoke to moments ago is part of their exchange "
-    "with Reachy — RESPOND. Do not explain."
+    f"You decide whether a robot named {CANONICAL_NAME} should speak, based on one overheard "
+    f"utterance and the situation ({CANONICAL_NAME} also answers to its former name, "
+    f"{FORMER_NAME}). {CANONICAL_NAME} is one participant in a room, not an assistant that must "
+    f"answer everything. Reply with exactly one word: RESPOND — the utterance is addressed to "
+    f"{CANONICAL_NAME} or invites it into the exchange; ACKNOWLEDGE — {CANONICAL_NAME} is "
+    "referenced or relevant but a reply isn't warranted; SILENT — other people talking among "
+    "themselves. Bias toward SILENT when several people are talking to each other and "
+    f"{CANONICAL_NAME} was not named or looked at. A short follow-up or reaction from the person "
+    f"{CANONICAL_NAME} spoke to moments ago is part of their exchange with {CANONICAL_NAME} — "
+    "RESPOND. Do not explain."
 )
 
 #: The one port difference in the call, recorded here and in the results file.
@@ -1886,12 +1893,12 @@ def _classifier_user_message(
     """
     who = ", ".join(names) if names else str(n_present)
     if engaged_with and engaged_ago_s is not None:
-        spoke = f"Reachy last spoke {int(engaged_ago_s)}s ago to {engaged_with}."
+        spoke = f"{CANONICAL_NAME} last spoke {int(engaged_ago_s)}s ago to {engaged_with}."
     else:
-        spoke = "Reachy has not spoken to anyone recently."
+        spoke = f"{CANONICAL_NAME} has not spoken to anyone recently."
     exchange = "Recent exchange:\n" + "\n".join(tail) if tail else ""
     nearby = (
-        "Recent nearby talk (not addressed to Reachy): "
+        f"Recent nearby talk (not addressed to {CANONICAL_NAME}): "
         + " · ".join(f'"{t}"' for t in overheard)
         if overheard
         else ""
@@ -1899,7 +1906,7 @@ def _classifier_user_message(
     parts = (
         f'Utterance: "{(text or "").strip()[:200]}"',
         f"People present: {who}   Distinct voices in this exchange: {n_speakers}",
-        f"Someone looking at Reachy: {'yes' if gaze else 'no'}",
+        f"Someone looking at {CANONICAL_NAME}: {'yes' if gaze else 'no'}",
         spoke,
         exchange,
         nearby,
@@ -3670,7 +3677,8 @@ class GateStack:
             text = (row.get("text") or "").strip()
             if not text:
                 continue
-            who = "Reachy" if row.get("role") == "assistant" else (row.get("speaker") or "someone")
+            who = (CANONICAL_NAME if row.get("role") == "assistant"
+                   else (row.get("speaker") or "someone"))
             out.append(f"  {who}: {text[:80]}")
         return out
 

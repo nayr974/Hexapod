@@ -52,7 +52,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
-from . import agenda, cooling
+from . import agenda, cooling, robot_name
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -86,7 +86,14 @@ DROPPED = "dropped"
 #: BRIEF 859d: an ask joined into the held ask on its subject (`merge`):
 #: kept, never deleted, `merged_into` naming the one it joined.
 MERGED = "merged"
-STATES: tuple[str, ...] = (OPEN, HAS, TOLD, DROPPED, MERGED)
+#: BRIEF 971: HE ANSWERED IT HIMSELF. The ask is closed by his own answer (the
+#: name ask, by the rename: decision 416), kept, never deleted, with his words
+#: on it (`ANSWERED_WORDS`); not talked of, not worked (`workable`).
+ANSWERED = "answered"
+ANSWERED_AT = "answered_at"
+ANSWERED_WORDS = "answered_words"
+ANSWERED_BY = "answered_by"
+STATES: tuple[str, ...] = (OPEN, HAS, TOLD, DROPPED, MERGED, ANSWERED)
 
 BY_TOOL = "think_over"
 BY_BACKSTOP = "backstop"
@@ -97,6 +104,7 @@ EV_PASS = "asked.pass"
 EV_CAME_TO = "asked.came_to"
 EV_TOLD = "asked.told"
 EV_DROPPED = "asked.dropped"
+EV_ANSWERED = "asked.answered"
 EV_SUBJECT = "asked.subject"
 EV_ASK_WHICH = "asked.ask_which"
 #: BRIEF 859d: one ask merged into another (both ids), a held ask back to
@@ -384,7 +392,8 @@ def _activity(item: Mapping[str, Any]) -> float:
 #: Words that carry nothing to work on: "Okay.", "Yeah."
 _FILLER = frozenset(
     "okay ok yeah yes yep no nope hmm um uh ah oh sure right alright cool nice thanks thank "
-    "you hi hello hey buddy robot reachy well so and the a just".split())
+    "you hi hello hey buddy robot well so and the a just".split()) | frozenset(
+        robot_name.NAMES_LOWER)
 
 
 def _filler(text: object) -> bool:
@@ -1805,6 +1814,33 @@ def drop_id(store: StoreLike, ident: str, *, why: str = "", now: float,
     return find(wrote, ident)
 
 
+def answer(store: StoreLike, ident: str, *, words: str, now: float,
+           by: str) -> dict[str, Any] | None:
+    """BRIEF 971: the ask `ident` (open, with something, or told) is closed as
+    ANSWERED by him, his `words` on it, nothing deleted, its agenda item taken
+    off, one `asked.answered` row. The item, or None when no such ask is in
+    one of those states. Never raises past the store."""
+    hit = {"n": False}
+    said = truncate(" ".join(str(words or "").split()), TEXT_CHARS)
+
+    def op(rows: dict[str, Any]) -> None:
+        item = find(rows, ident)
+        if item is not None and item.get("state") in (OPEN, HAS, TOLD) and said:
+            item["answered_from"] = item.get("state")
+            item["state"] = ANSWERED
+            item[ANSWERED_AT] = round(float(now), 3)
+            item[ANSWERED_WORDS] = said
+            item[ANSWERED_BY] = str(by)
+            hit["n"] = True
+
+    wrote = cas_update(store, STATE, [op], writer=WRITER, shape=_shape)
+    if wrote is None or not hit["n"]:
+        return None
+    _ledger(store, {"event": EV_ANSWERED, "id": ident, "by": str(by), "words": said})
+    _take_off_agenda(store, ident, now=now)
+    return find(wrote, ident)
+
+
 # ------------------------------------------------------------- what he means
 
 
@@ -1978,6 +2014,8 @@ def state_words(item: Mapping[str, Any]) -> str:
     came = item.get("came_to") or {}
     if st == DROPPED:
         return "he dropped it"
+    if st == ANSWERED:
+        return f"he answered it: {item.get(ANSWERED_WORDS) or ''}".strip()
     if st == TOLD:
         return f"told him what I came to: {came.get('text') or ''}".strip()
     if st == HAS:
@@ -2479,7 +2517,8 @@ __all__ = ["BY_SUBJECT", "CANDIDATES", "CANDIDATES_HEAD", "EV_OFF_SUBJECT", "IN_
            "note_lines", "rebuild_notes", "repeat_pairs", "repeat_score", "same_ask",
            "ASK_WHICH", "ask_which_block", "OPENING_CHARS", "SLIP_OPENING", "opening",
            "ASK_WANT_MAX", "WANT_PREFIX", "clean_subject",
-           "display", "drop_id",
+           "display", "drop_id", "ANSWERED", "ANSWERED_AT", "ANSWERED_BY", "ANSWERED_WORDS",
+           "EV_ANSWERED", "answer",
            "exchange_around", "held_wants", "is_withdrawal", "needs_subject", "set_subject",
            "withdrawal_target", "work_for", "ASKED_WEIGHT", "BY_BACKSTOP", "BY_TOOL",
            "DROPPED", "HAS", "ITEMS", "KEY_PREFIX",

@@ -53,6 +53,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from . import robot_name
 from .common import DEFAULT_TZ, append_ledger, as_float, as_int, epoch, local_date
 
 log = logging.getLogger(__name__)
@@ -299,7 +300,7 @@ NOT_HIS_WHOLE: tuple[str, ...] = (
 )
 #: Words that may open or close a whole-reply phrase without changing it.
 _FILLER = ("um", "uh", "er", "oh", "hmm", "okay", "ok", "well", "just", "please",
-           "robot", "reachy")
+           "robot", *robot_name.NAMES_LOWER)
 _APOS = re.compile(r"[\u2018\u2019`]")
 
 

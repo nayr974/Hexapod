@@ -110,10 +110,12 @@ def test_the_eight_are_the_whole_list_and_nothing_crept_in():
     SEEN TO FAIL: adding `"Reachey": CANONICAL_NAME` to `FIXUPS` --
         E  AssertionError: assert 9 == 8
     """
-    assert tuple(fixups.FIXUPS.items()) == TABLE
+    #: BRIEF 971: the seven are written in `mind.robot_name` (the file's
+    #: order) and Sydney follows them, so the mapping is compared whole.
+    assert fixups.FIXUPS == dict(TABLE)
     assert len(fixups.FIXUPS) == 8
     assert len(fixups.MISHEARD_AS_REACHY) == 7
-    assert fixups.CANONICAL_NAME == "Reachy"
+    assert fixups.CANONICAL_NAME == "Runa" and fixups.FORMER_NAME == "Reachy"
 
 
 def test_sydney_is_carried_and_it_is_the_old_files_spelling():
@@ -148,7 +150,7 @@ def test_sydney_is_not_a_wake_name_and_neither_is_sidney():
     # the derivation itself, which is where the exclusion is a fact and not
     # a thing to remember
     assert "Sydney" not in fixups.MISHEARD_AS_REACHY
-    assert set(fixups.WAKE_NAMES) == {"Reachy", *(s for s, d in ROBOT_TABLE)}
+    assert set(fixups.WAKE_NAMES) == {"Runa", "Reachy", *(s for s, d in ROBOT_TABLE)}
     assert "Sidney" not in fixups.WAKE_NAMES and "Sydney" not in fixups.WAKE_NAMES
 
     names = GateConfig().all_names
@@ -255,7 +257,8 @@ def test_the_wake_aliases_are_now_read_from_the_fixup_list():
     # ... and the union the gates actually match on is unchanged as a SET,
     # which is all `name_pattern`'s alternation can see.
     assert set(GateConfig().all_names) == {
-        "reachy", "reggie", "richie", "ritchie", "reachie", "rachine", "ricci", "richia",
+        "runa", "reachy", "reggie", "richie", "ritchie", "reachie", "rachine", "ricci",
+        "richia",
     }
 
 
@@ -269,7 +272,7 @@ def test_the_enrolment_refusal_set_is_read_from_the_same_list_and_is_unchanged()
         E  AssertionError: assert {'rachine', 'reachie', ...} == {...5 items}
     """
     assert enrolment_wake.ROBOT_NAMES == frozenset(
-        {"reachy", "richie", "reggie", "vg", "veegee"}
+        {"runa", "reachy", "richie", "reggie", "vg", "veegee"}
     )
     assert enrolment_wake.is_robot_name("Vee Gee")
     assert enrolment_wake.is_robot_name("richie")
@@ -285,11 +288,17 @@ def test_removing_any_single_rule_is_a_one_line_deletion():
     SEEN TO FAIL: with `FIXUPS` written as a single-line literal dict --
         E  AssertionError: 0 of 8 rules are on a line of their own
     """
+    from mind import robot_name
+
+    #: BRIEF 971: the seven heard words are one per line in `mind.robot_name`,
+    #: Sydney one line in `fixups`.
     source = (pathlib.Path(fixups.__file__)).read_text().splitlines()
+    names = pathlib.Path(robot_name.__file__).read_text().splitlines()
     own_line = [
         heard for heard, written in fixups.FIXUPS.items()
         if sum(1 for line in source
                if line.strip().startswith(f'"{heard}": ')) == 1
+        or sum(1 for line in names if line.strip() == f'"{heard}",') == 1
     ]
     assert len(own_line) == len(fixups.FIXUPS), (
         f"{len(own_line)} of {len(fixups.FIXUPS)} rules are on a line of their own"

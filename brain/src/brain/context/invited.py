@@ -36,6 +36,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mind.robot_name import NAMES_ALT
+
 log = logging.getLogger("brain.context.invited")
 
 INVITED_HEADER = "## He asked what is on my mind"
@@ -79,11 +81,11 @@ THOUGHT_CHARS = 100
 # ----------------------------------------------------------------- the matcher
 
 #: Words he puts before the question ("uh", "oh, ...", "just curious ...").
-_LEAD = (r"(?:(?:uh|um|oh|so|and|well|hey|okay|ok|robot|reachy|richie|"
+_LEAD = (rf"(?:(?:uh|um|oh|so|and|well|hey|okay|ok|robot|{NAMES_ALT}|richie|"
          r"just curious|i'm just curious|just wondering|i was wondering|i'm wondering|"
          r"just)\s+)*")
 #: Words he puts after it (the robot's name as STT writes it, the time).
-_TAIL = (r"(?:\s+(?:robot|a robot|reachy|richie|buddy|little buddy|today|"
+_TAIL = (rf"(?:\s+(?:robot|a robot|{NAMES_ALT}|richie|buddy|little buddy|today|"
          r"this morning|right now|lately|then))*")
 #: `(name, the clause pattern)`, each from his own turns (the DONE lists one
 #: example of each). Anchored at the clause's start, after `_LEAD`, except the

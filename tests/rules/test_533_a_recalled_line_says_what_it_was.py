@@ -32,14 +32,15 @@ from __future__ import annotations
 
 import pytest
 from brain.context import recall as recall_mod
-from brain.context.history import HistorySource, SessionHistory
+from brain.context.history import DEFAULT_ROBOT_LABEL, HistorySource, SessionHistory
 from brain.store import Store
 from brain.turn import binder as binder_mod
 
 SESSION = "reachy"
 #: The history's default robot name (`DEFAULT_ROBOT_LABEL`), which the
 #: recall arms render with no `robot_label`; the tool arms pass the live one.
-ROBOT = "reachy"
+#: BRIEF 971: the robot's name, lower case (`runa`).
+ROBOT = DEFAULT_ROBOT_LABEL
 LIVE_ROBOT = "Reachy"
 EPOCH = "e533"
 WRITER = "tests.533"
@@ -216,8 +217,8 @@ def test_pin_the_history_lines_bytes_are_unchanged(store):
     body = [ln.split(" ", 1)[1] if ln[:2].isdigit() else ln for ln in _history(store)
             if not ln.startswith("[")]
     assert body == ["Ryan: is the kettle on yet", "heard in the room: the radio is loud",
-                    "reachy: It is.", "reachy: [spoke first, unprompted]",
-                    "reachy: Hello there."], body
+                    f"{ROBOT}: It is.", f"{ROBOT}: [spoke first, unprompted]",
+                    f"{ROBOT}: Hello there."], body
 
 
 def test_pin_the_recall_blocks_cached_prefix_is_not_moved(store):

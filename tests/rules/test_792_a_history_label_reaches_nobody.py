@@ -48,7 +48,7 @@ def _seeded(session_id: str) -> SessionHistory:
         {"id": 2, "session_id": session_id, "role": "assistant", "run_id": "r1",
          "text": "I did."},
     ])
-    assert [e.line.split(":")[0] for e in h.entries] == ["Ryan", "reachy"]
+    assert [e.line.split(":")[0] for e in h.entries] == ["Ryan", history.DEFAULT_ROBOT_LABEL]
     return h
 
 

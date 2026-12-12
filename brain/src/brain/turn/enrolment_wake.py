@@ -151,10 +151,11 @@ SYSTEM = (
     "Null when the line names somebody else, names nobody, or is not an "
     "answer to 'what is your name'. `refused` is true only when they decline "
     "to give it. "
-    "The robot's own name is Reachy, and the speech-to-text mishears it as "
-    "Richie, Reggie, Vg or Vee gee: Reachy, Richie, Reggie, Vg and Vee gee "
-    "are NEVER the speaker's name -- they are the speaker addressing the "
-    "robot. \"Hey Vg, I'm Ryan\" gives the name Ryan. Nothing else."
+    f"The robot's own name is {fixups.CANONICAL_NAME} (until 2026-12-12 it was "
+    f"{fixups.FORMER_NAME}), and the speech-to-text mishears {fixups.FORMER_NAME} as "
+    f"Richie, Reggie, Vg or Vee gee: {fixups.CANONICAL_NAME}, {fixups.FORMER_NAME}, Richie, "
+    "Reggie, Vg and Vee gee are NEVER the speaker's name -- they are the speaker "
+    "addressing the robot. \"Hey Vg, I'm Ryan\" gives the name Ryan. Nothing else."
 )
 
 #: The robot's own name and the mishearings of it this STT produces, casefolded.
@@ -208,7 +209,8 @@ _RESERVED = frozenset(reserved_names.squeeze(entry.word)
                       for entry in reserved_names.ROBOT_NAMES)
 ROBOT_NAMES = frozenset(
     {_squeeze(name)
-     for name in (fixups.CANONICAL_NAME, *fixups.MISHEARD_AS_REACHY, "Vg", "Vee gee")}
+     for name in (fixups.CANONICAL_NAME, fixups.FORMER_NAME, *fixups.MISHEARD_AS_REACHY,
+                  "Vg", "Vee gee")}
     & _RESERVED
 )
 

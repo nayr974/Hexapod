@@ -54,7 +54,17 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, fragment, hearing, reach_out, recent_yield, relief, subject
+from . import (
+    agenda,
+    cooling,
+    fragment,
+    hearing,
+    reach_out,
+    recent_yield,
+    relief,
+    robot_name,
+    subject,
+)
 from .common import (
     CHECK_PHRASE_LINE,
     DEFAULT_TZ,
@@ -3381,6 +3391,42 @@ def set_aside_stale(store: StoreLike, now: float, *,
     return closed
 
 
+#: BRIEF 971: who closed a goal by `close_resolved`, on its row and ledger row.
+CLOSED_BY_FIELD = "closed_by"
+
+
+@row_writer
+def close_resolved(store: StoreLike, goal_ids: Sequence[str], *, came_to: str,
+                   by: str, now: float) -> list[str]:
+    """BRIEF 971: the open goals `goal_ids` closed as RESOLVED by something
+    outside them (the rename resolved the name goals): `done`, progress 1.0,
+    `came_to` as what it came to, archived, nothing deleted, one
+    `goals.closed` row each. No mood nudge: no step of the robot's finished
+    them. The ids closed (a goal not open is left as it is)."""
+    state = load(store)
+    said = truncate(" ".join(str(came_to or "").split()), NOTE_CHARS)
+    closed = []
+    for ident in goal_ids:
+        goal = find(state, ident)
+        if goal is None or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        goal["status"] = DONE
+        goal["progress"] = 1.0
+        goal["progress_note"] = said
+        goal[CAME_TO_FIELD] = said
+        goal["completed_ts"] = round(float(now), 3)
+        goal[CLOSED_BY_FIELD] = str(by)
+        closed.append(str(goal["id"]))
+    if not closed:
+        return []
+    archive_closed(state, now=now)
+    save(store, state, now=now)
+    for ident in closed:
+        _row(store, EVENT_CLOSED, {"at": round(float(now), 3), "goal": ident,
+                                   "by": str(by), "came_to": said})
+    return closed
+
+
 def step_yield(read: Sequence[Mapping[str, Any]] = (), *, final: bool) -> str:
     """BRIEF 919: what a step yielded, for its share: the finish, a reading
     step that kept a finding, or a step written. Pure."""
@@ -6139,7 +6185,8 @@ _HIS_OBJECT_RE = re.compile(
     r"thoughts?|feelings?|schedule|routine|intentions?|reasons?|mood|habits?|"
     r"expectations?|standards?)\b|"
     r"\b(?:my|your)\s+own\s+(?:workings|body|hardware|battery|code|runtime|"
-    r"motors?|parts?|design|software)\b|\b(?:the robot|reachy)\s+itself\b", re.I)
+    r"motors?|parts?|design|software)\b|"
+    rf"\b(?:the robot|{robot_name.NAMES_ALT})\s+itself\b", re.I)
 _HIS_ROOM_RE = re.compile(r"\b(?:his|ryan's)\s+(?:room|office|study|desk|setup|space)\b",
                           re.I)
 _OCCASION_RE = re.compile(

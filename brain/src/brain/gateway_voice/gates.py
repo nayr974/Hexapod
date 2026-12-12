@@ -736,7 +736,7 @@ BARGE_GATES: tuple[Gate, ...] = (
     Gate(
         "name_gate", REASON_NAME_GATE,
         "rules 4, 'Multi-person name gate'",
-        "'don't yield the floor's audio to unlabeled speech; \"Reachy, stop\" "
+        "'don't yield the floor's audio to unlabeled speech; \"<its name>, stop\" "
         "stays instant' (A3, 2026-07-09).",
         _gate_name,
     ),

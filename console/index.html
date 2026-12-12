@@ -2155,9 +2155,9 @@ function transcript(log, opts) {
       const ROBOT_SOURCES = ["social", "presence", "iv_proposal", "iv_proposal_deliver", "inner_life", "timer"];
       let who = row.role === "user"
         ? (ROBOT_SOURCES.includes(row.source)
-            ? "reachy · " + row.source
+            ? "runa · " + row.source
             : t.userLabel(row) + (row.source && row.source !== "voice" ? " · " + row.source : ""))
-        : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
+        : "runa" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);
       const node = bubble(row.role, who, row.text || "");
@@ -2173,7 +2173,7 @@ function transcript(log, opts) {
       let node = live.get(id);
       const follow = atBottom();
       if (!node) {
-        node = bubble("assistant", "reachy" + (opts.detail && d.run_id ? " · " + String(d.run_id).slice(0, 10) : ""),
+        node = bubble("assistant", "runa" + (opts.detail && d.run_id ? " · " + String(d.run_id).slice(0, 10) : ""),
                       "", "streaming");
         live.set(id, node);
         put(node, follow);
@@ -10104,8 +10104,8 @@ VIEWS.push({ id: "hearing", mode: "settings", label: "Hearing", render(root) {
     fill(mine, el("div", null,
       el("p", { class: "note dim" }, "Whole words, as spoken, never patterns; at most " + r.max_rules
         + ". A fix may not repeat a built-in one, and what it writes may not be another fix's heard "
-        + "word. A fix that writes \"Reachy\" puts the robot's name in the text, which wakes it like "
-        + "any other \"Reachy\". What you type into the conversation panel is never rewritten."),
+        + "word. A fix that writes \"Runa\" puts the robot's name in the text, which wakes it like "
+        + "any other \"Runa\". What you type into the conversation panel is never rewritten."),
       rows,
       el("div", { class: "row" }, el("button", { onclick: () => addRow() }, "add a fix"),
         el("button", { class: "p", onclick: save }, "save")),

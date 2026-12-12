@@ -55,6 +55,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mind.common import read_state, write_state
+from mind.robot_name import NAMES_LOWER
 
 from ..gateway import AmbientAborted, AmbientHeld, CompletionRequest
 from ..gateway.gateway import AMBIENT_PRIORITY
@@ -194,7 +195,7 @@ ACTIVITY_WORDS = frozenset((
     "sleeping looking watching playing writing listening speaking smiling "
     "holding using gaming cooking cleaning resting thinking waving pointing "
     "activity action motion movement gesture").split())
-ROBOT_WORDS = frozenset("robot robots hexapod reachy itself".split())
+ROBOT_WORDS = frozenset((*"robot robots hexapod itself".split(), *NAMES_LOWER))
 #: The longest name taken: a noun and one distinguishing word, with room for
 #: a compound noun ("game controller").
 MAX_NAME_WORDS = 3

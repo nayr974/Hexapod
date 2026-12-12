@@ -626,7 +626,7 @@ async def test_the_parts_carry_the_drafts_headings(store):
     assert turn and "\n1. just now, Ryan (spoken): I keep forgetting my coffee" in fresh
     assert "FRAME: attached" in fresh
     assert "BUILDER NOTE" not in req.messages[0]["content"]
-    assert req.messages[0]["content"].startswith("You are Reachy's SUBCONSCIOUS")
+    assert req.messages[0]["content"].startswith("You are Runa's SUBCONSCIOUS")
 
 
 def test_the_scenario_fixtures_speak_the_renderers_labels():

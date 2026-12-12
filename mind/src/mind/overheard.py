@@ -49,6 +49,7 @@ import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
+from . import robot_name as _robot_name
 from .common import epoch
 
 #: `brain.social.addressing.REPLY_WINDOW_S` (296's measured edge), held equal
@@ -66,9 +67,11 @@ FLOOR_SCAN = 60
 ENDED_EDGES = 2
 SUBJECT_TURN_WORDS = 3
 #: `brain.turn.gates.GateConfig().addressing_openers`: the robot's names.
-ROBOT_NAMES: tuple[str, ...] = (
-    "reggie", "reachy", "richie", "ritchie", "reachie", "rachine", "ricci", "richia",
-    "robot")
+#: BRIEF 971: derived from `mind.robot_name` (both names, then the former
+#: name's mishearings, then the `robot` token), as the gate's defaults are.
+ROBOT_NAMES: tuple[str, ...] = tuple(dict.fromkeys((
+    *_robot_name.NAMES_LOWER, _robot_name.WAKE_MISHEARING.lower(),
+    *(h.lower() for h in _robot_name.MISHEARD_AS_FORMER), "robot")))
 #: The gate row's word for a line admitted on the open window alone.
 WHY_OPEN = "open"
 #: How far a gate row's stamp may lie from its turn's (853's join).

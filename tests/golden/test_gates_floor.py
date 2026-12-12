@@ -491,11 +491,12 @@ async def test_classifier_respond_admits_would_be_ambient_and_golden_payload(sto
     sys_p = request.messages[0]["content"]
     user_p = request.messages[1]["content"]
     assert sys_p == FLOOR_CLASSIFY_SYS
-    assert sys_p.startswith("You decide whether a robot named Reachy")
+    #: BRIEF 971: renamed Runa; the former name is named once, as former.
+    assert sys_p.startswith("You decide whether a robot named Runa")
     assert '"should we ask the robot about it"' in user_p
     assert "People present: p0, p1" in user_p  # names from the room row, not the bare count
     assert "Distinct voices in this exchange: 1" in user_p
-    assert "Someone looking at Reachy: no" in user_p
+    assert "Someone looking at Runa: no" in user_p
     assert "has not spoken to anyone recently" in user_p
 
 

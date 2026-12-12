@@ -75,6 +75,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from . import robot_name
 from .common import (
     HIS_SOURCES,
     TURN_ROLE_HIS,
@@ -152,8 +153,8 @@ ACKNOWLEDGEMENTS = frozenset({
     "yeah", "yep", "yup", "nope", "alright", "right", "huh", "cool", "thanks",
     "thank", "nah", "uh-huh", "uhh", "umm",
     #: Calling it by name or saying hello carries nothing to talk about.
-    "robot", "reachy", "hey", "hello", "hiya", "morning", "evening", "night",
-    "good",
+    "robot", *robot_name.NAMES_LOWER, "hey", "hello", "hiya", "morning", "evening",
+    "night", "good",
 })
 #: The tool families of a utility turn: music, the house, rest, the briefing.
 UTILITY_FAMILIES = frozenset({"roon", "home_assistant", "rest", "briefing"})

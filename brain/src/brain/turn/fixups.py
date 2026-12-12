@@ -61,8 +61,13 @@ from __future__ import annotations
 import dataclasses
 import re
 
-#: What every rule below rewrites to, and the robot's wake word.
-CANONICAL_NAME = "Reachy"
+from mind.robot_name import CANONICAL_NAME, FORMER_NAME, MISHEARD_AS_FORMER
+
+#: BRIEF 971 (decision 416): the robot is Runa (`CANONICAL_NAME`) and was
+#: Reachy (`FORMER_NAME`). Both are written once, in `mind.robot_name` (the
+#: mind imports nothing from the brain), and re-exported here. The seven
+#: mishearings are of the spoken FORMER name, so they keep rewriting to it;
+#: the wake set below carries both names and every mishearing.
 
 #: **THE WHOLE LIST, AND THE ONLY COPY OF IT.** All eight rows of
 #: `RRRobot/cortex/config/stt_substitutions.json:1-51`, in that file's order,
@@ -87,12 +92,12 @@ CANONICAL_NAME = "Reachy"
 #: `brain/src/brain/tools/reserved_names.py:196-206` is where the same trade
 #: is priced for enrolment, and it takes the other side on purpose: there a
 #: real Richie "pays one extra sentence" and is then believed.
+#:
+#: BRIEF 971: the seven heard words are `mind.robot_name.MISHEARD_AS_FORMER`
+#: (one per line there, in the file's order); the mind's address words read
+#: them too, so they are written once, there. Sydney follows them here.
 FIXUPS: dict[str, str] = {
-    "Richie": CANONICAL_NAME,
-    "Ritchie": CANONICAL_NAME,
-    "Reachie": CANONICAL_NAME,
-    "Rachine": CANONICAL_NAME,
-    "Ricci": CANONICAL_NAME,
+    **{heard: FORMER_NAME for heard in MISHEARD_AS_FORMER},
     # THE ODD ONE OUT, AND IT IS MEANT TO BE HERE. This one does not correct a
     # mishearing of the robot -- it corrects the spelling of a PERSON's name,
     # and the robot is not in it. Ryan, 2026-09-18: *"'Sydney' to 'Sideny' was
@@ -102,8 +107,6 @@ FIXUPS: dict[str, str] = {
     # tidy it away as a stray, and do not read it as a robot-name rule: the
     # derivation below is what keeps the difference true.
     "Sydney": "Sidney",
-    "Reggie": CANONICAL_NAME,
-    "Richia": CANONICAL_NAME,
 }
 
 #: The entries whose replacement is the robot's own name -- DERIVED, never
@@ -112,13 +115,14 @@ FIXUPS: dict[str, str] = {
 #: person can reach `GateConfig.all_names` and have the robot answer to a
 #: guest's name.
 MISHEARD_AS_REACHY: tuple[str, ...] = tuple(
-    heard for heard, written in FIXUPS.items() if written == CANONICAL_NAME
+    heard for heard, written in FIXUPS.items() if written == FORMER_NAME
 )
 
-#: The wake vocabulary this table implies: the robot's name and every
-#: mishearing of it, and nothing else. `gates.py` keeps its own split between
-#: canonical names and aliases; this is the set that split must add up to.
-WAKE_NAMES: tuple[str, ...] = (CANONICAL_NAME, *MISHEARD_AS_REACHY)
+#: The wake vocabulary this table implies: the robot's name, its former name
+#: (971: it still answers to it) and every mishearing of that, and nothing
+#: else. `gates.py` keeps its own split between canonical names and aliases;
+#: this is the set that split must add up to.
+WAKE_NAMES: tuple[str, ...] = (CANONICAL_NAME, FORMER_NAME, *MISHEARD_AS_REACHY)
 
 #: One word-boundary, case-insensitive alternation over all eight rules, built
 #: once. `re.escape` because the rule strings are data, not pattern source.
@@ -302,7 +306,7 @@ def apply_only_at(text: str, spans: tuple[tuple[int, int], ...]) -> str:
 
     def one(match: re.Match[str]) -> str:
         written = _WRITTEN_FOR[match.group(0).lower()]
-        if written == CANONICAL_NAME and not any(
+        if written == FORMER_NAME and not any(
                 s <= match.start() and match.end() <= e for s, e in spans):
             return match.group(0)
         return _match_case(match.group(0), written)
@@ -376,6 +380,7 @@ __all__ = [
     "console_rules",
     "set_console_rules",
     "FIXUPS",
+    "FORMER_NAME",
     "MISHEARD_AS_REACHY",
     "WAKE_NAMES",
     "Fixup",

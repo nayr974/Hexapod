@@ -170,6 +170,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from mind.common import HIS_NAME, WEB_SOURCE, typed_head
+from mind.robot_name import CANONICAL_NAME as _ROBOT_NAME
+from mind.robot_name import NAMES as _ROBOT_NAMES
 from mind.words import HeadLabels
 
 from ..row_keys import (
@@ -368,7 +370,7 @@ def head_labels(session_id: str | None = None, *,
     and `robot_label` when given) and the names this session's history is
     using. Never raises."""
     robot = {" ".join(str(r).split()).lower()
-             for r in (DEFAULT_ROBOT_LABEL, robot_label) if r}
+             for r in (DEFAULT_ROBOT_LABEL, robot_label, *_ROBOT_NAMES) if r}
     return HeadLabels(
         markers=frozenset(" ".join(m.split()).lower() for m in HEAD_MARKERS),
         names=frozenset(ROOM_LABELS) | robot | NAMES_IN_USE.of(session_id),
@@ -386,8 +388,9 @@ def overheard_line_words(row: Mapping[str, Any]) -> int:
 
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
-#: placeholders and the name is not in them yet.
-DEFAULT_ROBOT_LABEL = "reachy"
+#: placeholders and the name is not in them yet. BRIEF 971: the robot's name
+#: (`mind.robot_name`), lower case as the label always was.
+DEFAULT_ROBOT_LABEL = _ROBOT_NAME.lower()
 
 
 #: BRIEF 533: A RECALLED LINE SAYS WHAT IT WAS. Until 533 recall labelled a

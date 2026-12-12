@@ -44,6 +44,7 @@ from typing import Any
 
 from . import common as _common
 from . import cooling
+from . import robot_name as _robot_name
 from .common import epoch
 from .common import pressure as common_pressure
 
@@ -259,7 +260,7 @@ def shared(a: Iterable[str], b: Iterable[str]) -> frozenset[str]:
 #: "why?", "what?", "okay" -- is him taking up the line before it: its
 #: subject is the line's (`lines_of`), so the robot's answer to it is a reply
 #: on the subject he took up and not a second raise.
-_ROBOT_NAME_RE = re.compile(r"\breachy\b", re.I)
+_ROBOT_NAME_RE = re.compile(rf"\b(?:{_robot_name.NAMES_ALT})\b", re.I)
 _REFUSE_RE = re.compile(r"\b(?:no|nope|nah|not|stop|enough|later|never|shut|quiet|"
                         r"don'?t|leave)\b", re.I)
 

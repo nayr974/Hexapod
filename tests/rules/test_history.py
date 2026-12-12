@@ -24,6 +24,7 @@ import time
 import pytest
 from brain.context import (
     BLOCK_TOKENS,
+    DEFAULT_ROBOT_LABEL,
     HISTORY_HEADER,
     SILENT_MARKER,
     SUMMARY_RETRY_MAX_S,
@@ -43,6 +44,8 @@ from tests.rules.live_state import no_live_state_dir  # noqa: F401
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 SESSION = "reachy"
+#: BRIEF 971: the history's default robot label (the robot's name, lower case).
+LABEL = DEFAULT_ROBOT_LABEL
 
 
 def stub_tokens(text: str) -> int:
@@ -138,7 +141,7 @@ def test_a_silent_run_replays_as_the_marker_not_as_a_reply(store):
     asm = aligned(assembler(store))
     say(store, SESSION, "r1", "someone else was talking", "")
     system = asm.build("x", session_id=SESSION).messages[0]["content"]
-    assert f"reachy: {SILENT_MARKER}" in system
+    assert f"{LABEL}: {SILENT_MARKER}" in system
 
 
 def test_a_run_that_never_wrote_a_reply_does_not_wedge_the_region(store):
@@ -160,8 +163,8 @@ def test_a_turn_is_one_collapsed_line_and_is_clipped(store):
     body = asm.build("x", session_id=SESSION).messages[0]["content"]
     line = next(ln for ln in body.splitlines() if ln.startswith("user: "))
     assert line == "user: a heading and a second line", "collapsed, and no leading #"
-    reply = next(ln for ln in body.splitlines() if ln.startswith("reachy: "))
-    assert len(reply) == len("reachy: ") + 40 and reply.endswith("…")
+    reply = next(ln for ln in body.splitlines() if ln.startswith(f"{LABEL}: "))
+    assert len(reply) == len(f"{LABEL}: ") + 40 and reply.endswith("…")
 
 
 def test_no_session_id_is_the_prompt_this_brain_sent_before(store):
@@ -222,7 +225,7 @@ def test_appending_spends_the_padding_and_does_not_move_the_seal(store):
     assert stub_tokens(second) == stub_tokens(first), "the region did not grow"
     # Append-only: the new prompt agrees with the old one up to where the old
     # text stopped, which is what `cached_tokens` counts.
-    grew_at = first.index("reachy: one answer") + len("reachy: one answer")
+    grew_at = first.index(f"{LABEL}: one answer") + len(f"{LABEL}: one answer")
     assert second[:grew_at] == first[:grew_at]
 
 
@@ -1682,7 +1685,7 @@ def test_a_silence_marker_is_not_an_example_of_the_robots_voice(store):
     # characters of a superseded one. Only the real one is quotable, and a
     # short list is not padded with the others.
     assert region.summary_verbatim == [
-        'reachy: "This is a real reply, long enough to read."']
+        f'{LABEL}: "This is a real reply, long enough to read."']
     for line in region.summary_verbatim:
         assert SILENT_MARKER not in line, "silence is not a voice"
         assert "Roger — we" not in line, "and half a superseded reply is not one either"

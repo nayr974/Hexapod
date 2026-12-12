@@ -43,6 +43,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from . import robot_name
 from .common import HIS_SOURCES, TURN_ROLE_HIS, is_his_words
 
 log = logging.getLogger(__name__)
@@ -117,7 +118,7 @@ STOP = frozenset({
     "words", "line", "phrase", "straight", "instead", "answer", "name",
     "remember", "remembered", "remembering", "twice", "again", "hey",
     "who's", "what's", "that's", "there's", "here's", "recall", "heard", "aloud", "loud",
-    "ryan", "robot", "reachy",
+    "ryan", "robot", *robot_name.NAMES_LOWER,
 })
 
 

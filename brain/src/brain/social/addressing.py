@@ -44,6 +44,8 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
+from mind import robot_name as _robot_name
+
 from ..speaking_state import CEILING_S as _SPEAKING_CEILING_S
 from . import doubt as _doubt
 from . import rows
@@ -957,7 +959,7 @@ MUTE_TAKE_BACK_PHRASES: tuple[str, ...] = (
 _TAKE_BACK_OPENERS = _MUTE_NEGATIONS | {"nope", "nah"}
 _TAKE_BACK_FILLERS = frozenset({
     "wait", "oh", "um", "uh", "er", "actually", "hang", "hold", "on", "sorry",
-    "reachy", "hey",
+    *_robot_name.NAMES_LOWER, "hey",
 })
 
 

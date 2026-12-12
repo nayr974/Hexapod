@@ -87,6 +87,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from mind.cooling import ASKS_AGAIN, CLARIFY, asks_again, clarifies
+from mind.robot_name import NAMES_LOWER
 
 log = logging.getLogger("brain.social.own_line")
 
@@ -438,13 +439,13 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
 #: Live 12-02: "Robot." (turn 50220), 2 h 20 min after the orange line
 #: (48972, 15:42:27Z), was flagged taken up (ledger 8290784).
 #: An assent ("okay", decision 191's "yeah") is not one: it is his take-up.
-WAKE_WORDS = frozenset("""robot reachy richie hey hi hello hiya yo morning good evening
-afternoon night""".split())
+WAKE_WORDS = frozenset((*"""robot richie hey hi hello hiya yo morning good evening
+afternoon night""".split(), *NAMES_LOWER))
 
 
 #: 767 (7): a turn only wakes when it calls the robot or greets it; "Good."
 #: and "Morning." alone are words of his, not a call.
-CALL_WORDS = frozenset("robot reachy richie hey hi hello hiya yo".split())
+CALL_WORDS = frozenset((*"robot richie hey hi hello hiya yo".split(), *NAMES_LOWER))
 GREETING = re.compile(r"\bgood\s+(?:morning|evening|afternoon|night)\b")
 #: 767 (7): "I don't know" answers the line; it does not refuse it.
 DONT_KNOW = re.compile(r"^\W*(?:i\s+(?:don'?t|don\u2019t|do\s+not)\s+know|dunno)\W*$",

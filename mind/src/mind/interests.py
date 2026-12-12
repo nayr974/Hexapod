@@ -70,6 +70,7 @@ from datetime import date as _date
 from typing import Any
 
 from . import common as _common
+from . import robot_name as _robot_name
 from .common import (
     DEFAULT_TZ,
     RowMoved,
@@ -262,7 +263,8 @@ SUBJECT_WORDS = 5
 #: BRIEF 471 (2): "never the robot's own workings, memory, search or
 #: perception". `_META_RE` reads the robot itself; this reads its machinery.
 _WORKINGS_RE = re.compile(
-    r"\b(robot'?s?|reachy|memory|memories|recall|search(es|ing)?|retrieval|lookup|"
+    rf"\b(robot'?s?|{_robot_name.NAMES_ALT}|memory|memories|recall|search(es|ing)?|"
+    r"retrieval|lookup|"
     r"perception|perceive|camera|microphone|mic|sensors?|tools?|prompts?|logs?|"
     r"ledger|database|audit)\b", re.I)
 

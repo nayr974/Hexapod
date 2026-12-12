@@ -75,6 +75,8 @@ from __future__ import annotations
 import dataclasses
 import re
 
+from mind.robot_name import CANONICAL_NAME, FORMER_NAME
+
 #: Everything that is not a letter or a digit, removed before comparing. So
 #: "Vee gee", "Vee-gee" and "veegee" are one entry and not three, "Anon." is
 #: `anon`, "A." is a single letter -- and "Rich" then "rich." is the SAME name
@@ -191,8 +193,15 @@ PLACEHOLDERS: tuple[Refusal, ...] = (
 #: session, and the same name from the same person again is accepted. The cost
 #: to a real Rich is one sentence. The cost to a mishearing is total, because a
 #: mishearing does not insist.
+#:
+#: BRIEF 971 (decision 416): the robot is Runa, renamed from Reachy; both are
+#: refused once (`mind.robot_name`, the one place either is written).
 ROBOT_NAMES: tuple[Refusal, ...] = (
-    Refusal("Reachy", "that is my own name", rule="robot-name", insistable=True),
+    Refusal(CANONICAL_NAME, "that is my own name", rule="robot-name", insistable=True,
+            cost=f"'{CANONICAL_NAME}' is a real given name: a real {CANONICAL_NAME} pays one "
+                 "extra sentence before I will write it down."),
+    Refusal(FORMER_NAME, "that was my own name until I was renamed", rule="robot-name",
+            insistable=True),
     Refusal("Richie", "that is how my own name comes out when it is misheard",
             rule="robot-name", insistable=True,
             cost="'Richie' is a real given name: a real Richie pays one extra "
