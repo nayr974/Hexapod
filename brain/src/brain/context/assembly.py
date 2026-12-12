@@ -83,6 +83,7 @@ from .blocks import (
     PAGE_ON_TURN_ROOM_TOKENS,
     PAGE_OWN_LINE,
     PAGE_STALE_LIST,
+    REMARK_TAIL_BUDGET_TOKENS,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
@@ -294,6 +295,13 @@ def _directive_point(text: str) -> str | None:
     from ..social.l4 import frame_point
 
     return frame_point(text) if str(text or "").strip() else None
+
+
+def _directive_social(text: str) -> bool:
+    """BRIEF 963: is the directive a social frame (`l4.social_frame`)?"""
+    from ..social.l4 import social_frame
+
+    return social_frame(text)
 
 
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
@@ -2020,8 +2028,13 @@ class ContextAssembler:
               invited: InvitedMind | None = None,
               late: str = "",
               other_reading: str = "",
-              typed: bool = False) -> AssembledContext:
+              typed: bool = False,
+              remark: bool = False) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
+
+        **BRIEF 963: `remark`** says the turn answers nobody (the `social`
+        trigger: a remark, its retry, an afterthought): its tail is fitted to
+        `REMARK_TAIL_BUDGET_TOKENS`, every other turn's to `tail_budget`.
 
         **BRIEF 959: `typed`** says his words were TYPED (`turns.source`
         `web`): his last line is marked as the history marks it
@@ -2341,7 +2354,8 @@ class ContextAssembler:
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, noticed_line(picked)))
-            budget = self.tail_budget
+            #: BRIEF 963: a turn that answers nobody has its own budget.
+            budget = REMARK_TAIL_BUDGET_TOKENS if remark else self.tail_budget
             #: BRIEF 506 (1): the line his turn answers, just above his words
             #: and after 110 B.2's recap, protected and paid for by widening
             #: the budget by its size (465's rule for a block that must arrive
@@ -2552,6 +2566,10 @@ class ContextAssembler:
                 choice_present = directive.endswith(closing)
             if point is not None:
                 item_present = bool(point) and point in directive
+            elif not inner_life and _directive_social(whole):
+                #: BRIEF 963: every social request records it, cut or not: a
+                #: frame with no item (`NO_WANT_FRAME`) carries no point.
+                item_present = False
             if point == "":
                 #: BRIEF 962b: an urge with no point is not sent: the run
                 #: fails before its request, and the raise keeps its want
@@ -2559,7 +2577,7 @@ class ContextAssembler:
                 _LOG.error("assembly: a frame with no point was not sent (%d chars)",
                            len(whole))
                 raise FrameWithoutPoint(len(whole))
-            if choice_present is False or item_present is False:
+            if choice_present is False or (point and item_present is False):
                 _LOG.error("assembly: the directive's %s was lost in the fit (%d chars); "
                            "it is sent whole", "choice" if choice_present is False
                            else "point", len(directive))
@@ -2568,7 +2586,7 @@ class ContextAssembler:
                           if b.name == SYSTEM_CONTEXT_SLOT else b for b in fitted]
                 frame_dropped = ()
                 choice_present = True if closing is not None else None
-                item_present = True if point is not None else None
+                item_present = True if point else item_present
             #: BRIEF 641: the item is the reply's to raise only if the fitted
             #: section still carries its words.
             if asked is not None:

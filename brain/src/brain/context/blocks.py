@@ -80,6 +80,15 @@ log = logging.getLogger(__name__)
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
+#: BRIEF 963 (personality.md 3.6): A TURN THAT ANSWERS NOBODY (a remark, its
+#: retry, an afterthought: the `social` trigger) fits its tail to its OWN
+#: budget. After 962b its floor (the note ahead of the frame, the urge with its
+#: point, the choice) took about 350 of the 500, so the grounds and what he
+#: knows of it rode only on a short item. Nobody waits on its first token and
+#: his onset still aborts it (decision 216); the cost is about 140 ms on that
+#: token. His turns keep `TAIL_BUDGET_TOKENS`. Read in one place
+#: (`assembly.ContextAssembler.build`, `remark=True`).
+REMARK_TAIL_BUDGET_TOKENS = 800
 
 #: `docs/rules/brain-core.md` section 8, "Room model freshness":
 #: ``ROOM_NOW_FRESH_S`` 360 s, port note "verbatim rule; re-derive 360". The

@@ -1030,6 +1030,13 @@ def frame_point(text: str) -> str | None:
     return point if quoted.strip() else ""
 
 
+def social_frame(text: str) -> bool:
+    """BRIEF 963: is `text` a social frame (`WORDS_FRAME`'s or an
+    afterthought's), whose request records `item_present` whatever the cut?"""
+    text = str(text or "")
+    return WORDS_FRAME in text or _AFTERTHOUGHT_HEAD in text
+
+
 #: BRIEF 962b: the refusal of a frame with no point: not sent, its want kept
 #: (`OUTCOME_REFUSED` is in `WANT_KEPT`).
 REFUSED_NO_POINT = "no_point"

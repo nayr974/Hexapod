@@ -1814,6 +1814,12 @@ once already, in the order a swap meets them.
   every post-962 frame lost its point. The floor is now what stands ahead,
   the urge with its point, and the choice (about 350 tokens on a typical
   item); `item_present` and `frame_dropped` are on the row.
+  **2026-12-11 (963):** a turn that answers nobody (the `social` trigger: a
+  remark, its retry, an afterthought) fits its tail to
+  `REMARK_TAIL_BUDGET_TOKENS` = 800 (`blocks.py`, passed by the assembler as
+  `remark=True`); his turns keep 500. About 140 ms more on a remark's own
+  first token (300 uncached tokens at the 0.4715 ms/token baseline above);
+  nobody waits on it and his onset still aborts it (decision 216).
 - A bench row is kept only when the engine's queue, prefill and
   inference counters each moved by exactly 1 in its window; a decode or
   brain-path row beside production describes is reported load-annotated
