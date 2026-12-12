@@ -17,7 +17,8 @@ synchronous read. `gaze.sink_detail.counters` carries
 `pose_read_age_ms_max_60s`, how old the pose a tick took was.
 
 The store here is a real unix socket speaking the store's wire format, whose
-every reply is held back 500 ms -- a stall longer than any 391 measured.
+every reply is held back 500 ms -- a stall longer than any 391 measured --
+or (the tick's test, BRIEF 947a's rider) held until the test releases it.
 """
 
 from __future__ import annotations
@@ -48,10 +49,6 @@ from perception import tick as tick_mod
 STALL_S = 0.5
 #: The live tick: `PERCEPTION_PULL_HZ=14` on gx10-1 (391's fixture).
 TICK_PERIOD_S = 1.0 / 14.0
-#: What "on time" means for one tick's pose and gaze stages together: the
-#: whole pass's p50 was 18.6 ms (`tick_summary.stages.total`), and a pass with
-#: the wait in it was 180 ms or more.
-ON_TIME_S = 0.05
 
 
 class StalledStore:
@@ -63,9 +60,14 @@ class StalledStore:
     client that asked -- as the brain's loop holds every client.
     """
 
-    def __init__(self, path: pathlib.Path, *, delay_s: float) -> None:
+    def __init__(self, path: pathlib.Path, *, delay_s: float,
+                 hold: threading.Event | None = None) -> None:
         self.path = str(path)
         self.delay_s = delay_s
+        #: BRIEF 947a (the rider): when given, every reply waits on THIS
+        #: event, set by the test, instead of `delay_s` of wall clock.
+        self.hold = hold
+        self.held = 0
         self.connections = 0
         self.gets = 0
         self._seq = 0
@@ -93,7 +95,11 @@ class StalledStore:
             fh = conn.makefile("rwb")
             for line in fh:
                 request = json.loads(line)
-                time.sleep(self.delay_s)
+                if self.hold is not None:
+                    self.held += 1
+                    self.hold.wait()
+                else:
+                    time.sleep(self.delay_s)
                 self.gets += 1
                 self._seq += 1
                 row = {"key": BODY_POSE_STATE_KEY, "json": {
@@ -106,6 +112,8 @@ class StalledStore:
 
     def close(self) -> None:
         self._done.set()
+        if self.hold is not None:
+            self.hold.set()
         self._thread.join(2.0)
         for conn in self._held:
             with contextlib.suppress(OSError):
@@ -147,31 +155,84 @@ def _deployed_pose_reader(sink):
     return make(sink, faces_path=None, wall=time.time)
 
 
-def test_A_TICK_WITH_THE_POSE_SOCKET_STALLED_500_MS_STILL_WRITES_ON_TIME(store, tmp_path):
-    """THE TICK. Twelve passes at the live rate, each the pose stage and then
-    the gaze stage; every pass is on time, the document's longest interval
-    stays inside 391's 300 ms target, and the pose the stalled store
-    eventually answered is in the reader's ring. Before 393 the first pass
-    alone waited the whole 500 ms."""
-    sink = tick_mod.StoreSocketLedger(store.path)
-    pose = _deployed_pose_reader(sink)
-    doc = pgaze.GazeDocument(str(tmp_path / "gaze.json"))
-    stage = pgaze.GazeStage(_StubPersons(), pose=pose, sink=doc, beat=False)
+@pytest.fixture
+def held_store():
+    """BRIEF 947a (the rider): a store whose every reply is held until the
+    test sets `hold` -- a stall as long as the test wants, on no clock."""
+    d = pathlib.Path(tempfile.mkdtemp(prefix="393h-"))
+    server = StalledStore(d / "s.sock", delay_s=STALL_S, hold=threading.Event())
     try:
-        took: list[float] = []
+        yield server
+    finally:
+        server.close()
+
+
+class _Clock:
+    """The stage's and the document's clock, moved by the test one tick
+    period a pass: the intervals are the tick's, never the box's."""
+
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_A_TICK_WITH_THE_POSE_SOCKET_STALLED_500_MS_STILL_WRITES_ON_TIME(held_store, tmp_path):
+    """THE TICK. Twelve passes at the live rate, each the pose stage and then
+    the gaze stage, while the store HOLDS every reply: every pass returns with
+    the reply still held and no store read made on the tick's thread, the
+    document is written at the tick's rate inside 391's 300 ms target, and
+    once the store answers, the pose is in the reader's ring. Before 393 the
+    first pass's read ran on the tick and waited for the reply.
+
+    BRIEF 947a (THE RIDER, the load flake at 967's gate: one pass took 208 ms
+    against the 50 ms "on time"): THE CAUSE was the test's yardstick, not the
+    tick. It timed each pass, and the document's intervals, on the box's wall
+    clock, so a pass that did not wait at all read late whenever the full
+    suite's twelve shards kept the process off a CPU; forced (nice 19 beside
+    four busy loops on one CPU) it went red the same way. "On time" now means
+    what 393 built: the tick never waits on the read (the read is never on the
+    tick's thread, and every pass returns while the reply is held), with the
+    stage's and document's clock moved by the test."""
+    sink = tick_mod.StoreSocketLedger(held_store.path)
+    pose = _deployed_pose_reader(sink)
+    tick_thread = threading.get_ident()
+    on_tick: list[tuple] = []
+    get = pose._get
+
+    def recorded(*args, **kwargs):
+        if threading.get_ident() == tick_thread:
+            on_tick.append(args)
+        return get(*args, **kwargs)
+
+    pose._get = recorded
+    read_done = threading.Event()
+    read_once = pose.read_once
+
+    def once() -> None:
+        read_once()
+        read_done.set()
+
+    pose.read_once = once
+    clock = _Clock()
+    doc = pgaze.GazeDocument(str(tmp_path / "gaze.json"), mono=clock)
+    stage = pgaze.GazeStage(_StubPersons(), pose=pose, sink=doc, beat=False, clock=clock)
+    try:
         for _ in range(12):
-            began = time.monotonic()
             pose(_slot())
             stage(_slot())
-            took.append(time.monotonic() - began)
-            time.sleep(TICK_PERIOD_S)
-        assert max(took) < ON_TIME_S, [round(t * 1000, 1) for t in took]
+            clock.t += TICK_PERIOD_S
+        assert on_tick == [], "a store read ran on the tick's thread"
+        assert held_store.gets == 0           # every pass returned with the reply held
         assert doc.writes >= 4 and doc.interval_max_ms < pgaze.WRITE_INTERVAL_TARGET_MS, (
             doc.writes, doc.interval_max_ms)
+        held_store.hold.set()
+        assert read_done.wait(30.0), pose.describe()   # a hang guard, not a deadline
+        pose(_slot())
+        assert held_store.held >= 1           # the read went through the held reply
         assert pose.poses_seen >= 1, pose.describe()
         assert pose.latest_raw() is not None and pose.latest_raw().yaw_deg == 10.0
-        # and the wait was real: the store answered nothing faster than STALL_S
-        assert pose.read_ms_max >= STALL_S * 1000.0 * 0.9, pose.describe()
     finally:
         stage.close()
         getattr(pose, "close", lambda: None)()

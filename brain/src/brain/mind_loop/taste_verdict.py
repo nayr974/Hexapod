@@ -90,7 +90,10 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from mind.position import cap_of
 from mind.taste import Verdict
+
+from mind import taste_join as _taste_join
 
 from ..decision import questions as _q
 from ..gateway import JsonRequest
@@ -460,6 +463,46 @@ async def judge_origin(ask: Callable[[Any], Any], evidence: Sequence[Mapping[str
     return result
 
 
+#: BRIEF 947a: THE JOIN's one structured Tier A call (`mind.taste_join`):
+#: two held tastes, both rows' evidence, same / different / cannot_tell.
+#: The cap is `cap_of` its schema, reckoned indented (942's walk).
+JOIN_SCHEMA_NAME = "taste_join"
+JOIN_DEADLINE_S = 60.0
+JOIN_MAX_TOKENS = cap_of(_taste_join.SCHEMA, indent=_taste_join.INDENT)
+
+
+def join_request(messages: Sequence[Mapping[str, str]], *, tags: Mapping[str, str],
+                 deadline_s: float = JOIN_DEADLINE_S) -> JsonRequest:
+    """BRIEF 947a: the join judgement's request: Tier A, the caller's tags
+    (a bench session on every replay), the cap from the schema."""
+    return JsonRequest(
+        tier=TIER, priority=PRIORITY, deadline_s=deadline_s,
+        messages=list(messages), schema=_taste_join.SCHEMA, schema_name=JOIN_SCHEMA_NAME,
+        max_tokens=JOIN_MAX_TOKENS, **_sampling.request_kwargs(_sampling.JUDGING),
+        tags=dict(tags))
+
+
+async def judge_join(ask: Callable[[Any], Any], a: Mapping[str, Any], b: Mapping[str, Any],
+                     rows: Sequence[Mapping[str, Any]], *, tags: Mapping[str, str],
+                     deadline_s: float = JOIN_DEADLINE_S) -> dict[str, Any]:
+    """BRIEF 947a: two held tastes (`taste_origin.held` items) judged on both
+    rows' evidence (`taste_join.pair_rows`). A cite the check refuses is asked
+    again ONCE with the rule restated; refused twice it stays refused (never a
+    join). Only called on a pair the code tie offered (`taste_join.offer`).
+    `ask` raising is the caller's."""
+    refused = ""
+    result: dict[str, Any] = {}
+    for attempt in (1, 2):
+        reply = await ask(join_request(_taste_join.messages(a, b, rows, refused=refused),
+                                       tags=tags, deadline_s=deadline_s))
+        result = _taste_join.check(reply, rows)
+        result["asked"] = attempt
+        if not result["cite_fault"]:
+            return result
+        refused = result["refused"]
+    return result
+
+
 class OriginJudge:
     """BRIEF 930 (a): before the miner writes a liking, its origin. `ajudge`
     gathers the evidence (a store read, off the loop), asks once, and returns
@@ -546,7 +589,10 @@ def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
 __all__ = [
     "DEADLINE_S",
     "OriginJudge",
+    "JOIN_MAX_TOKENS",
     "gateway_ask_request",
+    "join_request",
+    "judge_join",
     "judge_origin",
     "origin_request",
     "MAX_TOKENS",
