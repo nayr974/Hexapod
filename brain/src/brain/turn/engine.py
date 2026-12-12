@@ -6682,6 +6682,10 @@ class RunEngine:
             #: when true, so an assembler double that predates it builds.
             if _turn_source(run.turn) == "web":
                 own_tail["typed"] = True
+            #: BRIEF 963: a turn that answers nobody (a remark, its retry, an
+            #: afterthought) has its own tail budget; named only when true.
+            if run.turn.trigger == SOCIAL_TRIGGER:
+                own_tail["remark"] = True
             build_t0 = time.perf_counter()
             built = self.assembler.build(
                 user_text,
