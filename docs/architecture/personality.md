@@ -2207,7 +2207,11 @@ the lived record of what Ryan said and planned, in one model call producing a
 neutral digest. Talk in the room that was not said to the robot goes in as a block of
 its own and comes back in a section of its own, and the summary opens with a line
 counted by code: how many things he said to it, how many lines were overheard (952c;
-decision 375). Then the faculties integrate from it in a fixed order, each
+decision 375). Each text of the digest is asked for at a size and kept whole to
+twice it; past that it is cut at its last sentence end and counted, never dropped
+for its length (974: the schema's bound had stopped the day's written summary at
+its limit and the code then dropped it, leaving the counted sentence alone). Then
+the faculties integrate from it in a fixed order, each
 stamped, each with its own deadline, a failed one recorded as a gap its
 dependants can see and retried for the same date: lived capture first, then
 mood carry-over, interests, topic pages (the filing), goals, curiosity, relationships,
