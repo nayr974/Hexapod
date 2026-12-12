@@ -306,6 +306,42 @@ def exchange_turns(store: StoreLike, *, session_id: str, ref: Any,
              "text": " ".join(str(t.get("text") or "").split())} for t in window[raised:]]
 
 
+#: BRIEF 947a (item 1): how far back an exchange's start is looked for.
+EXCHANGE_START_SCAN = 400
+
+
+def exchange_start(store: StoreLike, *, session_id: str, ref: Any) -> int | None:
+    """BRIEF 947a (item 1): the id of the FIRST turn of the exchange `ref` was
+    said in: back from `ref` over the session's turns to the first gap over
+    `EXCHANGE_GAP_S` (the same rule as `exchange_turns`), the inner life's
+    own prompts passed over, at most `EXCHANGE_START_SCAN` turns back. None
+    with no `ref` or no such turn. Reads only."""
+    before = _int(ref)
+    if before is None:
+        return None
+    first: int | None = None
+    later: float | None = None
+    upto, seen = before, 0
+    while seen < EXCHANGE_START_SCAN:
+        got = list(store.query("turns", where={"session_id": session_id,
+                                               "id": {"<=": upto}},
+                               order="id desc", limit=EXCHANGE_SCAN) or ())
+        if not got:
+            break
+        for t in got:
+            at = _stamp(t.get("ts"))
+            if later is not None and at is not None and later - at > EXCHANGE_GAP_S:
+                return first
+            later = at if at is not None else later
+            if not str(t.get("text") or "").lstrip().startswith(INNER_LIFE_PREFIX):
+                first = _int(t.get("id"))
+            seen += 1
+        upto = (_int(got[-1].get("id")) or 0) - 1
+        if len(got) < EXCHANGE_SCAN or upto < 0:
+            break
+    return first
+
+
 def gather(store: StoreLike, *, target: str, session_id: str, ref: Any = None,
            own_row: bool = True) -> list[dict[str, Any]]:
     """The evidence rows for `target`, each `{token, kind, ref, text}`. Reads

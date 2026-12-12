@@ -67,6 +67,19 @@ CHARGE_STEP_UNKNOWN = 0.04
 #: receipt buffer ("a resurfaced id mustn't fill the 8-slot receipt buffer").
 CHARGE_HL_D = 21.0
 EVIDENCE_MAX = 8
+#: BRIEF 947a (design 3.1 item 5): A ROW DOES NOT DRIFT. The first wording is
+#: the label; a later wording of the same key is kept in `said_as`, display
+#: only and never matched on, the newest `SAID_AS_MAX` distinct ones.
+SAID_AS = "said_as"
+SAID_AS_MAX = 6
+#: BRIEF 947a (design 3.1 item 1): ONE ANSWER PER THING PER EXCHANGE. A
+#: row's occasions are told apart by the exchange (its first turn id,
+#: `taste_origin.exchange_start`), never by the line: a second line about the
+#: same thing in the same exchange is not a new occasion. The row keeps the
+#: exchanges it was written in, the newest `EXCHANGES_MAX`, to tell a line of
+#: an exchange already counted (a scan that ended mid-exchange).
+EXCHANGES = "exchanges"
+EXCHANGES_MAX = 12
 #: Rule 112, `taste.py:41-42`.
 TAU_POS, TAU_NEG = 0.35, 0.55
 #: Rule 114, `taste.py:148-173`: a word of at least four characters matches
@@ -265,7 +278,7 @@ def note(
     row["n"] = as_int(row.get("n")) + 1
     row["last"] = now
     row["kind"] = kind or row.get("kind") or "topic"
-    row["label"] = label or row.get("label") or key
+    _keep_label(row, label, key)
     words = {slug(word) for word in (*(row.get("keywords") or ()), *keywords)}
     row["keywords"] = sorted(w for w in words if w)
 
@@ -284,6 +297,20 @@ def note(
     state["updated_at"] = now
     refresh_lines(state)  # rule 120: "both precomputed on every save"
     return state
+
+
+def _keep_label(row: dict[str, Any], label: str | None, fallback: str) -> None:
+    """BRIEF 947a (item 5): the row's FIRST wording stays its label; a later,
+    different wording goes to `said_as` (distinct, the newest `SAID_AS_MAX`),
+    for display only. A row with no label yet takes this one."""
+    said = " ".join(str(label or "").split())
+    held = str(row.get("label") or "")
+    if not held:
+        row["label"] = label or fallback
+        return
+    if said and said != " ".join(held.split()):
+        kept = [w for w in (row.get(SAID_AS) or ()) if w != said]
+        row[SAID_AS] = [*kept, said][-SAID_AS_MAX:]
 
 
 def matches(key: str, row_key: str, row: Mapping[str, Any]) -> bool:
@@ -382,10 +409,10 @@ def note_concept(
     )
     receipts = receipts[-CONCEPT_RECEIPTS_MAX:]
     nights = sorted({*(row.get("nights") or []), now_date})
+    _keep_label(row, label, slug(concept_id))
     row.update(
         kind="concept",
         **{"class": concept_class or row.get("class") or "situation"},
-        label=label or row.get("label") or slug(concept_id),
         gloss=truncate(gloss or row.get("gloss") or "", 120),
         cues=sorted({*(row.get("cues") or ()), *cues}),
         receipts=receipts,
@@ -894,7 +921,9 @@ def begin(
                #: concepts" are different readings of the same tick.
                "concepts": 0}
     plan: dict[str, Any] = {"state": state, "cursor": cursor, "summary": summary,
-                            "rows": None, "candidates": [], "room": set(), "judged": []}
+                            "rows": None, "candidates": [], "room": set(), "judged": [],
+                            #: BRIEF 947a (item 1): the exchanges are read in it.
+                            "session_id": session_id}
     if not query:
         return plan
 
@@ -1009,6 +1038,10 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
     summary = plan["summary"]
     judged_rows = plan["judged"]
     cursor = plan["cursor"]
+    #: BRIEF 947a (item 1): each minted line's exchange, and whether its
+    #: thing already had an answer in that exchange (this scan, or the row).
+    occasions(store, plan)
+    summary["same_occasion"] = sum(1 for j in judged_rows if j.get("repeat"))
     #: Saved even at zero, so each row's `updated_at` says the miner ran.
     _verdicts_onto_taste(store, judged_rows, now=now)
     #: TASK 300, step 4: "a minted verdict is also an opinion", saved through
@@ -1060,6 +1093,10 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
                 #: mints can tell which half of 5.3 moved; False for a row
                 #: that minted nothing.
                 "concept": j["minted"] and not j["in_room"],
+                #: BRIEF 947a (item 1): the exchange, and whether this line's
+                #: thing was already answered in it (then nothing is written).
+                "exchange": j.get("exchange"),
+                "same_occasion": bool(j.get("repeat")),
                 "ts": now,
             },
             writer=WRITER,
@@ -1070,13 +1107,63 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
     return summary
 
 
+def _taste_key(j: Mapping[str, Any]) -> str:
+    """The taste row a minted line writes: a room object's plain key, else
+    its concept key."""
+    target = slug(str(j["verdict"].target))
+    return target if j["in_room"] else CONCEPT_PREFIX + target
+
+
+def occasions(store: StoreLike, plan: dict[str, Any]) -> None:
+    """BRIEF 947a (item 1): ONE ANSWER PER THING PER EXCHANGE. Each minted
+    line gets `exchange` (the first turn id of its exchange,
+    `taste_origin.exchange_start`; the line's own id when that cannot be
+    read) and `repeat` True when its row already holds an answer from that
+    exchange: an earlier line of this scan, or the row's `exchanges`. A repeat
+    writes no taste and no opinion; its shadow row says so. Reads only."""
+    from . import taste_origin
+
+    targets = (plan.get("state") or {}).get("targets") or {}
+    seen: set[tuple[str, int]] = set()
+    for j in plan["judged"]:
+        if not j["minted"]:
+            continue
+        turn_id = as_int(j.get("turn_id"))
+        try:
+            start = taste_origin.exchange_start(
+                store, session_id=str(plan.get("session_id") or ""), ref=turn_id)
+        except Exception:  # noqa: BLE001 - an unread exchange is the line alone
+            log.warning("taste: the exchange could not be read", exc_info=True)
+            start = None
+        j["exchange"] = start if start is not None else turn_id
+        key = _taste_key(j)
+        held = {as_int(x) for x in ((targets.get(key) or {}).get(EXCHANGES) or ())}
+        occasion = (key, j["exchange"])
+        j["repeat"] = occasion in seen or j["exchange"] in held
+        seen.add(occasion)
+
+
+def _note_exchange(row: dict[str, Any], exchange: Any) -> None:
+    if exchange is None:
+        return
+    kept = [x for x in (row.get(EXCHANGES) or ()) if x != exchange]
+    row[EXCHANGES] = [*kept, exchange][-EXCHANGES_MAX:]
+
+
 @row_writer
 def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], *,
                          now: float) -> None:
-    """`tick`'s minted verdicts on the taste row (BRIEF 552: one guarded run)."""
+    """`tick`'s minted verdicts on the taste row (BRIEF 552: one guarded run).
+    BRIEF 947a (item 1): a line whose thing was already answered in its
+    exchange (`repeat`, or the row's `exchanges` as read here) writes
+    nothing."""
     state = load(store)
     for j in judged:
-        if not j["minted"]:
+        if not j["minted"] or j.get("repeat"):
+            continue
+        exchange = j.get("exchange")
+        if exchange is not None and exchange in (
+                ((state.get("targets") or {}).get(_taste_key(j)) or {}).get(EXCHANGES) or ()):
             continue
         verdict = j["verdict"]
         #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
@@ -1105,6 +1192,10 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
             #: BRIEF 930: the origin and its grounds, on the row it wrote.
             state["targets"][key] = {**state["targets"][key],
                                      **origin_fields(origin, j["turn_id"])}
+        if key in (state.get("targets") or {}):
+            row = dict(state["targets"][key])
+            _note_exchange(row, exchange)
+            state["targets"][key] = row
     save(store, state)
 
 
@@ -1139,7 +1230,8 @@ def _verdicts_onto_opinions(store: StoreLike, judged: Sequence[Mapping[str, Any]
     opinions = becoming_engine.opinions_load(store)
     minted = 0
     for j in judged:
-        if not j["minted"]:
+        if not j["minted"] or j.get("repeat"):
+            #: BRIEF 947a (item 1): one answer per thing per exchange.
             continue
         verdict = j["verdict"]
         origin = j.get("origin")

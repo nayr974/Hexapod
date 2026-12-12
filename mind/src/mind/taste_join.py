@@ -40,6 +40,7 @@ pointer (Part B moves every reader and replays the survivor's occasions).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -332,9 +333,349 @@ def unjoin(store: StoreLike, key: str, *, now: float | None = None) -> None:
         "ts": time.time() if now is None else now}, writer=taste.WRITER)
 
 
+# ------------------------------------------------------- the twin collapse
+#
+# DECISION 414 (Ryan): 947a lands with the judged join above AND the code-only
+# twin collapse; nothing is joined live. THE TWIN COLLAPSE (`collapse_plan`):
+# held taste rows whose labels are EQUAL once folded (`fold`: lower case,
+# every run of characters that are not a letter or a digit one space) are one
+# thing written twice -- the miner's `concept::x` and its plain `x` twin from
+# the nightly promotion, "that's" / "that s", "Bing Bong, in" / "bing bong
+# in". No model call, no embedding. Only rows of the SAME SIGN collapse; a
+# fold of mixed signs is left apart and listed (`mixed`).
+#
+# THE SURVIVOR (`survivor_order`), deterministic: the row with the MOST
+# OCCASIONS (`occasions`: its distinct evidence turns, the row's `evidence`
+# and a concept row's receipts' `moment_id`), then the EARLIEST FIRST
+# occasion (the smallest such turn id; a row with none last), then the key
+# in sort order. Every other row of the group points at it, one pointer each
+# (no chain). A group holding a row that others already point at keeps that
+# row as its survivor; two such rows in one group are held apart.
+#
+# THE JUDGED JOINS sit on top (`join_plan`): the collapsed NODES (a twin
+# group, or a lone held row) are paired by the tie and the sign in code, the
+# judge's `same` edges form groups (connected components, less any pair
+# struck by name), and every row of a group points at the group's survivor
+# row (by the same order), so a judged group over twins is still one level.
+
+#: The `why` the collapse writes on each of its `taste.joined` rows.
+WHY_TWIN = "twin collapse: the labels are one once case and punctuation are folded"
+WHY_CHARS = 300
+
+_NOT_WORD = re.compile(r"[\W_]+", re.UNICODE)
+
+
+def _ledger(store: StoreLike, event: str, key: str, into: str, *, now: float,
+            why: str = "") -> None:
+    from . import taste
+
+    append_ledger(store, taste.LEDGER_SOURCE, {
+        "event": event, "key": key, "into": into, "why": truncate(why, WHY_CHARS),
+        "ts": now}, writer=taste.WRITER)
+
+
+def fold(label: Any) -> str:
+    """A label folded: lower case, every run of characters that are not a
+    letter or a digit one space, trimmed. Pure."""
+    return " ".join(_NOT_WORD.sub(" ", str(label or "").lower()).split())
+
+
+def label_of(key: str, row: Mapping[str, Any]) -> str:
+    from .taste import CONCEPT_PREFIX
+
+    return str(row.get("label") or str(key).removeprefix(CONCEPT_PREFIX))
+
+
+def _refs(row: Mapping[str, Any]) -> set[int]:
+    out: set[int] = set()
+    for ref in (*(row.get("evidence") or ()),
+                *(r.get("moment_id") for r in row.get("receipts") or ()
+                  if isinstance(r, Mapping))):
+        try:
+            out.add(int(ref))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def occasions(row: Mapping[str, Any]) -> int:
+    """A row's occasions as stored today: its distinct evidence turns."""
+    return len(_refs(row))
+
+
+def first_ref(row: Mapping[str, Any]) -> int | None:
+    refs = _refs(row)
+    return min(refs) if refs else None
+
+
+def sign_of(row: Mapping[str, Any]) -> int:
+    """The row's sign as `taste_origin.held` reads it (a zero charge is +)."""
+    try:
+        return 1 if float(row.get("charge") or 0.0) >= 0 else -1
+    except (TypeError, ValueError):
+        return 1
+
+
+def survivor_order(key: str, row: Mapping[str, Any]) -> tuple[int, int, int, str]:
+    """The survivor's sort key: most occasions, then the earliest first
+    occasion (a row with none last), then the key. Smallest sorts first."""
+    first = first_ref(row)
+    return (-occasions(row), 0 if first is not None else 1, first or 0, str(key))
+
+
+def member(key: str, row: Mapping[str, Any]) -> dict[str, Any]:
+    """A row as the plans name it."""
+    return {"key": str(key), "label": label_of(key, row), "sign": sign_of(row),
+            "occasions": occasions(row), "n": int(row.get("n") or 0)}
+
+
+def _held(targets: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    from . import taste
+
+    return {str(k): r for k, r in targets.items()
+            if isinstance(r, Mapping) and not taste.retired(r) and not r.get(JOINED_INTO)}
+
+
+def _inbound(targets: Mapping[str, Any]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in targets.values():
+        if isinstance(r, Mapping) and r.get(JOINED_INTO):
+            out[str(r[JOINED_INTO])] = out.get(str(r[JOINED_INTO]), 0) + 1
+    return out
+
+
+def collapse_plan(targets: Mapping[str, Any]) -> dict[str, Any]:
+    """THE TWIN COLLAPSE's plan, from `mind.taste`'s targets. Pure.
+
+    Held rows only: not retired, not already joined. `groups`: each fold with
+    more than one row of one sign, `{fold, survivor, joined}`, in fold order.
+    `mixed`: the folds whose rows differ in sign, left apart. `held_apart`: a
+    fold with two rows that others already point at. `joins`: the pointers."""
+    held = _held(targets)
+    inbound = _inbound(targets)
+    by_fold: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
+    for key, row in held.items():
+        folded = fold(label_of(key, row))
+        if folded:
+            by_fold.setdefault(folded, []).append((key, row))
+    groups: list[dict[str, Any]] = []
+    mixed: list[dict[str, Any]] = []
+    held_apart: list[dict[str, Any]] = []
+    for folded in sorted(by_fold):
+        members = by_fold[folded]
+        if len(members) < 2:
+            continue
+        listed = [member(k, r) for k, r in sorted(members, key=lambda m: m[0])]
+        if len({m["sign"] for m in listed}) > 1:
+            mixed.append({"fold": folded, "rows": listed})
+            continue
+        anchors = [(k, r) for k, r in members if inbound.get(k)]
+        if len(anchors) > 1:
+            held_apart.append({"fold": folded, "rows": listed,
+                               "why": "two rows already have rows joined into them"})
+            continue
+        ordered = sorted(members, key=lambda m: survivor_order(*m))
+        keep = anchors[0] if anchors else ordered[0]
+        groups.append({"fold": folded, "survivor": member(*keep),
+                       "joined": [member(k, r) for k, r in ordered if k != keep[0]]})
+    return {"groups": groups, "mixed": mixed, "held_apart": held_apart,
+            "totals": {"held_rows": len(held), "folds": len(by_fold),
+                       "groups": len(groups),
+                       "joins": sum(len(g["joined"]) for g in groups),
+                       "mixed_groups": len(mixed), "held_apart": len(held_apart)}}
+
+
+def nodes(targets: Mapping[str, Any], twins: Mapping[str, Any] | None = None
+          ) -> list[dict[str, Any]]:
+    """The collapsed nodes the judged pairs are over: each twin group (its
+    survivor's key, label and sign; `rows` every key in it) and every other
+    held row alone. `occasions` is the rows' total. Pure."""
+    held = _held(targets)
+    twins = collapse_plan(targets) if twins is None else twins
+    out: list[dict[str, Any]] = []
+    taken: set[str] = set()
+    for group in twins.get("groups") or ():
+        keys = [group["survivor"]["key"], *(m["key"] for m in group["joined"])]
+        taken.update(keys)
+        out.append({**group["survivor"], "rows": keys,
+                    "occasions": sum(occasions(held[k]) for k in keys if k in held),
+                    "ref": _first_of(held, keys)})
+    for key in sorted(held):
+        if key not in taken:
+            out.append({**member(key, held[key]), "rows": [key],
+                        "ref": _first_of(held, [key])})
+    return out
+
+
+def _first_of(held: Mapping[str, Mapping[str, Any]], keys: Sequence[str]) -> int | None:
+    """The earliest evidence turn of `keys`' rows (the evidence's `ref`)."""
+    refs = [r for r in (first_ref(held[k]) for k in keys if k in held) if r is not None]
+    return min(refs) if refs else None
+
+
+def components(keys: Sequence[str], edges: Sequence[tuple[str, str]]) -> list[list[str]]:
+    """The connected components of `edges` over `keys`, each sorted, in the
+    order of their first key. Pure."""
+    parent = {k: k for k in keys}
+
+    def root(k: str) -> str:
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    for a, b in edges:
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+    groups: dict[str, list[str]] = {}
+    for k in keys:
+        groups.setdefault(root(k), []).append(k)
+    return sorted((sorted(g) for g in groups.values()), key=lambda g: g[0])
+
+
+def strike_key(a: str, b: str) -> frozenset[str]:
+    """A pair struck by name, either order, by folded label."""
+    return frozenset({fold(a), fold(b)})
+
+
+def read_strikes(text: str) -> list[tuple[str, str]]:
+    """'A / B' per line; blank lines and '#' lines ignored. Pure. A line with
+    no ' / ' is refused (a strike that names no pair is a typo)."""
+    out: list[tuple[str, str]] = []
+    for n, line in enumerate(str(text or "").splitlines(), 1):
+        text_line = line.strip()
+        if not text_line or text_line.startswith("#"):
+            continue
+        if " / " not in text_line:
+            raise JoinRefused(f"strike line {n} names no pair 'A / B': {text_line!r}")
+        a, b = (s.strip() for s in text_line.split(" / ", 1))
+        out.append((a, b))
+    return out
+
+
+def join_plan(targets: Mapping[str, Any], edges: Sequence[Mapping[str, Any]] = (),
+              strikes: Sequence[tuple[str, str]] = ()) -> dict[str, Any]:
+    """THE WHOLE PLAN, pure: the twin collapse, then the judged `same` edges
+    (`{a_key, b_key, a_label, b_label, reason}` over node keys) less the
+    struck pairs, their connected components, and every group's pointers:
+    each row of a group (twins included) to the group's survivor row by
+    `survivor_order`. A struck pair that is no edge, or an edge whose key is
+    no node, is refused. `joins` counts every pointer; `twin_joins` those of
+    the twin collapse alone."""
+    twins = collapse_plan(targets)
+    ns = nodes(targets, twins)
+    by_key = {n["key"]: n for n in ns}
+    held = _held(targets)
+    inbound = _inbound(targets)
+    struck_set = {strike_key(a, b) for a, b in strikes}
+    known = {strike_key(e["a_label"], e["b_label"]) for e in edges}
+    unknown = sorted(" / ".join(sorted(s)) for s in struck_set - known)
+    if unknown:
+        raise JoinRefused(f"struck pairs that are no judged edge: {unknown}")
+    kept, struck = [], []
+    for e in edges:
+        if e["a_key"] not in by_key or e["b_key"] not in by_key:
+            raise JoinRefused(f"an edge names no node now: {e['a_key']} / {e['b_key']}")
+        (struck if strike_key(e["a_label"], e["b_label"]) in struck_set else kept).append(e)
+    comps = components(sorted(by_key), [(e["a_key"], e["b_key"]) for e in kept])
+    groups: list[dict[str, Any]] = []
+    held_apart = list(twins["held_apart"])
+    for comp in comps:
+        rows = [k for n in comp for k in by_key[n]["rows"]]
+        if len(rows) < 2:
+            continue
+        anchors = [k for k in rows if inbound.get(k)]
+        if len(anchors) > 1:
+            held_apart.append({"nodes": comp, "why": "two rows already have rows joined "
+                               "into them"})
+            continue
+        keep = anchors[0] if anchors else min(rows, key=lambda k: survivor_order(k, held[k]))
+        node_of = {k: n for n in comp for k in by_key[n]["rows"]}
+        edges_in = [e for e in kept if e["a_key"] in comp]
+        joined = []
+        for k in sorted((k for k in rows if k != keep),
+                        key=lambda k: survivor_order(k, held[k])):
+            if node_of[k] == node_of[keep]:
+                why = WHY_TWIN
+            else:
+                touching = [e for e in edges_in if node_of[k] in (e["a_key"], e["b_key"])]
+                why = "judged the same thing: " + str((touching or edges_in)[0].get("reason")
+                                                       or "")
+            joined.append({**member(k, held[k]), "why": why})
+        groups.append({"judged": len(comp) > 1, "survivor": member(keep, held[keep]),
+                       "members": [{k2: by_key[n][k2] for k2 in
+                                    ("key", "label", "sign", "occasions")}
+                                   | {"rows": len(by_key[n]["rows"])} for n in comp],
+                       "edges": [{"a": e["a_label"], "b": e["b_label"], "a_key": e["a_key"],
+                                  "b_key": e["b_key"], "reason": e.get("reason") or ""}
+                                 for e in edges_in],
+                       "joined": joined})
+    joins = sum(len(g["joined"]) for g in groups)
+    return {"twins": twins["groups"], "mixed": twins["mixed"], "held_apart": held_apart,
+            "groups": [g for g in groups if g["judged"]], "all": groups,
+            "struck": [{"a": e["a_label"], "b": e["b_label"]} for e in struck],
+            "totals": {"held_rows": twins["totals"]["held_rows"], "nodes": len(ns),
+                       "twin_joins": twins["totals"]["joins"],
+                       "judged_groups": sum(1 for g in groups if g["judged"]),
+                       "judged_edges": len(kept), "struck": len(struck),
+                       "joins": joins, "judged_joins": joins - twins["totals"]["joins"],
+                       "mixed_groups": len(twins["mixed"]), "held_apart": len(held_apart)}}
+
+
+def plan_targets(targets: Mapping[str, Any], plan: Mapping[str, Any]) -> dict[str, Any]:
+    """`targets` with every pointer of a `join_plan` set. Pure."""
+    rows = dict(targets)
+    for group in plan.get("all") or ():
+        for m in group["joined"]:
+            rows = join_targets(rows, m["key"], group["survivor"]["key"])
+    return rows
+
+
+def apply_plan(store: StoreLike, *, edges: Sequence[Mapping[str, Any]] = (),
+               strikes: Sequence[tuple[str, str]] = (), expect: int,
+               now: float) -> dict[str, Any]:
+    """THE JOINS APPLIED: the plan computed again on the row as written (in
+    the guarded run) and REFUSED unless its pointer count is `expect`; then
+    every pointer in ONE guarded write, then one `taste.joined` row per
+    pointer with its why (the twin collapse, or the judge's reason)."""
+    seen: dict[str, Any] = {}
+
+    def change(targets: Mapping[str, Any]) -> dict[str, Any]:
+        plan = join_plan(targets, edges, strikes)
+        if plan["totals"]["joins"] != expect:
+            raise JoinRefused(f"the plan joins {plan['totals']['joins']} rows; "
+                              f"the expected count is {expect}")
+        seen["plan"] = plan
+        return plan_targets(targets, plan)
+
+    _save_targets(store, change)
+    plan = seen["plan"]
+    for group in plan["all"]:
+        for m in group["joined"]:
+            _ledger(store, EV_JOINED, m["key"], group["survivor"]["key"], now=now,
+                    why=m["why"])
+    return plan
+
+
+def collapse(store: StoreLike, *, expect: int, now: float) -> dict[str, Any]:
+    """The twin collapse alone, applied (`apply_plan` with no judged edge)."""
+    return apply_plan(store, expect=expect, now=now)
+
+
+def pointers(targets: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Every `(joined key, into)` pair held. Pure."""
+    return sorted((str(k), str(r[JOINED_INTO])) for k, r in targets.items()
+                  if isinstance(r, Mapping) and r.get(JOINED_INTO))
+
+
 __all__ = [
     "CANNOT_TELL", "CITE_RULE", "DIFFERENT", "EV_JOINED", "EV_UNJOINED", "INDENT",
     "JOINED_INTO", "JoinRefused", "SAME", "SCHEMA", "SYSTEM", "TASTE_TIE_COSINE",
-    "TIE_TOP_K", "VERDICTS", "check", "join", "join_targets", "joins", "messages",
-    "neighbours", "offer", "pair_rows", "sign_check", "tie", "unjoin", "unjoin_targets",
+    "TIE_TOP_K", "VERDICTS", "WHY_TWIN", "apply_plan", "check", "collapse",
+    "collapse_plan", "components", "first_ref", "fold", "join", "join_plan",
+    "join_targets", "joins", "label_of", "member", "messages", "neighbours", "nodes",
+    "occasions", "offer", "pair_rows", "plan_targets", "pointers", "read_strikes",
+    "sign_check", "sign_of", "strike_key", "survivor_order", "tie", "unjoin",
+    "unjoin_targets",
 ]
