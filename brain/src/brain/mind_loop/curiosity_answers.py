@@ -1402,8 +1402,8 @@ class AnswerJudge:
 
     def place_on_asks(self, ex: Exchange, *, pass_name: str = PASS_EXCHANGE) -> int:
         """BRIEF 888 (a), on a worker thread, NO MODEL CALL: his turn whose
-        exchange THE ONE MATCHER puts on an ask's subject (`mind.asked.talk_on`
-        over his turn, the talk just before it and the reply) is placed on
+        exchange is on an ask's subject (`mind.asked.talk_on`, BRIEF 969: his
+        turn, or the line just before it, by the ask's subject terms) is placed on
         each such ask (`mind.asked.place_talk`): his words held outside the
         twelve notes (859d). The exchange pass only. The number placed. Never
         raises."""
@@ -1421,14 +1421,17 @@ class AnswerJudge:
                 turn_id, heard = found
             texts, row = _asked.talk_texts(self.store, session=ex.session_id,
                                            turn=int(turn_id))
-            on = _asked.talk_on(_asked.load(self.store), texts, reply=ex.said,
-                                lexicon=_subject.lexicon(self.store))
+            lexicon = _subject.lexicon(self.store)
+            #: BRIEF 969 (b): his line on the ask by its subject, or the line
+            #: before it on it; never by the reply.
+            on = [(item, _asked.talk_how(item, texts, lexicon=lexicon))
+                  for item in _asked.talk_on(_asked.load(self.store), texts, lexicon=lexicon)]
             at = epoch((row or {}).get("ts")) or self.now()
             placed = 0
-            for item in on:
+            for item, how in on:
                 got, _ = _asked.place_talk(self.store, _asked.key_of(item), turn=int(turn_id),
                                            said=str(heard), at=float(at), now=self.now(),
-                                           run_id=ex.run_id)
+                                           run_id=ex.run_id, how=how, lexicon=lexicon)
                 placed += got == "placed"
             self.counters["ask_placed"] = self.counters.get("ask_placed", 0) + placed
             return placed

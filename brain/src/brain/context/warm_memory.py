@@ -168,6 +168,12 @@ ASKED = "asked"
 #: equal by test): the asks still talked about, never the dropped and merged.
 ASKED_STATE = "mind.standing.asked"
 ASKED_LINES = 2
+#: BRIEF 969 (e3): an ask's own floor, over quick recall's (`recall.MIN_SCORE`).
+#: PLACEHOLDER: PLANNING'S TO SET from the numbers the dry run reads
+#: (`tools/dry_969_ask_working.py --cosines`).
+ASKED_MIN_SCORE = 0.60
+#: BRIEF 969 (e4): at most this many `{kind, key, score}` on a search's lines.
+SCORES_MAX = 12
 FACT_PREFIX = "fact."
 PAGE_PREFIX = "mind.page."
 VECTOR_PREFIX = "mind.page_vector."
@@ -175,6 +181,17 @@ MOMENT_EVENT = "mark_moment"
 HOOK = "warm-memory"
 #: BRIEF 854: the agenda's rows (`mind.residents.CURIOSITY_PREFIX`).
 AGENDA_PREFIX = "curiosity."
+
+
+class Lines(list):
+    """BRIEF 969 (e4): a search's lines, and its hits' `{kind, key, score}`
+    (`scores`, best first, at most `SCORES_MAX`) for the turn's recall row."""
+
+    scores: list[dict[str, Any]]
+
+    def __init__(self, lines: Any = ()) -> None:
+        super().__init__(lines)
+        self.scores = []
 
 
 @dataclass
@@ -1102,9 +1119,17 @@ class WarmMemory:
         return self._matrix, self._rows
 
     def search(self, text: str, vector: Sequence[float] | None = None) -> list[str]:
-        """The lines for `text` (a worker thread): pages, facts, moments, each
-        at or over quick recall's floor, best first, bounded per kind. The
-        words answer only until `ready` (BRIEF 799b)."""
+        """The lines for `text` (a worker thread): `scored_search`'s lines."""
+        return self.scored_search(text, vector)
+
+    def scored_search(self, text: str, vector: Sequence[float] | None = None) -> Lines:
+        """The lines for `text` (a worker thread): pages, facts, moments and
+        asks, each at or over its floor (quick recall's, `recall.MIN_SCORE`;
+        an ask's own, `ASKED_MIN_SCORE`), bounded per kind, ALL KINDS IN ONE
+        ORDER BY SCORE (BRIEF 969 (e2): an ask no longer leads whatever its
+        score). The words answer only until `ready` (BRIEF 799b). BRIEF 969
+        (e4): each hit taken as `{kind, key, score}` on the result's
+        `scores`, best first."""
         from ..tools.memory import fact_in_force
         from .recall import MIN_SCORE
 
@@ -1132,14 +1157,20 @@ class WarmMemory:
         bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES,
                  ASKED: ASKED_LINES}
         taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: [], ASKED: []}
+        ordered: list[tuple[str, str]] = []
+        scores: list[dict[str, Any]] = []
         views: dict[str, str] = {}
         no_view: set[str] = set()
-        for _score, item in scored:
+        for score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
+                continue
+            if item.kind == ASKED and score < ASKED_MIN_SCORE:
                 continue
             if item.kind == FACT and not fact_in_force(item.payload or {}, today):
                 continue
             taken[item.kind].append(item.line)
+            ordered.append((item.kind, item.line))
+            scores.append({"kind": item.kind, "key": item.ident, "score": round(score, 4)})
             if item.kind == PAGE and item.view:
                 views[item.line] = item.view
             elif item.kind == PAGE and item.no_view:
@@ -1149,10 +1180,12 @@ class WarmMemory:
         #: instruction there instead, for `late_context._memory_text` to place.
         from mind import position as mind_position
 
-        paged = [x for line in taken[PAGE]
-                 for x in (line, views.get(line, "") or (
-                     mind_position.NO_VIEW_INSTRUCTION if line in no_view else "")) if x]
-        return [*taken[ASKED], *paged, *taken[FACT], *taken[MOMENT]]
+        out = Lines(x for kind, line in ordered
+                    for x in ((line, views.get(line, "") or (
+                        mind_position.NO_VIEW_INSTRUCTION if line in no_view else ""))
+                        if kind == PAGE else (line,)) if x)
+        out.scores = scores[:SCORES_MAX]
+        return out
 
     def health(self) -> dict[str, Any]:
         with self._lock:
@@ -1232,7 +1265,7 @@ class MemoryLegs:
                              QUERY_DEADLINE_S)
                 except Exception:  # noqa: BLE001 - no vector, no vector search
                     log.debug("memory legs: no vector for the query", exc_info=True)
-            return list(await asyncio.to_thread(self.warm.search, query, vector))
+            return await asyncio.to_thread(self.warm.scored_search, query, vector)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - a leg never costs his turn
