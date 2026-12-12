@@ -1,0 +1,32 @@
+# cactus-compute 4.3.1: what the Python package sends and writes (source read)
+## every network-capable call site (grep -rn 'urlopen|hf_hub_download|HfApi|http.client|socket' --include=*.py cactus):
+cactus/cli/download.py:36:    from huggingface_hub import hf_hub_download, list_repo_files
+cactus/cli/download.py:75:        cached = hf_hub_download(repo_id=repo, filename=filename, repo_type="model")
+cactus/_telemetry.py:73:        urllib.request.urlopen(req, timeout=3)
+cactus/agent/fetch.py:200:    from huggingface_hub import hf_hub_download
+cactus/agent/fetch.py:203:    path = hf_hub_download(repo_id=ENGINE_REPO, filename=repo_prefix() + "manifest.json", revision=ENGINE_REVISION)
+cactus/agent/fetch.py:214:    from huggingface_hub import hf_hub_download
+cactus/agent/fetch.py:217:    path = hf_hub_download(repo_id=ENGINE_REPO, filename=repo_prefix() + filename, revision=ENGINE_REVISION)
+cactus/agent/fetch.py:228:    entries = {entry.path: entry for entry in HfApi().get_paths_info(ENGINE_REPO, paths, revision=ENGINE_REVISION)}
+cactus/agent/fetch.py:250:    from huggingface_hub import hf_hub_download
+cactus/agent/fetch.py:253:        hf_hub_download(repo_id=MODEL_REPOS[key], filename="config.json", revision=MODEL_REVISIONS[key], force_download=True)
+cactus/agent/fetch.py:280:    from huggingface_hub import hf_hub_download
+cactus/agent/fetch.py:292:    cached = hf_hub_download(repo_id=MODEL_REPOS[key], filename=name, revision=MODEL_REVISIONS[key], force_download=force)
+cactus/agent/fetch.py:300:    from huggingface_hub import hf_hub_download
+cactus/agent/fetch.py:307:            cached = hf_hub_download(repo_id=MODEL_REPOS[key], filename=candidate, revision=MODEL_REVISIONS[key], force_download=force
+cactus/platform.py:3:import http.client
+cactus/platform.py:7:import socket
+cactus/platform.py:148:        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, socket.timeout) as error:
+cactus/mlx/runtime.py:6:from huggingface_hub import hf_hub_download, snapshot_download
+cactus/mlx/runtime.py:23:            config_file = hf_hub_download(source, 'config.json')
+cactus/model/tokenizer.py:80:    from huggingface_hub import hf_hub_download
+cactus/model/tokenizer.py:86:        hf_hub_download(
+cactus/mlx/vision.py:13:from urllib.request import urlopen
+cactus/mlx/vision.py:35:        with urlopen(source, timeout=30) as response:
+cactus/model/finetune.py:71:    with urllib.request.urlopen(request, timeout=180) as response:
+cactus/model/build.py:74:    api = HfApi()
+## telemetry: cactus/_telemetry.py POSTs {event, anon_id, version, engine, os, arch, python, props} to a supabase URL; called from agent/text.py (Cactus/Needle), agent/whistle.py, cli/__init__.py. NOT from agent/mirage.py. Off with CACTUS_TELEMETRY=0 (set).
+## Mirage path: Mirage(weights=None) -> fetch.fetch_weights(MIRAGE): imports huggingface_hub, then returns CACTUS_MIRAGE_WEIGHTS if set BEFORE _register_download (a forced config.json download that would otherwise run on EVERY construction) and before hf_hub_download.
+## engine: runtime._library_path returns CACTUS_LIB_PATH if set, before fetch.fetch_library (hf_hub_download of the manifest and the runtime wheel).
+## writes by the package on the Mirage path with both overrides: none (telemetry_id under ~/.cache only from _telemetry, not called).
+## import side effects: none of the agent modules does I/O at import (module-level code is constants and regexes).
