@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 411. The robot is turned off while he replaces the antenna servos (his own session; recorded 2026-12-12 00:03Z)
+**His words.** "I'm going to turn the robot off to replace the antenna servos"
+**Effect.** A fact, not a question: the body is off until he turns it on; work on the boxes goes on. Decision 379's mock-motors mode is still in force on the Pi. Its reversal (the launcher restored from `.orig`, the daemon restarted, `body.antennas_present` true) is a root action he gives in the worker's session when the antennas are on; decision 236 (the right antenna torque-released) rested on the old servo's fault and is asked again then.
+
 ### 410. Overheard talk on a subject page sits apart, marked unconfirmed (his own session; recorded 2026-12-11 17:05Z)
 **His words.** Shown 953's first sample (overheard rows the loosest filings, 6 of 9 loose or wrong; 5 of 30 page summaries telling overheard talk as told to it) and asked whether overheard talk should stop being filed onto subject pages: "yes, unless it it's own section that clearly differentiates it as unconfirmed and unreliable"
 **Effect.** Brief 961: an overheard row is never part of what a page knows. It is held in a section of its own on the page, marked overheard and unconfirmed; the card's summary is written from the other members alone; where it reaches a reply it carries that mark; it proposes no link.
