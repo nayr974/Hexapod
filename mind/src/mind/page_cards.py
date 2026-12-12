@@ -1794,46 +1794,41 @@ def ruled_subject(item: Mapping[str, Any]) -> tuple[str, bool]:
     return belongs, bool(person and said and pages.person_id(said) == pages.person_id(belongs))
 
 
-def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
-             m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
-             lexicon: Any, ops: Ops | None = None,
-             kind: str = interests.KIND_SUBJECT,
-             seats: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any] | None, bool]:
-    """The interest entry a ruled-out row is said to belong to: an existing
-    page's, an entry wrongly merged into this page (un-merged: that is the
-    one way a wrong merge is undone, 3.5), or a new one minted under the
-    usual refusal. `(entry, whether the interests row changed)`. BRIEF 734:
-    a subject named as a person is minted as a person (`kind`), and only
-    from a told, found or seen row (`pages.mint_refusal`)."""
-    here = str(page.get("id") or "")
+def folded_here(state: Mapping[str, Any], here: str, belongs: object,
+                lexicon: Any = None) -> str:
+    """BRIEF 964 (b): the id of an entry merged into page `here` that the
+    subject `belongs` names (the one matcher, `interests.same_subject`), or
+    "". Such a subject IS this page. Pure."""
+    if not str(belongs or "").strip() or not here:
+        return ""
     for entry in interests.entries(state, status=None):
         if not entry.get(interests.MERGED_INTO_FIELD):
             continue
         target = interests._merged_target(state, entry)
         if str(target.get(interests.ID_FIELD) or "") == here and interests.same_subject(
                 belongs, entry.get("topic"), lexicon):
-            ident, topic, ref = (str(entry.get(interests.ID_FIELD) or ""),
-                                 entry.get("topic"), str(m.get("ref")))
+            return str(entry.get(interests.ID_FIELD) or "")
+    return ""
 
-            def unmerge(st: dict[str, Any], e: dict[str, Any] | None = None, *,
-                        ident: str = ident, topic: Any = topic, ref: str = ref) -> None:
-                e = e if e is not None else interests.by_id(st, ident)
-                if e is None:
-                    return
-                for name in (interests.MERGED_INTO_FIELD, interests.MERGED_AT_FIELD,
-                             interests.MERGED_ON_FIELD):
-                    e.pop(name, None)
-                #: Held apart BEFORE it is revived, so the save's merge cannot
-                #: rejoin the pair it has just been ruled out of.
-                _hold_apart(st, here, ident)
-                interests.touch(st, topic, source=interests.SOURCE_FILED, ref=ref, now=now,
-                                ident=ident)
 
-            _apart(store, state, here, ident, now=now)  # the ledger row, once
-            unmerge(state, entry)
-            if ops is not None:
-                ops.append(unmerge)
-            return entry, True
+def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
+             m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
+             lexicon: Any, ops: Ops | None = None,
+             kind: str = interests.KIND_SUBJECT,
+             seats: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any] | None, bool]:
+    """The interest entry a ruled-out row is said to belong to: an existing
+    page's, or a new one minted under the usual refusal; none for an entry
+    merged into this page (BRIEF 964 (b): it is this page, never revived
+    here). `(entry, whether the interests row changed)`. BRIEF 734:
+    a subject named as a person is minted as a person (`kind`), and only
+    from a told, found or seen row (`pages.mint_refusal`)."""
+    here = str(page.get("id") or "")
+    if folded_here(state, here, belongs, lexicon):
+        #: BRIEF 964 (b): THE SILENT UN-MERGE ENDS. A subject merged into
+        #: this page IS this page: nothing is revived, no pair held apart
+        #: (`apply_reply` keeps the row). An undo is a recorded act
+        #: (`page_same.unmerge`, `tools/undo_page_merge.py`).
+        return None, False
     entry = pages.resolve_entry(state, subject=belongs, lexicon=lexicon)
     if entry is not None and entry.get(pages.HELD_FIELD):
         #: BRIEF 922: a page set back to a candidate, named again: made a
@@ -1972,7 +1967,7 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
         return {"at": iso(now), "refused": refused_why}
     by_token = {str(r["token"]): str(r["ref"]) for r in shown}
     run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
-                           "moved": 0, "kept": 0, "interests_changed": False}
+                           "moved": 0, "kept": 0, "interests_changed": False, "stays": 0}
     old = card_view(page) if has_card(page) else None
     #: BRIEF 572: at most `NOT_ABOUT_MAX` rulings a write; the rest wait.
     rulings: list[tuple[Mapping[str, Any], str, dict[str, Any]]] = []
@@ -1990,6 +1985,12 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
     #: findings finds the page they started. Stable otherwise.
     rulings.sort(key=lambda r: str(r[2].get("standing")) not in pages.MINTING)
     for item, ref, m in rulings:
+        if folded_here(state, str(page.get("id") or ""), ruled_subject(item)[0], lexicon):
+            #: BRIEF 964 (b): the subject it names was merged into this
+            #: page, so it IS this page: the row stays, nothing is revived,
+            #: no pair is held apart.
+            run["stays"] += 1
+            continue
         #: BRIEF 734 (560): "unfiled and re-filed under the subject it names":
         #: the writer's `belongs_to`, else the subject its reason names.
         to, moved, changed = refile_ruled(store, state, page, m, item, now=now,

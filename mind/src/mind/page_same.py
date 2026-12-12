@@ -44,6 +44,15 @@ THREE STEPS, each where the night already does its kind of work:
      told row like any other); judged again when either page gains a told,
      found or seen row.
 
+BRIEF 964: THE TIE IS IN CODE, BEFORE ANY CALL (`tie_of`): a pair is offered
+only when the two cards' current vectors are `PAGE_TIE_COSINE` near or the
+names are near; shared rows, a re-cut card or a new member never offer one
+by themselves, and the judge can only refuse what the tie offers. AN UNDO IS
+A RECORDED ACT (`undo_plan`, `unmerge`, `tools/undo_page_merge.py`), and the
+pair it makes two is held apart for good (`UNDONE`): only his word re-opens
+it. The keeper's card writer no longer un-merges a page silently
+(`page_cards.folded_here`).
+
 NO CHAIN (`chain_refusal`): a merge is between two pages judged same
 directly. A page merged tonight is not judged again tonight, and no merge is
 made while any page already merged into one side was judged two with any
@@ -77,12 +86,23 @@ SAME = "same"
 DIFFERENT = "different"
 CANNOT_TELL = "cannot_tell"
 VERDICTS: tuple[str, ...] = (SAME, DIFFERENT, CANNOT_TELL)
+#: BRIEF 964 (c): what the record says of a pair an undo made two.
+UNDONE = "undone"
 
 #: A word of one name this near a word of the other's is the same word
 #: ("jon" / "john" 0.857; `tools/repair_734.py`'s `NEAR_WORD`).
 NEAR_WORD = 0.85
 #: Two whole names this near are near in text ("Alison" / "Allison").
 NEAR_NAME = 0.85
+#: BRIEF 964 (a): THE TIE, IN CODE, BEFORE ANY CALL. Two pages are offered
+#: to the judge only when both hold a CURRENT card vector (written for the
+#: card they have now) this near in meaning, or their names are near
+#: (`how_near`, aliases included). Shared rows, a re-cut card or a new
+#: member no longer make an offer by themselves; the judge can only refuse.
+PAGE_TIE_COSINE = 0.83
+#: BRIEF 964 (c): a pair once un-merged is held apart for good.
+REFUSED_UNDONE = "the two were made two again by an undo; only his word re-opens them"
+REFUSED_UNTIED = "no tie: neither the cards' meaning nor the names are near"
 #: Bounds on one call's input, in this package's tokens (chars / 4,
 #: `page_cards._tokens`): each page's rows, and the rows that tie them.
 SIDE_TOKENS = 1200
@@ -199,6 +219,48 @@ def pair_key(a: str, b: str) -> str:
     return f"{x}|{y}"
 
 
+def cosine(u: Sequence[float] | None, v: Sequence[float] | None) -> float | None:
+    """The cosine of two vectors; None when either is missing, of another
+    width, or all zero. Pure."""
+    if not u or not v or len(u) != len(v):
+        return None
+    dot = sum(float(x) * float(y) for x, y in zip(u, v, strict=True))
+    nu = sum(float(x) * float(x) for x in u) ** 0.5
+    nv = sum(float(y) * float(y) for y in v) ** 0.5
+    if not nu or not nv:
+        return None
+    return round(dot / (nu * nv), 4)
+
+
+def card_vector(store: StoreLike, page: Mapping[str, Any]) -> list[float] | None:
+    """BRIEF 964 (a): the page's stored card vector (`mind.page_vector.<id>`,
+    written by `brain.context.page_vectors` after the window) when it is
+    CURRENT: written for the card the page has now (`card_at`). None when
+    the page has no card, no vector, or one from an older card."""
+    from .page_cards import has_card
+
+    if not has_card(page) or not page.get("card_at"):
+        return None
+    held = read_state(store, pages.vector_key(str(page.get("id") or "")))
+    if not isinstance(held, Mapping) or str(held.get("card_at") or "") != str(page["card_at"]):
+        return None
+    vec = held.get("vector")
+    return [float(x) for x in vec] if isinstance(vec, list) and vec else None
+
+
+def tie_of(na: Sequence[str], nb: Sequence[str], va: Sequence[float] | None,
+           vb: Sequence[float] | None) -> dict[str, Any]:
+    """BRIEF 964 (a): THE TIE. `tied` when both cards' current vectors are
+    at least `PAGE_TIE_COSINE` near, or the names are near (`how_near`,
+    the 0.85 measure, every alias read). The two numbers are kept on the
+    verdict row: `cosine` (None without both vectors) and `name_alike`.
+    Pure."""
+    cos = cosine(va, vb)
+    how = how_near(na, nb)
+    return {"cosine": cos, "name_how": how, "name_alike": name_alike(na, nb),
+            "tied": bool(how) or (cos is not None and cos >= PAGE_TIE_COSINE)}
+
+
 # ---------------------------------------------------------------- the record
 
 
@@ -210,6 +272,7 @@ def records(store: StoreLike) -> dict[str, dict[str, Any]]:
     cite a row newer than. Raises on a store fault."""
     out: dict[str, dict[str, Any]] = {}
     ruled: dict[str, tuple[float, int]] = {}
+    undone: set[str] = set()
     for row in pages.series(store, (*EVENTS, pages.EV_APART)):
         pair = row.get("pair")
         if row.get("event") == pages.EV_APART:
@@ -220,8 +283,14 @@ def records(store: StoreLike) -> dict[str, dict[str, Any]]:
         out[key] = row
         if settled(row) == DIFFERENT:
             ruled[key] = (_stamp(row.get("at") or row.get("ts")), int(row.get("_id") or 0))
+        if row.get("event") == EV_UNMERGED:
+            undone.add(key)
     for key, (at, rid) in ruled.items():
         out[key] = {**out[key], "_ruled_at": at, "_ruled_id": rid}
+    for key in undone:
+        #: BRIEF 964 (c): an undo holds the pair apart FOR GOOD, whatever
+        #: row about the pair comes after it.
+        out[key] = {**out[key], "_undone": True}
     return out
 
 
@@ -294,6 +363,8 @@ def settled(rec: Mapping[str, Any] | None) -> str:
     that the two are two. Pure."""
     if not rec:
         return ""
+    if rec.get("_undone"):
+        return UNDONE
     event = rec.get("event")
     if event == EV_MERGED:
         return "merged"
@@ -318,7 +389,7 @@ def due_why(rec: Mapping[str, Any] | None, a: Mapping[str, Any],
     state = settled(rec)
     if not state:
         return "never judged"
-    if state == "merged" or rec is None:
+    if state in ("merged", UNDONE) or rec is None:
         return ""
     kinds = ("tf",) if state == DIFFERENT else ("tf", "seen")
     for page in (a, b):
@@ -342,13 +413,11 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
                held: Mapping[str, Mapping[str, Any]],
                recs: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The `pages` leg's pairs due a judgement, NO MODEL CALL: two live pages
-    of one kind whose names are near or contained (`how_near`), or whose
-    cards cite one same row (a roll-up excepted, `page_links.rollup`), that
-    the record does not settle (`due_why`). People first, then names and
-    cards both, names alone, cards alone; by id within each. Reads the
-    ledger once."""
-    from . import page_links
-
+    of one kind that are TIED (BRIEF 964 (a), `tie_of`: names near or
+    contained, or current card vectors at least `PAGE_TIE_COSINE` near;
+    cards citing one row no longer offer a pair), that the record does not
+    settle (`due_why`). People first, then names and cards both, names
+    alone, cards alone; by id within each. Reads the ledger once."""
     recs = records(store) if recs is None else recs
     later = filed_since(store, recs)
     live = []
@@ -356,21 +425,21 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
         page = held[pid]
         entry = interests.by_id(state, pid)
         if _live(page, entry):
-            live.append((page, entry, names_of(page, entry), card_refs(page)))
+            live.append((page, entry, names_of(page, entry), card_vector(store, page)))
     out: list[dict[str, Any]] = []
-    for i, (pa, ea, na, ca) in enumerate(live):
-        for pb, eb, nb, cb in live[i + 1:]:
+    for i, (pa, ea, na, va) in enumerate(live):
+        for pb, eb, nb, vb in live[i + 1:]:
             if interests.kind_of(ea) != interests.kind_of(eb):
                 continue
-            how = []
-            shared = sorted(r for r in ca & cb if not page_links.rollup(r, pa, pb))
-            if shared:
-                how.append("cards cite " + ", ".join(shared[:3]))
-            near = how_near(na, nb)
-            if near:
-                how.append(f"names {near}")
-            if not how:
+            #: BRIEF 964 (a): THE TIE first; nothing else offers a pair.
+            tie = tie_of(na, nb, va, vb)
+            if not tie["tied"]:
                 continue
+            how = []
+            if tie["name_how"]:
+                how.append(f"names {tie['name_how']}")
+            if tie["cosine"] is not None and tie["cosine"] >= PAGE_TIE_COSINE:
+                how.append(f"cards {tie['cosine']}")
             rec = recs.get(pair_key(pa["id"], pb["id"]))
             why = due_why(rec, pa, pb, later)
             if why:
@@ -380,7 +449,8 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
                 out.append({"a": str(pa["id"]), "b": str(pb["id"]),
                             "names": [str(pa.get("name") or ""), str(pb.get("name") or "")],
                             "kind": interests.kind_of(ea), "how": how, "why": why,
-                            "last": int((rec or {}).get("_id") or 0)})
+                            "last": int((rec or {}).get("_id") or 0),
+                            "cosine": tie["cosine"], "name_alike": tie["name_alike"]})
     #: People first (Ryan's "John" is the case that asked for this), then a
     #: pair whose names AND cards meet, then names alone, then cards alone.
     out.sort(key=lambda c: (c["kind"] != interests.KIND_PERSON,
@@ -657,7 +727,10 @@ def merge(store: StoreLike, a: str, b: str, *, cites: Sequence[str], judged: int
     if not (_live(pa, ea) and _live(pb, eb)) or interests.kind_of(ea) != interests.kind_of(eb):
         return {"refused": "not two live pages of one kind"}
     assert pa is not None and pb is not None and ea is not None and eb is not None
-    chain = chain_refusal(state, records(store), a, b)
+    recs = records(store)
+    if settled(recs.get(pair_key(a, b))) == UNDONE:
+        return {"refused": REFUSED_UNDONE}
+    chain = chain_refusal(state, recs, a, b)
     if chain:
         return {"refused": chain}
     kept, gone = keeper(pa, pb, ea, eb, now=now)
@@ -732,7 +805,8 @@ def _ledger_row(store: StoreLike, row_id: int) -> dict[str, Any] | None:
 
 
 @interests.one_writer
-def unmerge(store: StoreLike, row_id: int, *, now: float) -> dict[str, Any]:
+def unmerge(store: StoreLike, row_id: int, *, now: float, back: Sequence[str] | None = None,
+            expect: int | None = None) -> dict[str, Any]:
     """UNDO a judged merge from its `page.merged` row: the rows it moved
     leave the keeper (`page.unfiled`, `pages.WHY_UNMERGED`: no ruling on the
     row), the name it gave leaves the keeper's names, the retired entry is
@@ -740,12 +814,23 @@ def unmerge(store: StoreLike, row_id: int, *, now: float) -> dict[str, Any]:
     charge and evidence it took, and the two are held apart (the undo is a
     ruling that they are two; `settled`). ONE `page.unmerged` row. The page
     that went keeps every row it ever had, so both pages are as before.
-    Nothing is deleted."""
+    Nothing is deleted.
+
+    BRIEF 964 (c): `back`, the refs `undo_plan` names (what the folded page
+    held before the merge and what was filed under its name since), go back
+    to the folded page instead of the row's own `refs`: each is filed on it
+    when it is not there, then unfiled from the keeper, so the undo leaves
+    no ref on both. `expect`: the count the dry run printed; any other
+    count refuses with nothing written. Both cards are queued; the pair is
+    held apart for good (`UNDONE`)."""
     row = _ledger_row(store, row_id)
     if row is None or row.get("event") != EV_MERGED:
         return {"refused": "not a merge row"}
     if any(r.get("of") == int(row_id) for r in pages.series(store, (EV_UNMERGED,))):
         return {"refused": "already undone"}
+    back = [str(r) for r in (row.get("refs") or ())] if back is None else [str(r) for r in back]
+    if expect is not None and len(back) != int(expect):
+        return {"refused": f"{len(back)} refs go back, not the {int(expect)} expected"}
     kept, gone = str(row.get("keep") or ""), str(row.get("gone") or "")
     state = interests.load(store)
     ek, eg = interests.by_id(state, kept), interests.by_id(state, gone)
@@ -798,25 +883,110 @@ def unmerge(store: StoreLike, row_id: int, *, now: float) -> dict[str, Any]:
     _hold_apart(state, kept, gone)
     #: The interests row first (a moved row re-runs this writer cleanly).
     interests.save(store, state, now=now)
-    for ref in row.get("refs") or ():
-        pages.unfile(store, pk, str(ref), why=pages.WHY_UNMERGED, now=now)
     pg["merged_into"] = ""
+    for ref in back:
+        m = pages.member(pk, ref)
+        if m is not None and pages.member(pg, ref) is None:
+            pages.file(store, pg, ref, kind=str(m.get("kind") or ""),
+                       via=str(m.get("via") or pages.VIA_KEY),
+                       standing=str(m.get("standing") or pages.THOUGHT), now=now,
+                       words=m.get("words") or (), of=m.get("at"),
+                       text=str(m.get("text") or ""), moved_from=kept)
+        pages.unfile(store, pk, ref, why=pages.WHY_UNMERGED, now=now)
+    from .page_cards import jump
+
+    name = str(row.get("name") or gone)
+    jump(pk, f"made two again with {name}", now=now)
+    jump(pg, f"made two again with {pk.get('name') or kept}", now=now)
     pk["dirty"] = True
+    pg["dirty"] = True
     pages.save_page(store, pk, now=now)
     pages.save_page(store, pg, now=now)
     out_id = append_ledger(store, LEDGER_SOURCE, {
         "event": EV_UNMERGED, "pair": sorted((kept, gone)), "page": kept, "of": int(row_id),
-        "keep": kept, "gone": gone, "refs": list(row.get("refs") or ()),
+        "keep": kept, "gone": gone, "refs": list(row.get("refs") or ()), "back": back,
         "had": {kept: standing_refs(pk), gone: standing_refs(pg)},
         "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
-    return {"unmerged": out_id, "keep": kept, "gone": gone}
+    return {"unmerged": out_id, "keep": kept, "gone": gone, "back": len(back)}
+
+
+def undo_plan(store: StoreLike, folded: str, kept: str) -> dict[str, Any]:
+    """BRIEF 964 (c): what undoing FOLDED's merge into KEPT would move, READ
+    ONLY. `{"refused": why}` unless FOLDED is merged into KEPT now (its page's
+    `merged_into`) by a `page.merged` row not undone. Else `row_id` (the
+    newest such row, the one `unmerge` undoes) and `back`: the refs on the
+    keeper that go back to the folded page --
+
+    * every ref any standing merge of this pair moved (`refs`), and
+    * every row filed on the keeper since the first of them under a name of
+      the folded page's own (the row's words hold every word of the merged
+      name, or a name the merge added, and no name the keeper had before),
+
+    less `stays`: a ref the folded page's own card ruled out of it (it is
+    not filed back where it was ruled out; it stays on the keeper)."""
+    pk, pg = pages.load_page(store, kept), pages.load_page(store, folded)
+    if pk is None or pg is None:
+        return {"refused": "a page of the pair is not in the store"}
+    if str(pg.get("merged_into") or "") != kept:
+        return {"refused": f"{folded} is not merged into {kept} now"}
+    undone = {int(r.get("of") or 0) for r in pages.series(store, (EV_UNMERGED,))}
+    rows = [r for r in pages.series(store, (EV_MERGED,))
+            if str(r.get("keep") or "") == kept and str(r.get("gone") or "") == folded
+            and int(r.get("_id") or 0) not in undone]
+    if not rows:
+        return {"refused": f"no standing page.merged row of {folded} into {kept}"}
+    first = int(rows[0]["_id"])
+    keep_had = {n.lower() for r in rows for n in
+                ((r.get("before") or {}).get("keep") or {}).get("names") or ()}
+    keep_had |= {str(pk.get("name") or "").lower()}
+    own = [n for n in dict.fromkeys(str(x) for r in rows
+                                    for x in (r.get("name"), *(r.get("names") or ())) if x)
+           if n.lower() not in keep_had and words(n)]
+    on_keeper = {str(m["ref"]) for m in pages.members(pk)}
+    moved = [str(ref) for r in rows for ref in (r.get("refs") or ())]
+    since: list[str] = []
+    for row in store.query("ledger", where={"source": LEDGER_SOURCE, "event": [pages.EV_FILED],
+                                            "id": {">": first}}, order="id"):
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("event") != pages.EV_FILED \
+                or str(payload.get("page") or "") != kept:
+            continue
+        said = set(words(" ".join([str(payload.get("text") or ""),
+                                   *map(str, payload.get("words") or ())])))
+        if str(payload.get("from") or "") == folded or any(
+                set(words(n)) <= said for n in own):
+            since.append(str(payload.get("ref") or ""))
+    ruled = pg.get("unfiled") or {}
+    back, stays = [], []
+    for ref in dict.fromkeys([*moved, *since]):
+        if not ref or ref not in on_keeper:
+            continue
+        if ref in ruled and ruled[ref] not in pages.REFILED_AFTER:
+            stays.append(ref)
+        else:
+            back.append(ref)
+    return {"row_id": int(rows[-1]["_id"]), "merges": [int(r["_id"]) for r in rows],
+            "folded": folded, "kept": kept, "folded_name": str(pg.get("name") or folded),
+            "kept_name": str(pk.get("name") or kept), "back": back, "stays": stays,
+            "moved": len([r for r in dict.fromkeys(moved) if r in on_keeper]),
+            "since": len([r for r in dict.fromkeys(since) if r in on_keeper])}
+
+
+def standing_merges(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 964 (c): `undo_plan` for every page whose `merged_into` is set
+    now, by folded id. READ ONLY."""
+    return [undo_plan(store, str(p["id"]), str(p["merged_into"])) | {
+        "folded": str(p["id"]), "kept": str(p["merged_into"])}
+        for p in sorted(pages.all_pages(store), key=lambda p: str(p.get("id") or ""))
+        if p.get("merged_into")]
 
 
 @interests.one_writer
 def apply_verdict(store: StoreLike, a: str, b: str, verdict: Mapping[str, Any], *,
-                  now: float) -> dict[str, Any]:
+                  now: float, tie: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One verdict kept as a `page.judged` row, with what each page held
-    (`had`: what a later judgement is due on), and done: same merges
+    (`had`: what a later judgement is due on) and, BRIEF 964 (a), the tie
+    that offered the pair (`cosine`, `name_alike`), and done: same merges
     (`merge`), different holds the two apart, cannot tell does nothing
     more -- no question is put to him."""
     from .page_cards import _apart
@@ -836,6 +1006,8 @@ def apply_verdict(store: StoreLike, a: str, b: str, verdict: Mapping[str, Any], 
                                           "ties", "unknown_cites")},
            "had": {a: standing_refs(pa), b: standing_refs(pb)},
            "at": round(float(now), 3), "ts": iso(now)}
+    if tie is not None:
+        row.update({k: tie.get(k) for k in ("cosine", "name_alike", "name_how")})
     out["judged"] = once(("page_same.judged", a, b), lambda: append_ledger(
         store, LEDGER_SOURCE, row, writer=WRITER))
     if verdict.get("verdict") == SAME:
@@ -917,6 +1089,12 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
         if not due_why(rec, pa, pb, later):
             continue  # judged since it was found due (a pass after a yield)
         na, nb = names_of(pa, ea), names_of(pb, eb)
+        #: BRIEF 964 (a): the tie again, as the pages stand now (a due list
+        #: written before 964, or a card re-cut since, offers nothing).
+        tie = tie_of(na, nb, card_vector(store, pa), card_vector(store, pb))
+        if not tie["tied"]:
+            out["refused"][pair_key(a, b)] = REFUSED_UNTIED
+            continue
         shown = evidence(store, pa, pb, na=na, nb=nb, day=day, extra=extra, cache=cache,
                          later=later)
         tied = any(r["side"] == "t" for r in shown)
@@ -927,6 +1105,7 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
         ready.append(((since, not tied, -alike, a, b),
                       {"a": a, "b": b, "pa": pa, "pb": pb, "na": na, "nb": nb,
                        "shown": shown, "kind": str(pair.get("kind") or "subject"),
+                       "tie": tie,
                        "ruled_at": float((rec or {}).get("_ruled_at") or 0.0),
                        "ruled_id": int((rec or {}).get("_ruled_id") or 0)}))
     ready.sort(key=lambda r: r[0])
@@ -959,7 +1138,8 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
             continue
         verdict = read_verdict(reply, item["shown"], ruled_at=item["ruled_at"],
                                ruled_id=item["ruled_id"])
-        done = apply_verdict(store, a, b, verdict, now=now)
+        done = apply_verdict(store, a, b, verdict, now=now,
+                             tie={k: v for k, v in item["tie"].items() if k != "tied"})
         out["judged"][key] = verdict["verdict"]
         if verdict["refused"]:
             out["refused"][key] = verdict["refused"]
@@ -976,8 +1156,10 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
 
 __all__ = [
     "CANNOT_TELL", "CONSUMER", "DIFFERENT", "DUE_MEMBER", "EVENTS", "EV_JUDGED", "EV_MERGED",
-    "EV_UNMERGED", "REFUSED_NAMES_ONLY", "REFUSED_OLD_EVIDENCE", "REFUSED_NO_CITE", "SAME",
-    "SCHEMA", "VERDICTS", "apply_verdict", "candidates", "chain_refusal", "due_why",
+    "EV_UNMERGED", "PAGE_TIE_COSINE", "REFUSED_NAMES_ONLY", "REFUSED_OLD_EVIDENCE",
+    "REFUSED_NO_CITE", "REFUSED_UNDONE", "REFUSED_UNTIED", "SAME", "UNDONE",
+    "SCHEMA", "VERDICTS", "apply_verdict", "candidates", "card_vector", "chain_refusal",
+    "cosine", "due_why", "standing_merges", "tie_of", "undo_plan",
     "evidence", "how_near", "judge", "keeper", "load_due", "merge", "messages", "name_alike",
     "newer", "filed_since",
     "names_both", "names_of", "note_due", "read_verdict", "records", "settled",
