@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 414. Joining tastes: the talking-to-him family joined is close enough (his own session; recorded 2026-12-12 03:45Z)
+**Asked.** 947a's join bar, one run: 13 of 16 same pairs joined (bar 12), 6 of 30 different pairs joined (bar 1); five of the six are one family the blind marker had called different (seeing you / you being there to look at; talking to you / keep talking to you; talking to you / conversation; talking to you / talk back; conversation / talk back), the sixth plainly wrong (that last one / That second one). Asked whether that family is one taste to him.
+**His words.** "they're close enough that it's probably fine, I'm not sure how good we can get it. In a perfect result, I'd expect "talking to you", "keep talking to you", and maybe "seeing you" being one taste, where "conversation" is something different with a generic subject (not me). I don't know where "talk back" fits."
+**Effect.** The judged join is not closed: the same run is read with the family as acceptable, and the join's full dry run by name goes to him before any taste is joined; he strikes any pair by name. No rerun and no rewording of the judge from this sample. His ideal is recorded as the direction, not built: a taste aimed at him is not the same as the general activity.
+
 ### 413. Both antennas run on the new servos (his own session; recorded 2026-12-12 01:19Z)
 **Asked.** With the antenna servos replaced and the mock-motors mode reversed (decision 411), whether both antennas should run, the right one included (decision 236 took it offline for its old servo's fault, and the body's default still releases its torque).
 **His words.** "both antennas should run"
