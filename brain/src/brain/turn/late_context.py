@@ -433,6 +433,9 @@ class Lookup:
     origin: str = "judged"
     #: BRIEF 751: a partial's lookup: his words when it was named.
     partial: str = ""
+    #: BRIEF 969 (e4): a warm leg's hits, `{kind, key, score}`, best first
+    #: (`warm_memory.Lines.scores`), for the turn's recall row.
+    scores: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def in_flight(self) -> bool:
@@ -720,9 +723,12 @@ class LateContext:
         try:
             if legs is not None:
                 #: BRIEF 877: a view line keeps its page id (`ViewLine`).
+                got = await legs(lookup.session_id, lookup.query)
                 lines = [x if isinstance(x, str) else str(x)
-                         for x in (await legs(lookup.session_id, lookup.query) or ())
-                         if str(x or "").strip()]
+                         for x in (got or ()) if str(x or "").strip()]
+                #: BRIEF 969 (e4): the hits' scores, for the recall row.
+                lookup.scores = [dict(s) for s in getattr(got, "scores", None) or ()
+                                 if isinstance(s, Mapping)]
         except asyncio.CancelledError:
             self.holding.drop(lookup, "cancelled")
             raise
@@ -1577,6 +1583,18 @@ class LateContext:
         except Exception:  # noqa: BLE001 - an onset never breaks
             log.debug("late context: the onset cancel failed", exc_info=True)
         return stopped
+
+    def warm_scores(self, run_id: str, limit: int) -> list[dict[str, Any]]:
+        """BRIEF 969 (e4): the run's warm legs' hits that have landed,
+        `{kind, key, score}`, best first, at most `limit`. Never raises."""
+        try:
+            got = [dict(s) for x in self.holding.of_run(str(run_id or ""))
+                   if x.origin == WARM for s in x.scores]
+            got.sort(key=lambda s: float(s.get("score") or 0.0), reverse=True)
+            return got[:max(0, int(limit))]
+        except Exception:  # noqa: BLE001 - an instrument never costs the turn
+            log.debug("late context: no warm scores for %s", run_id, exc_info=True)
+            return []
 
     def row(self, run: Any) -> dict[str, Any] | None:
         """The run's ledger row, once; and the run leaves the record."""

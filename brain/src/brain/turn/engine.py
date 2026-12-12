@@ -240,6 +240,9 @@ NOT_OFFERED = (
 #: `engine.py:41`, verbatim: a queued turn older than this is not coalesced
 #: into and is dropped rather than promoted.
 QUEUE_AGE_CAP_S = 30.0
+#: BRIEF 969 (e4): at most this many `{kind, key, score}` per leg on the
+#: turn's `recall` row.
+RECALL_SCORES_MAX = 12
 #: `engine.py:42`. The rules mark the value "re-derive" (it mirrors a Pi
 #: constant that is being dropped); the rule -- texts joined with " / " and
 #: capped -- is verbatim.
@@ -8731,6 +8734,16 @@ class RunEngine:
         if result is None:
             return
         try:
+            #: BRIEF 969 (e4): each hit's score, `{kind, key, score}`: quick
+            #: recall's (kind its table) and the warm legs' landed so far,
+            #: each best first and bounded.
+            hit_scores = [{"kind": str(getattr(h, "source_table", "")),
+                           "key": str(getattr(h, "source_id", "")),
+                           "score": round(float(getattr(h, "score", 0.0) or 0.0), 4)}
+                          for h in (getattr(result, "hits", ()) or ())][:RECALL_SCORES_MAX]
+            late = getattr(self, "late_context", None)
+            warm_scores = (late.warm_scores(run.run_id, RECALL_SCORES_MAX)
+                           if late is not None and hasattr(late, "warm_scores") else [])
             self.store.append(
                 "ledger",
                 {
@@ -8754,6 +8767,8 @@ class RunEngine:
                         "late": bool(getattr(run, "recall_late", False)),
                         "late_ms": getattr(run, "recall_late_ms", None),
                         "marks": dict(getattr(run, "recall_marks", None) or {}),
+                        "scores": hit_scores,
+                        "warm_scores": warm_scores,
                     },
                 },
                 writer=self.writer,

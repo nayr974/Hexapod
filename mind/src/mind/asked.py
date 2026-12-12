@@ -116,6 +116,10 @@ HIS = "his"
 #: BRIEF 926 (d): a word of his on `HIS` that is not on the ask's subject
 #: ("Morning, robot."), marked so, kept, and read by nothing that works it.
 OFF_SUBJECT = "off_subject"
+#: BRIEF 969 (b): how his turn came onto an ask: by his own line, or by the
+#: line before it being on the ask (`talk_how`).
+ON_HIS = "his"
+ON_BEFORE = "before"
 #: His turns kept beside a join: the run of the exchange just before it, back
 #: to the first gap longer than this between two turns, at most this many.
 EXCHANGE_GAP_S = 120.0
@@ -607,7 +611,8 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
           context: str = "", subject: str = "", said: str = "",
           vectors: Mapping[str, Sequence[float]] | None = None,
           his_notes: Sequence[Mapping[str, Any]] = (), on: str = "",
-          at: float | None = None) -> tuple[str, dict[str, Any]]:
+          at: float | None = None, how: str = ON_HIS,
+          lexicon: Any = None) -> tuple[str, dict[str, Any]]:
     """Where an ask goes on `state` (changed in place): `kept` (an item already
     cites this turn or run), `joined` or `reopened` (a held ask of the same
     subject; `reopened` when it had something and his words give it more to
@@ -619,8 +624,10 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
     (the tool's). BRIEF 888 (a): with `on` (an ask's key) it is his turn in
     the talk on that ask, not an ask: `placed`, his words (`said`) held
     apart from the twelve (`add_his`) and when (`TALK_AT`); nothing else of
-    the ask moves (`missing` when it is not one still talked of). PURE but
-    for `state`."""
+    the ask moves (`missing` when it is not one still talked of). BRIEF 969
+    (d): and his words on it re-sorted by its subject (`resort_his`, `how`:
+    whether his line came on by the line before it). PURE but for
+    `state`."""
     rows = state.setdefault(ITEMS, [])
     if on:
         held = find(state, on)
@@ -630,6 +637,13 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
         own = talk_words({"id": turn, "ts": iso(when), "role": "user", "source": "voice",
                           "text": said}) if said else None
         add_his(held, [own] if own is not None else [])
+        if own is not None:
+            #: BRIEF 969 (b): placed on the ask by the subject rule (his line,
+            #: or the line before it), so said: the re-sort judges the rest.
+            for h in held.get(HIS) or ():
+                if isinstance(h, dict) and h.get("text") == own["text"] and not h.get(ON_BY):
+                    h[ON_BY] = how or ON_HIS
+        resort_his(held, now=float(now), lexicon=lexicon)
         held[TALK_AT] = round(when, 3)
         return "placed", held
     for item in rows:
@@ -1038,6 +1052,36 @@ def his_on(item: Mapping[str, Any]) -> list[dict[str, Any]]:
     on its subject (`OFF_SUBJECT`, kept on the row, never deleted). PURE."""
     return [dict(h) for h in item.get(HIS) or ()
             if isinstance(h, Mapping) and not h.get(OFF_SUBJECT)]
+
+
+#: BRIEF 969 (d): a word of his placed on the ask by the subject rule
+#: (`ON_BY`: `ON_HIS`, or `ON_BEFORE` when the line before it was on the ask,
+#: so on it though its own words are not); the mark, the ledger event and the
+#: marker of a word the re-sort took off it.
+ON_BY = "on_by"
+EV_OFF_SUBJECT = "asked.off_subject"
+MARKED_BY = "marked_by"
+MARKED_AT = "marked_at"
+BY_SUBJECT = "subject_969"
+
+
+def resort_his(item: dict[str, Any], *, now: float, lexicon: Any = None) -> list[dict[str, Any]]:
+    """BRIEF 969 (d): "What he has said on it" holds only his words on the ask
+    by its subject (`on_subject`, or placed by the subject rule, `ON_BY`):
+    each other word on `HIS` not yet marked is marked `OFF_SUBJECT`
+    (`MARKED_BY` `BY_SUBJECT`, `MARKED_AT` `now`) and stays on the row;
+    nothing is deleted. The words marked now. PURE but for `item`."""
+    marked: list[dict[str, Any]] = []
+    for h in item.get(HIS) or ():
+        if not isinstance(h, dict) or h.get(OFF_SUBJECT):
+            continue
+        if h.get(ON_BY) or on_subject(item, h.get("text"), lexicon=lexicon):
+            continue
+        h[OFF_SUBJECT] = True
+        h[MARKED_BY] = BY_SUBJECT
+        h[MARKED_AT] = round(float(now), 3)
+        marked.append(dict(h))
+    return marked
 
 
 def his_since(item: Mapping[str, Any], since: float) -> list[dict[str, Any]]:
@@ -1903,9 +1947,11 @@ def state_line(item: Mapping[str, Any]) -> str:
 
 
 def warm_words(item: Mapping[str, Any]) -> str:
-    """The words its warm vector is made of: what, why and the exchange."""
-    return " ".join(str(item.get(k) or "")
-                    for k in ("subject", "what", "why", "context")).strip()
+    """The words its warm vector is made of. BRIEF 969 (e1): its subject and
+    what he asked, from the row (the texts `on_subject`'s terms come from),
+    never the exchange it was asked in (`context`) or its reason."""
+    return " ".join(" ".join(str(item.get(k) or "").split())
+                    for k in ("subject", "what") if str(item.get(k) or "").strip())
 
 
 def console_detail(_key: str, item: Mapping[str, Any], now: float) -> dict[str, Any]:
@@ -1975,55 +2021,68 @@ HEARD_CHARS = 300
 HEARD_SCAN = 400
 
 
-def _texts_on(item: Mapping[str, Any]) -> list[str]:
-    """What an ask is about, each text on its own: its subject, his asking
-    words, where its thinking stands (859e) and its kept notes (what it has
-    put forward names its answers). BRIEF 926 (b): NEVER his words already
-    placed on it (`HIS`): a greeting or a stray line placed there once would
-    pull the ask into every turn like it."""
-    texts = [str(item.get("subject") or ""), str(item.get("what") or "")]
-    texts.append(str(item.get(STANDING_TEXT) or ""))
-    texts += [str(n.get("text") or "") for n in item.get("notes") or () if isinstance(n, Mapping)]
-    return [t for t in dict.fromkeys(texts) if t.strip()]
+def _noise_words() -> frozenset[str]:
+    from . import subject as _subject
+
+    return frozenset(_subject.words(" ".join(sorted(_ASKING_WORDS | _FILLER))))
 
 
 def _own_words(item: Mapping[str, Any]) -> frozenset[str]:
     """PLANNING'S FIX (926, 12-10): the content words of the ask's OWN subject
     and question (`subject.words`), less asking words and filler ("think",
-    "robot", "Reachy"). Any one of them in his turn puts it on the ask
-    whatever the lexicon says of its commonness: an ask is one standing
-    request of his, and there are few. PURE."""
+    "robot", "Reachy"). BRIEF 969 (a): THE ASK'S SUBJECT TERMS, from its own
+    row and nothing else: never its standing text or its notes, so the match
+    does not loosen as notes accumulate; and never a contraction ("don't",
+    from "I actually don't have one picked out"), which names no subject.
+    The row holds no list of live candidates (the standing text names them in
+    prose only), so none is read. PURE."""
     from . import subject as _subject
 
     own = _subject.words(f"{item.get('subject') or ''} {item.get('what') or ''}")
-    return own - _subject.words(" ".join(sorted(_ASKING_WORDS | _FILLER)))
+    return frozenset(w for w in own - _noise_words() if "'" not in w)
 
 
-def talk_on(state: Mapping[str, Any], texts: Sequence[object], *, reply: object = "",
-            lexicon: Any = None) -> list[dict[str, Any]]:
-    """BRIEF 888: the asks his turn is on. `texts`: his turn first, then the
-    talk just before it, newest first (`talk_texts`); `reply`: the robot's
-    reply, once there is one. By THE ONE MATCHER's turn mode
-    (`mind.subject.turn_on`, the store's `lexicon`): the exchange (his turn,
-    the line before it and the reply, as one text) against each of the ask's
-    texts (`_texts_on`), each alone. Asks in
-    `TALK_STATES` only. BRIEF 926 (b): never against his words already
-    placed on it, so a greeting placed there once pulls in nothing; and his
-    turn sharing one content word of the ask's own subject or question
-    (`_own_words`) is on it whatever the lexicon says. PURE."""
+def on_subject(item: Mapping[str, Any], text: object, *, lexicon: Any = None) -> bool:
+    """BRIEF 969 (a): is ONE line on the ask? By its match with the ask's
+    subject terms (`_own_words`) alone: one content word shared, or THE ONE
+    MATCHER's turn mode (`mind.subject.turn_on_words`, the store's `lexicon`:
+    an alias or initials) against those terms, the line's own asking words
+    and filler out. PURE."""
     from . import subject as _subject
 
+    own = _own_words(item)
+    said = frozenset(_subject.words(str(text or ""))) - _noise_words()
+    if not own or not said:
+        return False
+    return bool(said & own) or bool(_subject.turn_on_words(said, own, lexicon))
+
+
+def talk_how(item: Mapping[str, Any], texts: Sequence[object], *,
+             lexicon: Any = None) -> str:
+    """BRIEF 969 (b): `ON_HIS` when his line (`texts[0]`) is on the ask by
+    (a), else `ON_BEFORE` when the line just before it (`texts[1]`) is, else
+    "". PURE."""
     texts = [str(t or "") for t in texts if str(t or "").strip()]
-    if not texts:
-        return []
-    said = " ".join(str(reply or "").split())
-    exchange = " ".join([*texts[:2], said]).strip()
-    his = _subject.words(texts[0])
+    if not texts or item.get("state") not in TALK_STATES:
+        return ""
+    if on_subject(item, texts[0], lexicon=lexicon):
+        return ON_HIS
+    if len(texts) > 1 and on_subject(item, texts[1], lexicon=lexicon):
+        return ON_BEFORE
+    return ""
+
+
+def talk_on(state: Mapping[str, Any], texts: Sequence[object], *,
+            lexicon: Any = None) -> list[dict[str, Any]]:
+    """BRIEF 888: the asks his turn is on. `texts`: his turn first, then the
+    talk just before it, newest first (`talk_texts`). Asks in `TALK_STATES`
+    only. BRIEF 969 (a)/(b): his line on the ask by its subject terms
+    (`on_subject`) always counts; the exchange counts only when the line just
+    before his is ITSELF on the ask by them (`talk_how`). Never by the
+    standing text's, the notes' or his placed words' general words, and never
+    by the reply. PURE."""
     return [item for item in state.get(ITEMS) or ()
-            if item.get("state") in TALK_STATES
-            and (bool(his & _own_words(item))
-                 or any(_subject.turn_on(exchange, a, lexicon=lexicon)
-                        for a in _texts_on(item)))]
+            if talk_how(item, texts, lexicon=lexicon)]
 
 
 def _speech_of(row: Mapping[str, Any]) -> str:
@@ -2082,12 +2141,15 @@ def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
 
 
 def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: float,
-               now: float, run_id: str = "") -> tuple[str, dict[str, Any] | None]:
+               now: float, run_id: str = "", how: str = ON_HIS,
+               lexicon: Any = None) -> tuple[str, dict[str, Any] | None]:
     """BRIEF 888 (a): his turn on the ask `key`, placed by `place` (`on=`):
     his words held apart from the twelve. One `asked.talk` ledger row. No
-    model call. Never raises."""
+    model call. BRIEF 969 (d): `how` (`talk_how`) and the store's `lexicon`;
+    each of his words the re-sort took off the subject (`resort_his`) gets
+    one `asked.off_subject` ledger row. Never raises."""
     kw = {"what": "", "turn": turn, "said": said, "now": now, "by": "talk",
-          "on": key, "at": at}
+          "on": key, "at": at, "how": how, "lexicon": lexicon}
     try:
         wrote = cas_update(store, STATE, [_op_place(kw)], writer=WRITER, shape=_shape)
     except Exception:  # noqa: BLE001
@@ -2099,6 +2161,12 @@ def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: f
     if item is None or as_float(item.get(TALK_AT)) != round(float(at), 3):
         return "missing", None
     _ledger(store, {"event": EV_TALK, "id": item.get("id"), "turn": turn, "run_id": run_id})
+    for h in item.get(HIS) or ():
+        if (isinstance(h, Mapping) and h.get(MARKED_BY) == BY_SUBJECT
+                and as_float(h.get(MARKED_AT)) == round(float(now), 3)):
+            _ledger(store, {"event": EV_OFF_SUBJECT, "id": item.get("id"),
+                            "turn": as_int(h.get("turn")), "text": h.get("text"),
+                            "by": BY_SUBJECT, "run_id": run_id})
     return "placed", item
 
 
@@ -2153,14 +2221,11 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
     """BRIEF 926 (a): what the robot has already said to him on the ask: its
     own lines in `rows_asc` (the session's turns, oldest first) since he
     asked, HEARD (`speech_outcome` in `HEARD_OUTCOMES`, 921's rule: told
-    means heard; a silent, cancelled or unmarked line never counts), on the
-    ask's subject by the same meaning route as `talk_on` (THE ONE MATCHER's
-    turn mode against `_texts_on`, each alone), each with his reply to it
-    (his next turn before its next line, within `EXCHANGE_GAP_S`). Newest
-    first, every one in `rows_asc`. PURE."""
-    from . import subject as _subject
-
-    about = _texts_on(item)
+    means heard; a silent, cancelled or unmarked line never counts). BRIEF
+    969 (c): on the ask by its subject terms alone (`on_subject`), never by
+    the standing text's or the notes' words; each with his reply to it: his
+    turn DIRECTLY after it (the next row of either side is his), within
+    `EXCHANGE_GAP_S`. Newest first, every one in `rows_asc`. PURE."""
     since = as_float(item.get("asked_at"))
     out: list[dict[str, Any]] = []
     rows = list(rows_asc)
@@ -2172,7 +2237,7 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
         text = _speech_of(r)
         if not text or at < since:
             continue
-        if not any(_subject.turn_on(text, a, lexicon=lexicon) for a in about):
+        if not on_subject(item, text, lexicon=lexicon):
             continue
         back = ""
         for later in rows[n + 1:]:
@@ -2257,7 +2322,9 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["KNOWS_HEAD", "KNOWS_RULE", "knows_lines", "naming",
+__all__ = ["BY_SUBJECT", "EV_OFF_SUBJECT", "MARKED_AT", "MARKED_BY", "ON_BEFORE", "ON_BY",
+           "ON_HIS", "on_subject", "resort_his", "talk_how",
+           "KNOWS_HEAD", "KNOWS_RULE", "knows_lines", "naming",
            "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on",
            "talk_words", "told_since", "workable",
            "his_since", "his_unseen",
