@@ -237,15 +237,18 @@ def test_every_field_that_grows_with_the_rows_has_a_term_in_the_ceiling() -> Non
 
 
 def today_fullest_card() -> dict[str, Any]:
-    """The fullest card 553 sized the ceiling from, `not_about` for three."""
+    """The fullest card 553 sized the ceiling from, `not_about` for three.
+    BRIEF 972: the gist, the summary and each card line at TWICE the asked
+    size, the guard code keeps whole; a ruling's reason stays at its size."""
     line = ("word " * page_cards.LINE_CHARS)[: page_cards.LINE_CHARS]
+    whole = ("word " * 2 * page_cards.LINE_CHARS)[: 2 * page_cards.LINE_CHARS]
     refs = ["r100", "r101", "r102", "r103"]
-    cited = {"text": line, "refs": refs}
+    cited = {"text": whole, "refs": refs}
     every = list(range(1, page_cards.KNOWN_MAX + 1))
-    return {"gist": _words(page_cards.GIST_WORDS), "gist_from": every,
-            "summary": _words(page_cards.SUMMARY_WORDS), "summary_from": every,
+    return {"gist": _words(2 * page_cards.GIST_WORDS), "gist_from": every,
+            "summary": _words(2 * page_cards.SUMMARY_WORDS), "summary_from": every,
             "known": [cited] * page_cards.KNOWN_MAX,
-            "missing": [line] * page_cards.MISSING_MAX,
+            "missing": [whole] * page_cards.MISSING_MAX,
             "unsure": [cited] * page_cards.UNSURE_MAX,
             "not_about": [{"ref": "r100", "reason": line,
                            "belongs_to": _words(page_cards.GIST_WORDS)}] * 3}
@@ -254,7 +257,8 @@ def today_fullest_card() -> dict[str, Any]:
 def test_a_page_of_three_rows_gets_the_ceiling_it_has_today(store, loop, monkeypatch) -> None:
     """Three rows sent: the ceiling is today's card (553's fullest, three
     rulings), now in the model's tokens; at the old four a token it is
-    today's 1,233 exactly. MUTATION: size the rulings at the cap whatever is
+    1,233 exactly, and with every card text at its guard (BRIEF 972)
+    2,015. MUTATION: size the rulings at the cap whatever is
     sent and the small page's ceiling moves."""
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
@@ -271,4 +275,4 @@ def test_a_page_of_three_rows_gets_the_ceiling_it_has_today(store, loop, monkeyp
     today = json.dumps(today_fullest_card())
     assert body["max_tokens"] == math.ceil(len(today) / page_cards.REPLY_CHARS_PER_TOKEN)
     monkeypatch.setattr(page_cards, "REPLY_CHARS_PER_TOKEN", 4.0)
-    assert page_cards.card_ceiling(pages.load_page(store, "allison"), sent=3) == 1233
+    assert page_cards.card_ceiling(pages.load_page(store, "allison"), sent=3) == 2015

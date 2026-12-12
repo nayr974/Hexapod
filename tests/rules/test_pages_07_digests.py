@@ -105,7 +105,7 @@ def test_every_digest_line_cites_rows_and_an_uncited_line_is_refused(
     assert line["refs"] and set(line["refs"]) <= set(keys), "its rows, by their own names"
     assert set(line["refs"]) <= set(digest["refs"]) <= H.refs(page)
     assert page["digest_run"] == {"at": page["digest_run"]["at"], "kind": "rows",
-                                  "lines": 1, "refused": 1}
+                                  "lines": 1, "refused": 1, "cut": 0}
     assert digest["from"] and digest["from"] <= digest["to"]
     assert gateway.calls[0]["consumer"] == page_cards.DIGEST_CONSUMER
     assert gateway.calls[1]["consumer"] == page_cards.CONSUMER
@@ -239,7 +239,7 @@ def test_when_the_digests_pass_the_bound_the_oldest_two_become_one(small_bound) 
         {"text": "The first two months", "refs": ["r1", "r4"]},
         {"text": "Nothing under this", "refs": ["r9"]}]}, plan, now=0.0)
 
-    assert got == {"lines": 1, "refused": 1}
+    assert got == {"lines": 1, "refused": 1, "cut": 0}
     live = page_cards.live_digests(page)
     assert [d["id"] for d in live] == ["g3", "g4"] or [d["id"] for d in live] == ["g4", "g3"]
     merged = next(d for d in live if d["id"] == "g4")
