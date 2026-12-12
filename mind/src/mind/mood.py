@@ -2373,6 +2373,11 @@ class MoodInputs:
     track_label: str | None = None
     #: `taste.resolve` (rule 53's `interest_charge`, the kinds argument dropped).
     charge: Callable[[str], float] = lambda key: 0.0
+    #: BRIEF 947b: `(object floor, music floor, hold per want)` on `charge`'s
+    #: value (rules 52 and 51): `OBJECT_MIN_CHARGE`, `MUSIC_MIN_CHARGE` and
+    #: the hold `OBJECT_W` until the depth apply, then `taste.floors`'s
+    #: (`taste_floors`; None is today's).
+    floors: tuple[float, float, float | None] | None = None
     people: Mapping[str, Person] = field(default_factory=dict)
     focus_goal: Goal | None = None
     curiosity_salience: float = 0.0
@@ -2483,7 +2488,7 @@ def music_change(
         return None
     label = inputs.track_label or track
     charge = as_float(inputs.charge(label))
-    if abs(charge) < MUSIC_MIN_CHARGE:
+    if abs(charge) < taste_floors(inputs)[1]:
         return None
     dv, da = charge * MUSIC_V_GAIN, charge * MUSIC_A_GAIN
     reason = f"into {label}" if charge > 0 else f"put off by {label}"
@@ -2516,6 +2521,7 @@ def object_appraisal(
     #: would have fired on every charged class in the room in turn. The first
     #: tick records the set and fires nothing; a class entering after it fires.
     unseeded = last is None or (not last and not seen_at)
+    floor, _music, per_want = taste_floors(inputs)
     for cls, at in list(seen_at.items()):
         if pressure(as_float(at), now=now, weight=OBJECT_W,
                     half_life=OBJECT_HL_S) < 0.05:
@@ -2528,9 +2534,14 @@ def object_appraisal(
         if cls in set(last):
             continue
         charge = as_float(inputs.charge(cls))
-        if abs(charge) < OBJECT_MIN_CHARGE:
+        if abs(charge) < floor:
             continue
-        held = (pressure(as_float(seen_at[cls]), now=now, weight=OBJECT_W,
+        #: BRIEF 947b: on the new scale the last reaction holds with the
+        #: class's own want times `per_want` (`taste.OBJECT_HOLD_PER_WANT`,
+        #: today's OBJECT_W over a verdict's 0.7), so every taste is held as
+        #: long as a one-verdict one was (half an hour), a deep one too.
+        weight = OBJECT_W if per_want is None else per_want * abs(charge)
+        held = (pressure(as_float(seen_at[cls]), now=now, weight=weight,
                          half_life=OBJECT_HL_S) if cls in seen_at else 0.0)
         if abs(charge) <= held:
             state["object_held"] = {"class": cls, "at": now, "held_by": OBJECT_BAR,
@@ -2717,12 +2728,30 @@ def read_inputs(
         track=track,
         track_label=track_label,
         charge=resolve,
+        floors=_taste_floors(store, taste_engine) if charge is None else None,
         people=_people(store),
         drives={str(k): as_float(v) for k, v in levels.items()}
         if isinstance(levels, dict) and levels else None,
         circadian_mult=float(row_mult) if isinstance(row_mult, (int, float)) else None,
         growth_sources=dict(row_growth) if isinstance(row_growth, dict) else None,
     )
+
+
+def taste_floors(inputs: MoodInputs) -> tuple[float, float, float | None]:
+    """BRIEF 947b: the inputs' `(object floor, music floor, hold per want)`,
+    today's when they carry none (`None`: the hold is `OBJECT_W`)."""
+    return inputs.floors or (OBJECT_MIN_CHARGE, MUSIC_MIN_CHARGE, None)
+
+
+def _taste_floors(store: StoreLike, taste_engine: Any) -> tuple[float, float, float | None]:
+    """BRIEF 947b: rule 52's and rule 51's floors on `resolve`'s value: the
+    new scale's once the depth apply has run (`taste.floors`). Never raises."""
+    try:
+        state = taste_engine.load_standing(store)
+    except Exception:  # noqa: BLE001 - an unread row is today's floors
+        state = None
+    return taste_engine.floors(state, old_object=OBJECT_MIN_CHARGE,
+                               old_music=MUSIC_MIN_CHARGE)
 
 
 def _focus_goal(store: StoreLike) -> Goal | None:

@@ -2973,6 +2973,10 @@ def _taste_words(store: StoreLike) -> list[str]:
 
     words: list[str] = []
     state = taste_engine.load(store)
+    if taste_engine.depth_on(state):
+        #: BRIEF 947b: after the apply, the label (no key, no keywords).
+        return [str(row.get("label") or key.removeprefix(taste_engine.CONCEPT_PREFIX))
+                for key, row in taste_engine.reader_rows(state, "all")]
     for key, row in (state.get("targets") or {}).items():
         words.append(str(key))
         if isinstance(row, Mapping):

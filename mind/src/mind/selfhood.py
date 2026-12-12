@@ -1205,8 +1205,15 @@ def receipt_refs(row: Mapping[str, Any]) -> list[str]:
     `moment_id=j["turn_id"]`, the robot's spoken reply), never a ledger row:
     as `ledger:<id>` it named some other writer's row (live: 2954 is a
     `model_gateway` row, 12090 a `scheduler` one) and nothing resolved."""
-    return [f"turns:{r.get('moment_id')}" for r in row.get("receipts") or ()
+    refs = [f"turns:{r.get('moment_id')}" for r in row.get("receipts") or ()
             if isinstance(r, Mapping) and str(r.get("moment_id") or "").isdigit()]
+    #: BRIEF 947b: and its occasions' turns (a row the receipts never held).
+    for o in row.get("occasions") or ():
+        for t in (o.get("turns") or ()) if isinstance(o, Mapping) else ():
+            ref = f"turns:{t}"
+            if str(t).isdigit() and ref not in refs:
+                refs.append(ref)
+    return refs
 
 
 def offer_tastes(store: StoreLike, *, now: float) -> int:
@@ -1218,12 +1225,12 @@ def offer_tastes(store: StoreLike, *, now: float) -> int:
 
     state = read_state(store, taste.STATE) or {}
     n = 0
-    for key, row in (state.get("targets") or {}).items():
-        if not str(key).startswith(taste.CONCEPT_PREFIX) or not isinstance(row, Mapping):
-            continue
-        charge = taste.gated(row)
+    #: BRIEF 947b: after the apply, "has stood" is K > 0 (`taste.stood`) and
+    #: the sign is `felt`'s, over the one keyspace.
+    for key, row in taste.reader_rows(state, "concepts"):
+        charge = taste.felt(row)
         label = str(row.get("label") or key.removeprefix(taste.CONCEPT_PREFIX))
-        if charge == 0.0 or not taste.has_content_word(label):
+        if charge == 0.0 or not taste.stood(row) or not taste.has_content_word(label):
             continue
         sentence = f"I'm drawn to {label}." if charge > 0 else f"I'm uneasy in {label}."
         refs = receipt_refs(row)

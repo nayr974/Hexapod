@@ -504,12 +504,11 @@ def care_lines(store: StoreLike, page: Mapping[str, Any], *, day: str | None = N
     except Exception:  # noqa: BLE001 - no interest read is no line
         log.warning("position: the interests could not be read", exc_info=True)
     try:
-        targets = (taste.load(store).get("targets") or {})
-        for key, row in targets.items():
-            if not isinstance(row, Mapping) or str(key).startswith(taste.CONCEPT_PREFIX):
-                continue
-            label = " ".join(str(row.get("label") or key).split())
-            charge = taste.gated(row)
+        #: BRIEF 947b: `felt` over the one keyspace after the apply.
+        for key, row in taste.reader_rows(taste.load(store), "things"):
+            label = " ".join(str(row.get("label") or key.removeprefix(
+                taste.CONCEPT_PREFIX)).split())
+            charge = taste.felt(row)
             if label and charge and subject.turn_on(name, label):
                 out.append(f"I'm drawn to {label}." if charge > 0 else f"I'm cool on {label}.")
     except Exception:  # noqa: BLE001

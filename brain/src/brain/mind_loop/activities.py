@@ -848,14 +848,14 @@ def _taste_match(store: Any, artists: set[str]) -> str | None:
 
     state = taste_engine.load_standing(store)
     best: tuple[float, str] | None = None
-    for key, row in (state.get("targets") or {}).items():
-        if not isinstance(row, Mapping):
-            continue
+    #: BRIEF 947b: `pull` (today's gated charge before the apply), every
+    #: row of the one keyspace, a joined one left out.
+    for key, row in taste_engine.reader_rows(state, "all"):
         label = str(row.get("label") or str(key).removeprefix(
             taste_engine.CONCEPT_PREFIX)).strip()
         if label.lower() not in artists:
             continue
-        charge = taste_engine.gated(row)
+        charge = taste_engine.pull(row)
         if charge > 0 and (best is None or charge > best[0]):
             best = (charge, label)
     return None if best is None else best[1]
@@ -866,7 +866,8 @@ def _relief_tastes(store: Any) -> str:
     (BRIEF 943 (d)), never the whole row."""
     from mind import taste as taste_engine
 
-    return taste_engine.taste_line(taste_engine.load_standing(store))
+    #: BRIEF 947b: ranked by `pull` after the apply (`liked_line`).
+    return taste_engine.liked_line(taste_engine.load_standing(store))
 
 
 def take_readings(

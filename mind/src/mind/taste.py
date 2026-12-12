@@ -222,14 +222,182 @@ def retired(row: Mapping[str, Any] | None) -> bool:
     return isinstance(row, Mapping) and bool(row.get(RETIRED))
 
 
-def gated(row: Mapping[str, Any]) -> float:
+#: BRIEF 947b (design 3.2 Part B): THE DEPTH. A row's `DEPTH` is its sign and
+#: parts (`taste_depth`: K, R, F, as of their own times); its `OCCASIONS` the
+#: occasions written under its key (each `{at, sign, exchange, turns, words,
+#: origin, primed, from}`, `at` the exchange's own time). The whole row's
+#: `DEPTH_ON` mark is set by the migration's apply
+#: (`tools/catch_up_947b_depth.py`) and by nothing else.
+#:
+#: THE BUILD LANDS INERT: every reader reads the OLD fields (charge, conf, the
+#: `concept::` split, the TAU gates) until the apply. Before it, the live
+#: miner keeps each row's `OCCASIONS` (and writes one `taste.occasion` row per
+#: occasion) but writes no `DEPTH`, so no row has one and `gated` is today's.
+#: The apply replays every row's occasions into its `DEPTH` and sets
+#: `DEPTH_ON`; from then a row with a `DEPTH` is read by it alone (`gated` is
+#: `felt`, `pull` is `pull`) and the keyspace is one (`reader_rows`).
+DEPTH = "depth"
+OCCASIONS = "occasions"
+DEPTH_ON = "depth_on"
+OCCASION_EVENT = "occasion"
+#: The occasions a row keeps (the depth is a running sum; the ledger keeps
+#: every `taste.occasion` row). Today's max is 7 exchanges on one taste.
+OCCASIONS_MAX = 200
+#: BRIEF 947b: THE THRESHOLDS ON THE NEW SCALE (one occasion is a·s = 0.18,
+#: not 0.7). Set from the replay of the last seven days (the hand-back gives
+#: both counts per reader): the line's floor on L, rule 52's floor on |felt|
+#: (`mood.OBJECT_MIN_CHARGE` 0.30 before), rule 51's (`MUSIC_MIN_CHARGE`).
+#: THE REPLAY (12-12, the live rows streamed read-only to gx10-2, the week
+#: to 05:21Z; today's rows against the apply's): the self block's names 8 / 8;
+#: relief's and the slot's 5 / 5; rule 52's fires 92 / 86 (tick every 900 s
+#: over the object sightings; the live week's rows show 317 under the rows
+#: as they then were); `_taste_match`'s pool 242 / 210; explore's
+#: 239 / 210; `interest_work`'s 288 / 210 (239 of today's 288 are not retired:
+#: 3.2 now honours `retired`); `care_lines`' 328 / 289; `offer_tastes`' 3 / 3;
+#: the KINDS 3 / 3.
+LINE_MIN_L = 0.05
+OBJECT_MIN_FELT = 0.03
+#: Rule 51 was not replayed (0 fires in the week); today's 0.12 of a 0.7
+#: want, on the new scale.
+MUSIC_MIN_FELT = 0.03
+#: Rule 52's hold on the new scale: its last reaction holds the class with
+#: the class's own want times this (`mood.OBJECT_W` 1.0 over a one-verdict
+#: want of 0.7 before): every taste held as long as a verdict's was, half an
+#: hour, a deep one too (a flat weight under the new wants would hold none).
+OBJECT_HOLD_PER_WANT = 1.0 / VERDICT_MAG
+#: "Has stood" (`stood`: selfhood's offer, the appraiser's KINDS): K over this
+#: (about five spaced returns; at K > 0 the offer's pool went from 3 to 29).
+STOOD_K = 0.27
+#: The line in depth mode: the deepest by L, at least one of each sign when
+#: both exist; F under `STALE_F` is marked. ONE line where there were two
+#: (five tastes and four kinds of moment): as many names as both carried.
+DEPTH_LINE_MAX = 8
+STALE_F = 0.1
+STALE_MARK = "it has been a while"
+#: The row's `joined_into` (947a's pointer; `taste_join.JOINED_INTO`).
+JOINED = "joined_into"
+
+
+def depth_view(row: Mapping[str, Any] | None, now: float | None = None) -> dict[str, Any]:
+    """BRIEF 947b (design 3.4): what the console and `taste_origin.held` show
+    of a taste: sign, L, K, R, F (faded to `now`), felt, pull, its occasions
+    (date, wording, primed, sign; strength is the one fixed s), `said_as`,
+    `joined_into`. Empty numbers (None) for a row with no depth yet."""
+    from . import taste_depth
+
+    row = row if isinstance(row, Mapping) else {}
+    at = _now(now)
+    depth = row.get(DEPTH) if has_depth(row) else None
+    k, r, f = taste_depth.parts(depth, at) if depth else (None, None, None)
+    occ = [{"date": iso(as_float(o.get("at")))[:10] if o.get("at") is not None else None,
+            "sign": o.get("sign"), "words": o.get("words"), "primed": bool(o.get("primed")),
+            "exchange": o.get("exchange"), "from": o.get("from")}
+           for o in row.get(OCCASIONS) or () if isinstance(o, Mapping)]
+    return {"sign": depth.get("sign") if depth else None,
+            "L": None if depth is None else round(taste_depth.level(depth, at), 4),
+            "K": None if k is None else round(k, 4), "R": None if r is None else round(r, 4),
+            "F": None if f is None else round(f, 4),
+            "felt": round(felt(row, at), 4), "pull": round(pull(row, at), 4),
+            #: the survivor's count is its replay's (its joined rows' too)
+            "occasion_count": int(depth.get("n") or 0) if depth else len(occ),
+            "occasions": occ,
+            "said_as": list(row.get(SAID_AS) or ()), "joined_into": row.get(JOINED)}
+
+
+def floors(state: Mapping[str, Any] | None, *, old_object: float, old_music: float
+           ) -> tuple[float, float, float | None]:
+    """BRIEF 947b: mood rule 52's floor on what `resolve` returns, rule 51's,
+    and rule 52's hold per unit of want (484 (10)'s pressure; None: today's
+    flat `OBJECT_W`): the new scale's after the apply, the caller's own
+    before."""
+    if depth_on(state):
+        return OBJECT_MIN_FELT, MUSIC_MIN_FELT, OBJECT_HOLD_PER_WANT
+    return old_object, old_music, None
+
+
+def depth_on(state: Mapping[str, Any] | None) -> bool:
+    """BRIEF 947b: the apply has run on this row (the one keyspace, the new
+    scale's thresholds)."""
+    return isinstance(state, Mapping) and bool(state.get(DEPTH_ON))
+
+
+def has_depth(row: Mapping[str, Any] | None) -> bool:
+    return isinstance(row, Mapping) and isinstance(row.get(DEPTH), Mapping)
+
+
+def _now(now: float | None) -> float:
+    return time.time() if now is None else float(now)
+
+
+def felt(row: Mapping[str, Any] | None, now: float | None = None) -> float:
+    """BRIEF 947b: `sign · L`, how it feels about the thing in front of it; 0
+    for a retired or a joined row. A row with no depth: `gated` (today's)."""
+    if not isinstance(row, Mapping):
+        return 0.0
+    if not has_depth(row):
+        return gated(row)
+    if retired(row) or row.get(JOINED):
+        return 0.0
+    from . import taste_depth
+
+    return taste_depth.felt(row[DEPTH], _now(now))
+
+
+def pull(row: Mapping[str, Any] | None, now: float | None = None) -> float:
+    """BRIEF 947b: `sign · L · (w + (1 − w)·F)`, how much it draws attention
+    unprompted. A row with no depth: `gated` (today's)."""
+    if not isinstance(row, Mapping):
+        return 0.0
+    if not has_depth(row):
+        return gated(row)
+    if retired(row) or row.get(JOINED):
+        return 0.0
+    from . import taste_depth
+
+    return taste_depth.pull(row[DEPTH], _now(now))
+
+
+def stood(row: Mapping[str, Any] | None) -> bool:
+    """"Has stood": a depth row with something KEPT (K > 0, design 3.2's
+    table); a row with no depth, today's gate (its nights cleared it)."""
+    if not isinstance(row, Mapping) or retired(row):
+        return False
+    if has_depth(row):
+        return not row.get(JOINED) and float(row[DEPTH].get("K") or 0.0) > STOOD_K
+    return gated(row) != 0.0
+
+
+def reader_rows(state: Mapping[str, Any] | None, old: str) -> list[tuple[str, dict[str, Any]]]:
+    """The rows a reader looks over. Before the apply, today's split on the
+    key: `old` "things" (no `concept::` prefix), "concepts" (only it) or
+    "all". After it, ONE KEYSPACE: every row, a joined one left out (its
+    occasions are its survivor's)."""
+    targets = (state or {}).get("targets") if isinstance(state, Mapping) else None
+    out: list[tuple[str, dict[str, Any]]] = []
+    for raw, row in (targets or {}).items():
+        if not isinstance(row, Mapping):
+            continue
+        key = str(raw)
+        if depth_on(state):
+            if row.get(JOINED):
+                continue
+        elif old != "all" and (old == "concepts") != key.startswith(CONCEPT_PREFIX):
+            continue
+        out.append((key, dict(row)))
+    return out
+
+
+def gated(row: Mapping[str, Any], now: float | None = None) -> float:
     """Rule 112's `_gated`: the charge a consumer is allowed to feel.
 
     BRIEF 930: 0 for a retired row, so no reader feels it (the gate's gain
     through `resolve`, the relief prompt's and the project slot's
-    `taste_line`, music's `_taste_match`)."""
+    `taste_line`, music's `_taste_match`). BRIEF 947b: a row with a depth
+    is read by it (`felt`); before the apply no row has one."""
     if retired(row):
         return 0.0
+    if has_depth(row):
+        return felt(row, now)
     charge, conf = _row_charge(row), _row_conf(row)
     if charge >= 0 and conf >= TAU_POS:
         return charge
@@ -313,17 +481,20 @@ def _keep_label(row: dict[str, Any], label: str | None, fallback: str) -> None:
         row[SAID_AS] = [*kept, said][-SAID_AS_MAX:]
 
 
-def matches(key: str, row_key: str, row: Mapping[str, Any]) -> bool:
+def matches(key: str, row_key: str, row: Mapping[str, Any], *, keywords: bool = True) -> bool:
     """Rule 114, `taste.py:148-173`: containment either way, or a whole long word.
 
     Candidates are the row's key plus its normalised keywords. There is
     deliberately no exact-key early return, so a keyword can match where the
-    key does not.
+    key does not. BRIEF 947b: after the apply `keywords` is False (the row
+    shape drops them): the key and the label only.
     """
     target = slug(key)
     if not target:
         return False
-    candidates = [slug(row_key), *(slug(word) for word in (row.get("keywords") or ()))]
+    words = (row.get("keywords") or ()) if keywords else (str(row.get("label") or ""),)
+    own = str(row_key) if keywords else str(row_key).removeprefix(CONCEPT_PREFIX)
+    candidates = [slug(own), *(slug(word) for word in words)]
     for candidate in candidates:
         if not candidate:
             continue
@@ -348,14 +519,13 @@ def resolve_state(
     """
     try:
         best = 0.0
-        for row_key, row in (state.get("targets") or {}).items():
-            if str(row_key).startswith(CONCEPT_PREFIX):
-                continue
+        one = depth_on(state)
+        for row_key, row in reader_rows(state, "things"):
             if row.get("kind") in exclude_kinds:
                 continue
-            if not matches(key, str(row_key), row):
+            if not matches(key, str(row_key), row, keywords=not one):
                 continue
-            charge = gated(row)
+            charge = felt(row)
             if abs(charge) > abs(best):
                 best = charge
         return best
@@ -365,16 +535,20 @@ def resolve_state(
 
 def lookup(state: Mapping[str, Any], key: str) -> tuple[str, dict[str, Any]] | None:
     """Rule 115: gated matches preferred, else all; the largest |charge| wins."""
+    one = depth_on(state)
     found: list[tuple[str, dict[str, Any]]] = [
-        (str(row_key), dict(row))
-        for row_key, row in (state.get("targets") or {}).items()
-        if not str(row_key).startswith(CONCEPT_PREFIX) and matches(key, str(row_key), row)
+        (k, r) for k, r in reader_rows(state, "things")
+        if matches(key, k, r, keywords=not one)
     ]
     if not found:
         return None
     found = [(k, r) for k, r in found if not retired(r)]  # BRIEF 930
     gated_rows = [(k, r) for k, r in found if gated(r) != 0.0]
     pool = gated_rows or found
+    if not pool:
+        return None
+    if one:
+        return max(pool, key=lambda item: abs(felt(item[1])))
     return max(pool, key=lambda item: abs(_row_charge(item[1])))
 
 
@@ -431,8 +605,13 @@ def note_concept(
 
 def resolve_concept(state: Mapping[str, Any], concept_id: str) -> float:
     """Rule 119: the gated charge of exactly that concept row."""
-    row = (state.get("targets") or {}).get(CONCEPT_PREFIX + slug(concept_id))
-    return gated(row) if isinstance(row, Mapping) else 0.0
+    targets = state.get("targets") or {}
+    row = targets.get(CONCEPT_PREFIX + slug(concept_id))
+    if depth_on(state) and not isinstance(row, Mapping):
+        row = targets.get(slug(concept_id))  # BRIEF 947b: one keyspace
+    if isinstance(row, Mapping) and depth_on(state) and row.get(JOINED):
+        row = targets.get(str(row[JOINED]))
+    return felt(row) if isinstance(row, Mapping) else 0.0
 
 
 def concept_candidates(state: Mapping[str, Any], k: int = CONCEPT_CANDIDATES_K) -> list[str]:
@@ -448,6 +627,12 @@ def concept_candidates(state: Mapping[str, Any], k: int = CONCEPT_CANDIDATES_K) 
     behaviour used to sit, and it is the same rule about the same rows -- a
     word that names nothing is no use to the appraiser either.
     """
+    if depth_on(state):
+        #: BRIEF 947b: `felt`, and "has stood" is K > 0; the deepest first.
+        held = [(key, row) for key, row in reader_rows(state, "concepts")
+                if stood(row) and has_content_word(_label(key, row))]
+        held.sort(key=lambda item: (-abs(felt(item[1])), item[0]))
+        return [_label(key, row) for key, row in held[:k]]
     rows = [
         (str(key), row)
         for key, row in (state.get("targets") or {}).items()
@@ -483,7 +668,8 @@ def gated_themes(state: Mapping[str, Any]) -> list[str]:
 
 
 def decay_and_prune_concepts(
-    state: dict[str, Any], today: str, *, day_index: Callable[[str], float]
+    state: dict[str, Any], today: str, *, day_index: Callable[[str], float],
+    cfg: Mapping[str, float] | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     """Rule 118: nightly concept decay, then the prune. Confidence is untouched.
 
@@ -491,6 +677,8 @@ def decay_and_prune_concepts(
     and this stays a pure function. Task 15 calls it from the becoming digest;
     it is here because rule 118 is a taste rule.
     """
+    if depth_on(state):
+        return nightly_depth(state, now=now, cfg=cfg)  # BRIEF 947b
     targets = dict(state.get("targets") or {})
     for key in list(targets):
         if not key.startswith(CONCEPT_PREFIX):
@@ -517,18 +705,119 @@ def decay_and_prune_concepts(
     return state
 
 
+#: BRIEF 947b: the mark on a row the nightly retired because its L stayed
+#: under `taste_depth.RETIRE_L` for `RETIRE_DAYS` (nothing deleted; its next
+#: occasion takes the mark off and builds on what the row holds).
+FADED = "faded"
+LOW_SINCE = "low_since"
+
+
+def nightly_depth(state: dict[str, Any], *, now: float | None,
+                  cfg: Mapping[str, float] | None = None) -> dict[str, Any]:
+    """BRIEF 947b: the nightly pass after the apply, in place of rule 118's
+    decay and prune. The read settings (H, w) restamped on each depth, a row
+    whose L has stayed under `RETIRE_L` for `RETIRE_DAYS` retired BY ROW
+    (`FADED` in its mark; nothing deleted), and the lines re-rendered with R
+    faded to `now`."""
+    from . import taste_depth
+
+    at = _now(now)
+    targets = dict(state.get("targets") or {})
+    for key, held in list(targets.items()):
+        if not has_depth(held) or retired(held) or held.get(JOINED):
+            continue
+        row = dict(held)
+        row[DEPTH] = taste_depth.restamp(row[DEPTH], cfg) if cfg else row[DEPTH]
+        if taste_depth.level(row[DEPTH], at) >= taste_depth.RETIRE_L:
+            row.pop(LOW_SINCE, None)
+        else:
+            since = as_float(row.get(LOW_SINCE), at)
+            row[LOW_SINCE] = since
+            if at - since >= taste_depth.RETIRE_DAYS * taste_depth.DAY:
+                row[RETIRED] = {"at": iso(at), "origin": row.get("origin"), FADED: True,
+                                "why": "faded: L stayed under RETIRE_L for RETIRE_DAYS",
+                                "retire_l": taste_depth.RETIRE_L,
+                                "retire_days": taste_depth.RETIRE_DAYS}
+        targets[key] = row
+    state["targets"] = targets
+    refresh_lines(state, now=at)
+    return state
+
+
 # ------------------------------------------------------------------- lines
 
 
-def refresh_lines(state: dict[str, Any]) -> dict[str, Any]:
+def refresh_lines(state: dict[str, Any], *, now: float | None = None) -> dict[str, Any]:
     """Rule 120: both self-block lines, recomputed on every save."""
-    state["line"] = taste_line(state)
+    state["line"] = taste_line(state, now=now)
     state["concept_line"] = concept_line(state)
     return state
 
 
-def taste_line(state: Mapping[str, Any]) -> str:
-    """Rule 120: likes first up to `TASTE_BLOCK_MAX`, dislikes fill the rest."""
+def line_picks(state: Mapping[str, Any], *, now: float | None = None,
+               limit: int = DEPTH_LINE_MAX, by: str = "felt"
+               ) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 947b: the line's tastes after the apply: the deepest by L
+    whatever the sign (L at least `LINE_MIN_L`), at least one of each sign
+    when both exist; `by` "pull" ranks them by what draws it unprompted (the
+    relief prompt's and the project slot's line). Pure."""
+    at = _now(now)
+    rows = [(k, r) for k, r in reader_rows(state, "things")
+            if has_depth(r) and not retired(r) and has_content_word(_label(k, r))
+            and abs(felt(r, at)) >= LINE_MIN_L]
+    rank = felt if by == "felt" else pull
+    rows.sort(key=lambda item: (-abs(rank(item[1], at)), item[0]))
+    picked = rows[:limit]
+    for sign in (1, -1):
+        if rows and not any(felt(r, at) * sign > 0 for _k, r in picked):
+            other = next(((k, r) for k, r in rows if felt(r, at) * sign > 0), None)
+            if other is not None and picked:
+                picked = [*picked[:limit - 1], other] if len(picked) >= limit \
+                    else [*picked, other]
+    return picked
+
+
+def depth_line(state: Mapping[str, Any], *, now: float | None = None, by: str = "felt",
+               limit: int = DEPTH_LINE_MAX) -> str:
+    """BRIEF 947b: the one taste line after the apply (`line_picks`), likes
+    and dislikes each in depth order; a taste not fresh (F under `STALE_F`)
+    is marked "it has been a while"."""
+    from . import taste_depth
+
+    at = _now(now)
+    picks = line_picks(state, now=at, by=by, limit=limit)
+
+    def word(k: str, r: Mapping[str, Any]) -> str:
+        stale = taste_depth.freshness(r.get(DEPTH), at) < STALE_F
+        return _label(k, r) + (f" ({STALE_MARK})" if stale else "")
+
+    likes = [word(k, r) for k, r in picks if felt(r, at) > 0]
+    dislikes = [word(k, r) for k, r in picks if felt(r, at) < 0]
+    parts = []
+    if likes:
+        parts.append("you're drawn to " + ", ".join(likes))
+    if dislikes:
+        parts.append("you're cool on " + ", ".join(dislikes))
+    return "Taste: " + " · ".join(parts) if parts else ""
+
+
+def taste_line(state: Mapping[str, Any], *, now: float | None = None) -> str:
+    """Rule 120: likes first up to `TASTE_BLOCK_MAX`, dislikes fill the rest.
+    BRIEF 947b: after the apply, `depth_line`."""
+    if depth_on(state):
+        return depth_line(state, now=now)
+    return _old_line(state)
+
+
+def liked_line(state: Mapping[str, Any], *, now: float | None = None) -> str:
+    """BRIEF 947b: the line the relief prompt ("What you like") and the
+    project slot take: ranked by `pull` after the apply; today's line before."""
+    if depth_on(state):
+        return depth_line(state, now=now, by="pull", limit=TASTE_BLOCK_MAX)
+    return _old_line(state)
+
+
+def _old_line(state: Mapping[str, Any]) -> str:
     rows = [
         (str(key), row)
         for key, row in (state.get("targets") or {}).items()
@@ -547,7 +836,11 @@ def taste_line(state: Mapping[str, Any]) -> str:
 
 
 def concept_line(state: Mapping[str, Any]) -> str:
-    """Rule 120: the concept line, truncated before it is guarded."""
+    """Rule 120: the concept line, truncated before it is guarded. BRIEF
+    947b: after the apply there is one keyspace and one line (`depth_line`):
+    this is empty."""
+    if depth_on(state):
+        return ""
     rows = [
         (str(key), row)
         for key, row in (state.get("targets") or {}).items()
@@ -743,6 +1036,15 @@ def save(store: StoreLike, state: Mapping[str, Any]) -> None:
     landed. Every write of `mind.taste` is this one (the verdicts, the
     concepts' decay, the promoted opinions' notes, 930's retire)."""
     whole = {**state, WRITTEN_AT: time.time()}
+    if depth_on(whole):
+        #: BRIEF 947b: after the apply EVERY row has a depth, so no row is
+        #: ever read by its old charge (a row the old writers made since --
+        #: the miner's own `note` -- starts at nothing until an occasion).
+        from . import taste_depth
+
+        whole["targets"] = {k: (r if has_depth(r) or not isinstance(r, Mapping)
+                                else {**dict(r), DEPTH: taste_depth.blank()})
+                            for k, r in (whole.get("targets") or {}).items()}
     if save_guarded(store, STATE, whole, writer=WRITER):
         write_standing(store, whole)
 
@@ -764,7 +1066,9 @@ STANDING_STATE = "mind.standing.taste"
 #: row from an EARLIER landing never overwrites a later one's.
 WRITTEN_AT = "written_at"
 #: A target's fields the turn-side readers use (`gated`, `_label`).
-STANDING_FIELDS: tuple[str, ...] = ("label", "charge", "conf")
+STANDING_FIELDS: tuple[str, ...] = ("label", "charge", "conf",
+                                     #: BRIEF 947b: `felt`/`pull` and one keyspace.
+                                     DEPTH, JOINED)
 
 
 def standing_row(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -776,6 +1080,7 @@ def standing_row(state: Mapping[str, Any]) -> dict[str, Any]:
             "targets": {str(k): {f: row[f] for f in STANDING_FIELDS if f in row}
                         for k, row in targets.items()
                         if isinstance(row, Mapping) and not retired(row)},
+            DEPTH_ON: state.get(DEPTH_ON),
             "row_ts": state.get(WRITTEN_AT)}
 
 
@@ -808,7 +1113,8 @@ def load_standing(store: StoreLike) -> dict[str, Any]:
     targets = row.get("targets") if isinstance(row.get("targets"), Mapping) else {}
     return {"line": str(row.get("line") or ""),
             "concept_line": str(row.get("concept_line") or ""),
-            "targets": {str(k): dict(v) for k, v in targets.items() if isinstance(v, Mapping)}}
+            "targets": {str(k): dict(v) for k, v in targets.items() if isinstance(v, Mapping)},
+            DEPTH_ON: row.get(DEPTH_ON)}
 
 
 def resolve(store: StoreLike, key: str, *, exclude_kinds: Sequence[str] = ()) -> float:
@@ -1018,7 +1324,7 @@ def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Ver
     in_room = minted and slug(str(verdict.target)) in plan["room"]
     plan["judged"].append({"turn_id": turn_id, "text": text, "verdict": verdict,
                            "minted": minted, "in_room": in_room,
-                           "date": _turn_date(row, now),
+                           "date": _turn_date(row, now), "ts": row.get("ts"),
                            "declined_pronoun": declined_pronoun,
                            "origin": dict(origin) if origin is not None else None,
                            "declined": declined, "felt": felt})
@@ -1044,6 +1350,14 @@ def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]
     summary["same_occasion"] = sum(1 for j in judged_rows if j.get("repeat"))
     #: Saved even at zero, so each row's `updated_at` says the miner ran.
     _verdicts_onto_taste(store, judged_rows, now=now)
+    #: BRIEF 947b: ONE `taste.occasion` ROW PER OCCASION (the taste, its
+    #: sign, the exchange and its own time, the turns, the wording, origin,
+    #: primed), outside the guarded run.
+    for j in judged_rows:
+        if j.get("occasion"):
+            append_ledger(store, LEDGER_SOURCE, {"event": OCCASION_EVENT, **j["occasion"],
+                                                 "ts": now}, writer=WRITER)
+    summary["occasions"] = sum(1 for j in judged_rows if j.get("occasion"))
     #: TASK 300, step 4: "a minted verdict is also an opinion", saved through
     #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`.
     minted_opinions = _verdicts_onto_opinions(store, judged_rows)
@@ -1136,11 +1450,125 @@ def occasions(store: StoreLike, plan: dict[str, Any]) -> None:
             log.warning("taste: the exchange could not be read", exc_info=True)
             start = None
         j["exchange"] = start if start is not None else turn_id
+        #: BRIEF 947b: the occasion's time is the EXCHANGE'S OWN (its first
+        #: turn's stamp), never the miner's clock: a backlog is not a binge.
+        j["at"] = exchange_time(store, j["exchange"], fallback=j.get("ts"))
         key = _taste_key(j)
         held = {as_int(x) for x in ((targets.get(key) or {}).get(EXCHANGES) or ())}
         occasion = (key, j["exchange"])
         j["repeat"] = occasion in seen or j["exchange"] in held
         seen.add(occasion)
+
+
+def exchange_time(store: StoreLike, exchange: Any, *, fallback: Any = None) -> float | None:
+    """BRIEF 947b: the stamp (epoch s) of the exchange's first turn; else the
+    line's own (`fallback`, a `turns.ts`), else None. Reads only."""
+    from .taste_origin import _stamp
+
+    try:
+        got = list(store.query("turns", where={"id": as_int(exchange)}, limit=1) or ())
+    except Exception:  # noqa: BLE001 - an unread turn is the line's own time
+        got = []
+    at = _stamp(got[0].get("ts")) if got else None
+    return at if at is not None else _stamp(fallback)
+
+
+def home_key(targets: Mapping[str, Any], key: str) -> str:
+    """BRIEF 947b, ONE KEYSPACE: where an occasion of `key` is written after
+    the apply. The row of that key, else its other-prefix twin when only that
+    is held, else `key` (a new row). The depth it moves is the home's
+    survivor's (`survivor`)."""
+    if key in targets:
+        return key
+    bare = key.removeprefix(CONCEPT_PREFIX)
+    other = bare if key.startswith(CONCEPT_PREFIX) else CONCEPT_PREFIX + bare
+    return other if isinstance(targets.get(other), Mapping) else key
+
+
+def survivor(targets: Mapping[str, Any], key: str) -> str:
+    """The row whose depth `key`'s occasions move: its pointer's, one level."""
+    row = targets.get(key)
+    into = row.get(JOINED) if isinstance(row, Mapping) else None
+    return str(into) if into and isinstance(targets.get(str(into)), Mapping) else key
+
+
+def occasion_of(j: Mapping[str, Any], key: str) -> dict[str, Any]:
+    """One occasion as a row keeps it and `taste.occasion` logs it."""
+    verdict = j["verdict"]
+    origin = j.get("origin") if isinstance(j.get("origin"), Mapping) else {}
+    return {"key": key, "at": j.get("at"), "sign": 1 if verdict.polarity > 0 else -1,
+            "exchange": j.get("exchange"), "turns": [j.get("turn_id")],
+            "words": str(verdict.target or ""), "origin": origin.get("origin"),
+            "primed": bool(j.get("primed")), "from": "live"}
+
+
+def keep_occasion(row: dict[str, Any], occ: Mapping[str, Any]) -> bool:
+    """`occ` onto the row's `OCCASIONS`, once per exchange (the newest
+    `OCCASIONS_MAX`); False when its exchange is already there."""
+    held = list(row.get(OCCASIONS) or ())
+    if occ.get("exchange") is not None and any(
+            o.get("exchange") == occ.get("exchange") for o in held if isinstance(o, Mapping)):
+        return False
+    row[OCCASIONS] = [*held, dict(occ)][-OCCASIONS_MAX:]
+    return True
+
+
+def _record_occasion(state: dict[str, Any], j: dict[str, Any], key: str, *, now: float,
+                     cfg: Mapping[str, float] | None) -> None:
+    """BRIEF 947b: the minted line's occasion on the row it was written under;
+    after the apply, its survivor's depth moved by it (one fixed `s`)."""
+    from . import taste_depth
+
+    targets = state.setdefault("targets", {})
+    row = dict(targets.get(key) or {"label": str(j["verdict"].target), "kind": "topic"})
+    occ = occasion_of(j, key)
+    if occ["at"] is None:
+        occ["at"] = now
+    if not keep_occasion(row, occ):
+        return
+    if retired(row) and row[RETIRED].get(FADED):
+        row.pop(RETIRED)  # a faded row comes back with what it holds
+    targets[key] = row
+    j["occasion"] = occ
+    if not depth_on(state):
+        return  # INERT before the apply: the occasion is kept, no depth
+    home = survivor(targets, key)
+    held = dict(targets[home])
+    held[DEPTH] = taste_depth.occur(held.get(DEPTH), occ["sign"], float(occ["at"]), cfg)
+    held.pop(LOW_SINCE, None)
+    targets[home] = held
+
+
+def replay_all(state: dict[str, Any], cfg: Mapping[str, float] | None = None
+               ) -> dict[str, Any]:
+    """BRIEF 947b: every row's depth as the REPLAY of its occasions: a
+    survivor's are its own and those of every row joined into it (947a's
+    pointer), one per exchange; a joined row holds none of its own (it reads
+    as nothing). Join, un-join and the apply all come here. Pure on `state`."""
+    from . import taste_depth
+
+    targets = {k: dict(r) for k, r in (state.get("targets") or {}).items()
+               if isinstance(r, Mapping)}
+    groups: dict[str, list[Mapping[str, Any]]] = {}
+    for key, row in targets.items():
+        home = survivor(targets, key)
+        groups.setdefault(home, []).extend(
+            o for o in row.get(OCCASIONS) or () if isinstance(o, Mapping))
+    for key, row in targets.items():
+        if row.get(JOINED) and survivor(targets, key) != key:
+            row[DEPTH] = taste_depth.blank()
+            continue
+        seen: set[Any] = set()
+        occ: list[tuple[float, int]] = []
+        for o in sorted(groups.get(key) or (), key=lambda o: as_float(o.get("at"))):
+            mark = o.get("exchange") if o.get("exchange") is not None else id(o)
+            if mark in seen or o.get("at") is None:
+                continue
+            seen.add(mark)
+            occ.append((as_float(o.get("at")), 1 if as_int(o.get("sign")) > 0 else -1))
+        row[DEPTH] = taste_depth.replay(occ, cfg)
+    state["targets"] = {**dict(state.get("targets") or {}), **targets}
+    return state
 
 
 def _note_exchange(row: dict[str, Any], exchange: Any) -> None:
@@ -1158,6 +1586,11 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
     exchange (`repeat`, or the row's `exchanges` as read here) writes
     nothing."""
     state = load(store)
+    cfg = None
+    if depth_on(state):
+        from . import taste_depth
+
+        cfg = taste_depth.read(store)
     for j in judged:
         if not j["minted"] or j.get("repeat"):
             continue
@@ -1165,6 +1598,17 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
         if exchange is not None and exchange in (
                 ((state.get("targets") or {}).get(_taste_key(j)) or {}).get(EXCHANGES) or ()):
             continue
+        if depth_on(state):
+            #: BRIEF 947b, ONE KEYSPACE: an occasion of a thing whose row is
+            #: held under the other prefix goes there, and nothing else is
+            #: written (no second row for one thing).
+            want = _taste_key(j)
+            home = home_key(state.get("targets") or {}, want)
+            if home != want:
+                if j.get("origin") is not None:
+                    _unretire(state, home, now=now)
+                _record_occasion(state, j, home, now=now, cfg=cfg)
+                continue
         verdict = j["verdict"]
         #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
         #: DISCRIMINATOR IS `objects` AND NOT `candidates`.** The candidate
@@ -1196,6 +1640,10 @@ def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], 
             row = dict(state["targets"][key])
             _note_exchange(row, exchange)
             state["targets"][key] = row
+        #: BRIEF 947b: the occasion, kept on the row (and, after the apply,
+        #: moving its survivor's depth).
+        _record_occasion(state, j, key, now=now, cfg=cfg)
+    refresh_lines(state)
     save(store, state)
 
 

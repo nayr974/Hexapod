@@ -165,11 +165,10 @@ def likes(store: StoreLike) -> list[tuple[str, float]]:
             best[key] = (label, round(float(charge), 4))
 
     try:
-        standing = taste.load_standing(store)
-        for key, row in (standing.get("targets") or {}).items():
-            if not isinstance(row, Mapping) or str(key).startswith(taste.CONCEPT_PREFIX):
-                continue
-            add(str(row.get("label") or key), taste.gated(row))
+        #: BRIEF 947b: `pull` over the one keyspace after the apply.
+        for key, row in taste.reader_rows(taste.load_standing(store), "things"):
+            add(str(row.get("label") or key.removeprefix(taste.CONCEPT_PREFIX)),
+                taste.pull(row))
     except Exception:  # noqa: BLE001 - no taste read is no taste ground
         log.warning("explore: the tastes could not be read", exc_info=True)
     try:

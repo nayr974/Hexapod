@@ -138,14 +138,18 @@ def _slow_admission(engine, store, monkeypatch):
     monkeypatch.setattr(engine, "_record_name_fixup", slow)
 
 
+#: BRIEF 947b RIDER (the load flake, for cause): the late and invited fakes
+#: hand back the wait as a COROUTINE, so its 200 ms start when the engine
+#: awaits it, inside its own leg. As a future started beside recall (the
+#: engine starts both before recall), the time recall took came off the
+#: wait, so under the full suite's load (recall 60 ms) the leg read about
+#: 140 ms, under its floor of 180: red under load, green alone.
 def _slow_late(engine, store, monkeypatch):
-    monkeypatch.setattr(engine, "_start_late",
-                        lambda *a, **k: asyncio.ensure_future(_sleep_future()))
+    monkeypatch.setattr(engine, "_start_late", lambda *a, **k: _sleep_future())
 
 
 def _slow_invited(engine, store, monkeypatch):
-    monkeypatch.setattr(engine, "_start_invited_reads",
-                        lambda run: asyncio.ensure_future(_sleep_future()))
+    monkeypatch.setattr(engine, "_start_invited_reads", lambda run: _sleep_future())
 
 
 def _slow_presence(engine, store, monkeypatch):

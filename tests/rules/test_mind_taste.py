@@ -510,7 +510,9 @@ def test_miner_mints_and_advances_the_cursor(store):
                          objects=["teapot", "wall clock"])
     assert summary["minted"] == 2
     assert summary["cursor"] == 2
-    shadow = store.query("ledger", where={"source": "taste"})
+    #: BRIEF 947b: each mint also writes its `taste.occasion` row.
+    shadow = [r for r in store.query("ledger", where={"source": "taste"})
+              if r["json"]["event"] == "verdict_shadow"]
     assert len(shadow) == 2
     assert shadow[0]["json"]["event"] == "verdict_shadow"
     assert shadow[0]["json"]["minted"] is True

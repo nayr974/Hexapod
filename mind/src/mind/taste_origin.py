@@ -640,7 +640,10 @@ def held(store: StoreLike, *, caught_too: bool = False) -> list[dict[str, Any]]:
                     "polarity": 1 if charge >= 0 else -1,
                     "line": str(row.get("gloss") or ""),
                     "ref": min(refs, key=lambda r: int(r)) if refs else None,
-                    "gated": taste.gated(row)})
+                    "gated": taste.gated(row),
+                    #: BRIEF 947b: occasions, L, K, R, F.
+                    "depth": {k: v for k, v in taste.depth_view(row).items()
+                              if k in ("sign", "L", "K", "R", "F", "occasion_count")}})
     opinions = (read_state(store, "mind.opinions") or {}).get("opinions") or {}
     for key, row in opinions.items() if isinstance(opinions, Mapping) else ():
         caught = caught_too and isinstance(row, Mapping) and _caught_mark(row)

@@ -2070,9 +2070,17 @@ def interest_work(source: Mapping[str, Any], page: Mapping[str, Any] | None,
     topic = slug(str(source.get("text") or ""))
     tally = page_tally(page)
     mine = list(steps.get(topic) or ())
-    liked = [as_float(r.get("last")) for k, r in targets.items()
-             if isinstance(r, Mapping) and str(r.get("src") or "") in VOICED_SOURCES
-             and as_float(r.get("charge")) > 0.0 and taste.matches(topic, str(k), r)]
+    if any(taste.has_depth(r) for r in targets.values()):
+        #: BRIEF 947b: after the apply, `pull` and the label alone (no `src`,
+        #: no `keywords`), a retired or joined row left out; its newest is
+        #: its last occasion's time.
+        liked = [as_float((r.get(taste.DEPTH) or {}).get("t")) for k, r in targets.items()
+                 if isinstance(r, Mapping) and taste.pull(r) > 0.0
+                 and taste.matches(topic, str(k), r, keywords=False)]
+    else:
+        liked = [as_float(r.get("last")) for k, r in targets.items()
+                 if isinstance(r, Mapping) and str(r.get("src") or "") in VOICED_SOURCES
+                 and as_float(r.get("charge")) > 0.0 and taste.matches(topic, str(k), r)]
     #: BRIEF 928 (b): its exploring found it and kept its first finding.
     own = 1 if source.get(SLOT_CHOSEN) else 0
     work = tally["work"] + len(mine) + len(liked) + own
@@ -2142,7 +2150,7 @@ def own_ground(store: StoreLike | None,
             else:
                 out["left_out"]["findings"] += 1
     out["interests"] = [t for *_k, t in sorted(ranked)][:OWN_INTERESTS]
-    line = taste.taste_line(tstate) if tstate else ""
+    line = taste.liked_line(tstate) if tstate else ""  # BRIEF 947b: by `pull`
     if line:
         out["tastes"].append(truncate(line, 2 * SOURCE_CHARS))
     try:

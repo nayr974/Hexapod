@@ -1160,7 +1160,9 @@ def test_339_THE_SAME_ANSWER_MINTS_WHEN_THE_ENGINE_NAMES_THE_THING(store):
 
     assert summary["minted"] == 1 and summary["concepts"] == 1
     assert f"{taste.CONCEPT_PREFIX}that smell" in charges(store)
-    shadow, = store.query("ledger", where={"source": "taste"})
+    #: BRIEF 947b: the mint also writes its `taste.occasion` row.
+    shadow, = [r for r in store.query("ledger", where={"source": "taste"})
+               if r["json"]["event"] == "verdict_shadow"]
     assert shadow["json"]["answer"] == q.VERDICT_LIKES
 
 

@@ -2202,7 +2202,12 @@ def _decay_concepts(store: StoreLike, day: str) -> tuple[int, int]:
     brain's verdict miner writes the row too)."""
     state = taste_engine.load(store)
     before = len(state.get("targets") or {})
-    taste_engine.decay_and_prune_concepts(state, day, day_index=_day_index)
+    cfg = None
+    if taste_engine.depth_on(state):
+        from . import taste_depth
+
+        cfg = taste_depth.read(store)  # BRIEF 947b: the nightly re-render
+    taste_engine.decay_and_prune_concepts(state, day, day_index=_day_index, cfg=cfg)
     taste_engine.save(store, state)
     return before, len(state.get("targets") or {})
 
@@ -3208,6 +3213,10 @@ def _promote_onto_taste(store: StoreLike, notes: Sequence[Mapping[str, Any]], *,
                         now: float) -> None:
     """BRIEF 552: the promoted opinions noted on `mind.taste`, one guarded run."""
     taste_state = taste_engine.load(store)
+    if taste_engine.depth_on(taste_state):
+        #: BRIEF 947b (design 3.2): after the apply the promotion mints no
+        #: taste row; opinions keep their own row and their readers.
+        return
     for n in notes:
         taste_engine.note(taste_state, n["target"], n["kind"], n["stance"], "opinion",
                           now=now, turn_id=n["ref"])

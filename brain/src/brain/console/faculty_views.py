@@ -234,6 +234,9 @@ def _taste(key: str | None, item: Mapping[str, Any], now: float) -> dict[str, An
         "src": item.get("src") if isinstance(item.get("src"), str) else None,
         "concept": _is_concept(key),
         "last_age_s": _age(item.get("last"), now),
+        #: BRIEF 947b (design 3.4): sign, L, K, R, F, its occasions, said_as,
+        #: joined_into (numbers None before the depth apply).
+        "depth": taste.depth_view(item, now),
     }
 
 

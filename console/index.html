@@ -7075,7 +7075,10 @@ const DOMAINS = [
         group: "Needs", load: somaLoad, glance: somaGlance, fig: "body feel" })],
       ["Opinions", Object.assign(mindSection("opinions", "feel"), { group: "Likes and views", fig: "opinions" })],
       ["Tastes", Object.assign(mindSection("taste", "feel"), {
-        group: "Likes and views", load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
+        group: "Likes and views", load: tasteLoad, glance: tasteGlance, fig: "tastes",
+        //: BRIEF 947b (design 3.4): a taste's depth settings.
+        knobs: ["taste.depth.s", "taste.depth.h_days", "taste.depth.tau_days", "taste.depth.a",
+                "taste.depth.kappa", "taste.depth.b", "taste.depth.w"] })],
       ["Interests", Object.assign(mindSection("interests", "feel"), {
         group: "Likes and views", load: interestsLoad, glance: interestsGlance, fig: "interests" })]
     ] },

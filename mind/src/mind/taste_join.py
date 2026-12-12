@@ -302,6 +302,14 @@ def _save_targets(store: StoreLike, change: Any) -> dict[str, Any]:
 
     state = taste.load(store)
     state["targets"] = change(state.get("targets") or {})
+    if taste.depth_on(state):
+        #: BRIEF 947b (design 3.1 item 6): after the depth apply the
+        #: survivor's numbers are a replay of its occasions, so a join and an
+        #: un-join replay both rows (an un-join restores both exactly).
+        from . import taste_depth
+
+        taste.replay_all(state, taste_depth.read(store))
+        taste.refresh_lines(state)
     taste.save(store, state)
     return state
 

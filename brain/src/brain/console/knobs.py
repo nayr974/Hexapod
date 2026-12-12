@@ -53,6 +53,7 @@ from mind import mood as _mood
 from mind import objects_expiry as _objects_expiry
 from mind import people_expiry as _people_expiry
 from mind import prices as _mind_prices
+from mind import taste_depth as _taste_depth
 
 from ..gateway_voice import second_pass as _second_pass
 from ..social import doubt as _doubt
@@ -309,6 +310,11 @@ CATALOGUE: tuple[KnobSpec, ...] = (
     #: live with no applier: the next tick reads the row.
     *(_spec(p.name, type="float", value=p.default, min=p.low, max=p.high,
             description=p.prices) for p in _mind_prices.SETTINGS),
+    #: --- BRIEF 947b (design 3.4): a taste's depth settings (`mind.taste_depth`):
+    #: s (the one fixed strength), H, tau, a, kappa, b, w. Read by the miner at
+    #: each occasion and by the nightly re-render: live with no applier.
+    *(_spec(p.name, type="float", value=p.default, min=p.low, max=p.high,
+            description=p.prices) for p in _taste_depth.SETTINGS),
     #: --- BRIEF 746 (1): the second listen's pre-roll. Read by the voice
     #: gateway from the store at each turn's onset, so a write is live with no
     #: applier: his next turn reads the row. Default 1.0, 0.5 the way back.
@@ -405,7 +411,8 @@ CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 #: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
 #: live with no applier.
 READ_BY_THE_MIND: frozenset[str] = frozenset(
-    {*(p.name for p in _mind_prices.SETTINGS), _mood.SLOW_RETURN_KNOB})  # BRIEF 848 (2)
+    {*(p.name for p in _mind_prices.SETTINGS), _mood.SLOW_RETURN_KNOB,  # BRIEF 848 (2)
+     *(p.name for p in _taste_depth.SETTINGS)})  # BRIEF 947b
 #: BRIEF 826: the knobs a nightly leg reads from the store itself, at each
 #: night's run: live with no applier.
 READ_BY_THE_NIGHT: frozenset[str] = frozenset({_people_expiry.EXPIRE_DAYS_KNOB,
