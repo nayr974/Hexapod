@@ -45,8 +45,11 @@ def turn(store, role: str, text: str, *, at: float, voiced: bool = False) -> int
 
 def exchange(store, *, at: float, lines: int) -> int:
     first = turn(store, "user", "what do you make of jazz?", at=at)
+    #: BRIEF 970: each exchange's line its own words (the same line again in a
+    #: later exchange is a repeat, not a return)
+    own = " ".join(f"w{int(at)}x{i}" for i in range(12))
     for n in range(lines):
-        turn(store, "assistant", f"I really like jazz, that is my take number {n}.",
+        turn(store, "assistant", f"I really like jazz, that is my take number {n}. {own}",
              at=at + 10 * (n + 1), voiced=True)
     return first
 

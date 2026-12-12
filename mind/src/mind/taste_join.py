@@ -36,6 +36,10 @@ wording it was written under. Un-joining removes the pointer and so restores
 both rows exactly. No chain: a row is not joined into a joined row, nor is a
 row that others point at joined elsewhere. Readers do not yet read the
 pointer (Part B moves every reader and replays the survivor's occasions).
+BRIEF 970's named pair (`named_pair_targets`, applied by name from
+`tools/catch_up_947a_joins.py --join`) is the one exception to the second
+half: it may join a row others point at, which they then follow (one pointer
+written; `taste.survivor` follows the pointers to the end).
 """
 
 from __future__ import annotations
@@ -264,11 +268,15 @@ def joins(result: Mapping[str, Any] | None) -> bool:
 
 # --------------------------------------------------------- a join: a pointer
 
-def join_targets(targets: Mapping[str, Any], key: str, into: str) -> dict[str, Any]:
+def join_targets(targets: Mapping[str, Any], key: str, into: str, *,
+                 carry: bool = False) -> dict[str, Any]:
     """`targets` with row `key` pointing at row `into` (`JOINED_INTO`), every
     other field and row as it was. Pure: the input is not changed. Refused
     for a missing row, a self-join, a row already joined, a joined target, or
-    a row that others are joined into (no chain)."""
+    a row that others are joined into (no chain) -- unless `carry` (BRIEF
+    970's named pair): then the rows joined into `key` keep their pointers
+    and follow it (`taste.survivor` reads the pointers to the end), and
+    un-joining `key` restores all of them exactly."""
     rows = dict(targets)
     for k in (key, into):
         if not isinstance(rows.get(k), Mapping):
@@ -279,7 +287,8 @@ def join_targets(targets: Mapping[str, Any], key: str, into: str) -> dict[str, A
         raise JoinRefused(f"{key!r} is already joined")
     if rows[into].get(JOINED_INTO):
         raise JoinRefused(f"{into!r} is itself joined (no chain)")
-    if any(isinstance(r, Mapping) and r.get(JOINED_INTO) == key for r in rows.values()):
+    if not carry and any(isinstance(r, Mapping) and r.get(JOINED_INTO) == key
+                         for r in rows.values()):
         raise JoinRefused(f"rows are joined into {key!r} (no chain)")
     rows[key] = {**dict(rows[key]), JOINED_INTO: into}
     return rows
@@ -314,13 +323,14 @@ def _save_targets(store: StoreLike, change: Any) -> dict[str, Any]:
     return state
 
 
-def join(store: StoreLike, key: str, into: str, *, now: float, why: str = "") -> None:
+def join(store: StoreLike, key: str, into: str, *, now: float, why: str = "",
+         carry: bool = False) -> None:
     """The join on the store: the pointer (one guarded write of `mind.taste`),
     then one `taste.joined` ledger row. The gated lines are not rebuilt:
     no reader reads the pointer yet."""
     from . import taste
 
-    _save_targets(store, lambda t: join_targets(t, key, into))
+    _save_targets(store, lambda t: join_targets(t, key, into, carry=carry))
     append_ledger(store, taste.LEDGER_SOURCE, {
         "event": EV_JOINED, "key": key, "into": into, "why": truncate(why, REASON_CHARS),
         "ts": now}, writer=taste.WRITER)
@@ -677,12 +687,32 @@ def pointers(targets: Mapping[str, Any]) -> list[tuple[str, str]]:
                   if isinstance(r, Mapping) and r.get(JOINED_INTO))
 
 
+def held_by_label(targets: Mapping[str, Any], label: str) -> str:
+    """BRIEF 970's named pair: the ONE held row (not retired, not joined)
+    whose label folds to `label`'s fold. Refused for none or several. Pure."""
+    want = fold(label)
+    got = sorted(k for k, r in _held(targets).items() if fold(label_of(k, r)) == want)
+    if len(got) != 1:
+        raise JoinRefused(f"{len(got)} held rows are labelled {label!r}: {got}")
+    return got[0]
+
+
+def named_pair_targets(targets: Mapping[str, Any], label: str, into_label: str
+                       ) -> tuple[str, str, dict[str, Any]]:
+    """BRIEF 970: the named pair's ONE pointer, `(key, into, targets after)`:
+    the held row labelled `label` joined into the held row labelled
+    `into_label`, carrying the rows already joined into it. Pure."""
+    key, into = held_by_label(targets, label), held_by_label(targets, into_label)
+    return key, into, join_targets(targets, key, into, carry=True)
+
+
 __all__ = [
     "CANNOT_TELL", "CITE_RULE", "DIFFERENT", "EV_JOINED", "EV_UNJOINED", "INDENT",
     "JOINED_INTO", "JoinRefused", "SAME", "SCHEMA", "SYSTEM", "TASTE_TIE_COSINE",
     "TIE_TOP_K", "VERDICTS", "WHY_TWIN", "apply_plan", "check", "collapse",
     "collapse_plan", "components", "first_ref", "fold", "join", "join_plan",
-    "join_targets", "joins", "label_of", "member", "messages", "neighbours", "nodes",
+    "held_by_label", "join_targets", "joins", "label_of", "member", "messages",
+    "named_pair_targets", "neighbours", "nodes",
     "occasions", "offer", "pair_rows", "plan_targets", "pointers", "read_strikes",
     "sign_check", "sign_of", "strike_key", "survivor_order", "tie", "unjoin",
     "unjoin_targets",

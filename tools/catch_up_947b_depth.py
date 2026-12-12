@@ -19,6 +19,12 @@ verdict row) is taken from the row's own evidence and receipts, marked
 takes none of its own). `K` and `R` are the replay (`taste.replay_all`: a
 survivor's occasions are its own and its joined rows'). NOTHING DELETED.
 
+BRIEF 970: an exchange is ONE occasion of a taste across its joined rows
+(the later row's is marked `same_exchange_of`), and an occasion whose robot
+line repeats an earlier occasion's of the same taste (968's same-words rule)
+is marked `repeat_of`; both are kept on the row, move no depth and are not
+counted in `occasions` (`totals`: `same_exchange`, `repeats`).
+
 DRY RUN (`--dry-run`), the store opened READ-ONLY (`Store.open_read_only`),
 nothing written: the thirty deepest and the thirty shallowest held tastes by
 name, each with sign, L, K, R, F and its occasion count, and the totals
@@ -125,6 +131,27 @@ def turn_reader(store: Any, session_id: str) -> tuple[Callable[[Any], float | No
     return time_of, exchange_of
 
 
+def line_reader(store: Any) -> Callable[[Any], str | None]:
+    """BRIEF 970: `line_of(turn id)`, the robot's line as the miner reads it
+    (`taste.spoken_text`, else the stored text), memoised."""
+    from mind import taste
+
+    lines: dict[int, str | None] = {}
+
+    def line_of(ref: Any) -> str | None:
+        try:
+            key = int(ref)
+        except (TypeError, ValueError):
+            return None
+        if key not in lines:
+            got = list(store.query("turns", where={"id": key}, limit=1) or ())
+            lines[key] = (taste.spoken_text(got[0]) or str(got[0].get("text") or "")) \
+                if got else None
+        return lines[key]
+
+    return line_of
+
+
 # ------------------------------------------------------------------ the plan (pure)
 
 def _int(value: Any) -> int | None:
@@ -159,12 +186,23 @@ def placed_key(targets: Mapping[str, Any], target: Any, concept: bool) -> str | 
 
 def rebuild(targets: Mapping[str, Any], verdicts: Sequence[Mapping[str, Any]], *,
             time_of: Callable[[Any], float | None],
-            exchange_of: Callable[[Any], int | None]) -> dict[str, Any]:
+            exchange_of: Callable[[Any], int | None],
+            line_of: Callable[[Any], str | None] | None = None) -> dict[str, Any]:
     """Every row's occasions from the ledger (and, before the ledger, the
-    row's own refs). `{"occasions": {key: [occ, ...]}, "totals": {...}}`."""
+    row's own refs). `{"occasions": {key: [occ, ...]}, "totals": {...}}`.
+
+    BRIEF 970: then each TASTE's occasions (its survivor's whole group, the
+    rows joined into it too) are read oldest first and one that is not a new
+    occasion is KEPT AND MARKED (`taste.mark_of`): its exchange already held
+    by another row of the taste (`same_exchange_of`), or its robot line
+    (`line_of`) the same words as an earlier occasion's (`repeat_of`; 968's
+    rule). `totals["occasions"]` counts the unmarked only."""
+    from mind import taste
+
     per: dict[str, dict[Any, dict[str, Any]]] = {}
     totals = {"verdict_rows": 0, "minted": 0, "same_occasion": 0, "unplaced": 0,
-              "from_ledger": 0, "from_row": 0, "untimed": 0, "lines_in_one": 0}
+              "from_ledger": 0, "from_row": 0, "untimed": 0, "lines_in_one": 0,
+              "same_exchange": 0, "repeats": 0}
 
     def put(key: str, turn: int, sign: int, words: str, source: str,
             ex: int | None = None) -> None:
@@ -187,7 +225,7 @@ def rebuild(targets: Mapping[str, Any], verdicts: Sequence[Mapping[str, Any]], *
             return
         slot[ex] = {"key": key, "at": at, "sign": sign, "exchange": ex, "turns": [turn],
                     "words": words, "origin": row.get("origin"), "primed": False,
-                    "from": source}
+                    "from": source, taste.LINE: (line_of(turn) or "") if line_of else ""}
         totals["from_" + source] += 1
 
     first_ledger: int | None = None
@@ -224,7 +262,19 @@ def rebuild(targets: Mapping[str, Any], verdicts: Sequence[Mapping[str, Any]], *
                 else _row_sign(row)
             put(str(key), turn, sign, str(row.get("label") or key), "row")
     occ = {k: sorted(v.values(), key=lambda o: o["at"]) for k, v in per.items()}
-    totals["occasions"] = sum(len(v) for v in occ.values())
+    groups: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for key, held in occ.items():
+        groups.setdefault(taste.survivor(targets, key), []).extend((key, o) for o in held)
+    for pairs in groups.values():
+        earlier: list[tuple[str, Mapping[str, Any]]] = []
+        for key, o in sorted(pairs, key=lambda p: (p[1]["at"], p[1]["turns"][0], p[0])):
+            mark = taste.mark_of(earlier, key, o)
+            if not mark:
+                earlier.append((key, o))
+                continue
+            o.update(mark)
+            totals["same_exchange" if taste.SAME_EXCHANGE_OF in mark else "repeats"] += 1
+    totals["occasions"] = sum(1 for v in occ.values() for o in v if taste.counted(o))
     totals["rows_with_occasions"] = len(occ)
     return {"occasions": occ, "totals": totals}
 
@@ -304,7 +354,7 @@ def dry_run(store: Any, *, session_id: str, now: float) -> dict[str, Any]:
     state = taste.load(store)
     time_of, exchange_of = turn_reader(store, session_id)
     rebuilt = rebuild(state.get("targets") or {}, verdict_rows(store),
-                      time_of=time_of, exchange_of=exchange_of)
+                      time_of=time_of, exchange_of=exchange_of, line_of=line_reader(store))
     return report(state, rebuilt, now=now, cfg=taste_depth.read(store))
 
 
@@ -327,7 +377,7 @@ def apply(db: str, *, session_id: str, expect: int | None, now: float,
             raise SystemExit("refused: the depth apply has already run on this store")
         time_of, exchange_of = turn_reader(store, session_id)
         got = rebuild(state.get("targets") or {}, verdict_rows(store),
-                      time_of=time_of, exchange_of=exchange_of)
+                      time_of=time_of, exchange_of=exchange_of, line_of=line_reader(store))
         if got["totals"]["occasions"] != expect:
             raise SystemExit(f"refused: the rebuild finds {got['totals']['occasions']} "
                              f"occasions; --expect is {expect}")

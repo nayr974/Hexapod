@@ -69,9 +69,12 @@ def seeded(tmp_path) -> tuple[Path, dict]:
             at = NOW - (40 - 7 * n) * DAY
             first = turn(store, "user", "jazz?", at=at)
             starts[first] = at
+            #: BRIEF 970: each exchange's lines its own words (the same line in
+            #: a later exchange is a repeat, not a return)
+            own = " ".join(f"w{n}x{i}" for i in range(8))
             for k in range(3):                     # three lines in one exchange
-                verdict(store, turn(store, "assistant", "I like jazz", at=at + 10 + k),
-                        "jazz")
+                verdict(store, turn(store, "assistant", f"I like jazz {own}",
+                                    at=at + 10 + k), "jazz")
         at = NOW - 3 * DAY
         first = turn(store, "user", "rain?", at=at)
         verdict(store, turn(store, "assistant", "rain is grim", at=at + 5), "rain", -1,

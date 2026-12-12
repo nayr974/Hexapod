@@ -91,15 +91,18 @@ from mind.common import (
     HIS_NAME,
     HOW_SPOKEN,
     HOW_TYPED,
+    LINE_SHARE,
     append_ledger,
     as_float,
     as_int,
     epoch,
     how_said,
+    line_words,
     local_date,
     read_room,
     read_state,
     said_head,
+    same_words,
     truncate,
     write_state,
 )
@@ -649,12 +652,13 @@ def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
 #: turn of his whose words hold its words is that turn, and is not shown.
 SAME_UTTERANCE = "his turn"
 SAME_UTTERANCE_S = 30.0
-SAME_UTTERANCE_SHARE = 0.75
-_WORD = re.compile(r"[a-z0-9']+")
+#: BRIEF 970: the words half of the rule is `mind.common`'s (one rule for the
+#: brain and the mind's taste occasions).
+SAME_UTTERANCE_SHARE = LINE_SHARE
 
 
 def _words_of(text: str) -> list[str]:
-    return _WORD.findall(str(text or "").lower().replace("\u2019", "'"))
+    return line_words(text)
 
 
 def same_utterance(overheard: str, his: str) -> bool:
@@ -684,11 +688,7 @@ def same_line(a: Said, b: Said) -> bool:
     substring clause, so a short line is never a longer one holding it). PURE."""
     if (a.side, a.who) != (b.side, b.who):
         return False
-    one, two = _words_of(a.words), _words_of(b.words)
-    if not one or not two:
-        return False
-    return all(sum(1 for w in x if w in set(y)) / len(x) >= SAME_UTTERANCE_SHARE
-               for x, y in ((one, two), (two, one)))
+    return same_words(a.words, b.words)
 
 
 def without_his_echo(events: Sequence[Event], talk: Sequence[Said]) -> list[Event]:

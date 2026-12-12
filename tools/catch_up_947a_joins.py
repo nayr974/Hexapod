@@ -36,7 +36,14 @@ again on the store it writes, sets exactly N pointers; then one guarded
 write and one `taste.joined` row per pointer (the old keys and wordings
 kept; `taste_join.unjoin` undoes any one). No model call in this mode.
 
+NAMED PAIR (`--join LABEL --into LABEL --expect 1`, brief 970): the one
+held row of each label, the first joined into the second by
+`taste_join.join` (one pointer, one `taste.joined` row; rows already joined
+into the first follow it). Refused while `brain.service` is active and
+unless exactly that one pointer is new afterwards. No model call.
+
 USAGE
+    tools/catch_up_947a_joins.py --join "the name" --into "Runa" --expect 1 [--db PATH]
     tools/catch_up_947a_joins.py --dry-run --out joins947a.json
         [--md joins947a.md] [--journal joins947a.jsonl] [--full-pass full945.jsonl]
         [--db PATH] [--env PATH] [--url URL] [--deadline S]
@@ -372,11 +379,58 @@ def apply(db: str, *, dry: Mapping[str, Any], strikes_text: str, expect: int | N
             "totals": applied["totals"], "pointers_held": len(held)}
 
 
+def apply_named(db: str, *, label: str, into_label: str, expect: int | None, now: float,
+                active: Callable[[], str] = brain_active) -> dict[str, Any]:
+    """BRIEF 970, THE NAMED PAIR: the held row labelled `label` joined into
+    the held row labelled `into_label` by `taste_join.join` (one pointer, one
+    `taste.joined` row, old keys and wordings kept; the rows already joined
+    into it follow it). Refused unless `expect` is 1, while `brain.service`
+    is active, for a label that names no single held row, and unless exactly
+    that one pointer is new afterwards (nothing else joined)."""
+    from brain.store import Store
+
+    from mind import taste, taste_join
+
+    if expect != 1:
+        raise SystemExit(f"refused: a named pair sets one pointer; --expect is {expect}")
+    try:
+        with Store.open_read_only(db) as store:
+            targets = taste.load(store).get("targets") or {}
+            key, into, _ = taste_join.named_pair_targets(targets, label, into_label)
+            before = set(taste_join.pointers(targets))
+    except taste_join.JoinRefused as exc:
+        raise SystemExit(f"refused: {exc}") from exc
+    word = active()
+    if word not in ("inactive", "failed"):
+        raise SystemExit(f"refused: {BRAIN_UNIT} is {word!r}; stop the brain first: it "
+                         "holds the taste row and would write over this")
+    with Store.open(db) as store:
+        try:
+            again = taste_join.held_by_label(taste.load(store).get("targets") or {}, label)
+            if again != key or taste_join.held_by_label(
+                    taste.load(store).get("targets") or {}, into_label) != into:
+                raise taste_join.JoinRefused("the rows moved since the read")
+            taste_join.join(store, key, into, now=now, carry=True,
+                            why=f"named pair (brief 970): {label!r} is {into_label!r}")
+        except taste_join.JoinRefused as exc:
+            raise SystemExit(f"refused: {exc}") from exc
+        after = set(taste_join.pointers(taste.load(store).get("targets") or {}))
+    new = sorted(after - before)
+    if new != [(key, into)] or not before <= after:
+        raise SystemExit(f"FAILED: the pointers changed by {new} (lost "
+                         f"{sorted(before - after)}); undo with taste_join.unjoin({key!r})")
+    return {"dry_run": False, "mode": "970-named-join", "key": key, "into": into,
+            "pointers_held": len(after),
+            "follow": sorted(k for k, i in after if i == key)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--join", default="", help="970: a named pair, the label joined")
+    ap.add_argument("--into", default="", help="970: the label it is joined into")
     ap.add_argument("--out", default="")
     ap.add_argument("--md", default="")
     ap.add_argument("--journal", default="")
@@ -390,6 +444,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--deadline", type=float, default=DEADLINE_S)
     args = ap.parse_args(argv)
 
+    if args.join:
+        if not args.into:
+            raise SystemExit("refused: --join needs --into")
+        got = apply_named(args.db, label=args.join, into_label=args.into,
+                          expect=args.expect, now=time.time())
+        print(json.dumps(got, indent=2, ensure_ascii=False))
+        return 0
     if args.apply:
         if not args.source:
             raise SystemExit("refused: --apply needs --from, the dry run's json")

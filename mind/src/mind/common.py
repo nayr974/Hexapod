@@ -375,6 +375,31 @@ def truncate(text: object, limit: int) -> str:
     return str(text or "")[:limit]
 
 
+#: BRIEF 968's repeat rule, the WORDS half (`brain.mind_loop.subconscious.
+#: same_line` adds the speaker): one line is another said again when at least
+#: `LINE_SHARE` of EACH line's words are among the other's. It lives here so
+#: the mind (970: a taste's repeated line is no new occasion) and the brain
+#: read ONE rule; mind does not import brain.
+LINE_SHARE = 0.75
+_LINE_WORD = re.compile(r"[a-z0-9']+")
+
+
+def line_words(text: object) -> list[str]:
+    """A line's words as the repeat rule reads them. Pure."""
+    return _LINE_WORD.findall(str(text or "").lower().replace("’", "'"))
+
+
+def same_words(a: object, b: object) -> bool:
+    """Are lines `a` and `b` the same words (`LINE_SHARE` of each line's
+    words among the other's; no substring clause, so a short line is never a
+    longer one holding it)? False when either has no words. Pure."""
+    one, two = line_words(a), line_words(b)
+    if not one or not two:
+        return False
+    return all(sum(1 for w in x if w in set(y)) / len(x) >= LINE_SHARE
+               for x, y in ((one, two), (two, one)))
+
+
 #: BRIEF 613: the words a prompt spells its figures in, zero to twenty.
 SPELLED = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
            "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",

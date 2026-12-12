@@ -36,6 +36,7 @@ from .common import (
     iso,
     read_state,
     row_writer,
+    same_words,
     save_guarded,
     slug,
     truncate,
@@ -610,7 +611,7 @@ def resolve_concept(state: Mapping[str, Any], concept_id: str) -> float:
     if depth_on(state) and not isinstance(row, Mapping):
         row = targets.get(slug(concept_id))  # BRIEF 947b: one keyspace
     if isinstance(row, Mapping) and depth_on(state) and row.get(JOINED):
-        row = targets.get(str(row[JOINED]))
+        row = targets.get(survivor(targets, str(row[JOINED])))
     return felt(row) if isinstance(row, Mapping) else 0.0
 
 
@@ -1486,10 +1487,67 @@ def home_key(targets: Mapping[str, Any], key: str) -> str:
 
 
 def survivor(targets: Mapping[str, Any], key: str) -> str:
-    """The row whose depth `key`'s occasions move: its pointer's, one level."""
-    row = targets.get(key)
-    into = row.get(JOINED) if isinstance(row, Mapping) else None
-    return str(into) if into and isinstance(targets.get(str(into)), Mapping) else key
+    """The row whose depth `key`'s occasions move: its pointer's, followed to
+    the row that points nowhere (BRIEF 970: a named join may join a row that
+    others are joined into, and they follow it; a cycle stops where it
+    closes)."""
+    at, seen = key, {key}
+    while True:
+        row = targets.get(at)
+        into = row.get(JOINED) if isinstance(row, Mapping) else None
+        if not into or str(into) in seen or not isinstance(targets.get(str(into)), Mapping):
+            return at
+        at = str(into)
+        seen.add(at)
+
+
+#: BRIEF 970: AN OCCASION THAT IS NOT A NEW ONE IS KEPT AND MARKED, nothing
+#: deleted, and moves no depth (`counted`): `SAME_EXCHANGE_OF` (the key of
+#: the row that already holds this exchange for the same taste: one occasion
+#: per thing per exchange, across a join), `REPEAT_OF` (the earlier occasion,
+#: `{key, exchange, turn}`, whose robot line this line repeats by 968's rule,
+#: `mind.common.same_words`: a repeated line is not a return). `LINE` is the
+#: occasion's robot line, as the miner read it.
+SAME_EXCHANGE_OF = "same_exchange_of"
+REPEAT_OF = "repeat_of"
+LINE = "line"
+
+
+def counted(o: Mapping[str, Any]) -> bool:
+    """Is occasion `o` a new occasion (not marked by 970)?"""
+    return not (o.get(SAME_EXCHANGE_OF) or o.get(REPEAT_OF))
+
+
+def mark_of(earlier: Sequence[tuple[str, Mapping[str, Any]]], key: str,
+            occ: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 970: the mark `occ` (an occasion of row `key`) takes against the
+    COUNTED occasions of the same taste said before it (`earlier`, `(key,
+    occasion)` pairs of the survivor's whole group, oldest first): its
+    exchange already held, else its robot line the same words as an earlier
+    one's (every occasion's line is the robot's own, so the speaker is the
+    same). `{}` for a new occasion. Pure."""
+    ex = occ.get("exchange")
+    for k, o in earlier:
+        if ex is not None and o.get("exchange") == ex:
+            return {SAME_EXCHANGE_OF: k}
+    line = occ.get(LINE)
+    if line:
+        for k, o in earlier:
+            if same_words(line, o.get(LINE)):
+                turns = list(o.get("turns") or ())
+                return {REPEAT_OF: {"key": k, "exchange": o.get("exchange"),
+                                    "turn": turns[0] if turns else None}}
+    return {}
+
+
+def group_occasions(targets: Mapping[str, Any], home: str
+                    ) -> list[tuple[str, Mapping[str, Any]]]:
+    """Every counted occasion of the rows whose survivor is `home`, `(key,
+    occasion)`, oldest first. Pure."""
+    out = [(str(k), o) for k, r in targets.items()
+           if isinstance(r, Mapping) and survivor(targets, str(k)) == home
+           for o in r.get(OCCASIONS) or () if isinstance(o, Mapping) and counted(o)]
+    return sorted(out, key=lambda p: as_float(p[1].get("at")))
 
 
 def occasion_of(j: Mapping[str, Any], key: str) -> dict[str, Any]:
@@ -1499,7 +1557,8 @@ def occasion_of(j: Mapping[str, Any], key: str) -> dict[str, Any]:
     return {"key": key, "at": j.get("at"), "sign": 1 if verdict.polarity > 0 else -1,
             "exchange": j.get("exchange"), "turns": [j.get("turn_id")],
             "words": str(verdict.target or ""), "origin": origin.get("origin"),
-            "primed": bool(j.get("primed")), "from": "live"}
+            "primed": bool(j.get("primed")), "from": "live",
+            LINE: str(j.get("text") or "")}
 
 
 def keep_occasion(row: dict[str, Any], occ: Mapping[str, Any]) -> bool:
@@ -1524,14 +1583,19 @@ def _record_occasion(state: dict[str, Any], j: dict[str, Any], key: str, *, now:
     occ = occasion_of(j, key)
     if occ["at"] is None:
         occ["at"] = now
+    #: BRIEF 970: against the taste's whole group (its survivor's), before
+    #: it is kept: another row's hold of this exchange, or a repeated line.
+    earlier = [p for p in group_occasions(targets, survivor(targets, key))
+               if as_float(p[1].get("at")) <= as_float(occ["at"])]
+    occ.update(mark_of(earlier, key, occ))
     if not keep_occasion(row, occ):
         return
     if retired(row) and row[RETIRED].get(FADED):
         row.pop(RETIRED)  # a faded row comes back with what it holds
     targets[key] = row
     j["occasion"] = occ
-    if not depth_on(state):
-        return  # INERT before the apply: the occasion is kept, no depth
+    if not depth_on(state) or not counted(occ):
+        return  # INERT before the apply (or 970's mark): kept, no depth
     home = survivor(targets, key)
     held = dict(targets[home])
     held[DEPTH] = taste_depth.occur(held.get(DEPTH), occ["sign"], float(occ["at"]), cfg)
@@ -1562,7 +1626,7 @@ def replay_all(state: dict[str, Any], cfg: Mapping[str, float] | None = None
         occ: list[tuple[float, int]] = []
         for o in sorted(groups.get(key) or (), key=lambda o: as_float(o.get("at"))):
             mark = o.get("exchange") if o.get("exchange") is not None else id(o)
-            if mark in seen or o.get("at") is None:
+            if mark in seen or o.get("at") is None or not counted(o):
                 continue
             seen.add(mark)
             occ.append((as_float(o.get("at")), 1 if as_int(o.get("sign")) > 0 else -1))
