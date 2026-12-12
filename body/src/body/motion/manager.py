@@ -288,7 +288,7 @@ class MovementManager:
         motion_config: MotionConfig | None = None,
         head_pose_factory: Any = create_head_pose,
         health: MotionHealth | None = None,
-        right_antenna_online: bool = False,
+        right_antenna_online: bool = True,
         antennas_present: bool = True,
     ) -> None:
         self.current_robot = current_robot
@@ -305,8 +305,9 @@ class MovementManager:
         #: release decision 236 asks for is issued after the next acknowledged
         #: send, on the sender thread, so no second thread drives the SDK.
         self._release_on_next_send = False
-        #: BRIEF 629b (decision 236): the right antenna is OFFLINE unless the
-        #: shell's `BODY_RIGHT_ANTENNA=1` says otherwise. Offline, every pose
+        #: BRIEF 966 (decision 413): the right antenna is ONLINE unless the
+        #: shell's `BODY_RIGHT_ANTENNA=0` says otherwise (brief 629b,
+        #: decision 236, was offline by default). Offline, every pose
         #: this manager sends carries `RIGHT_ANTENNA_HOLD_RAD` in the right
         #: slot whatever the voices did to `CH_ANT_RIGHT` (the SDK takes both
         #: antennas or neither, `sdk.RIGHT_ANTENNA_HOLD_RAD`), and the torque

@@ -583,6 +583,7 @@ def test_348_A_REAL_SEAM_IS_GREEN_TO_MAKE_TEST_AND_RED_TO_THE_SPAN_CLOCK_RUN(
     The live-ref arm is NOT, and that is asserted too: it sits on the same
     seam and the shift cannot see it, which is the limit 348 does not close.
     """
+    import json
     import os
     import subprocess
     import sys
@@ -590,8 +591,26 @@ def test_348_A_REAL_SEAM_IS_GREEN_TO_MAKE_TEST_AND_RED_TO_THE_SPAN_CLOCK_RUN(
     repo = TOOL_PATH.parents[1]
     planted = tmp_path / "test_planted_seam.py"
     planted.write_text(PLANTED_SEAM)
+    #: BRIEF 966, THE LOAD FLAKE'S CAUSE (965's land gate, 12-12): `make
+    #: test-clock` runs `tools/clock_arms.py`, whose never-two-runs guard
+    #: (`test_shards.wait_for_a_quiet_box`) read the BOX'S REAL process table.
+    #: Any pytest outside this gate's tree -- a sibling worktree's run, an
+    #: orphaned nested pytest re-parented out of the tree -- made it WAIT 600 s
+    #: and REFUSE (exit 4) with no arm launched, so `clk.30.log` was never
+    #: written (shard 3 ran 844 s; the read below raised FileNotFoundError).
+    #: The guard's own seams are handed instead, as every other arm of it is:
+    #: a process table holding only this run, and a fixed MemAvailable so the
+    #: shard count is not the box's load either. The gate's own knobs
+    #: (`TEST_SHARDS_*`) are dropped so the outer run's choices never reach it.
+    quiet = tmp_path / "ps.json"
+    quiet.write_text(json.dumps({"self": 1000, "procs": [[1000, 1, ["python3"]]]}))
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemAvailable: {64 * 1024 * 1024} kB\n")
     env = {k: v for k, v in os.environ.items()
-           if k not in ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_ADDOPTS")}
+           if k not in ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_ADDOPTS")
+           and not k.startswith("TEST_SHARDS_")}
+    env.update({"TEST_SHARDS_PS": str(quiet), "TEST_SHARDS_MEMINFO": str(meminfo),
+                "TEST_SHARDS_HOST": "gx10-2"})
 
     #: PRE-348: the plain run is GREEN, both arms.
     plain = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p",

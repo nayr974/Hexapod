@@ -460,11 +460,12 @@ def test_the_status_carries_the_seam_failure_when_there_is_one() -> None:
             "source": "config BODY_ANTENNAS_PRESENT",
             "release_on_return": None,
         },
-        # Brief 629b: offline by default, nothing released yet, no manager.
+        # Brief 629b, 966: online by default (decision 413), nothing
+        # released, no manager.
         "right_antenna": {
             "setting": "BODY_RIGHT_ANTENNA",
-            "online": False,
-            "hold_rad": 0.0,
+            "online": True,
+            "hold_rad": None,
             "at_start": None,
             "reissues": None,
             "last_reissue": None,
