@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 413. Both antennas run on the new servos (his own session; recorded 2026-12-12 01:19Z)
+**Asked.** With the antenna servos replaced and the mock-motors mode reversed (decision 411), whether both antennas should run, the right one included (decision 236 took it offline for its old servo's fault, and the body's default still releases its torque).
+**His words.** "both antennas should run"
+**Effect.** Decision 236 is ended: the right antenna is driven like the left (`BODY_RIGHT_ANTENNA`, or the body's default changed). The worker does it by a route that needs no root; a root step, if one is needed, is his to give in the worker's session.
+
 ### 412. The standing page merges: two of the doubtful five are kept, the rest are passing subjects (his own session; recorded 2026-12-12 00:48Z)
 **Asked.** Shown the 40 page merges that still stand (of 123 made by `page_same` since 12-04; 75 pairs silently taken apart again by the keeper's card) as keep 14 / undo 21 / his call 5, and asked: "Undo the 21 joins in the 'Undo' row, keep the 14, and tell me which way each of the five 'your call' pairs should go?"
 **His words.** "Keep programming and code review, technical issues and voice model precision. The rest seem ephermal"
