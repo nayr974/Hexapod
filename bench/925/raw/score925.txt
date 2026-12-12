@@ -1,0 +1,45 @@
+sample frozen_at 2026-12-05T22:24:01.341Z version 2: 120 items, labelled 120, frame mismatches 0 []
+label counts: people {'1': 61, '0': 59}; doing {'desk': 50, 'other': 62, 'moving': 1, 'eating': 3, 'idle': 3, 'talking': 1}; interruptible {'occupied': 31, 'free': 82, 'partly': 7}
+
+| arm | people | doing | interruptible | by label value |
+|---|---|---|---|---|
+| live (Tier B gist) | 117/120 (98%) | 49/58 (84%) | 92/120 (77%) | people=0 58/59; people=1 59/61; doing=desk 45/50; interruptible=free 61/82; interruptible=occupied 27/31; interruptible=partly 4/7 |
+| mirage (form) | 59/120 (49%) | 0/58 (0%) | 74/120 (62%) | people=0 59/59; people=1 0/61; doing=desk 0/50; interruptible=free 74/82; interruptible=occupied 0/31; interruptible=partly 0/7 |
+| mirage SECONDARY (best non-abstain / describe count) | 97/120 (81%) | 3/58 (5%) | 74/120 (62%) | people=0 43/59; people=1 54/61; doing=desk 3/50; interruptible=free 74/82; interruptible=occupied 0/31; interruptible=partly 0/7 |
+
+On his `other` items (doing):
+- live (Tier B gist): {'idle': 61, 'desk': 1}
+- mirage (form): {'None': 62}
+- mirage SECONDARY (best non-abstain / describe count): {'desk': 30, 'idle': 8, 'unknown': 18, 'resting': 5, 'talking': 1}
+
+Answer distributions over all 120:
+- live (Tier B gist): people {'0': 60, '1': 60}; doing {'idle': 67, 'desk': 49, 'eating': 4}; interruptible {'free': 63, 'partly': 14, 'occupied': 43}
+- mirage (form): people {'0': 120}; doing {'None': 120}; interruptible {'free': 94, 'None': 26}
+
+### live right, mirage wrong (first ten, sample order)
+1. clip-20261205T071851-22 [people, doing, interruptible] his: 1/desk/occupied; live: 1/desk/occupied "A man with a beard and headphones sits at a desk in a dimly lit room."; mirage: 0/None/free "scene: room, dim, casual; objects: lamp, ceiling fan, headphones, man, shelf, books, chair, desk; regions: cabinet; events: none"
+2. gist-20261205T034915-1 [people, doing] his: 1/desk/free; live: 1/desk/partly "A man with a beard and glasses sits at a desk in a room with bookshelves and a rocket model."; mirage: 0/None/free "scene: indoor room, bright, casual; objects: poster, monitor, poster, shelf, microphone, man, table; regions: none; events: {'actor': 6, 'action': 'speaking'}"
+3. gist-20261205T140345-1 [people] his: 1/moving/free; live: 1/eating/partly "A man is sitting at a desk eating from a can."; mirage: 0/None/free "scene: indoor, dim, casual; objects: window, man; regions: chair, cabinet; events: none"
+4. clip-20261205T073605-36 [people, doing] his: 1/eating/free; live: 1/eating/occupied "A shirtless man with a beard and headphones sits at a desk in a dimly lit room, eating from a bowl."; mirage: 0/None/None "scene: room, dim, casual; objects: ceiling light, books, books, books, books, books, headphones, laptop; regions: man, bookshelf; events: none"
+5. clip-20261205T084148-25 [people, doing, interruptible] his: 1/desk/occupied; live: 1/desk/occupied "A man with a beard and headphones sits at a desk in a dimly lit room."; mirage: 0/None/None "scene: room, dim, quiet; objects: ceiling light, books, books, headphones, man, chair, desk; regions: bookshelf; events: none"
+6. clip-20261204T183307-35 [people, doing] his: 1/desk/partly; live: 1/desk/occupied "A man with a beard and glasses sits at a desk in a room with shelves and blinds, focused on a computer screen."; mirage: 0/None/free "scene: office, bright, professional; objects: bottle, bottle, bottle, bottle, bottle, bottle, bottle, computer monitor, man, shelf, keyboard, cup, chair; region"
+7. gist-20261205T053342-1 [people, doing, interruptible] his: 1/desk/occupied; live: 1/desk/occupied "A shirtless man with a beard and glasses sits at a desk wearing headphones, surrounded by shelves of media and collectibles under warm indoor lighting."; mirage: 0/None/free "scene: library or study, indoor, casual; objects: shelf, window, headphones, man, books; regions: none; events: none"
+8. gist-20261205T060501-13 [people, doing] his: 1/idle/free; live: 1/idle/free "A shirtless man with a beard and glasses sits at a desk with a mug, surrounded by shelves of records and collectibles under teal light."; mirage: 0/None/free "scene: indoor room, bright artificial, casual; objects: ceiling light, ceiling light, ceiling light, ceiling light, ceiling light, ceiling light, screen, wall, "
+9. clip-20261204T173932-8 [people, doing] his: 1/desk/partly; live: 1/desk/occupied "A man with a beard and glasses is sitting at a desk using a computer mouse in a room with shelves and a window with blinds."; mirage: 0/None/free "scene: office, bright, professional; objects: window, monitor, man, fire extinguisher; regions: bookshelf, cabinet; events: none"
+10. clip-20261205T044652-39 [people, doing, interruptible] his: 1/desk/occupied; live: 1/desk/occupied "A man with a beard and headphones is sitting at a desk in front of a large monitor displaying a racing game."; mirage: 0/None/free "scene: indoor room, bright, casual; objects: screen, wall, microphone, man, monitor; regions: none; events: {'actor': 4, 'action': 'speaking'}"
+(total items with at least one such field: 62)
+
+### mirage right, live wrong (first ten, sample order)
+1. gist-20261205T034915-1 [interruptible] his: 1/desk/free; live: 1/desk/partly "A man with a beard and glasses sits at a desk in a room with bookshelves and a rocket model."; mirage: 0/None/free "scene: indoor room, bright, casual; objects: poster, monitor, poster, shelf, microphone, man, table; regions: none; events: {'actor': 6, 'action': 'speaking'}"
+2. gist-20261205T140345-1 [interruptible] his: 1/moving/free; live: 1/eating/partly "A man is sitting at a desk eating from a can."; mirage: 0/None/free "scene: indoor, dim, casual; objects: window, man; regions: chair, cabinet; events: none"
+3. clip-20261205T043016-27 [interruptible] his: 1/desk/free; live: 1/desk/partly "One man sits at a desk in a room with warm light."; mirage: 0/None/free "scene: library, indoor, formal; objects: sign, shelf, microphone, man, books; regions: none; events: none"
+4. clip-20261204T215233-87 [interruptible] his: 1/desk/free; live: 1/desk/occupied "A man with a beard and glasses sits at a desk using a computer mouse in a room with blinds and shelves."; mirage: 0/None/free "scene: library, bright, professional; objects: books, books, books, window, shelf, man, chair, microphone; regions: none; events: none"
+5. clip-20261204T214256-78 [interruptible] his: 1/desk/free; live: 1/desk/occupied "A man with a beard and glasses sits at a desk in a room with blinds and shelves, looking at a computer screen while holding his chin."; mirage: 0/None/free "scene: indoor room, bright, casual; objects: books, books, books, books, books, microphone, man, shelf, bag, cup; regions: none; events: none"
+6. clip-20261205T205507-9 [interruptible] his: 1/idle/free; live: 1/desk/occupied "A shirtless man with a beard and glasses sits at a desk with a computer monitor, wearing headphones."; mirage: 0/None/free "scene: room, bright, casual; objects: shelf, bottle, window, microphone, man, books, computer monitor, cup; regions: none; events: none"
+7. clip-20261204T204131-23 [interruptible] his: 1/desk/free; live: 1/desk/partly "A man with a beard and glasses sits at a desk in a room with a bookshelf and window blinds."; mirage: 0/None/free "scene: office, bright, professional; objects: poster, window, computer monitor, keyboard, desk, mouse; regions: man, shelf, cabinet, chair; events: none"
+8. gist-20261204T223452-1 [interruptible] his: 1/desk/free; live: 1/desk/occupied "A man is sitting at a desk with a computer monitor in front of him, and the room is lit by indoor lighting."; mirage: 0/None/free "scene: indoor room, bright, formal; objects: shelf, microphone, monitor, books, chair, keyboard, man; regions: none; events: none"
+9. clip-20261205T021130-2 [interruptible] his: 1/desk/free; live: 1/desk/occupied "A shirtless man with a beard and glasses sits at a desk using a computer mouse in a room with shelves and a window."; mirage: 0/None/free "scene: library, bright, calm; objects: window, bookshelf, microphone, man, cup; regions: chair; events: none"
+10. gist-20261205T204512-1 [interruptible] his: 1/idle/free; live: 1/desk/occupied "A man with a beard and headphones sits at a desk with a computer, keyboard, and microphone in a room with shelves of media."; mirage: 0/None/free "scene: library, bright, professional; objects: window, microphone, shelf, books, man, keyboard; regions: desk; events: {'actor': 5, 'action': 'speaking'}"
+(total items with at least one such field: 17)
+
+Empty room (his people=0, n=59): live says 0 on 58, mirage form 0 on 59, mirage describe-count 0 on 43
