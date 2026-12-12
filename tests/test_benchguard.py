@@ -262,6 +262,56 @@ def test_a_lost_watch_stops_the_bench():
     g.close()
 
 
+# ---- BRIEF 968: a bench ON gx10-1 watches locally (no ssh to itself) ----------
+
+
+class _Started:
+    """Popen's double for the source choice: records the argv, runs nothing."""
+
+    argv: list = []
+
+    def __init__(self, argv, *a, **k):
+        type(self).argv = list(argv)
+        self.stdin = self
+
+    def write(self, text):
+        assert text == benchguard.REMOTE
+
+    def close(self):
+        pass
+
+
+def test_on_gx10_1_the_watch_is_the_remote_script_as_a_local_child(monkeypatch, tmp_path):
+    """The store is a local file (gx10-1) or BENCHGUARD_LOCAL=1: no ssh, the same
+    `REMOTE` run as `timeout WATCH_MAX_S python3 -u -`."""
+    import subprocess
+
+    monkeypatch.setattr(subprocess, "Popen", _Started)
+    store = tmp_path / "hexapod.db"
+    store.write_bytes(b"")
+    monkeypatch.setattr(benchguard, "DB_PATH", str(store))
+    monkeypatch.delenv(benchguard.LOCAL_ENV, raising=False)
+    src = benchguard.default_source()
+    assert isinstance(src, benchguard.LocalSource)
+    assert _Started.argv == ["timeout", str(benchguard.WATCH_MAX_S), "python3", "-u", "-"]
+    monkeypatch.setattr(benchguard, "DB_PATH", str(tmp_path / "absent.db"))
+    monkeypatch.setenv(benchguard.LOCAL_ENV, "1")
+    assert isinstance(benchguard.default_source(), benchguard.LocalSource)
+
+
+def test_off_gx10_1_the_watch_is_the_ssh_one(monkeypatch, tmp_path):
+    """No store here (gx10-2) and no BENCHGUARD_LOCAL: the watch ssh-es to gx10-1."""
+    import subprocess
+
+    monkeypatch.setattr(subprocess, "Popen", _Started)
+    monkeypatch.setattr(benchguard, "DB_PATH", str(tmp_path / "absent.db"))
+    monkeypatch.delenv(benchguard.LOCAL_ENV, raising=False)
+    src = benchguard.default_source()
+    assert isinstance(src, benchguard.SshSource)
+    assert _Started.argv[0] == "ssh" and benchguard.HOST in _Started.argv
+    assert _Started.argv[-1] == f"timeout {benchguard.WATCH_MAX_S} python3 -u -"
+
+
 # ---- a stopped phase writes no result file, through the benches themselves ----
 
 

@@ -12,7 +12,8 @@ WHAT IT DOES.
          LAST_TURN_SQL (below)
      and REFUSES (exit nonzero, nothing sent) if it is under QUIET_S old, or
      if it cannot be read.
-  2. WATCH. One ssh process to gx10-1 for the whole run, printing one JSON
+  2. WATCH. One ssh process to gx10-1 for the whole run (on gx10-1 itself, or
+     with BENCHGUARD_LOCAL=1, the same script as a local child), printing one JSON
      snapshot a second. Each snapshot carries the brain's speech-onset state
      file (`brain/speech_onset.py`: `$XDG_RUNTIME_DIR/hexapod/speech-onset.json`,
      rewritten by `OnsetWriter.note_onset` at the VAD's `speech_start`, its
@@ -55,6 +56,7 @@ import atexit
 import datetime as dt
 import http.client
 import json
+import os
 import socket
 import subprocess
 import threading
@@ -62,7 +64,8 @@ import urllib.request
 
 QUIET_S = 600
 HOST = "ryan@192.168.88.1"
-DB_URI = "file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro"
+DB_PATH = "/home/ryan/.local/share/hexapod/hexapod.db"
+DB_URI = f"file:{DB_PATH}?mode=ro"
 SESSION = "reachy"
 LAST_TURN_SQL = ("select max(ts) from turns where session_id='reachy' and role='user' "
                  "and source in ('voice','web')")
@@ -129,14 +132,13 @@ def _parse_ts(ts: str) -> float:
     return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
 
 
-class SshSource:
-    """The watch over one ssh process to gx10-1: yields its snapshots."""
+class _PipeSource:
+    """The watch over one child running `REMOTE` from its stdin: yields its snapshots."""
 
-    def __init__(self, host: str = HOST):
+    def __init__(self, argv: list[str]):
         self.proc = subprocess.Popen(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=5", host,
-             f"timeout {WATCH_MAX_S} python3 -u -"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True)
         self.proc.stdin.write(REMOTE)
         self.proc.stdin.close()
 
@@ -155,8 +157,35 @@ class SshSource:
                 self.proc.kill()
 
 
+class SshSource(_PipeSource):
+    """The watch over one ssh process to gx10-1."""
+
+    def __init__(self, host: str = HOST):
+        super().__init__(["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=5", host,
+                          f"timeout {WATCH_MAX_S} python3 -u -"])
+
+
+class LocalSource(_PipeSource):
+    """BRIEF 968: the same `REMOTE` watch as a local child, for a bench that runs ON
+    gx10-1 (it cannot ssh to itself: "Host key verification failed"; 12-12 04:39Z
+    tools/catch_up_947a_joins.py ran under a launcher patching this in)."""
+
+    def __init__(self):
+        super().__init__(["timeout", str(WATCH_MAX_S), "python3", "-u", "-"])
+
+
+#: `BENCHGUARD_LOCAL=1` asks for the local watch on any host.
+LOCAL_ENV = "BENCHGUARD_LOCAL"
+
+
+def is_local() -> bool:
+    """Is this host gx10-1 (the store is a local file here) or the local watch asked
+    for? No ssh: gx10-2 has no store at DB_PATH, gx10-1 does."""
+    return os.environ.get(LOCAL_ENV) == "1" or os.path.exists(DB_PATH)
+
+
 def default_source():
-    return SshSource()
+    return LocalSource() if is_local() else SshSource()
 
 
 class Guard:

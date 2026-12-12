@@ -69,7 +69,8 @@ def seed(store: Any, *, notes: int, standing: str = "", lost: bool = False,
                         now=NOW - 7000.0 + k)
         asked.add_his(it, [{"turn": 55249, "at": NOW - 5000.0, "text": HIS}])
         if standing:
-            asked.write_standing(it, standing, now=NOW - 4000.0)
+            #: BRIEF 968: with its list (969), so only a loss owes the restate.
+            asked.write_standing(it, standing, now=NOW - 4000.0, candidates=[])
         if lost:
             it[asked.LOST_SINCE] = True
         it["state"] = state

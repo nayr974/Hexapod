@@ -253,7 +253,7 @@ I_SAID_UNASKED = "I said, unasked:"
 #: seventh time", "after I already answered" when the repeat came first). The
 #: shown lines are NUMBERED 1..N in the order said, `<n>. <ago>, <who>
 #: (<how>): <words>`, and a line whose words were said before among the shown
-#: lines (`same_utterance`, the one rule) carries `[same words as line k]`
+#: lines by the same speaker (`same_line`, BRIEF 968) carries `[same words as line k]`
 #: (every earlier k), so a repeat and its count are read off the marks.
 #: (2): THE SPEAKER IS THE ROW'S. The who and its side come from the row:
 #: the robot's own `ME`; his (`SIDE_HIS`) when the row's bound name is
@@ -668,6 +668,27 @@ def same_utterance(overheard: str, his: str) -> bool:
         return True
     inside = sum(1 for w in heard if w in set(said))
     return inside / len(heard) >= SAME_UTTERANCE_SHARE
+
+
+#: **BRIEF 968: A REPEAT IS ONE SPEAKER'S WHOLE LINE AGAIN.** 216 passes
+#: (12-11 18:47Z to 12-12 03:21Z) showed nine distinct marks and one was a
+#: repeat: `same_utterance` (one way, substring clause) made a short line
+#: "the same words" as any longer line holding it, across speakers ("What?"
+#: as "What are you doing?", "No, no." as his servo line, his "I'd rather."
+#: as the robot's quote of it). A line repeats an earlier one only when both
+#: are the same side and speaker and `SAME_UTTERANCE_SHARE` of EACH line's
+#: words are among the other's. `same_utterance` stays 703's partial rule.
+def same_line(a: Said, b: Said) -> bool:
+    """Is line `a` line `b` said again: the same side and speaker, and at
+    least `SAME_UTTERANCE_SHARE` of each line's words among the other's (no
+    substring clause, so a short line is never a longer one holding it). PURE."""
+    if (a.side, a.who) != (b.side, b.who):
+        return False
+    one, two = _words_of(a.words), _words_of(b.words)
+    if not one or not two:
+        return False
+    return all(sum(1 for w in x if w in set(y)) / len(x) >= SAME_UTTERANCE_SHARE
+               for x, y in ((one, two), (two, one)))
 
 
 def without_his_echo(events: Sequence[Event], talk: Sequence[Said]) -> list[Event]:
@@ -1463,8 +1484,8 @@ def number_talk(talk: Sequence[Said], events: Sequence[Event] = (),
     """BRIEF 956 REWORK (1): THE TALK as shown, numbered 1..N in the order
     said: the exchange's lines and each overheard EVENTS line (its speaker
     from `heard_as`), by turn id. A line whose words were said before among
-    the shown lines (`same_utterance`, either way round) carries `[same words
-    as line k]`, every earlier k, so a repeat, its count and its order are
+    the shown lines by the same speaker (`same_line`, BRIEF 968) carries
+    `[same words as line k]`, every earlier k, so a repeat, its count and its order are
     the code's, read off the rows. PURE."""
     lines = list(talk)
     for e in events:
@@ -1479,8 +1500,7 @@ def number_talk(talk: Sequence[Said], events: Sequence[Event] = (),
     lines.sort(key=lambda s: s.turn_id)
     out: list[Said] = []
     for i, s in enumerate(lines, start=1):
-        before = [k.n for k in out
-                  if same_utterance(s.words, k.words) or same_utterance(k.words, s.words)]
+        before = [k.n for k in out if same_line(s, k)]
         mark = f" [{SAME_MARK} {', '.join(str(k) for k in before)}]" if before else ""
         out.append(Said(s.turn_id, f"{i}. {s.line}{mark}", s.mine, s.at, s.words, s.who,
                         s.how, s.day, s.side, i))

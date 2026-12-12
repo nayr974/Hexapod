@@ -44,7 +44,9 @@ NAME = "a new name for itself"
 TRIP = "where to go on the trip"
 SAID = ["We could just call you Owlbot.", "Or Enya-B, like I said last night."]
 STANDS = "Owlbot is his and new; Enya-B stays live. I lean to Owlbot now."
-RESTATES = f"REFLECT STANDING: {STANDS}\nREFLECT Owlbot is short.\nTHOUGHT Owlbot, maybe."
+#: BRIEF 968: the list with it, as the restate asks (an ask with none owes it).
+RESTATES = (f"REFLECT STANDING: {STANDS}\nREFLECT CANDIDATES: Owlbot, Enya-B\n"
+            "REFLECT Owlbot is short.\nTHOUGHT Owlbot, maybe.")
 RESTATE_ASK = "write one line REFLECT STANDING:"
 
 

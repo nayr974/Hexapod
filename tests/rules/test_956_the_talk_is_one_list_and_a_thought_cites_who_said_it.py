@@ -359,8 +359,7 @@ def test_the_bar_tool_rebuilds_the_pass_as_at_its_moment_and_stores_nothing(
     assert req.schema == mod.schema() and req.max_tokens == mod.MAX_TOKENS
     talk = talk_block(got["input"])
     assert talk == ["1. just now, me (my reply): That's the blue mug again.",
-                    f"2. just now, {HIS_NAME} (spoken): The blue mug again. "
-                    f"[{mod.SAME_MARK} 1]"]
+                    f"2. just now, {HIS_NAME} (spoken): The blue mug again."]
     assert "- line 2, in THE TALK below" in got["input"]
     assert [s["turn_id"] for s in got["shown_lines"]] == [mine, turn]
     (kept,) = got["kept"]

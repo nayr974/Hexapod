@@ -8,7 +8,7 @@ the live 3 s.
 
 (1) The shown lines are numbered 1..N in the order said, each carrying from
     the rows whose it is, spoken or typed, and `[same words as line k]` when
-    its words were said before among them (`same_utterance`); the instruction
+    its speaker said its words before among them (`same_line`, 968); the instruction
     says a repeat, a count or an order only as the marks and numbers show.
 (2) The model writes no name: it files line numbers under his / mine /
     another speaker's, and code drops the thought when a line's ROW speaker
@@ -120,12 +120,13 @@ def test_a_repeat_is_marked_by_code_with_every_earlier_line(store):  # noqa: F81
     assert mod.SAME_MARK not in lines[1] and mod.SAME_MARK not in lines[3]
 
 
-def test_his_words_said_back_are_marked_against_the_robots_line(store):  # noqa: F811
+def test_his_words_said_back_are_not_marked_against_the_robots_line(store):  # noqa: F811
+    """BRIEF 968: a mark is one speaker's line again; his words back are not."""
     mod = sc()
     reply(store, "That's the blue mug again.", run_id="r1")
     last = his(store, "The blue mug again.", run_id="r2")
     got = numbered(store, last)
-    assert got[1].line.endswith(f"[{mod.SAME_MARK} 1]")
+    assert mod.SAME_MARK not in got[1].line
     assert [s.speaker.side for s in got] == [mod.SIDE_MINE, mod.SIDE_HIS]
 
 
@@ -254,5 +255,4 @@ def test_the_tool_writes_the_exact_shown_lines(store):  # noqa: F811
     got = R.shown_lines_of(numbered(store, last))
     assert got[1] == {"n": 2, "turn_id": last, "speaker": HIS_NAME, "side": mod.SIDE_HIS,
                       "how": "typed",
-                      "line": f"2. just now, {HIS_NAME} (typed): The blue mug again. "
-                              f"[{mod.SAME_MARK} 1]"}
+                      "line": f"2. just now, {HIS_NAME} (typed): The blue mug again."}

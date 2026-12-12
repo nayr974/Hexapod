@@ -1289,8 +1289,12 @@ def standing_owed(item: Mapping[str, Any]) -> bool:
     """BRIEF 859e: is this pass asked to restate where the ask stands? When a
     kept note has left the twelve since the standing text was last written
     (`LOST_SINCE`, a fact on the item). BRIEF 890: or when words of his were
-    placed on it since then (`his_unseen`), with nothing lost. PURE."""
-    return bool(item.get(LOST_SINCE)) or bool(his_unseen(item))
+    placed on it since then (`his_unseen`), with nothing lost. BRIEF 968
+    (rider): or when an ask still talked of (`TALK_STATES`) has no
+    `CANDIDATES` field at all (one from before 969): the next pass restates
+    and writes the list. An EMPTY list is written: [] owes nothing. PURE."""
+    return (bool(item.get(LOST_SINCE)) or bool(his_unseen(item))
+            or (item.get("state") in TALK_STATES and CANDIDATES not in item))
 
 
 _REFLECT_HEAD = re.compile(r"^\s*REFLECT\s+", re.I)
