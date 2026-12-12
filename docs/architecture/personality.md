@@ -1,4 +1,4 @@
-# Reachy on Hexapod: how a personality emerges
+# Runa on Hexapod: how a personality emerges
 
 *The architecture of record for the robot's behaviour: what each system is for,
 how they combine, and why. Present tense throughout, as intention. Section 14 is
@@ -30,7 +30,14 @@ the audit that says what runs today.*
 
 ## 1. The thesis
 
-Reachy is a small desk robot that lives with Ryan. Its personality is
+Runa is a small desk robot that lives with Ryan. It was called Reachy, the
+name of its body (a Reachy Mini), until 2026-12-12, when he gave it the name
+it had said it liked best (decision 416; 971). The name is held in one place
+in code (`fixups.CANONICAL_NAME`, with the former name beside it) and every
+prompt, address word and listened-for name derives from it; it still answers
+to Reachy, and the names it answers to are a live console setting
+(`robot.wake_names`). Internal keys that are not its name to anyone (the
+session ids, the subject key `reachy`) keep theirs. Its personality is
 **emergent, not scripted**: there is no behaviour tree that says "greet him in
 the morning" and no file that says "likes jazz". A set of narrow, honest systems
 each does one job (perceiving the room, reading an opening, feeling a mood,

@@ -1,4 +1,4 @@
-# Reachy: a desk robot with a mind of its own
+# Runa: a desk robot with a mind of its own
 
 This repository is the software of a Reachy Mini on Ryan's desk: a head on a turning body with a camera, microphones, a speaker, two antennas and lit eyes. It sees who is in the room, listens, talks, remembers, and keeps thinking between conversations. "Hexapod" is the planned six-legged walking base; [`teensy/`](teensy/README.md) is its first step.
 
