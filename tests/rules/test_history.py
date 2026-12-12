@@ -1099,6 +1099,10 @@ def _per_turn_brain(store, monkeypatch, **cfg):
                                 history_fold_backstop_blocks=cfg.get(
                                     "history_fold_backstop_blocks",
                                     DEFAULT_FOLD_BACKSTOP_BLOCKS),
+                                #: BRIEF 971: a test may pin the label it was
+                                #: recorded under (605's fixture).
+                                history_robot_label=cfg.get("history_robot_label",
+                                                            DEFAULT_ROBOT_LABEL),
                                 on_history_reseed=brain._on_history_reseed)
     brain.aligned = brain.assembler.align(stub_tokens)
     monkeypatch.setattr(Brain, "prefix_token_counter", lambda self, specs=None: stub_tokens)

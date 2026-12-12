@@ -78,10 +78,11 @@ class _Clock:
 SILENCE_S = 20.0
 
 
-def _brain(store, monkeypatch, *, tier_b: bool = False):  # noqa: F811
+def _brain(store, monkeypatch, *, tier_b: bool = False, **extra):  # noqa: F811
     clock = _Clock()
     monkeypatch.setattr(history_mod, "time", SimpleNamespace(time=clock.time))
     cfg = {"tier_b_url": "http://tier-b.invalid"} if tier_b else {}
+    cfg.update(extra)
     brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2,
                             history_fold_silence_s=SILENCE_S,
                             history_fold_backstop_blocks=50, **cfg)

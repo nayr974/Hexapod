@@ -152,6 +152,17 @@ def test_the_two_constants_and_what_derives_from_them():
     assert "its former name, Reachy" in gates_mod.FLOOR_CLASSIFY_SYS
 
 
+def test_its_new_name_is_still_a_page_subject():
+    """The land gate's 972 reds: the subject filter (`interests._WORKINGS_RE`)
+    took the new name with the former one, so the live name page `runa` was
+    no longer carded. An ADDRESS word, yes; a page SUBJECT, still. SEEN TO
+    FAIL with `NAMES_ALT` in the filter."""
+    from mind import interests
+
+    assert interests.is_subject("Runa") and not interests.is_workings("Runa")
+    assert interests.is_workings("Reachy itself")
+
+
 def test_runa_is_refused_as_a_persons_name():
     from brain.tools import reserved_names
 

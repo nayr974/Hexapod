@@ -62,6 +62,8 @@ FIXTURE = json.loads((pathlib.Path(__file__).resolve().parents[1]
 #: The room speech the 05:07Z fold (ledger 7130752) was given, turns 39281 to
 #: 39304: the card game Tier A dropped by echoing the 04:41Z summary.
 ROOM = FIXTURE["room"]
+#: The history's robot label the fixture's requests were recorded under.
+RECORDED_ROBOT_LABEL = "reachy"
 
 
 def digest(messages) -> str:
@@ -136,7 +138,11 @@ async def test_the_reshaped_fold_on_the_recorded_echo_names_the_new_turns(
     the turns are what the model is asked about and its recap names them, on
     Tier B in the gaps and on Tier A at the hard edge."""
     _seed_prior(store)
-    brain, clock = _brain(store, monkeypatch, tier_b=True)
+    #: BRIEF 971: the recording's requests carry the label the robot's lines
+    #: had when it was recorded (`reachy`, 615's re-record); the default is
+    #: now the robot's new name, so the recorded input is pinned to its own.
+    brain, clock = _brain(store, monkeypatch, tier_b=True,
+                          history_robot_label=RECORDED_ROBOT_LABEL)
     if edge:
         brain._tier_a_max_model_len = 131_072
         brain.engine = SimpleNamespace(last_prompt_tokens={SESSION: 130_500}, max_tokens=1_024)

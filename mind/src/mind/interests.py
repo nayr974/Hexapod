@@ -262,8 +262,13 @@ _META_RE = re.compile(
 SUBJECT_WORDS = 5
 #: BRIEF 471 (2): "never the robot's own workings, memory, search or
 #: perception". `_META_RE` reads the robot itself; this reads its machinery.
+#: BRIEF 971: the FORMER name only, as before the rename. This is a PAGE and
+#: goal SUBJECT filter, not an address list: the robot's new name is the
+#: subject of his name page (`runa`, the name candidate he chose), which must
+#: keep being carded, so "Runa" is a subject here.
 _WORKINGS_RE = re.compile(
-    rf"\b(robot'?s?|{_robot_name.NAMES_ALT}|memory|memories|recall|search(es|ing)?|"
+    rf"\b(robot'?s?|{re.escape(_robot_name.FORMER_NAME.lower())}|memory|memories|recall|"
+    r"search(es|ing)?|"
     r"retrieval|lookup|"
     r"perception|perceive|camera|microphone|mic|sensors?|tools?|prompts?|logs?|"
     r"ledger|database|audit)\b", re.I)
