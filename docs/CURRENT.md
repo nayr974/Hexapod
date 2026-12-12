@@ -5896,7 +5896,20 @@ item_present`, `frame_dropped`. UNPROVEN until read. SIZE: floor ~351 tokens of 
 02:37Z to 03:11Z). Of 12-11's 16 withheld items 12 are still on the agenda. 957 CLOSED on its one dry run
 (60 writes: refused 41 with the ref in front of the pass; bar 6): the labelling parts land alone (957label).
 Recorded 2026-12-11 23:48Z.
-Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 957label (the labelling parts alone: "you said (out loud)"; 957's gate closed); 950's 237-pair replay (to the planner, then by name to Ryan before any join); 961's re-cut over two nights (163 card calls); 959's read (his next five typed-after-spoken turns verbatim; replies that speak the mark unasked); 962b's first read (`item_present`, `frame_dropped`, outcomes, each spoken line beside its want); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> 950 (near-duplicate pages) -> then 947a -> 925 (last); 919's first-day read; the watch on pages ridden after 923; noted, not briefed: the paused goal "deliver the morning briefing" (11-21, one unrelated finding, a stale next step) still holds an agenda item; waiting on him: `/tmp/.ses`; clips with other voices for 880; the antennas' return ->
+957label LANDED a76ddae3e (published 00:46:06Z 12-12, 0 W / 0 E): "you said (out loud)" from
+`deliver.attribute_turn`, SAID_NOTE once in the grounding and conversation blocks, the subconscious sentence,
+the digest's ninth rule; no gate. 962b READ (5 social turns to 00:03Z): choice 5 of 5, the point on both cut
+frames, both cut frames lost every droppable, 0 spoken: 963 named. 923's READ (106 turns of his): a matched
+page rode on 29 of 32 turns; unridden: not_subject 19, own_line 4, none for room. 950 CLOSED on its replay
+(237 pairs: ONE joined 4 of 17, PART or DIFFERENT joined 5 of 30; `bench/950`, 1615f6727). THE LIVE MERGES:
+123 `page.merged` since 12-04, all by `page_same`; 115 pairs, 75 silently taken apart again by the keeper's
+card (`_belongs` / `refile_ruled` revive the folded page, no `page.unmerged` row, refs left on both), 40
+standing. 964 step 1 (no model): on the 47 marked pairs card cosine tops at 0.808 for DIFFERENT, median 0.866
+for ONE; name nearness and shared rows do not separate. DECISIONS 411 (the body off for new antenna servos;
+back 23:59Z, mock mode reversed on his word in the worker's session 00:21Z, servos 17 and 18 answer, 0
+faults) and 412 (the 40 standing merges). FAULT: `body.antennas_present` cannot be set true through the
+console API (`knobs.coerce` makes a bool 1/0, the writer refuses it): 965. Recorded 2026-12-12 00:49Z.
+Next: 947a, 947b, 949 (decision 400: the taste design, `docs/research/taste-depth-design-2026-12-11.md`: a reaction finds its taste; occasions, strength, kept and recent; raised in talk) -> first, as each passes: 965 (a bool knob set through the console API keeps its type; then `body.antennas_present` true), 963 (a remark turn's own tail budget, 800), 964 step 2 (a page merge needs a code tie: card cosine 0.83 or name 0.85; the keeper's card no longer revives a folded page; `tools/undo_page_merge.py`; decision 412's 21 undos after its dry run); 961's re-cut over two nights (163 card calls); 959's read (his next five typed-after-spoken turns verbatim; replies that speak the mark unasked); 962b's first read (`item_present`, `frame_dropped`, outcomes, each spoken line beside its want); 952c's first night (digest and episode verbatim); 956land's day count of thoughts dropped by the cite check -> then 947a -> 925 (last); 919's first-day read; noted, not briefed: the paused goal "deliver the morning briefing" (11-21, one unrelated finding, a stale next step) still holds an agenda item; waiting on him: `/tmp/.ses`; clips with other voices for 880; whether both antennas run (decision 236's right-antenna release is still the default) ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->

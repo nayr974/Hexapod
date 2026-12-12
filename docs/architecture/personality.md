@@ -1985,7 +1985,11 @@ is bound to a voice, what the microphone only overheard is shown as heard in the
 as the music and never under his name (509), a line he typed is marked typed, exactly
 what he wrote, where a spoken line is a transcript that can be misheard, so a typed line
 straight after a spoken one can be read as his correction of how it was heard (959), the
-robot's own notes to itself say they are not speech, and the
+robot's own notes to itself say they are not speech, a line of its own shown to the inner
+life is marked as something it said out loud, with one note that a dream, a diary or a
+memory it told of is not true because it said so and is never kept as fact (957;
+decision 402: a word list and a ground field checked by code were both tried and closed,
+so this is a label, not a gate), and the
 binding of a voice to him stands while the room holds him present, ten minutes past
 the last sighting, so a closed conversation does not unname him (Ryan, 2026-11-07,
 decision 151: "it should be kept until 'Ryan' expires"; 383). The seal on the prefix
