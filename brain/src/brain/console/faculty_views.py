@@ -68,10 +68,12 @@ from mind.vitals import VITALS
 
 from mind import (
     correspond,
+    goals,
     interests,
     motive_gains,
     people,
     predict,
+    projects,
     receptivity,
     rituals,
     seen_activity,
@@ -223,7 +225,53 @@ def _is_concept(key: str | None) -> bool:
     return str(key or "").startswith(taste.CONCEPT_PREFIX)
 
 
-def _taste(key: str | None, item: Mapping[str, Any], now: float) -> dict[str, Any]:
+#: BRIEF 973: the robot's lines of the page's occasions are read by id, this
+#: many ids to a query (one query for a page of median-one-occasion tastes).
+LINE_IDS_PER_READ = 400
+
+
+def _taste_context(store: Any, body: Mapping[str, Any],
+                   shown: Any, now: float) -> dict[str, Any]:
+    """BRIEF 973: what a taste's row opens to that the row itself does not
+    hold: the rows JOINED INTO it (947a's pointer names the survivor, so the
+    whole row is read for them, not only the page), and the ROBOT'S LINE of
+    each occasion on the page (an occasion keeps its turn ids, never the
+    line). Reads `turns` by id; writes nothing."""
+    del now
+    targets = {str(k): v for k, v in _mapping(body.get("targets")).items()
+               if isinstance(v, Mapping)}
+    joined_in: dict[str, list[dict[str, Any]]] = {}
+    for key, row in targets.items():
+        into = row.get(taste.JOINED)
+        if isinstance(into, str) and into:
+            joined_in.setdefault(into, []).append(
+                {"key": key, "label": row.get("label") if isinstance(row.get("label"), str)
+                 else key})
+    ids: set[int] = set()
+    for _key, item in shown:
+        for occ in _rows(_mapping(item).get(taste.OCCASIONS)):
+            ids.update(t for t in (occ.get("turns") or ()) if isinstance(t, int)
+                       and not isinstance(t, bool))
+    lines: dict[int, str] = {}
+    wanted = sorted(ids)
+    for at in range(0, len(wanted), LINE_IDS_PER_READ):
+        chunk = wanted[at:at + LINE_IDS_PER_READ]
+        for turn in store.query("turns", where={"id": chunk}, limit=len(chunk)) or ():
+            if turn.get("role") == "assistant" and isinstance(turn.get("text"), str):
+                lines[int(turn["id"])] = turn["text"]
+    return {"joined_in": joined_in, "lines": lines}
+
+
+def _taste(key: str | None, item: Mapping[str, Any], now: float,
+           context: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    depth = taste.depth_view(item, now)
+    lines = _mapping(_mapping(context).get("lines"))
+    #: `depth_view`'s occasions are the row's own, in the row's order and by
+    #: the same filter, so each is paired with the row's turns by position.
+    raw = [o for o in item.get(taste.OCCASIONS) or () if isinstance(o, Mapping)]
+    for shown, occ in zip(depth["occasions"], raw, strict=False):
+        shown["lines"] = [lines[t] for t in occ.get("turns") or () if t in lines]
+    stamps = [a for a in (_epoch(o.get("at")) for o in raw) if a is not None]
     return {
         "charge": _num(item.get("charge")),
         "conf": _num(item.get("conf")),
@@ -235,8 +283,13 @@ def _taste(key: str | None, item: Mapping[str, Any], now: float) -> dict[str, An
         "concept": _is_concept(key),
         "last_age_s": _age(item.get("last"), now),
         #: BRIEF 947b (design 3.4): sign, L, K, R, F, its occasions, said_as,
-        #: joined_into (numbers None before the depth apply).
-        "depth": taste.depth_view(item, now),
+        #: joined_into (numbers None before the depth apply). BRIEF 973: each
+        #: occasion with the robot's line(s) of it (`lines`).
+        "depth": depth,
+        #: BRIEF 973: the newest occasion's own time (the exchange's).
+        "last_occasion_age_s": round(max(0.0, now - max(stamps)), 1) if stamps else None,
+        #: BRIEF 973: the rows whose `joined_into` names this one.
+        "joined_in": list(_mapping(_mapping(context).get("joined_in")).get(str(key), ())),
     }
 
 
@@ -253,6 +306,10 @@ def _taste_summary(store: Any, body: Mapping[str, Any], now: float) -> dict[str,
         "unfelt": sum(1 for k in plain if felt[k] == 0),
         "concepts": len(targets) - len(plain),
         "newest_age_s": _newest(_age(v.get("last"), now) for v in targets.values()),
+        #: BRIEF 973: whether 947b's apply has run on the row: before it the
+        #: page shows what the readers read today (felt, charge, confidence,
+        #: times), after it the depths.
+        "depth_on": taste.depth_on(body),
     }
 
 
@@ -732,6 +789,69 @@ def reflective_summary(store: Any, body: Mapping[str, Any], now: float) -> dict[
     }
 
 
+# ---- Think: projects (BRIEF 973; declared in `domain_views`, beside goals) ----
+
+def project_members(body: Mapping[str, Any]) -> Pairs:
+    """BRIEF 973: every project on `mind.goals`, active or archived (a goal of
+    kind `project` with a plan, `projects.is_project`), keyed by its id: the
+    active first, then the most recently worked."""
+    held = [body.get(c) for c in (goals.ITEMS_MEMBER, goals.ARCHIVE_MEMBER)]
+    if not any(isinstance(c, list) for c in held):
+        return [], False
+    rows = [g for c in held if isinstance(c, list) for g in c
+            if isinstance(g, Mapping) and projects.is_project(g)]
+    rows.sort(key=lambda g: (str(g.get("status") or goals.ACTIVE) != goals.ACTIVE,
+                             -(_epoch(g.get(goals.STEP_AT_FIELD)) or 0.0)))
+    return [(str(g.get("id")), g) for g in rows], True
+
+
+def project_context(store: Any, body: Mapping[str, Any], shown: Any,
+                    now: float) -> dict[str, dict[str, Any]]:
+    """BRIEF 973: each shown project's page (id and name), where the work is:
+    `projects.work_page`, which reads and never writes."""
+    del body, now
+    out: dict[str, dict[str, Any]] = {}
+    for key, goal in shown:
+        page = projects.work_page(store, goal) if isinstance(goal, Mapping) else None
+        if page is not None and page.get("id"):
+            out[str(key)] = {"id": str(page["id"]),
+                             "name": str(page.get("name") or page["id"])}
+    return out
+
+
+def project_detail(key: str | None, item: Mapping[str, Any], now: float,
+                   context: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """BRIEF 973: one project's row: its state, stages done of total, when it
+    was last worked (`goals.STEP_AT_FIELD`, every step and plan stamps it),
+    its page, and each stage with its state."""
+    view = projects.goal_view(item).get("project") or {}
+    raw = projects.stages_of(item)
+    page = _mapping(_mapping(context).get(str(key)))
+    return {
+        "state": str(item.get("status") or goals.ACTIVE),
+        "done": view.get("done"), "of": view.get("of"),
+        "last_worked_age_s": _age(item.get(goals.STEP_AT_FIELD), now),
+        "subject": view.get("page") or None,
+        "page_id": page.get("id"), "page_name": page.get("name"),
+        "handed": projects.handed(item),
+        "finished": view.get("finished") is not None,
+        "replans": view.get("replans"),
+        "stages": [{**s, "done_age_s": _age(r.get("done_at"), now)}
+                   for s, r in zip(view.get("stages") or (), raw, strict=False)],
+    }
+
+
+def projects_summary(store: Any, body: Mapping[str, Any], now: float) -> dict[str, Any]:
+    rows = [g for _k, g in project_members(body)[0]]
+    return {
+        "n": len(rows),
+        "by_state": _tally(str(g.get("status") or goals.ACTIVE) for g in rows),
+        "stages_done": sum(projects.progress(g) for g in rows),
+        "stages": sum(len(projects.stages_of(g)) for g in rows),
+        "last_worked_age_s": _newest(_age(g.get(goals.STEP_AT_FIELD), now) for g in rows),
+    }
+
+
 # ---- the specs ---------------------------------------------------------------
 
 #: name -> spec, merged into `domain_views.MIND_DOMAINS`. Beside the keys the
@@ -752,7 +872,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "key": taste.STATE, "items": "targets", "says": TASTE_SAYS, "stamp": "row",
         "members": _keyed("targets", lambda k, v: (-abs(taste.gated(v)),
                                                     -abs(_num(v.get("charge")) or 0.0), k)),
-        "detail": _taste, "summary": _taste_summary,
+        "detail": _taste, "context": _taste_context, "summary": _taste_summary,
         "what": "what it likes and dislikes, each with the confidence that lets it be felt"},
     "interests": {
         "key": interests.STATE, "items": interests.ITEMS_MEMBER, "says": INTEREST_SAYS,
@@ -808,6 +928,10 @@ __all__ = [
     "note_waits",
     "phrases_known",
     "predict_summary",
+    "project_context",
+    "project_detail",
+    "project_members",
+    "projects_summary",
     "receptivity_of",
     "reflective_summary",
     "rituals_summary",

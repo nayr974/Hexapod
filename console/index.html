@@ -6644,20 +6644,85 @@ const FACULTY = {
         + "in what it is told about itself. The moment of the change itself is recorded and not admitted as "
         + "a felt beat: this brain's tick does not ask for that."));
   } },
+  //: BRIEF 973 (design 3.4): BEFORE 947b's apply (`depth_on` false) the
+  //: table is what the readers read today; AFTER it, the depths. Either way
+  //: a row opens to its occasions (newest first, each with the robot's own
+  //: line), the wordings it was said as, and the tastes joined into it.
   taste: { off: h => (tasteOff(h) ? TASTE_SWITCH : null), order: "strongest ", body: d => {
-    const s = sumOf(d);
+    const s = sumOf(d), on = s.depth_on === true;
+    const depthOf = x => x.depth || {};
+    const opens = x => {
+      const D = depthOf(x), occ = (D.occasions || []).slice().reverse();
+      return el("details", null, el("summary", null, num(D.occasion_count)),
+        occ.map(o => el("div", { class: "wrap" },
+          el("span", { class: "mono dim" }, (o.date || "—") + " "),
+          o.sign < 0 ? badge("dislike") : null, o.primed ? badge("primed") : null, " ",
+          (o.lines || []).length ? o.lines.join(" / ")
+            : el("span", { class: "dim2" }, "its line is not in the store (" + (o.words || "") + ")"))),
+        (D.said_as || []).length ? el("div", { class: "dim" }, "said as: " + D.said_as.join(", ")) : null,
+        (x.joined_in || []).length ? el("div", { class: "dim" }, "joined into it: "
+          + x.joined_in.map(j => j.label).join(", ")) : null,
+        D.joined_into ? el("div", { class: "dim" }, "joined into " + D.joined_into) : null);
+    };
+    const last = x => ageOr(isNum(x.last_occasion_age_s) ? x.last_occasion_age_s : x.last_age_s);
+    const cols = on
+      ? [["what", x => x.text, "wrap"],
+         ["like or dislike", x => (depthOf(x).joined_into ? badge("joined")
+           : depthOf(x).sign > 0 ? badge("likes", "ok") : depthOf(x).sign < 0 ? badge("dislikes", "bad") : null)],
+         ["strength", x => two(depthOf(x).L), "mono"], ["lasting", x => two(depthOf(x).K), "mono"],
+         ["recent", x => two(depthOf(x).R), "mono dim"], ["freshness", x => two(depthOf(x).F), "mono dim"],
+         ["occasions", opens, "wrap"], ["last", last, "dim"]]
+      : [["what", x => x.text, "wrap"], ["kind", x => (x.concept ? "theme" : x.kind), "dim"],
+         ["felt", x => (isNum(x.felt) ? sign(x.felt) : null), "mono"],
+         ["charge", x => (isNum(x.charge) ? sign(x.charge) : null), "mono dim"],
+         ["confidence", x => two(x.conf), "mono dim"], ["times", x => x.seen, "mono"],
+         ["occasions", opens, "wrap"], ["last", last, "dim"]];
     return el("div", null,
       el("div", { class: "tiles" },
         tile("likes", num(s.likes)), tile("dislikes", num(s.dislikes)), tile("not yet felt", num(s.unfelt)),
-        tile("themes", num(s.concepts)), tile("newest", ageOr(s.newest_age_s))),
-      colTable([["what", x => x.text, "wrap"], ["kind", x => (x.concept ? "theme" : x.kind), "dim"],
-                ["felt", x => (isNum(x.felt) ? sign(x.felt) : null), "mono"],
-                ["charge", x => (isNum(x.charge) ? sign(x.charge) : null), "mono dim"],
-                ["confidence", x => two(x.conf), "mono dim"], ["times", x => x.seen, "mono"],
-                ["from", x => x.src, "dim"], ["last", x => ageOr(x.last_age_s), "dim"]], d.items),
-      el("p", { class: "note dim2" }, "Felt is the charge it is allowed to act on: a liking needs less "
-        + "confidence than a dislike, and one that has not earned it is held at 0. A charge that is not "
-        + "renewed halves in three weeks."));
+        tile("themes", num(s.concepts)), tile("newest", ageOr(s.newest_age_s)),
+        tile("depth", on ? "applied" : "not applied yet")),
+      colTable(cols, d.items),
+      el("p", { class: "note dim2" }, on
+        ? "Strength is how much it likes or dislikes the thing: lasting plus recent. Lasting is what "
+          + "coming back to it on separate days has kept, and it does not fade; recent is what the latest "
+          + "occasions put there, and it halves in three weeks. Freshness is how much it is on its mind "
+          + "now, halving in three weeks too. An occasion is one exchange in which it showed the reaction; "
+          + "a row opens to each, with its own line, the wordings it was said as and the tastes joined into it."
+        : "The depth (strength, lasting, recent, freshness) is not applied yet, so these are what its "
+          + "readers read today. Felt is the charge it is allowed to act on: a liking needs less confidence "
+          + "than a dislike, and one that has not earned it is held at 0. Times is how often it was noted. "
+          + "An occasion is one exchange in which it showed the reaction, kept already; a row opens to "
+          + "each, with its own line, the wordings it was said as and the tastes joined into it."));
+  } },
+  //: BRIEF 973: ITS PROJECTS, a section of their own beside Goals: one row
+  //: a project (its state, stages done of total, when last worked, its page)
+  //: opening to its stages with each one's state.
+  projects: { order: "active first, most recently worked ", body: d => {
+    const s = sumOf(d);
+    const stagesOf = x => el("details", null, el("summary", null, num(x.done) + " of " + num(x.of)),
+      table(["stage", "what", "done when", "state"], (x.stages || []).map((st, i) => Object.assign({ n: i + 1 }, st)),
+        (st, c) => el("td", { class: c === "what" || c === "done when" ? "wrap" : "mono" },
+          c === "stage" ? String(st.n) : c === "what" ? st.what : c === "done when" ? st.done_when
+          : el("span", null, badge(st.state, st.state === "done" ? "ok" : st.state === "current" ? "warn" : ""),
+              isNum(st.done_age_s) ? " " + agoS(st.done_age_s) : ""))));
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("projects", num(s.n)), tile("stages done", num(s.stages_done) + " of " + num(s.stages)),
+        tile("last worked", ageOr(s.last_worked_age_s))),
+      tally(s.by_state),
+      colTable([["project", x => x.text, "wrap"],
+                ["is", x => badge(x.state || "?", x.state === "active" ? "ok" : x.finished ? "ok" : "")],
+                ["stages done", stagesOf, "wrap"], ["last worked", x => ageOr(x.last_worked_age_s), "dim"],
+                ["its page", x => (x.page_id
+                  ? el("a", { href: "#/remember/topic-pages?page=" + encodeURIComponent(x.page_id) }, x.page_name || x.page_id)
+                  : x.subject ? el("span", { class: "dim2" }, x.subject + " (no page)") : null)],
+                ["", x => [x.handed ? "he handed it" : "", x.replans ? x.replans + " replans" : ""]
+                  .filter(Boolean).join(", "), "dim2"]], d.items),
+      el("p", { class: "note dim2" }, "A project is a goal with a staged plan, worked a stage at a time; a "
+        + "stage is done when a judgement finds its work meets what it said would be done. The work itself "
+        + "is on the project's page, under its card. Its other goals are on ",
+        el("a", { href: "#/think/goals" }, "Goals"), "."));
   } },
   interests: { order: "strongest ", body: d => {
     const s = sumOf(d), p = s.last_pass;
@@ -7326,6 +7391,8 @@ const DOMAINS = [
       //: BRIEF 649: goals and beliefs had pages reached only from a row in
       //: the index table below.
       ["Goals", Object.assign(mindSection("goals", "think"), { group: "Goals and beliefs", fig: "goals" })],
+      //: BRIEF 973: its projects, a section of their own beside Goals.
+      ["Projects", Object.assign(mindSection("projects", "think"), { group: "Goals and beliefs", fig: "goals" })],
       //: BRIEF 859 (4): what he asked it to think over, beside its goals: when,
       //: the passes made, what it has, and its state.
       ["Asked of it", Object.assign(mindSection("asked", "think"), { group: "Goals and beliefs", fig: "goals" })],
@@ -8192,13 +8259,14 @@ function mindDomainPage(name, root, back) {
         return el("td", { class: "mono" },
           it.chars === undefined ? "—" : String(it.chars));
       }));
-    //: BRIEF 911 (d): a project's stages with their state, the count done,
-    //: and a link to its page (where the work is).
+    //: BRIEF 911 (d), moved by BRIEF 973: a project's stages, the count done
+    //: and its page are on Projects, its own section; Goals names each
+    //: project and points there.
     (d.items || []).filter(it => it.project).forEach(it => {
       const P = it.project;
-      slot.appendChild(el("h3", null, "project: " + (it.text || it.label || ""),
-        " ", badge(P.done + " of " + P.of + " stages done"),
-        P.page ? el("span", null, " ", el("a", { href: "#/pages", title: "the work is on this page, under its card" }, "its page: " + P.page)) : null));
+      slot.appendChild(el("p", { class: "note" }, badge("project"), " " + (it.text || it.label || "") + ": ",
+        P.done + " of " + P.of + " stages done; its stages and page are on ",
+        el("a", { href: "#/think/projects" }, "Projects"), "."));
       if (P.plan_tried) slot.appendChild(el("p", { class: "note dim2" }, "no plan: " + P.plan_tried.why));
       if (P.replan) slot.appendChild(el("p", { class: "note warn" }, "replan asked: " + P.replan.why));
       //: BRIEF 914 (d): done, with its piece (and whether it was told him).
@@ -8209,10 +8277,6 @@ function mindDomainPage(name, root, back) {
           " ", badge(P.finished.told ? "told him" : "not told yet", P.finished.told ? "ok" : "warn")));
         if (P.finished.piece) slot.appendChild(el("p", { class: "note wrap" }, P.finished.piece));
       }
-      slot.appendChild(table(["stage", "what", "done when", "state"], (P.stages || []).map((s, i) => Object.assign({ n: i + 1 }, s)),
-        (s, c) => el("td", { class: c === "what" || c === "done when" ? "wrap" : "mono" },
-          c === "stage" ? String(s.n) : c === "what" ? s.what : c === "done when" ? s.done_when
-          : badge(s.state, s.state === "done" ? "ok" : s.state === "current" ? "warn" : ""))));
     });
     //: BRIEF 513 (6): a task carries what, schedule, next due, due since and
     //: origin (`mind.intentions.task_view`); its own table, when there are any.
@@ -8549,6 +8613,10 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
   };
   [el("button", { onclick: load }, "reload"), list, one].forEach(n => c.appendChild(n));
   load();
+  //: BRIEF 973: `?page=<id>` on the address opens that page (a project's
+  //: link to where its work is).
+  const asked = new URLSearchParams((location.hash.split("?")[1]) || "").get("page");
+  if (asked) open(asked);
 }});
 // Each later landing appends its columns and parts here; the view stays.
 const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "candidates", "unfiled", "last_touched"];
