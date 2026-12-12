@@ -1658,7 +1658,12 @@ def _serialize_vector(value: Any, what: str) -> bytes:
 
 
 def _coerce_knob(key: str, knob_type: str | None, value: Any) -> Any:
-    """Make ``value`` the Python type the knob's `type` column declares."""
+    """Make ``value`` the Python type the knob's `type` column declares.
+
+    A `bool` knob is PERSISTED as 0/1 (brief 965): the console's
+    `knobs.coerce` hands its writers a real bool, and this keeps the stored
+    row the integer every existing reader of `knobs.<bool>.value` knows.
+    """
     try:
         if knob_type == "int":
             return int(value)
