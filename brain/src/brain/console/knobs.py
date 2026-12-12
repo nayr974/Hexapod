@@ -42,10 +42,12 @@ not is worse than one that admits it needs a restart.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import logging
 import math
+import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -260,6 +262,16 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         value=True,
         description="Robot beeps. Pushed as the body `beeps` frame.",
     ),
+    #: BRIEF 971 addendum: the names it answers to (`WAKE_NAMES_KNOB`).
+    _spec(
+        "robot.wake_names",
+        type="str",
+        value=",".join(gates_mod.DEFAULT_WAKE_NAMES),
+        description=(
+            "The names it answers to, comma-separated: 1 to 8, letters only, 2 to 24 "
+            "characters each. Its own name is always in it. Live at the next line the "
+            "gate weighs; dropping its former name drops that name's mishearings too."),
+    ),
     # --- the voice path (task 09 Part C). The engine object is live.
     _spec(
         "tts.voice",
@@ -427,6 +439,80 @@ READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
 REFUSED_AS_400: frozenset[str] = frozenset(
     {_second_pass.FIRST_STANDS_KNOB, _unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
      _doubt.DOUBT_LINES_KNOB, _overheard_talk.OVERHEARD_HALF_LIFE_KNOB})
+#: --- BRIEF 971 ADDENDUM (Ryan: "You said I could change the robots name in
+#: the console, I don't see that setting"): THE NAMES IT ANSWERS TO. A list of
+#: names, stored as one comma-joined string, validated at the boundary (1 to
+#: `WAKE_NAMES_MAX` entries, letters only, `WAKE_NAME_MIN`..`WAKE_NAME_MAX`
+#: characters each; anything else is a 400), with the robot's own name always
+#: in it. Live: the write replaces `GateConfig.wake_names` on the running
+#: stack (`apply_wake_names`), and a console-written row is installed at the
+#: console's mount, so it survives a restart. Dropping the former name drops
+#: its seeded mishearings with it (they are mishearings OF it).
+WAKE_NAMES_KNOB = "robot.wake_names"
+WAKE_NAMES_MAX = 8
+WAKE_NAME_MIN = 2
+WAKE_NAME_MAX = 24
+_WAKE_NAME_RE = re.compile(rf"[^\W\d_]{{{WAKE_NAME_MIN},{WAKE_NAME_MAX}}}")
+
+
+def wake_names_value(raw: Any) -> tuple[str, ...]:
+    """The names, from a list or a comma-separated string; a 400 otherwise.
+    Duplicates (any case) are kept once, in the order given."""
+    from mind.robot_name import CANONICAL_NAME
+
+    detail = {"name": WAKE_NAMES_KNOB, "value": raw, "max_entries": WAKE_NAMES_MAX,
+              "chars": [WAKE_NAME_MIN, WAKE_NAME_MAX]}
+    if isinstance(raw, str):
+        parts = raw.split(",")
+    elif isinstance(raw, list) and all(isinstance(p, str) for p in raw):
+        parts = list(raw)
+    else:
+        raise ConsoleError(400, f"{WAKE_NAMES_KNOB} is a list of names", detail)
+    names = [p.strip() for p in parts]
+    if any(not _WAKE_NAME_RE.fullmatch(n) for n in names):
+        raise ConsoleError(
+            400, f"{WAKE_NAMES_KNOB}: each name is letters only, {WAKE_NAME_MIN} to "
+                 f"{WAKE_NAME_MAX} of them", detail)
+    kept = list(dict.fromkeys(names, None))
+    seen: dict[str, str] = {}
+    for n in kept:
+        seen.setdefault(n.casefold(), n)
+    out = tuple(seen.values())
+    if not 1 <= len(out) <= WAKE_NAMES_MAX:
+        raise ConsoleError(400, f"{WAKE_NAMES_KNOB}: 1 to {WAKE_NAMES_MAX} names", detail)
+    if CANONICAL_NAME.casefold() not in seen:
+        raise ConsoleError(
+            400, f"{WAKE_NAMES_KNOB}: its own name, {CANONICAL_NAME}, is always in it",
+            detail)
+    return out
+
+
+def apply_wake_names(brain: Any, names: tuple[str, ...]) -> str:
+    """The names on the running gate stack: the next line it weighs reads them."""
+    from mind.robot_name import FORMER_NAME
+
+    gates = getattr(brain, "gates", None)
+    if gates is None or getattr(gates, "config", None) is None:
+        raise _unavailable("the gate stack")
+    keeps_former = FORMER_NAME.casefold() in {n.casefold() for n in names}
+    aliases = gates.config.wake_aliases if keeps_former else ()
+    gates.config = dataclasses.replace(gates.config, wake_names=tuple(names),
+                                       wake_aliases=tuple(aliases))
+    return (f"gates.wake_names = {', '.join(names)}; the next line the gate weighs "
+            "reads them")
+
+
+def install_wake_names(store: Any, brain: Any) -> tuple[str, ...] | None:
+    """At mount: a CONSOLE-written row on the running stack (a seeded row is
+    the table's and leaves the boot's names). The names installed, or None."""
+    row = store.get("knobs", WAKE_NAMES_KNOB)
+    if not row or row.get("writer") != WRITER:
+        return None
+    names = wake_names_value(row.get("value"))
+    apply_wake_names(brain, names)
+    return names
+
+
 #: BRIEF 801: the knobs the addressing gate reads from the store itself, at
 #: each line it weighs: live with no applier.
 READ_BY_THE_GATE: frozenset[str] = frozenset({_unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
@@ -507,6 +593,7 @@ APPLIERS: dict[str, Applier] = {
     "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
     "tts.voice": _tts_attr("voice"),
     "voice.tier_b": lambda _brain, value: _tier_b_mode(value),
+    "robot.wake_names": lambda brain, value: apply_wake_names(brain, wake_names_value(value)),
 }
 
 
@@ -649,6 +736,9 @@ def live_values(brain: Any) -> dict[str, Any]:
             #: the row falls back to `stored` and the contract test below is
             #: what fails instead.
             log.warning("knobs: %s names no GateConfig field %r", key, field)
+    #: BRIEF 971 addendum: the names the running gate answers to.
+    with contextlib.suppress(AttributeError, TypeError):
+        out[WAKE_NAMES_KNOB] = ",".join(config.wake_names)
     return out
 
 
@@ -814,6 +904,15 @@ def public(
     spec = CATALOGUE_BY_NAME.get(str(key or ""))
     out["default"] = spec.value if spec is not None else None
     out["source"] = "stored"
+    if key == WAKE_NAMES_KNOB:
+        #: BRIEF 971 addendum: written on the console, or the code's table
+        #: (the boot's names), as `set_by` always; with a gate stack to read,
+        #: `value` is the running list and `source` says which set it.
+        out["set_by"] = "console" if row.get("writer") == WRITER else "table"
+        if live and key in live:
+            out["source"] = out["set_by"]
+            out["stored_value"] = row.get("value")
+            out["value"] = live[key]
     if live and key in LIVE_FROM_CONFIG and key in live:
         running = live[key]
         out["source"] = "live"

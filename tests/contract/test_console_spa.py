@@ -3923,9 +3923,11 @@ def test_what_slice_4_says_has_no_source_and_no_setting(script: str) -> None:
     assert "NO_KNOB + " not in _fn(script, "function speakingBody("), "speakingBody"
     assert "One setting tunes it" in _fn(script, "function speakingBody(")
     heard = dict(_domain_sections(script)["perceive"])["Was that for me?"]
-    #: 843c: the doubt level (`hearing.doubt_lines`) is this faculty's too.
+    #: 843c: the doubt level (`hearing.doubt_lines`) is this faculty's too;
+    #: 971: and the names it answers to (`robot.wake_names`).
     assert set(_knob_names(heard)) == (
-        {n for n in names if n.startswith("gate.")} | {"hearing.doubt_lines"})
+        {n for n in names if n.startswith("gate.")} | {"hearing.doubt_lines",
+                                                        "robot.wake_names"})
 
 
 def test_a_slice_4_summary_prints_counts_labels_and_ages(script: str) -> None:

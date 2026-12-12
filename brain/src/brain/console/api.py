@@ -2002,8 +2002,12 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                     "applied": view["source"], "error": None,
                     "note": f"in use on the next call: {path}="
                             f"{view['in_use']} ({view['source']})"}
+        raw = body["value"]
+        if name == knobmod.WAKE_NAMES_KNOB:
+            #: BRIEF 971 addendum: a list of names, validated here (400).
+            raw = ",".join(knobmod.wake_names_value(raw))
         try:
-            value = knobmod.validate(name, row, body["value"])
+            value = knobmod.validate(name, row, raw)
         except ConsoleError as exc:
             #: BRIEF 782: a knob new at the boundary is refused as 400.
             if name in knobmod.REFUSED_AS_400:

@@ -7053,7 +7053,8 @@ const DOMAINS = [
       //: gates' modes from the health reading and the four gate settings.
       ["Was that for me?", { group: "Hearing",
         route: "/api/social/addressing", load: addressingLoad, fig: "conversation",
-        knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0", "hearing.doubt_lines"],
+        knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0", "hearing.doubt_lines",
+                "robot.wake_names"],
         over: addressingGlance, gload: addressingLoad, under: addressingUnder, body: addressingBody
       }],
       //: SLICE 3: where a sound came from and when its head was touched. Not
@@ -10072,8 +10073,18 @@ async function cloneCard(host) {
 
 VIEWS.push({ id: "hearing", mode: "settings", label: "Hearing", render(root) {
   const builtin = card("Built-in fixes"), mine = card("Your fixes");
+  //: BRIEF 971 addendum: the names it answers to, a console knob (live).
+  const names = card("The names it answers to");
+  root.appendChild(names);
   root.appendChild(builtin);
   root.appendChild(mine);
+  //: The one knob control (`knobTable`), over this one name: its home is
+  //: "Was that for me?", and this is the same control beside the fix-ups.
+  names.appendChild(el("p", { class: "note dim" }, "Comma-separated: 1 to 8 names, letters "
+    + "only, 2 to 24 characters each. Its own name is always in it and cannot be removed. "
+    + "Dropping a name it used to have drops that name's mishearings too. Live at the next "
+    + "line it hears; source says whether it was set here (console) or is the code's table."));
+  const namesTable = knobTable(names, { names: ["robot.wake_names"] });
   const load = async () => {
     let r;
     try { r = await api("/api/stt/substitutions"); } catch (e) { return fail(root, e); }
@@ -10112,7 +10123,7 @@ VIEWS.push({ id: "hearing", mode: "settings", label: "Hearing", render(root) {
       out));
   };
   load();
-  return null;
+  return namesTable;
 }});
 
 VIEWS.push({ id: "danger", mode: "settings", label: "Danger", render(root) {

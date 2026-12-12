@@ -148,6 +148,17 @@ def mount_console(
             ", ".join(added) or "-",
         )
 
+    #: BRIEF 971 addendum: the names it answers to, as the console last set
+    #: them, on the running gate stack (a seeded row leaves the boot's names).
+    try:
+        from .knobs import install_wake_names
+
+        named = install_wake_names(store, brain)
+        if named:
+            log.info("console: wake names from the console: %s", ", ".join(named))
+    except Exception:  # noqa: BLE001 - the boot's names stand
+        log.warning("console: the stored wake names were not installed", exc_info=True)
+
     # The voice reply's sampling (`console/turn_sampling.py`): the stored
     # console values installed on the running engine, over its env default.
     # No row, or a NULL one, leaves the env default as it was.

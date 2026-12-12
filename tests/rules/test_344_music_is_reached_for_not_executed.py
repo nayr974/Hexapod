@@ -44,6 +44,8 @@ was damped against itself.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import dataclasses
 from datetime import datetime
 from datetime import time as _time
@@ -109,13 +111,15 @@ def build(store: Any, now: float, *replies: dict[str, Any] | None,
           delay_s: float = 0.0, refuse: bool = False,
           config: reflective.ReflectiveConfig | None = None,
           reading: Any = None, core: ScriptedCore | None = None,
+          arrived: asyncio.Event | None = None, hold: asyncio.Event | None = None,
           ) -> tuple[act.Activities, RealTools, list[dict[str, Any]]]:
     """One robot: the activity layer, the REAL reflective faculty and client
     (socket scripted), and 343's real Roon executors over a scripted core."""
     mind = FakeMind(store=store, clock=now, config=Config(),
                     asleep=lambda: False, rest_depth=lambda: 0.0,
                     inner_life=reading)
-    transport, sent = relief_bench.engine(*replies, delay_s=delay_s, refuse=refuse)
+    transport, sent = relief_bench.engine(*replies, delay_s=delay_s, refuse=refuse,
+                                          arrived=arrived, hold=hold)
     relief_bench.wire(mind, transport, config=config)
     tools = RealTools(core, store=store)
     relay = FakeRelay()
@@ -321,15 +325,56 @@ async def test_AN_ANSWER_CHOOSING_READ_STARTS_READING_AND_NO_ROON_CALL(store):
 # --------------------------------------------- 4. no answer starts no music
 
 
+class _BudgetOnArrival:
+    """`asyncio` as `reflective` sees it, but its `wait_for` at the relief
+    budget times out when the engine has the request (`arrived`), never on
+    the wall clock. Every other name (and every other `wait_for`) is the
+    real one."""
+
+    def __init__(self, arrived: asyncio.Event, budget: float) -> None:
+        self._arrived = arrived
+        self._budget = budget
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(asyncio, name)
+
+    async def wait_for(self, aw: Any, timeout: float | None) -> Any:
+        if timeout != self._budget:
+            return await asyncio.wait_for(aw, timeout)
+        task = asyncio.ensure_future(aw)
+        waiter = asyncio.ensure_future(self._arrived.wait())
+        await asyncio.wait({task, waiter}, return_when=asyncio.FIRST_COMPLETED)
+        waiter.cancel()
+        if task.done():
+            return task.result()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        raise TimeoutError
+
+
 @pytest.mark.asyncio
 async def test_NO_ANSWER_WITHIN_THE_BUDGET_STARTS_NO_MUSIC_AND_SAYS_WHY(store, monkeypatch):
     """Build step (4). The engine is slower than the budget: the pass is cut,
     the ATTEMPT is stamped (not the refractory), no music, and the tick falls
-    through to the best activity that is not music, saying why."""
+    through to the best activity that is not music, saying why.
+
+    BRIEF 971 RIDER, THE LOAD FLAKE, FOR CAUSE: the budget is
+    `asyncio.wait_for` around the WHOLE pass (`reflective`'s attempt), and the
+    pass reads the store and builds its prompt before it sends. At 0.05 s of
+    wall clock, a starved CPU (973's full-suite gate; here, pinned to one CPU
+    at nice 10 beside three busy loops: 4 of 5 red) spent the budget before
+    the request left, so the engine was never asked (`sent` empty). The
+    budget now runs out on an EVENT: the engine sets `arrived` when the
+    request reaches it and holds its answer (`hold`, never set); the
+    faculty's own `wait_for` (only reflective's, at the relief budget) times
+    out then. Same outcome, same words, no wall race."""
     monkeypatch.setattr(relief, "TIMEOUT_S", 0.05)
+    arrived, hold = asyncio.Event(), asyncio.Event()
+    monkeypatch.setattr(reflective, "asyncio", _BudgetOnArrival(arrived, relief.TIMEOUT_S))
     now = in_window(store)
     seed(store, now)
-    task, tools, sent = build(store, now, relief_bench.music(), delay_s=2.0)
+    task, tools, sent = build(store, now, relief_bench.music(), arrived=arrived, hold=hold)
     assert (await tick(task, store, now))["status"] == "deliberating"
     out = await tick(task, store, now + TICK_S)
     assert out["status"] == "started" and out["activity"] == act.WATCH

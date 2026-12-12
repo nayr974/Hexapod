@@ -31,19 +31,28 @@ from brain.mind_loop import reflective
 
 
 def engine(*replies: dict[str, Any] | None, delay_s: float = 0.0,
-           refuse: bool = False) -> tuple[httpx.MockTransport, list[dict[str, Any]]]:
+           refuse: bool = False, arrived: asyncio.Event | None = None,
+           hold: asyncio.Event | None = None,
+           ) -> tuple[httpx.MockTransport, list[dict[str, Any]]]:
     """A vLLM-shaped answer at the TRANSPORT. `sent` is every body it received.
 
     `delay_s` holds the answer back (the budget arm); `refuse` is a tier that
     cannot be reached at all (a connection refused, as a dead port is).
+    BRIEF 971 (the 344 load flake): `arrived` is set when a request reaches
+    the engine, and `hold` keeps the answer back until it is set (never, for
+    an answer that does not come) -- an event, not a wall clock.
     """
     sent: list[dict[str, Any]] = []
     queue = list(replies)
 
     async def handle(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
+        if arrived is not None:
+            arrived.set()
         if refuse:
             raise httpx.ConnectError("connection refused", request=request)
+        if hold is not None:
+            await hold.wait()
         if delay_s:
             await asyncio.sleep(delay_s)
         payload = queue.pop(0) if queue else {}
