@@ -1754,7 +1754,8 @@ GROUPS = {
         "Thinking now": ["Decisions", "Its own thinking", "Noticed", "Preoccupation"],
         "Questions and research": ["Questions for him", "Curiosities", "Reverie", "Realizations"],
         #: BRIEF 859 (4): his asks, beside its goals.
-        "Goals and beliefs": ["Goals", "Asked of it", "Beliefs", "Intentions", "Tasks"],
+        "Goals and beliefs": ["Goals", "Projects", "Asked of it", "Beliefs", "Intentions",
+                              "Tasks"],
         "Habits and expectation": ["Rituals", "Its own activities", "Rhythm", "Expectation"],
         "What it works from": ["What it was told", "Kinds of thought"],
     },
@@ -1808,8 +1809,9 @@ def test_every_section_names_its_group_and_every_group_its_sections(script: str)
     for domain, rows in sections.items():
         grouped = [t for titles in groups[domain].values() for t in titles]
         assert sorted(grouped) == sorted(t for t, _ in rows), domain
-    #: BRIEF 859 (4): "Asked of it" is the sixty-third.
-    assert sum(len(rows) for rows in sections.values()) == 63
+    #: BRIEF 859 (4): "Asked of it" is the sixty-third; BRIEF 973: "Projects"
+    #: the sixty-fourth.
+    assert sum(len(rows) for rows in sections.values()) == 64
 
 
 def test_a_group_widget_holds_a_link_for_each_of_its_pages(script: str, source: str) -> None:
@@ -4373,7 +4375,8 @@ def test_each_slice_6_card_is_a_domains_own_page_with_a_summary_and_a_figure(
     #: The page: a faculty's own block where it has one, the plain list where
     #: its members are the list every domain page draws, and nothing else.
     block = _faculty_block(script)
-    assert set(re.findall(r"\n  ([a-z_]+): \{", block)) == new
+    #: BRIEF 973: and `projects`, whose page is the projects domain's.
+    assert set(re.findall(r"\n  ([a-z_]+): \{", block)) == new | {"projects"}
     assert re.findall(r"\n  ([a-z_]+): \{[^\n]*list: true", block) == ["loom"]
     page = script.split("function mindDomainPage(", 1)[1].split(
         "\nfor (const spec of DOMAINS)", 1)[0]

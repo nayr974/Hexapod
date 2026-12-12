@@ -2678,7 +2678,12 @@ BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_rob
 #:   asides._run_turns under, by the id or the run its own ledger row names.
 #:                     The entry takes ITS session from that row, so the bus's
 #:                     scope and the load's conversation filter apply to it.
+#:   _taste_context    BRIEF 973: the robot's own lines of a taste's
+#:                     occasions, by the turn ids the miner kept on the
+#:                     occasion (`taste.occasion_of`); the miner reads only
+#:                     the live conversation, so the ids are that session's.
 UNSCOPED_TABLE_READERS = frozenset({
+    ("faculty_views.py", "_taste_context"),
     ("asides.py", "_run_turns"),
     ("asides.py", "_turn"),
     ("domain_views.py", "run_derivations"),

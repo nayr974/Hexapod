@@ -359,7 +359,8 @@ def test_every_new_domain_reads_its_writers_own_key() -> None:
     assert set(faculty_views.DOMAINS) == set(NEW) - {"loom"}
     assert set(NEW) <= set(domain_views.DOMAIN_NAMES)
     #: BRIEF 859: and `asked`, his asks, beside the goals.
-    assert len(domain_views.DOMAIN_NAMES) == 9 + len(NEW)
+    #: BRIEF 973: and `projects`, beside the goals.
+    assert len(domain_views.DOMAIN_NAMES) == 10 + len(NEW)
     #: Loom is reverie's twin: the same scan, under the faculty's own prefix.
     spec = domain_views.MIND_DOMAINS["loom"]
     assert spec["scan"] == domain_views.CURIOSITY_PREFIX + loom.LOOM.prefix
@@ -509,7 +510,8 @@ def test_tastes_are_ordered_by_what_is_felt_and_gated_by_the_faculty(store: Any)
     assert [abs(i["felt"]) for i in got["items"]] == sorted(
         (abs(i["felt"]) for i in got["items"]), reverse=True)
     assert got["summary"] == {"n": 3, "likes": 1, "dislikes": 1, "unfelt": 1, "concepts": 0,
-                              "newest_age_s": pytest.approx(50.0, abs=0.2)}
+                              "newest_age_s": pytest.approx(50.0, abs=0.2),
+                              "depth_on": False}
 
 
 def test_interests_are_the_ones_it_holds_first_and_the_faded_after(store: Any) -> None:

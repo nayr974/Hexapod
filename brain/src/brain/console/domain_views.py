@@ -241,6 +241,16 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     "goals": {"key": GOALS_STATE, "items": GOALS_ITEMS, "also": GOALS_ARCHIVE,
               "says": (GOAL_SENTENCE_FIELD,), "view": project_goal_view,
               "what": "what it is working toward, and what it finished or let go"},
+    #: BRIEF 973: ITS PROJECTS, a section of their own beside the goals: one
+    #: item per project (active or archived) with its state, stages done of
+    #: total, when last worked and its page, opening to its stages. The same
+    #: row as `goals`; a project is still a goal there.
+    "projects": {"key": GOALS_STATE, "items": GOALS_ITEMS, "says": (GOAL_SENTENCE_FIELD,),
+                 "stamp": "row", "members": faculty_views.project_members,
+                 "context": faculty_views.project_context,
+                 "detail": faculty_views.project_detail,
+                 "summary": faculty_views.projects_summary,
+                 "what": "its projects: each one's stages, how many are done, and its page"},
     #: BRIEF 859 (4): WHAT HE ASKED IT TO THINK OVER, beside its goals: each
     #: ask with when, the passes made, what it has and its state (open, has
     #: something, told, dropped), newest first. One row, `mind.asked`.
@@ -564,6 +574,23 @@ def _summary(spec: Mapping[str, Any], store: Any, body: Mapping[str, Any], now: 
         return {"summary": None}
 
 
+def _context(spec: Mapping[str, Any], store: Any, body: Mapping[str, Any],
+             shown: Sequence[tuple[str | None, Any]], now: float,
+             absent: dict[str, str]) -> Any:
+    """BRIEF 973: a spec's `context` for the items on this page, or None."""
+    build = spec.get("context")
+    if not build:
+        return None
+    try:
+        return build(store, body, shown, now)
+    except Exception:  # noqa: BLE001 - a domain shows what it can
+        log.warning("console: the context of %s could not be read", spec["key"],
+                    exc_info=True)
+        absent["context"] = (f"what the items of state {spec['key']} show beside them "
+                             "could not be read")
+        return None
+
+
 def _beside(spec: Mapping[str, Any], store: Any, now: float,
             absent: dict[str, str]) -> dict[str, Any]:
     """BRIEF 678b (5): what a domain shows beside its list (`spec["beside"]`,
@@ -689,6 +716,12 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             said = spec.get("sentence")
             view = spec.get("view")
             detail = spec.get("detail")
+            #: BRIEF 973: what the page's items need from beyond each item
+            #: (the whole row, other rows), read ONCE for the page: a spec's
+            #: `context(store, body, shown, now)`, handed to its `detail` as
+            #: a fourth argument. A context that raises costs the items its
+            #: fields (`detail` gets None) and nothing else.
+            context = _context(spec, store, body, pairs[:want], now, absent)
             for item_key, item in pairs[:want]:
                 shaped = _text_shape(
                     item, now, body, says=says, item_key=item_key,
@@ -700,7 +733,8 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
                 #: SLICE 6: what one item shows beside its text, typed and
                 #: aged by the spec (`faculty_views`), with the item's key.
                 if detail and isinstance(item, Mapping):
-                    shaped.update(detail(item_key, item, now))
+                    shaped.update(detail(item_key, item, now, context)
+                                  if spec.get("context") else detail(item_key, item, now))
                 items.append(shaped)
             if len(pairs) > want:
                 truncated = "limit"
