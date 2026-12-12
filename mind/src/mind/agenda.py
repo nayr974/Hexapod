@@ -2915,8 +2915,13 @@ EVENT_SUPERSEDED = "agenda.superseded"
 
 def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
                   best_moment: str = "", shelf_s: float | None = None,
-                  now: float | None = None, topic: str = "") -> None:
+                  now: float | None = None, topic: str = "", reason: str = "",
+                  kept: str = "") -> None:
     """One ledger row for an item's create, raise or expiry. Never the subject.
+
+    BRIEF 967: `reason` is why a close was made (`NO_NOTE_WHY`,
+    `DUPLICATE_WHY`), and `kept` the `agenda_ref` of the item a duplicate
+    gave way to; both are left off when empty, so every other row is as it was.
 
     **WHY THE AGENDA NEEDED THIS (197 step 3).** An item lived only in
     `state.mind.agenda`, which `collect` overwrites every ten minutes, so after
@@ -2955,6 +2960,10 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
     #: curiosity row's own (`curiosity.<...>`).
     if topic:
         row["topic"] = str(topic)[:STORE_KEY_CHARS]
+    if reason:
+        row["reason"] = str(reason)
+    if kept:
+        row["kept"] = str(kept)
     if now is not None:
         row["at"] = round(float(now), 3)
         row["ts"] = iso(now)
@@ -3074,6 +3083,75 @@ def _unmetered(name: str) -> contextlib.AbstractContextManager[Any]:
 def writer_name(writer: Any) -> str:
     """BRIEF 807: a faculty's name on the job row (`mind.rituals` -> `rituals`)."""
     return str(getattr(writer, "__name__", None) or type(writer).__name__).rsplit(".", 1)[-1]
+
+
+#: BRIEF 967 (c): the `reason` on an `agenda.expired` row for an item closed
+#: because its note did not resolve, and (b) for a folded page's telling whose
+#: keeper holds its own item.
+NO_NOTE_WHY = "no_note"
+DUPLICATE_WHY = "duplicate"
+
+
+def close_unresolved(store: Any, state: dict[str, Any], *, now: float) -> dict[str, int]:
+    """BRIEF 967: AN ITEM WHOSE NOTE DOES NOT RESOLVE IS NEVER SUBMITTED.
+
+    Live, 12-04 to 12-11: 61 of 61 `NO_WANT_FRAME` words calls ("I have no
+    particular thing noted to say") were for a REAL agenda item whose key
+    resolved to "" at the act (`residents.note_for_key`), and none was
+    spoken. Here, at the collect, every keyed item (`store_key`) is read by
+    that one resolver, and one that reads "" is taken off the agenda with an
+    `agenda.expired` row, `reason: no_note`: the want is not kept, so it is
+    never a frame with nothing in it. `NO_WANT_FRAME` stays for an urge that
+    truly has no item.
+
+    (b) A telling keyed by a FOLDED page (`position.gta6` after gta6 ->
+    gta-vi) resolves through its keeper (`position.keeper_of`); when the
+    keeper holds its own item, the folded one is closed as a duplicate
+    (`reason: duplicate`, `kept`: the keeper item's ref).
+
+    A raw item 373 superseded is a record, never due, and is left alone; an
+    item with no key quotes its subject and is not read. A resolver that
+    raises keeps its item: an unread note is not proof of none. Returns the
+    counts by reason. Never raises."""
+    from . import position, residents
+
+    out = {NO_NOTE_WHY: 0, DUPLICATE_WHY: 0}
+    rows = [r for r in (state.get("items") or ()) if isinstance(r, Mapping)]
+    keyed = {str(r.get("store_key") or ""): r for r in rows if r.get("store_key")}
+    try:
+        tell = position._tell_load(store)
+    except Exception:  # noqa: BLE001 - no fold read, no duplicate closed
+        log.warning("agenda: the tellings' folds could not be read", exc_info=True)
+        tell = {}
+    gone: list[tuple[Mapping[str, Any], str, str]] = []
+    for r in rows:
+        key = str(r.get("store_key") or "")
+        if not key or r.get(SUPERSEDED_FIELD):
+            continue
+        if key.startswith(position.TELL_PREFIX) and tell:
+            pid = key.removeprefix(position.TELL_PREFIX)
+            keeper = position.keeper_of(tell, pid)
+            mine = keyed.get(f"{position.TELL_PREFIX}{keeper}")
+            if keeper != pid and mine is not None and mine is not r:
+                gone.append((r, DUPLICATE_WHY, ref_for(str(mine.get("id") or ""))))
+                continue
+        try:
+            note = residents.note_for_key(store, key)
+        except Exception:  # noqa: BLE001 - an unread note keeps its item
+            log.warning("agenda: the note of %s could not be read", key, exc_info=True)
+            continue
+        if not str(note or "").strip():
+            gone.append((r, NO_NOTE_WHY, ""))
+    if not gone:
+        return out
+    closing = {id(r) for r, _w, _k in gone}
+    state["items"] = [r for r in (state.get("items") or ()) if id(r) not in closing]
+    for r, why, kept in gone:
+        out[why] += 1
+        log_lifecycle(store, EVENT_EXPIRED, ident=str(r.get("id") or ""),
+                      origin=str(r.get("origin") or ""), now=now,
+                      topic=str(r.get("store_key") or ""), reason=why, kept=kept)
+    return out
 
 
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
@@ -3234,6 +3312,9 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
         log.warning("agenda: %d raw-origin item(s) refused from a writer", refused)
     state[FRAGMENT_REFUSED_KEY] = sorted(set(cut_now))
     state[HEARING_REFUSED_KEY] = sorted(set(heard_now))
+    #: BRIEF 967 (c): AN ITEM WHOSE NOTE DOES NOT RESOLVE IS NEVER SUBMITTED.
+    with stage("unresolved"):
+        close_unresolved(store, state, now=now)
     #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
     #: family holds down are logged once per family per day.
     with stage("families"):

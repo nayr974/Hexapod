@@ -78,15 +78,20 @@ async def _seal_build(asm) -> object:
     return asm.build(WARM_TEXT, session_id=SESSION)
 
 
-async def _turn(tmp_path, name: str, *, seal: bool, monkeypatch) -> tuple[dict, Gateway]:
+async def _turn(tmp_path, name: str, *, seal: bool, monkeypatch,
+                whole_recall: bool = False) -> tuple[dict, Gateway]:
     """One voice turn on its own store; with `seal`, a fake seal's warm
     starts while his reads are on their worker, and one of its live reads
-    holds `SEAL_S`."""
+    holds `SEAL_S`. `whole_recall`: recall has no wall deadline (the engine's
+    wait and recall's own budget), so it always lands whole, however loaded
+    the box is."""
     loop = asyncio.get_running_loop()
     store = _store(tmp_path / f"hexapod-905-{name}.db")
     try:
         gateway = Gateway(["Yes, it did."])
         engine = engine_for(store, gateway)
+        if whole_recall:
+            engine.recall_deadline_s = None
         asm = engine.assembler
         real_lexicon = subject.lexicon
 
@@ -152,10 +157,23 @@ async def test_the_laps_sum_to_ahead_ms(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_the_prompt_is_the_one_built_with_no_seal(tmp_path, monkeypatch):
     #: One wall clock for both builds, so the prompt's clock lines agree.
+    #: 967: THE STORE'S STAMP TOO. A row's `ts` is `store.utcnow` (the real
+    #: `datetime.now`, not `time.time`), and recall shows his turn's stamp to
+    #: the minute: two stores written a second or more apart (more on a loaded
+    #: box) could straddle a minute and the prompts differ by "02:16"/"02:17".
+    #: And RECALL LANDS WHOLE: with its 2 s wall deadline a loaded box let one
+    #: build go without the Recall block. Red once in the seam set under load
+    #: (12-12 ~01:50Z); each was forced red on acb850c0d's harness.
+    from brain.store import store as store_mod
+
     now = time.time()
+    stamp = store_mod.utcnow()
     monkeypatch.setattr(time, "time", lambda: now)
-    _, quiet = await _turn(tmp_path, "prompt-quiet", seal=False, monkeypatch=monkeypatch)
-    _, during = await _turn(tmp_path, "prompt-seal", seal=True, monkeypatch=monkeypatch)
+    monkeypatch.setattr(store_mod, "utcnow", lambda: stamp)
+    _, quiet = await _turn(tmp_path, "prompt-quiet", seal=False, monkeypatch=monkeypatch,
+                           whole_recall=True)
+    _, during = await _turn(tmp_path, "prompt-seal", seal=True, monkeypatch=monkeypatch,
+                            whole_recall=True)
     assert _prompt(quiet) != "null"
     assert _prompt(during) == _prompt(quiet)
 

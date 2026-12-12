@@ -2340,20 +2340,56 @@ def _tell_load(store: StoreLike) -> dict[str, Any]:
 
     row = read_state(store, TELL_STATE)
     entries = row.get("entries") if isinstance(row, Mapping) else None
-    return {"entries": dict(entries) if isinstance(entries, Mapping) else {}}
+    folded = row.get(FOLDED_MEMBER) if isinstance(row, Mapping) else None
+    return {"entries": dict(entries) if isinstance(entries, Mapping) else {},
+            FOLDED_MEMBER: dict(folded) if isinstance(folded, Mapping) else {}}
+
+
+#: BRIEF 967 (b): `{folded page id: keeper page id}` on `TELL_STATE`, for every
+#: page merged into another that holds a position: an item keyed by the
+#: folded page (`position.gta6` after gta6 -> gta-vi) resolves, is told and is
+#: grounded through its keeper, off the one row the note is held on
+#: (`reach.NOTE_ROWS`), so the act reads no page.
+FOLDED_MEMBER = "folded"
+
+
+def keeper_of(state: Mapping[str, Any], pid: str) -> str:
+    """BRIEF 967 (b): the page a telling of `pid` is read from: `pid` itself,
+    or the keeper it was folded into (`FOLDED_MEMBER`). Pure."""
+    folded = state.get(FOLDED_MEMBER) if isinstance(state.get(FOLDED_MEMBER), Mapping) else {}
+    return str(folded.get(pid) or pid)
+
+
+def _folded(all_pages: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """`{folded page id: keeper}` for every merged page that holds a position,
+    each `merged_into` followed to its end. Pure."""
+    by_id = {str(p.get("id") or ""): p for p in all_pages}
+    out: dict[str, str] = {}
+    for pid, page in by_id.items():
+        if not page.get("merged_into") or not isinstance(page.get(FIELD), Mapping):
+            continue
+        seen, at = {pid}, str(page.get("merged_into"))
+        while at in by_id and by_id[at].get("merged_into") and at not in seen:
+            seen.add(at)
+            at = str(by_id[at].get("merged_into"))
+        if at and at != pid:
+            out[pid] = at
+    return out
 
 
 def harvest(store: StoreLike, *, now: float) -> dict[str, Any]:
     """BRIEF 867 (a): every live page's telling (`telling_of`) as an entry of
     `TELL_STATE`, `{page id: entry}`, kept with its first stamp while its
     keys stand; a page with nothing to tell has no entry. Written only on a
-    change."""
+    change. BRIEF 967 (b): and the folded pages' keepers (`FOLDED_MEMBER`)."""
     from .common import write_state
 
     state = _tell_load(store)
     was = state["entries"]
     out: dict[str, Any] = {}
-    for page in pages.all_pages(store):
+    every = pages.all_pages(store)
+    folded = _folded(every)
+    for page in every:
         if page.get("merged_into") or page.get("forgotten"):
             continue
         got = telling_of(page)
@@ -2365,9 +2401,9 @@ def harvest(store: StoreLike, *, now: float) -> dict[str, Any]:
         got["at"] = float(old.get("at") or now) if old.get("keys") == got["keys"] \
             else round(float(now), 3)
         out[pid] = got
-    if out != was:
-        write_state(store, TELL_STATE, {"entries": out}, writer=WRITER)
-    return {"entries": out}
+    if out != was or folded != state[FOLDED_MEMBER]:
+        write_state(store, TELL_STATE, {"entries": out, FOLDED_MEMBER: folded}, writer=WRITER)
+    return {"entries": out, FOLDED_MEMBER: folded}
 
 
 #: BRIEF 923 (d): a telling's fade: it halves every two days from when the
@@ -2427,21 +2463,29 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = "") -> list[Any]:
 
 def note(store: StoreLike, key: str) -> str:
     """The telling's words (`residents.note_for_key`), off `TELL_STATE`."""
-    pid = str(key or "").removeprefix(TELL_PREFIX)
-    if not str(key or "").startswith(TELL_PREFIX):
-        return ""
-    entry = _tell_load(store)["entries"].get(pid)
+    entry = tell_entry(store, key)
     return str(entry.get("note") or "") if isinstance(entry, Mapping) else ""
+
+
+def tell_entry(store: StoreLike, key: str) -> Mapping[str, Any] | None:
+    """BRIEF 967 (b): the `TELL_STATE` entry a `position.<page>` key reads, the
+    page followed to its keeper when it was folded (`keeper_of`); None for a
+    miss. One row read."""
+    if not str(key or "").startswith(TELL_PREFIX):
+        return None
+    state = _tell_load(store)
+    entry = state["entries"].get(keeper_of(state, str(key).removeprefix(TELL_PREFIX)))
+    return entry if isinstance(entry, Mapping) else None
 
 
 def grounds(store: StoreLike, key: str) -> list[Any]:
     """Its grounds (`telling.grounds`): its own reasoning, worded as its."""
     from .telling import THOUGHT, Ground
 
-    pid = str(key or "").removeprefix(TELL_PREFIX)
-    entry = _tell_load(store)["entries"].get(pid) if str(key).startswith(TELL_PREFIX) else None
+    entry = tell_entry(store, key)
     if not isinstance(entry, Mapping):
         return []
+    pid = str(entry.get("page") or str(key).removeprefix(TELL_PREFIX))
     out = [Ground(standing=THOUGHT, text=str(entry.get("note") or ""), at=entry.get("at"),
                   ref=f"{TELL_PREFIX}{pid}")]
     if entry.get("reason"):
@@ -2479,10 +2523,11 @@ def told(store: StoreLike, key: str, *, now: float) -> bool:
     telling queued and not delivered is never here."""
     from .common import write_state
 
-    pid = str(key or "").removeprefix(TELL_PREFIX)
     if not str(key or "").startswith(TELL_PREFIX):
         return False
     state = _tell_load(store)
+    #: BRIEF 967 (b): a folded page's telling is its keeper's, marked there.
+    pid = keeper_of(state, str(key).removeprefix(TELL_PREFIX))
     entry = state["entries"].get(pid)
     if not isinstance(entry, Mapping):
         return False

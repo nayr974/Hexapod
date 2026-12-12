@@ -1450,9 +1450,13 @@ NOTE_CHARS = 300
 _TURN_REF_RE = re.compile(r"^(?:turn:|t)(\d+)$")
 
 
-def _taste_entries(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
+def _taste_entries(store: StoreLike, *, now: float, bar: float = STRONG_TASTE
+                   ) -> list[dict[str, Any]]:
     """The strong tastes of its own with evidence this week, as entries
-    `{id, topic, charge, at, evidence, kind: taste, summary}`."""
+    `{id, topic, charge, at, evidence, kind: taste, summary}`. BRIEF 967:
+    `bar` is what MINTS (`STRONG_TASTE`); the note's resolver passes 0, so a
+    taste that still stands keeps its note, and a retired one (not `active`)
+    or one turned to a dislike does not."""
     from .spent import opinion_taste
 
     row = read_state(store, "mind.opinions") or {}
@@ -1465,7 +1469,7 @@ def _taste_entries(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
         taste = opinion_taste(o)
         refs = [str(e) for e in (o.get("evidence") or ()) if e is not None and str(e)]
         at = epoch(f"{o.get('last_seen')}T12:00:00Z") if o.get("last_seen") else None
-        if taste < STRONG_TASTE or not refs or at is None:
+        if taste < bar or taste <= 0.0 or not refs or at is None:
             continue
         #: `last_seen` is a day: its noon, never later than now.
         at = min(at, now)
@@ -1473,6 +1477,36 @@ def _taste_entries(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
                     "topic": str(o.get("target") or key), "charge": taste, "at": at,
                     "evidence": refs, "summary": str(o.get("summary") or "")})
     return out
+
+
+def _entry_view(e: Mapping[str, Any]) -> dict[str, Any]:
+    """One interest entry as the producer's entry `{id, kind, topic, charge,
+    at, evidence[, first]}`. Pure."""
+    refs = [str(r) for r in (e.get("evidence") or ()) if str(r or "").strip()]
+    first = e.get(FIRST_FINDING_FIELD)
+    own = e.get(ORIGIN_FIELD) == ORIGIN_OWN and isinstance(first, Mapping)
+    return {"id": str(e.get(ID_FIELD) or id_slug(e.get("topic"))),
+            "kind": ORIGIN_OWN if own else "interest",
+            "topic": str(e.get("topic") or ""),
+            "charge": min(1.0, as_float(e.get("charge"))), "at": epoch(e.get(RISEN_AT_FIELD)),
+            "evidence": refs, **({"first": dict(first)} if own else {})}
+
+
+def standing_entries(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 967: EVERY INTEREST THAT STILL STANDS, as producer entries: active
+    (not faded, so not retired into another by a merge), not forgotten, and
+    liked (`top`'s positive charge; a dislike is no interest). What an item's
+    note resolves against. `PRODUCER_TOP` and the seven-day window decide what
+    MINTS an item (`producer_entries`), never whether a minted item still has
+    its note; one retired, refuted or expired does not resolve (decision 393).
+    Never raises."""
+    try:
+        return [v for v in (_entry_view(e) for e in top(load(store), None)
+                            if not e.get(FORGOTTEN_FIELD))
+                if v["topic"].strip()]
+    except Exception:  # noqa: BLE001 - a read never costs the note
+        log.warning("interests: the standing interests could not be read", exc_info=True)
+        return []
 
 
 def producer_entries(store: StoreLike, *, now: float, tastes: bool = True
@@ -1489,17 +1523,11 @@ def producer_entries(store: StoreLike, *, now: float, tastes: bool = True
                 and isinstance(e.get(FIRST_FINDING_FIELD), Mapping)]
         listed = top(state, PRODUCER_TOP)
         for e in listed + [e for e in mine if e not in listed]:
-            at = epoch(e.get(RISEN_AT_FIELD))
-            refs = [str(r) for r in (e.get("evidence") or ()) if str(r or "").strip()]
-            if not refs or at is None or not 0 <= now - at <= EVIDENCE_WINDOW_S:
+            got = _entry_view(e)
+            at = got["at"]
+            if not got["evidence"] or at is None or not 0 <= now - at <= EVIDENCE_WINDOW_S:
                 continue
-            first = e.get(FIRST_FINDING_FIELD)
-            own = e.get(ORIGIN_FIELD) == ORIGIN_OWN and isinstance(first, Mapping)
-            out.append({"id": str(e.get(ID_FIELD) or id_slug(e.get("topic"))),
-                        "kind": ORIGIN_OWN if own else "interest",
-                        "topic": str(e.get("topic") or ""),
-                        "charge": min(1.0, as_float(e.get("charge"))), "at": at,
-                        "evidence": refs, **({"first": dict(first)} if own else {})})
+            out.append(got)
     except Exception:  # noqa: BLE001 - a read never costs the agenda
         log.warning("interests: the producer's interests could not be read", exc_info=True)
     try:
@@ -1543,11 +1571,14 @@ def by_key(store: StoreLike, key: str, *, now: float | None = None) -> dict[str,
     at = time.time() if now is None else now
     #: One row read: a taste's key names the opinions row, an interest's ours
     #: (both held ahead of the tick, `reach.NOTE_ROWS`).
+    #: BRIEF 967: AGAINST EVERY ONE THAT STANDS, NOT THE PRODUCER'S POOL. Live
+    #: 12-11: 19 of 27 interest items resolved to "" because their entry had
+    #: left the top three (or its week) after the item was minted, and each
+    #: reached the words call as `NO_WANT_FRAME`.
     if ident.startswith(TASTE_PREFIX):
-        pool = [t for t in _taste_entries(store, now=at)
-                if 0 <= at - t["at"] <= EVIDENCE_WINDOW_S]
+        pool = _taste_entries(store, now=at, bar=0.0)
     else:
-        pool = [e for e in producer_entries(store, now=at, tastes=False)]
+        pool = standing_entries(store)
     return next((e for e in pool if e["id"] == ident), None)
 
 
