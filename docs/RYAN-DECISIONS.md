@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 417. Tastes are not managed by hand; the onboard models' best effort is lived with (his own session; recorded 2026-12-12 06:58Z)
+**Asked.** After 970's list showed no nearness floor separating a phrase label from a real taste ("it" at 0.642 above Runa at 0.611), and the read showed "the whole thing", "that" and "it" each holding occasions about different things: "Remove "the whole thing", "that" and "it" from the robot's tastes (recorded and reversible, the moments kept), and then switch the robot over to the new strengths?"
+**His words.** "I don't want to manually manage them, we'll have to live with our best effort by the onboard models"
+**Effect.** Nothing is retired; the three labels stand as the miner made them. No hand-retire tool and no console button for it. No list of the robot's stored items is brought to him to prune. 947b's apply goes ahead on 970's rebuild.
+
 ### 416. The robot is renamed Runa, after the taste work and before the vision model test (his own session; recorded 2026-12-12 06:16Z)
 **Asked.** Nothing; his own word, after reading 947b's depth dry run with Runa at the top of its tastes.
 **His words.** "after the taste work - before the vision model test - we are going to rename the robot to Runa"
