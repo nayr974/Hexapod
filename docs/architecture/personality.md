@@ -2626,15 +2626,14 @@ head's turn and both antennas, about sixty degrees a second, so the antenna flic
 bid is no faster than the head may turn, and a gesture that needs more holds a counted
 lease for exactly its span (319, decision 126). When the head stops following what it
 was sent, the gaze stops adding to its target and re-sends its last good one until the
-two agree again, so a frozen head cannot walk the target to the limits (639). The right
-antenna is offline: its motor's torque is released at every start, one fixed value is
-sent for it, and every posture and gesture is carried by the left antenna and the head
-until he brings it back (629b; Ryan, 2026-11-25, decision 236: "the right antenna is
-not moving at all. Let's take it offline for now"). While the antennas are out to be replaced the
-console's `body.antennas_present` is off: no antenna is given a target or has its
-torque released, the head and every emotion's head motion are unchanged, and the brain
-starts the robot's app itself after a daemon start, since the startup app waits on an
-antenna touch (894).
+two agree again, so a frozen head cannot walk the target to the limits (639). Both
+antennas run: the servos were replaced on 2026-12-11 and the right one, taken offline
+for its old motor's fault (629b, decision 236), is driven like the left by default
+(966; Ryan, decision 413: "both antennas should run"); `BODY_RIGHT_ANTENNA=0` still
+releases it. The console's `body.antennas_present` says whether antennas are fitted:
+off, no antenna is given a target or has its torque released and the head and every
+emotion's head motion are unchanged; the brain starts the robot's app itself after a
+daemon start, since the startup app waits on an antenna touch (894).
 
 The robot makes a small set of sounds that are not speech, all of them on the body. An
 acknowledgement chirp, under a quarter of a second, says "I heard you" when a turn of
