@@ -726,14 +726,18 @@ def coerce(name: str, knob_type: str | None, value: Any) -> Any:
                 raise ValueError(f"{value!r} is not a finite number")
             return number
         if knob_type == "bool":
+            #: BRIEF 965: a real `bool`, never `1`/`0`, so a typed writer after
+            #: `validate` (`_antennas_write` refuses a non-bool) gets one. The
+            #: store's `_coerce_knob` still persists it as 0/1, the row its
+            #: readers know; `True == 1`, so choices and bounds read the same.
             if isinstance(value, bool):
-                return 1 if value else 0
+                return value
             if isinstance(value, (int, float)) and value in (0, 1):
-                return int(value)
+                return bool(value)
             if isinstance(value, str) and value.strip().lower() in (
                 "1", "true", "yes", "on", "0", "false", "no", "off",
             ):
-                return 1 if value.strip().lower() in ("1", "true", "yes", "on") else 0
+                return value.strip().lower() in ("1", "true", "yes", "on")
             raise ValueError(f"{value!r} is not a boolean")
         if knob_type in ("str", "enum"):
             if not isinstance(value, (str, int, float)) or isinstance(value, bool):
