@@ -16,8 +16,10 @@ This file is part one of four (fixed, cached). The loader appends, in this order
                           pass: "3. 6 min ago, Ryan (spoken): ..." ("typed" for the console; another speaker
                           under the row's own label), "4. 6 min ago, me (my reply): ...", "5. just now, me
                           (unasked): ...", "6. just now, someone else (overheard, not said to you): ...". A
-                          line whose words were said before among these lines ends "[same words as line k]"
-                          (every earlier k; code's rule, `same_utterance`). A line past 280 characters is cut
+                          line that is the SAME SPEAKER saying the same whole line again ends "[same words as
+                          line k]" (every earlier k of that speaker; code's rule, `same_line`). Two speakers'
+                          lines never carry a mark between them, however alike, and a short line is never
+                          marked against a longer one that holds it. A line past 280 characters is cut
                           at a word and ends "[cut]". A person with no name is "a stranger". Brief 703: an
                           overheard row that is a piece of his turn (inside 30 s) is not shown.
   the frame, when the start is visual, as one image after the text; the block then ends "FRAME: attached"
@@ -143,9 +145,9 @@ EVENTS: "[e29] Ryan came in" and "line 1, in THE TALK below"; THE TALK "1. just 
 BAD: {"thought": "he calls me robot, the label he's been testing", "his_lines": [1], "my_lines": [], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "affectionate"}
 WHY: "Hey robot" holds a greeting, not a test; an attitude needs his words to hold it. CORRECT: {"thought": "", "his_lines": [], "my_lines": [], "other_lines": [], "seen": [], "kind": "nothing", "strength": 0, "touches": "", "meets": "", "feeling": ""}
 
-WHO REPEATED WHOM is on the lines. THE TALK: "1. 2 min ago, me (my reply): That's the blue mug again." then "2. just now, Ryan (spoken): The blue mug again. [same words as line 1]":
-BAD: {"thought": "I say his words about the blue mug back to him", "his_lines": [1], "my_lines": [2], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "curious"}
-WHY: line 1 is yours and line 2 is his, and line 2's mark says it repeats line 1: you said it first, he said it back. A line is filed under the name on it. CORRECT: {"thought": "he says my words about the blue mug back to me", "his_lines": [2], "my_lines": [1], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "curious"}
+WHO REPEATED WHOM is on the lines. THE TALK: "1. 3 min ago, Ryan (spoken): Is that the blue mug?", "2. 3 min ago, me (my reply): That's the blue mug, yes.", then "3. just now, Ryan (spoken): Is that the blue mug? [same words as line 1]":
+BAD: {"thought": "he says my words about the blue mug back to me", "his_lines": [3], "my_lines": [2], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "curious"}
+WHY: a mark only ever joins one speaker's own lines: line 3's mark says HE asked line 1 again, after your answer at line 2. Your line carries no mark and is not what he repeated. A line is filed under the name on it. CORRECT: {"thought": "he asks about the blue mug a second time, after my answer", "his_lines": [1, 3], "my_lines": [2], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "curious"}
 
 HOW OFTEN is the marks' count. THE TALK: "2. 9 min ago, Ryan (spoken): how do I tune the low string?", "3. 9 min ago, me (my reply): Turn the peg slowly while it rings.", "6. just now, Ryan (spoken): how do I tune the low string? [same words as line 2]":
 BAD: {"thought": "he asks about tuning for the third time", "his_lines": [6], "my_lines": [], "other_lines": [], "seen": [], "kind": "notice", "strength": 5, "touches": "Ryan", "meets": "", "feeling": "confused"}
