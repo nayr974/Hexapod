@@ -168,9 +168,9 @@ ASKED = "asked"
 #: equal by test): the asks still talked about, never the dropped and merged.
 ASKED_STATE = "mind.standing.asked"
 ASKED_LINES = 2
-#: BRIEF 969 (e3): an ask's own floor, over quick recall's (`recall.MIN_SCORE`).
-#: PLACEHOLDER: PLANNING'S TO SET from the numbers the dry run reads
-#: (`tools/dry_969_ask_working.py --cosines`).
+#: BRIEF 969 (e3): an ask's own floor, over quick recall's (`recall.MIN_SCORE`):
+#: planning's value (decision 12-12). An ask the query line is ON by its
+#: subject terms or candidates rides whatever its cosine (969 (1)).
 ASKED_MIN_SCORE = 0.60
 #: BRIEF 969 (e4): at most this many `{kind, key, score}` on a search's lines.
 SCORES_MAX = 12
@@ -1130,6 +1130,8 @@ class WarmMemory:
         score). The words answer only until `ready` (BRIEF 799b). BRIEF 969
         (e4): each hit taken as `{kind, key, score}` on the result's
         `scores`, best first."""
+        from mind import asked as mind_asked
+
         from ..tools.memory import fact_in_force
         from .recall import MIN_SCORE
 
@@ -1139,20 +1141,33 @@ class WarmMemory:
         today = self._today() if self._today is not None else None
         scored: list[tuple[float, WarmItem]] = []
         with self._lock:
+            asks = [it for it in self._items.values() if it.kind == ASKED]
+        #: BRIEF 969 (1) (planning, decision 12-12): an ask is returned when
+        #: the query line is ON it by its subject terms or candidates
+        #: (`mind.asked.on_subject`), or its cosine is at or over
+        #: `ASKED_MIN_SCORE`: no floor alone can tell its subject.
+        on = {id(it) for it in asks if mind_asked.on_subject(it.payload or {}, text)}
+        with self._lock:
             self.counters["searches"] += 1
             if query is not None:
                 matrix, rows = self._matrix_now()
                 if len(rows):
-                    for i in (matrix @ query >= MIN_SCORE).nonzero()[0]:
-                        scored.append((float(matrix[i] @ query), rows[i]))
+                    sims = matrix @ query
+                    for i in (sims >= MIN_SCORE).nonzero()[0]:
+                        scored.append((float(sims[i]), rows[i]))
+                    if on:
+                        scored += [(float(sims[i]), row) for i, row in enumerate(rows)
+                                   if id(row) in on and sims[i] < MIN_SCORE]
             if want:
                 for item in self._items.values():
                     if item.vector is not None and query is not None:
                         continue
                     share = len(want & _terms(item.words)) / len(want)
-                    if share >= MIN_SCORE:
+                    if share >= MIN_SCORE or id(item) in on:
                         scored.append((share, item))
                         self.counters["by_words"] += 1
+        held = {id(it) for _s, it in scored}
+        scored += [(0.0, it) for it in asks if id(it) in on and id(it) not in held]
         scored.sort(key=lambda x: x[0], reverse=True)
         bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES,
                  ASKED: ASKED_LINES}
@@ -1164,13 +1179,16 @@ class WarmMemory:
         for score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
                 continue
-            if item.kind == ASKED and score < ASKED_MIN_SCORE:
+            if item.kind == ASKED and score < ASKED_MIN_SCORE and id(item) not in on:
                 continue
             if item.kind == FACT and not fact_in_force(item.payload or {}, today):
                 continue
             taken[item.kind].append(item.line)
             ordered.append((item.kind, item.line))
-            scores.append({"kind": item.kind, "key": item.ident, "score": round(score, 4)})
+            hit = {"kind": item.kind, "key": item.ident, "score": round(score, 4)}
+            if id(item) in on:
+                hit["on"] = True
+            scores.append(hit)
             if item.kind == PAGE and item.view:
                 views[item.line] = item.view
             elif item.kind == PAGE and item.no_view:

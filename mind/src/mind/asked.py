@@ -116,10 +116,23 @@ HIS = "his"
 #: BRIEF 926 (d): a word of his on `HIS` that is not on the ask's subject
 #: ("Morning, robot."), marked so, kept, and read by nothing that works it.
 OFF_SUBJECT = "off_subject"
-#: BRIEF 969 (b): how his turn came onto an ask: by his own line, or by the
-#: line before it being on the ask (`talk_how`).
+#: BRIEF 969 (2): how his turn came onto an ask (`rides`, `talk_how`): by his
+#: own line, or as a CARRY (his previous turn rode and the robot's reply
+#: between is on the ask); and a robot line inside such a chain.
 ON_HIS = "his"
-ON_BEFORE = "before"
+ON_CARRY = "carry"
+IN_CHAIN = "in_chain"
+#: The talk's two sides as `turns.role` spells them.
+ROLE_HIS = "user"
+ROLE_ROBOT = "assistant"
+#: The most lines of talk before his turn the chain reads (`talk_before`).
+TALK_LINES = 24
+#: BRIEF 969 (3): the names the ask's pass is weighing, plain strings, written
+#: with its standing text (`write_standing`), from its `REFLECT CANDIDATES:`
+#: line (`CANDIDATES_HEAD`, `candidates_from`).
+CANDIDATES = "candidates"
+CANDIDATES_HEAD = "CANDIDATES:"
+CANDIDATES_MAX = 12
 #: His turns kept beside a join: the run of the exchange just before it, back
 #: to the first gap longer than this between two turns, at most this many.
 EXCHANGE_GAP_S = 120.0
@@ -626,7 +639,7 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
     apart from the twelve (`add_his`) and when (`TALK_AT`); nothing else of
     the ask moves (`missing` when it is not one still talked of). BRIEF 969
     (d): and his words on it re-sorted by its subject (`resort_his`, `how`:
-    whether his line came on by the line before it). PURE but for
+    whether his line came on by itself or as a carry). PURE but for
     `state`."""
     rows = state.setdefault(ITEMS, [])
     if on:
@@ -638,8 +651,8 @@ def place(state: dict[str, Any], *, what: str, why: str = "", turn: int | None =
                           "text": said}) if said else None
         add_his(held, [own] if own is not None else [])
         if own is not None:
-            #: BRIEF 969 (b): placed on the ask by the subject rule (his line,
-            #: or the line before it), so said: the re-sort judges the rest.
+            #: BRIEF 969 (2): placed on the ask by the chain (his line, or a
+            #: carry), so said: the re-sort judges the rest.
             for h in held.get(HIS) or ():
                 if isinstance(h, dict) and h.get("text") == own["text"] and not h.get(ON_BY):
                     h[ON_BY] = how or ON_HIS
@@ -1054,10 +1067,9 @@ def his_on(item: Mapping[str, Any]) -> list[dict[str, Any]]:
             if isinstance(h, Mapping) and not h.get(OFF_SUBJECT)]
 
 
-#: BRIEF 969 (d): a word of his placed on the ask by the subject rule
-#: (`ON_BY`: `ON_HIS`, or `ON_BEFORE` when the line before it was on the ask,
-#: so on it though its own words are not); the mark, the ledger event and the
-#: marker of a word the re-sort took off it.
+#: BRIEF 969 (d): a word of his placed on the ask by the chain (`ON_BY`:
+#: `ON_HIS`, or `ON_CARRY`, on it though its own words are not); the mark, the
+#: ledger event and the marker of a word the re-sort took off it.
 ON_BY = "on_by"
 EV_OFF_SUBJECT = "asked.off_subject"
 MARKED_BY = "marked_by"
@@ -1183,7 +1195,9 @@ def pass_observation(store: StoreLike, key: str, *, now: float) -> str:
                    f"In this same reply, write one line REFLECT {STANDING_HEAD} and then "
                    "two or three sentences on where it stands now: the candidates still "
                    "live, with the reason for each; what you have ruled out; what you "
-                   "lean to. It replaces the note of where it stands.")
+                   "lean to. It replaces the note of where it stands. Then one line "
+                   f"REFLECT {CANDIDATES_HEAD} and the names you are still weighing, "
+                   "plain, comma-separated (none if there are none).")
     named = (f" (what he means: {item['subject']})" if item.get("subject") else "")
     #: BRIEF 926 (c): a told ask he has talked on since: what it told him is
     #: common ground, and his words since are what this pass works on.
@@ -1306,17 +1320,55 @@ def standing_from(lines: Iterable[object]) -> str:
     return truncate(got, STANDING_CHARS)
 
 
+def _candidates_body(text: object) -> str | None:
+    line = _REFLECT_HEAD.sub("", " ".join(str(text or "").split()))
+    if not line.upper().startswith(CANDIDATES_HEAD):
+        return None
+    return line[len(CANDIDATES_HEAD):].strip(" :-")
+
+
+def is_candidates_line(text: object) -> bool:
+    """BRIEF 969 (3): a kept line that names the candidates
+    (`REFLECT CANDIDATES: ...`). PURE."""
+    return _candidates_body(text) is not None
+
+
+def candidates_from(lines: Iterable[object]) -> list[str] | None:
+    """BRIEF 969 (3): the names on a pass's last `CANDIDATES:` line, split on
+    commas, semicolons and "and" between names, each trimmed of quotes and
+    end punctuation, at most `CANDIDATES_MAX`; [] for a line naming none
+    ("CANDIDATES: none"); None when the pass wrote no such line. PURE."""
+    got: str | None = None
+    for line in lines:
+        body = _candidates_body(line)
+        got = body if body is not None else got
+    if got is None:
+        return None
+    names = [n.strip(" \"'“”.!?()[]") for n in re.split(r"[,;]|\band\b", got)]
+    names = [n for n in names if n and n.lower() not in ("none", "no one", "nothing")]
+    return list(dict.fromkeys(names))[:CANDIDATES_MAX]
+
+
 def write_standing(item: dict[str, Any], text: str, *, now: float,
-                   run_id: str = "") -> dict[str, Any] | None:
+                   run_id: str = "",
+                   candidates: Sequence[str] | None = None) -> dict[str, Any] | None:
     """BRIEF 859e: `text` becomes the item's standing text and the window's
     loss is spent. The `asked.standing` ledger row for it (the OLD text in
-    full, and the new), or None when `text` is empty. PURE but for `item`."""
+    full, and the new), or None when `text` is empty. BRIEF 969 (3): and the
+    names it is weighing (`candidates`, `CANDIDATES` on the item, on the
+    ledger row with the old list); None keeps the list it had. PURE but for
+    `item`."""
     text = truncate(" ".join(str(text or "").split()), STANDING_CHARS)
     if not text:
         return None
     row = {"event": EV_STANDING, "id": str(item.get("id")), "run_id": run_id,
            "old": str(item.get(STANDING_TEXT) or ""), "old_at": item.get(STANDING_AT),
            "text": text}
+    if candidates is not None:
+        row["old_candidates"] = candidates_of(item)
+        item[CANDIDATES] = [n for n in dict.fromkeys(
+            " ".join(str(x or "").split()) for x in candidates) if n][:CANDIDATES_MAX]
+        row["candidates"] = list(item[CANDIDATES])
     item[STANDING_TEXT] = text
     item[STANDING_AT] = round(float(now), 3)
     item[STANDING_RUN] = run_id
@@ -1348,8 +1400,10 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
     ident = _ident(key)
     all_kept = [str(t) for t in noted if str(t or "").strip()]
     #: BRIEF 859e: a restatement is the standing text's, never a kept note.
-    kept = [t for t in all_kept if not is_standing_line(t)]
+    #: BRIEF 969 (3): nor its candidates line, written with it.
+    kept = [t for t in all_kept if not is_standing_line(t) and not is_candidates_line(t)]
     restated = standing_from(all_kept)
+    named = candidates_from(all_kept)
     result: dict[str, Any] = {"took": 0, "repeats": 0, "slipped": bool(slipped),
                               "standing": None}
 
@@ -1357,7 +1411,8 @@ def note_pass(store: StoreLike, key: str, *, run_id: str = "", noted: Iterable[s
         #: BRIEF 859e: ONLY A PASS THAT WAS ASKED replaces it, and only with
         #: words: an empty or intent-only reply (859c's slip) leaves it.
         if not slipped and restated and standing_owed(item):
-            result["standing"] = write_standing(item, restated, now=now, run_id=run_id)
+            result["standing"] = write_standing(item, restated, now=now, run_id=run_id,
+                                                candidates=named)
 
     def op(state: dict[str, Any]) -> None:
         result.update(took=0, repeats=0, slipped=bool(slipped), standing=None)
@@ -2027,62 +2082,131 @@ def _noise_words() -> frozenset[str]:
     return frozenset(_subject.words(" ".join(sorted(_ASKING_WORDS | _FILLER))))
 
 
+def candidates_of(item: Mapping[str, Any]) -> list[str]:
+    """BRIEF 969 (3): the names the ask's pass is weighing (`CANDIDATES`,
+    plain strings, written with its standing text). PURE."""
+    got = item.get(CANDIDATES)
+    if not isinstance(got, (list, tuple)):
+        return []
+    return [n for n in dict.fromkeys(" ".join(str(x or "").split()) for x in got) if n]
+
+
 def _own_words(item: Mapping[str, Any]) -> frozenset[str]:
-    """PLANNING'S FIX (926, 12-10): the content words of the ask's OWN subject
-    and question (`subject.words`), less asking words and filler ("think",
-    "robot", "Reachy"). BRIEF 969 (a): THE ASK'S SUBJECT TERMS, from its own
-    row and nothing else: never its standing text or its notes, so the match
-    does not loosen as notes accumulate; and never a contraction ("don't",
-    from "I actually don't have one picked out"), which names no subject.
-    The row holds no list of live candidates (the standing text names them in
-    prose only), so none is read. PURE."""
+    """PLANNING'S FIX (926, 12-10): the content words of the ask's OWN
+    subject (`subject.words`), less asking words and filler ("think", "robot",
+    "Reachy"). BRIEF 969 (a): THE ASK'S SUBJECT TERMS, from its own row's
+    `subject` field and nothing else: never what he asked (`what`: "I
+    actually don't have one picked out" names no subject), its standing text
+    or its notes, so the match does not loosen as notes accumulate; never a
+    contraction. Its candidates match apart, as whole words
+    (`candidate_hits`). PURE."""
     from . import subject as _subject
 
-    own = _subject.words(f"{item.get('subject') or ''} {item.get('what') or ''}")
+    own = _subject.words(str(item.get("subject") or ""))
     return frozenset(w for w in own - _noise_words() if "'" not in w)
 
 
-def on_subject(item: Mapping[str, Any], text: object, *, lexicon: Any = None) -> bool:
-    """BRIEF 969 (a): is ONE line on the ask? By its match with the ask's
-    subject terms (`_own_words`) alone: one content word shared, or THE ONE
-    MATCHER's turn mode (`mind.subject.turn_on_words`, the store's `lexicon`:
-    an alias or initials) against those terms, the line's own asking words
-    and filler out. PURE."""
+def candidate_hits(item: Mapping[str, Any], text: object) -> list[str]:
+    """BRIEF 969 (3): the ask's candidates `text` names, each as a WHOLE WORD
+    (any case: "Runa" and "runa", never "Runaway"). PURE."""
+    line = str(text or "")
+    return [n for n in candidates_of(item)
+            if re.search(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", line, re.I)]
+
+
+def subject_hits(item: Mapping[str, Any], text: object, *, lexicon: Any = None) -> list[str]:
+    """BRIEF 969 (a): what puts ONE line on the ask: the subject terms it
+    shares (`_own_words`; or THE ONE MATCHER's turn mode against them,
+    `mind.subject.turn_on_words` with the store's `lexicon`: an alias or
+    initials), the line's own asking words and filler out; and the
+    candidates it names (`candidate_hits`). [] when it is not on it. PURE."""
     from . import subject as _subject
 
+    hits = candidate_hits(item, text)
     own = _own_words(item)
     said = frozenset(_subject.words(str(text or ""))) - _noise_words()
-    if not own or not said:
-        return False
-    return bool(said & own) or bool(_subject.turn_on_words(said, own, lexicon))
+    if own and said:
+        shared = sorted(said & own)
+        if not shared:
+            shared = list(_subject.turn_on_words(said, own, lexicon).words)
+        hits += shared
+    return hits
 
 
-def talk_how(item: Mapping[str, Any], texts: Sequence[object], *,
+def on_subject(item: Mapping[str, Any], text: object, *, lexicon: Any = None) -> bool:
+    """BRIEF 969 (a): is ONE line, his or the robot's, on the ask?
+    (`subject_hits`). PURE."""
+    return bool(subject_hits(item, text, lexicon=lexicon))
+
+
+def _talk_line(n: int, line: object) -> dict[str, Any]:
+    if isinstance(line, Mapping):
+        return {"role": str(line.get("role") or ""), "text": str(line.get("text") or ""),
+                "at": line.get("at")}
+    #: A bare text: his turn when it is the first, else a line of no known side.
+    return {"role": ROLE_HIS if n == 0 else "", "text": str(line or ""), "at": None}
+
+
+def rides(item: Mapping[str, Any], lines_asc: Sequence[Mapping[str, Any]], *,
+          lexicon: Any = None) -> list[str]:
+    """BRIEF 969 (2): THE CHAIN, over the talk oldest first (`{role, text,
+    at}`: `ROLE_HIS` his, `ROLE_ROBOT` the robot's). A robot line NEVER
+    starts one. His line rides when it is on the ask itself (`ON_HIS`), or as
+    a CARRY (`ON_CARRY`): his previous turn rode and every robot line between
+    (at least one) is on the ask. A gap over `EXCHANGE_GAP_S` (when both
+    lines carry `at`), an off robot line or an off line of his that is no
+    carry ends it. Per line: `ON_HIS` / `ON_CARRY` for his that ride,
+    `IN_CHAIN` for a robot line inside one, else "". PURE."""
+    out: list[str] = []
+    chain, robot_since, last_at = False, False, None
+    for line in lines_asc:
+        role, text = line.get("role"), str(line.get("text") or "")
+        at = as_float(line.get("at")) or None
+        if at is not None and last_at is not None and at - last_at > EXCHANGE_GAP_S:
+            chain = False
+        last_at = at or last_at
+        if role == ROLE_HIS:
+            if on_subject(item, text, lexicon=lexicon):
+                got = ON_HIS
+            elif chain and robot_since:
+                got = ON_CARRY
+            else:
+                got = ""
+            chain, robot_since = bool(got), False
+            out.append(got)
+        elif role == ROLE_ROBOT:
+            chain = chain and on_subject(item, text, lexicon=lexicon)
+            robot_since = True
+            out.append(IN_CHAIN if chain else "")
+        else:
+            chain = False
+            out.append("")
+    return out
+
+
+def talk_how(item: Mapping[str, Any], lines: Sequence[object], *,
              lexicon: Any = None) -> str:
-    """BRIEF 969 (b): `ON_HIS` when his line (`texts[0]`) is on the ask by
-    (a), else `ON_BEFORE` when the line just before it (`texts[1]`) is, else
-    "". PURE."""
-    texts = [str(t or "") for t in texts if str(t or "").strip()]
-    if not texts or item.get("state") not in TALK_STATES:
+    """BRIEF 969 (2): how his turn (`lines[0]`; the talk before it newest
+    first after it, `talk_texts`) is on the ask: `ON_HIS`, `ON_CARRY`, or ""
+    (`rides`). PURE."""
+    got = [_talk_line(n, x) for n, x in enumerate(lines)]
+    got = [x for x in got if x["text"].strip()]
+    if not got or got[0]["role"] != ROLE_HIS or item.get("state") not in TALK_STATES:
         return ""
-    if on_subject(item, texts[0], lexicon=lexicon):
-        return ON_HIS
-    if len(texts) > 1 and on_subject(item, texts[1], lexicon=lexicon):
-        return ON_BEFORE
-    return ""
+    return rides(item, list(reversed(got)), lexicon=lexicon)[-1]
 
 
-def talk_on(state: Mapping[str, Any], texts: Sequence[object], *,
+def talk_on(state: Mapping[str, Any], lines: Sequence[object], *,
             lexicon: Any = None) -> list[dict[str, Any]]:
-    """BRIEF 888: the asks his turn is on. `texts`: his turn first, then the
-    talk just before it, newest first (`talk_texts`). Asks in `TALK_STATES`
-    only. BRIEF 969 (a)/(b): his line on the ask by its subject terms
-    (`on_subject`) always counts; the exchange counts only when the line just
-    before his is ITSELF on the ask by them (`talk_how`). Never by the
-    standing text's, the notes' or his placed words' general words, and never
-    by the reply. PURE."""
+    """BRIEF 888: the asks his turn is on. `lines`: his turn first, then the
+    talk just before it, newest first (`talk_texts`: `{role, text, at}`).
+    Asks in `TALK_STATES` only. BRIEF 969: by THE CHAIN (`talk_how`,
+    `rides`): his line on the ask by its subject terms or candidates, or a
+    carry from his previous turn through an on-subject reply; never by the
+    standing text's, the notes' or his placed words' general words, and a
+    robot line never brings it in by itself. PURE."""
     return [item for item in state.get(ITEMS) or ()
-            if talk_how(item, texts, lexicon=lexicon)]
+            if talk_how(item, lines, lexicon=lexicon)]
 
 
 def _speech_of(row: Mapping[str, Any]) -> str:
@@ -2090,15 +2214,18 @@ def _speech_of(row: Mapping[str, Any]) -> str:
     return " ".join(text.split())
 
 
-def talk_before(rows_desc: Iterable[Mapping[str, Any]], *, after: float | None) -> list[str]:
+def talk_before(rows_desc: Iterable[Mapping[str, Any]], *,
+                after: float | None) -> list[dict[str, Any]]:
     """BRIEF 888: the talk just before his turn (`rows_desc`: the session's
     earlier turns, newest first): his words and the robot's lines back to
     the first gap over `EXCHANGE_GAP_S` from his turn (`after`; None for a
     turn not written yet, whose line before it is always taken), at most
-    `HIS_NOTES_MAX`. Newest first. PURE."""
-    out: list[str] = []
+    `TALK_LINES`. Newest first, BRIEF 969: each `{role, text, at}` (`role`
+    `ROLE_HIS` or `ROLE_ROBOT`), so the chain reads who said it. PURE."""
+    out: list[dict[str, Any]] = []
     for r in rows_desc:
-        if not (r.get("role") == "assistant" or _his(r)):
+        robot = r.get("role") == "assistant"
+        if not (robot or _his(r)):
             continue
         at = as_float(epoch(r.get("ts")))
         if after is not None and (not at or after - at > EXCHANGE_GAP_S):
@@ -2106,17 +2233,18 @@ def talk_before(rows_desc: Iterable[Mapping[str, Any]], *, after: float | None) 
         after = at or after
         text = _speech_of(r)
         if text:
-            out.append(text)
-        if len(out) >= HIS_NOTES_MAX:
+            out.append({"role": ROLE_ROBOT if robot else ROLE_HIS, "text": text,
+                        "at": round(at, 3) if at else None})
+        if len(out) >= TALK_LINES:
             break
     return out
 
 
 def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
-               pending: str = "") -> tuple[list[str], dict[str, Any] | None]:
-    """BRIEF 888: his turn's words and the talk just before it, his first; and
-    his turn's row (None for a turn not written yet, `pending`). Never
-    raises."""
+               pending: str = "") -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """BRIEF 888: his turn's words and the talk just before it, his first, as
+    `{role, text, at}` (BRIEF 969); and his turn's row (None for a turn not
+    written yet, `pending`). Never raises."""
     row: dict[str, Any] | None = None
     try:
         where: dict[str, Any] = {"session_id": str(session or "")}
@@ -2124,7 +2252,7 @@ def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
             got = store.query("turns", where={"id": int(turn)}, limit=1)
             row = dict(got[0]) if got else None
             where["id"] = {"<": int(turn)}
-        rows = store.query("turns", where=where, order="id desc", limit=HIS_NOTES_MAX * 4)
+        rows = store.query("turns", where=where, order="id desc", limit=TALK_LINES * 2)
     except Exception:  # noqa: BLE001 - an unread talk is no talk on it
         return [], row
     rows = [dict(r) for r in rows]
@@ -2137,7 +2265,9 @@ def talk_texts(store: StoreLike, *, session: str, turn: int | None = None,
     #: it is the exchange only within `EXCHANGE_GAP_S` of now: the robot's
     #: line of an hour ago does not carry a "Hey robot." onto its subject.
     after = as_float(epoch((row or {}).get("ts"))) or (time.time() if mine else None)
-    return [t for t in [" ".join(mine.split()), *talk_before(rows, after=after)] if t], row
+    his = {"role": ROLE_HIS, "text": " ".join(mine.split()),
+           "at": round(after, 3) if after else None}
+    return [x for x in [his, *talk_before(rows, after=after)] if x["text"]], row
 
 
 def place_talk(store: StoreLike, key: str, *, turn: int | None, said: str, at: float,
@@ -2222,13 +2352,18 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
     own lines in `rows_asc` (the session's turns, oldest first) since he
     asked, HEARD (`speech_outcome` in `HEARD_OUTCOMES`, 921's rule: told
     means heard; a silent, cancelled or unmarked line never counts). BRIEF
-    969 (c): on the ask by its subject terms alone (`on_subject`), never by
-    the standing text's or the notes' words; each with his reply to it: his
-    turn DIRECTLY after it (the next row of either side is his), within
-    `EXCHANGE_GAP_S`. Newest first, every one in `rows_asc`. PURE."""
+    969 (c): on the ask by its subject terms or candidates alone
+    (`on_subject`), never by the standing text's or the notes' words; each
+    with his reply to it ONLY INSIDE A CHAIN (969 (2), `rides`: the line
+    carries on from a turn of his that rode): his turn DIRECTLY after it (the
+    next row of either side is his), within `EXCHANGE_GAP_S`. Newest first,
+    every one in `rows_asc`. PURE."""
     since = as_float(item.get("asked_at"))
     out: list[dict[str, Any]] = []
-    rows = list(rows_asc)
+    rows = [r for r in rows_asc if r.get("role") == "assistant" or _his(r)]
+    chain = rides(item, [{"role": ROLE_ROBOT if r.get("role") == "assistant" else ROLE_HIS,
+                          "text": _speech_of(r), "at": as_float(epoch(r.get("ts"))) or None}
+                         for r in rows], lexicon=lexicon)
     for n, r in enumerate(rows):
         if r.get("role") != "assistant" or str(r.get("speech_outcome") or "") \
                 not in HEARD_OUTCOMES:
@@ -2240,13 +2375,10 @@ def heard_on(item: Mapping[str, Any], rows_asc: Sequence[Mapping[str, Any]], *,
         if not on_subject(item, text, lexicon=lexicon):
             continue
         back = ""
-        for later in rows[n + 1:]:
-            if later.get("role") == "assistant":
-                break
-            if _his(later):
-                if as_float(epoch(later.get("ts"))) - at <= EXCHANGE_GAP_S:
-                    back = " ".join(str(later.get("text") or "").split())
-                break
+        later = rows[n + 1] if n + 1 < len(rows) and chain[n] == IN_CHAIN else None
+        if later is not None and _his(later) and \
+                as_float(epoch(later.get("ts"))) - at <= EXCHANGE_GAP_S:
+            back = " ".join(str(later.get("text") or "").split())
         out.append({"turn": as_int(r.get("id")), "at": round(at, 3),
                     "text": truncate(text, HEARD_CHARS), "his": truncate(back, HEARD_CHARS)})
     return list(reversed(out))
@@ -2322,8 +2454,11 @@ def copy_state(store: StoreLike) -> dict[str, Any]:
     return copy.deepcopy(load(store))
 
 
-__all__ = ["BY_SUBJECT", "EV_OFF_SUBJECT", "MARKED_AT", "MARKED_BY", "ON_BEFORE", "ON_BY",
-           "ON_HIS", "on_subject", "resort_his", "talk_how",
+__all__ = ["BY_SUBJECT", "CANDIDATES", "CANDIDATES_HEAD", "EV_OFF_SUBJECT", "IN_CHAIN",
+           "MARKED_AT", "MARKED_BY", "ON_BY", "ON_CARRY", "ON_HIS", "ROLE_HIS", "ROLE_ROBOT",
+           "TALK_LINES", "candidate_hits", "candidates_from", "candidates_of",
+           "is_candidates_line", "on_subject", "resort_his", "rides", "subject_hits",
+           "talk_how",
            "KNOWS_HEAD", "KNOWS_RULE", "knows_lines", "naming",
            "HEARD_OUTCOMES", "OFF_SUBJECT", "heard_on", "his_on",
            "talk_words", "told_since", "workable",
