@@ -1,0 +1,36 @@
+## time per frame
+live Tier B gist, all: median 667 ms, p90 905 ms, max 1041 ms (n 120)
+live Tier B gist, gist items: median 524 ms, p90 869 ms, max 1041 ms (n 54)
+live Tier B gist, clip items: median 800 ms, p90 911 ms, max 975 ms (n 66)
+live tokens in/out median: 410.0 27.5 finish {'stop': 120}
+mirage 1 thread (scored run): describe median 250 ms, p90 360 ms, max 412 ms (n 120); form median 190 ms, p90 192 ms, max 195 ms (n 120); both median 441 ms, p90 550 ms, max 602 ms (n 120)
+mirage 4 threads, ptrace-every-call strace: describe median 504 ms, p90 674 ms, max 835 ms (n 120); form median 220 ms, p90 229 ms, max 280 ms (n 120); both median 725 ms, p90 897 ms, max 1062 ms (n 120)
+## answers over the 120
+live people: {'0': 60, '1': 60}
+live doing: {'idle': 67, 'desk': 49, 'eating': 4}
+live interruptible: {'free': 63, 'partly': 14, 'occupied': 43}
+mirage form people: {'0': 120}
+mirage form doing: {'None': 120}
+mirage form interruptible: {'free': 94, 'None': 26}
+mirage interruptible raw: {'0.7': 94, 'None': 26}
+mirage best non-abstain: people {'0': 120} doing {'desk': 33, 'unknown': 29, 'resting': 44, 'idle': 8, 'talking': 6} interruptible {'0.7': 120}
+mirage activity abstain mass: median 0.824, min 0.710
+mirage describe-count people: {'0': 49, '1': 70, '2+': 1}
+## mirage against live (same frame)
+people: equal 60/120
+doing: equal 0/120
+interruptible: equal 59/120
+describe-count people equal to live: 100/120; live 1 and a person noun in objects: 56/60; live 0 and none: 45/60
+## dark and black frames (mirage)
+synthetic-black-640x480: people 0 doing None interruptible free (0.7) | scene: white, minimalist; objects: black square; regions: none; events: none
+clip-20261204T153822-3:dark5: people 0 doing None interruptible free (0.7) | scene: black, dim, blurry; objects: black shape; regions: none; events: none
+clip-20261204T155811-11:dark5: people 0 doing None interruptible free (0.7) | scene: dim, moody, blurry; objects: person; regions: none; events: none
+clip-20261204T160219-13:dark5: people 0 doing None interruptible free (0.7) | scene: dim, blurry; objects: person; regions: none; events: none
+clip-20261204T171722-18:dark5: people 0 doing None interruptible free (0.7) | scene: dim, blurry; objects: person, blurred background; regions: none; events: none
+clip-20261204T173618-5:dark5: people 0 doing None interruptible free (0.7) | scene: dark, dim, abstract; objects: dark background, abstract shape; regions: none; events: none
+clip-20261204T173932-8:dark5: people 0 doing None interruptible free (0.7) | scene: dark, dim, mysterious; objects: abstract shape; regions: none; events: none
+clip-20261204T180418-11:dark5: people 0 doing None interruptible free (0.7) | scene: dim, moody, blurry; objects: person; regions: none; events: none
+clip-20261204T181656-21:dark5: people 0 doing None interruptible free (0.7) | scene: dark, dim, mysterious; objects: abstract shape; regions: none; events: none
+clip-20261204T183307-35:dark5: people 0 doing None interruptible free (0.7) | scene: black, dark, mysterious; objects: abstract shape; regions: none; events: none
+clip-20261204T184209-6:dark5: people 0 doing None interruptible free (0.7) | scene: dark, dim, mysterious; objects: abstract shape; regions: none; events: none
+## mirage 4-thread run and 1-thread run give identical answers: 131/131

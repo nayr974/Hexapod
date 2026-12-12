@@ -1,0 +1,18 @@
+# libcactus.so 4.2.2 (manylinux2014_aarch64), read without running it
+## readelf -d (NEEDED)
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libpthread.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libdl.so.2]
+## nm -D --undefined-only (every imported symbol)
+abort aligned_alloc catclose catgets catopen clock_gettime __ctype_b_loc __ctype_get_mb_cur_max __ctype_tolower_loc __ctype_toupper_loc __cxa_atexit __cxa_thread_atexit_impl dladdr dl_iterate_phdr dlsym __errno_location fclose fflush fopen fprintf fputc fread free freelocale fwrite getauxval getrusage hypotf __isoc99_fscanf __isoc99_sscanf __isoc99_vsscanf malloc mbrtowc mbsnrtowcs mbsrtowcs mbtowc memchr mmap munmap newlocale pow powf pthread_cond_broadcast pthread_cond_destroy pthread_cond_wait pthread_create pthread_join pthread_key_create pthread_mutex_lock pthread_mutex_unlock pthread_rwlock_rdlock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_setspecific realloc remove __sched_cpucount sched_getaffinity sched_getcpu sched_setaffinity sched_yield snprintf stderr strchr strcmp strerror_r strftime_l strstr strtod strtod_l strtof strtof_l strtol strtold_l strtoll_l strtoul strtoull strtoull_l syscall sysconf uselocale vasprintf vfprintf vsnprintf wcrtomb wcslen wcsnrtombs wmemchr 
+## of those, network/exec: (none of socket connect getaddrinfo send* recv* bind listen accept dlopen system popen exec* fork posix_spawn)
+none
+## file calls imported: fopen fread fwrite fclose remove mmap; raw syscall() and dlsym are imported (so strace is the check)
+## strings: paths (^/word/) and URLs (://)
+/sys/devices/system/cpu/cpu0/cpu_capacity
+/sys/devices/system/cpu/cpu%d/topology/%s
+/sys/devices/system/cpu/cpu%d/%s
+^[Hh][Tt][Tt][Pp][Ss]?://(([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?[.])*[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?|(25[
+## strings matching cuda|vulkan|opencl|metal|gpu (a GPU backend):
+0

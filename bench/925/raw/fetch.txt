@@ -1,0 +1,16 @@
+# 925 fetch record (gx10-2, curl, no token; each fetched once, 2026-12-12T12:13:28Z record written)
+model card: https://huggingface.co/api/models/Cactus-Compute/mirage  main sha 3d03cee88c0acbe4e71b94b567ab14e6e55f40c9 (lastModified 2026-11-06)
+package: PyPI cactus-compute 4.3.1 wheel (Apache-2.0), requires huggingface_hub, Pillow>=10, pydantic>=2.11
+024b00f3e62c6c27f16d07752b509a1afca531cf59fcc540d15540fc533468a8  cactus_compute-4.3.1-py3-none-any.whl
+cactus_compute-4.3.1-py3-none-any.whl 169067 bytes
+package pins (cactus/agent/fetch.py): ENGINE 4.2.2 rev 7a7cdaecce37d83bea9060a1b8be81daba02c00c, manifest sha bf121e6c...; MIRAGE rev 76c1e9e53381aca8fc3843c636216c96ff220122 sha 4249a0f7...
+bf121e6c66e933b0a310d39e36606509aff1e1aa4ff63aa7544683ee32b5e1a7  manifest.json
+835f97473f618e9c78d0453c71bada103aa67cdae5f7b12b425414cf8e8bed7d  cactus_runtime-4.2.2-py3-none-manylinux2014_aarch64.whl
+79d1afac0ae2945590b55253de71a69c4e8ac79bd4e7d5d53bafd4ece36bab1b  cactus.h
+ab80d4be971aaded776330ce9a5541c57c99406199ee5c68d48dd7e42e8d2b12  rt/cactus/libcactus.so
+engine wheel sha equals manifest entry 835f9747... size 937998: yes
+4249a0f7515272ff76b9414bec17d7e7daf84b15b66c7fb4f17fce1e66f9f237  mirage.cact
+f7a3c37642086f954b1000fe80edb544a153c76fe68fb1b8173ddb97d465e915  config.json
+mirage.cact 21611043 bytes
+mirage.cact sha equals the package pin MODEL_SHA256['mirage'] and the HF LFS oid at rev 76c1e9e5: yes
+engine source: github cactus-compute/cactus tag v4.2.2 (6d902a62) tarball sha 039023d118a986101f8fcf439d45e0d148939e33ac95accf64db3883308fcd39 holds Python only; no C/C++ source of libcactus is published
