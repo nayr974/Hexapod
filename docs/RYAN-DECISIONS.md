@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 412. The standing page merges: two of the doubtful five are kept, the rest are passing subjects (his own session; recorded 2026-12-12 00:48Z)
+**Asked.** Shown the 40 page merges that still stand (of 123 made by `page_same` since 12-04; 75 pairs silently taken apart again by the keeper's card) as keep 14 / undo 21 / his call 5, and asked: "Undo the 21 joins in the 'Undo' row, keep the 14, and tell me which way each of the five 'your call' pairs should go?"
+**His words.** "Keep programming and code review, technical issues and voice model precision. The rest seem ephermal"
+**Effect.** programming -> code review and technical_issues -> Voice model precision stay merged. The planner's reading, told to him and open to his correction before any undo runs: the other three doubtful pairs (My hardware status -> Right antenna motor; Ryan's Media Interests -> General Game Play; Complaint categories -> Notification system) are left as they stand; the 21 recommended undos go ahead through brief 964's undo tool once its dry run is read (an undo writes `page.unmerged` and deletes nothing). "Ephemeral" is also recorded as his view of these subjects: passing things that need not be lasting pages; no brief is made from it without asking.
+
 ### 411. The robot is turned off while he replaces the antenna servos (his own session; recorded 2026-12-12 00:03Z)
 **His words.** "I'm going to turn the robot off to replace the antenna servos"
 **Effect.** A fact, not a question: the body is off until he turns it on; work on the boxes goes on. Decision 379's mock-motors mode is still in force on the Pi. Its reversal (the launcher restored from `.orig`, the daemon restarted, `body.antennas_present` true) is a root action he gives in the worker's session when the antennas are on; decision 236 (the right antenna torque-released) rested on the old servo's fault and is asked again then.
