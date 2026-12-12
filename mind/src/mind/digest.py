@@ -179,7 +179,9 @@ MAX_LIST_ITEMS = 40
 MAX_ITEM_CHARS = 600
 MAX_SUMMARY_CHARS = 2000
 MAX_NAME_CHARS = 80
-MAX_NOTE_CHARS = 400
+#: BRIEF 974: above a person's note's guard (`cited`: 2 x 240), so a note
+#: kept whole is not hard-cut here.
+MAX_NOTE_CHARS = 600
 
 
 @dataclass

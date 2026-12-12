@@ -375,6 +375,58 @@ def truncate(text: object, limit: int) -> str:
     return str(text or "")[:limit]
 
 
+#: BRIEF 972 (moved here by 974, so the card writer and the day's digest keep
+#: text by ONE rule): a writer is ASKED for a size and kept whole to `GUARD`
+#: times it; the mark a text cut at a word end carries.
+GUARD = 2
+CUT_MARK = "…"
+#: A sentence's end: its mark, any closing quote or bracket, then a space or
+#: the text's end.
+_SENTENCE_END = re.compile(r"[.!?][\"'’”)\]]*(?=\s|$)")
+
+
+def _sentence_cut(text: str, limit: int) -> str:
+    """The longest head of `text` that ends a sentence inside `limit`
+    characters, "" when none does."""
+    ends = [m.end() for m in _SENTENCE_END.finditer(text) if m.end() <= limit]
+    return text[:ends[-1]] if ends else ""
+
+
+def kept_whole(text: object, *, chars: int | None = None, words: int | None = None,
+               reached: bool = False) -> tuple[str, bool]:
+    """BRIEF 972: a writer's text, its whitespace folded, KEPT WHOLE up to
+    `chars` characters or `words` words (the guard); past it, cut at its
+    last sentence end inside the guard, or failing one at its last whole
+    word with `CUT_MARK`. Never mid-word (a single word longer than the
+    guard is the one exception, marked). Returns `(text, cut)`. Pure.
+
+    BRIEF 974: `reached` says the writer was STOPPED at the guard (a
+    constrained reply's `maxLength`): the text is then cut even inside it,
+    since its last word may be a part of one; a text that so stopped on a
+    sentence end is whole and is not cut."""
+    flat = " ".join(str(text or "").split())
+    if words is not None:
+        split = flat.split(" ") if flat else []
+        if len(split) <= words:
+            return flat, False
+        head = " ".join(split[:words])
+        return (_sentence_cut(head, len(head))
+                or head.rstrip(",;:-–— ") + CUT_MARK), True
+    if chars is None or (len(flat) <= chars and not reached):
+        return flat, False
+    whole = _sentence_cut(flat, chars)
+    if whole:
+        return whole, whole != flat
+    room = chars - len(CUT_MARK)
+    head = flat[:room]
+    #: The character after the head: unknown (a part word) when the text
+    #: stopped inside the room.
+    after = flat[room] if len(flat) > room else ""
+    if after != " " and " " in head:
+        head = head[:head.rfind(" ")]
+    return head.rstrip(",;:-–— ") + CUT_MARK, True
+
+
 #: BRIEF 968's repeat rule, the WORDS half (`brain.mind_loop.subconscious.
 #: same_line` adds the speaker): one line is another said again when at least
 #: `LINE_SHARE` of EACH line's words are among the other's. It lives here so

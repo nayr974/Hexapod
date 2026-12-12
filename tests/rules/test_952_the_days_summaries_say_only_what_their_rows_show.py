@@ -221,14 +221,16 @@ def test_two_parts_cannot_contradict_in_the_joined_text(store) -> None:
 # ------------------------------------------------ (4) no cut-off text stored
 
 
-def test_a_text_that_reaches_its_bound_is_dropped_never_stored_cut(store) -> None:
+def test_a_text_that_reaches_its_bound_is_kept_cut_at_a_word_end_never_mid_word(store) -> None:
+    """BRIEF 974 replaces 952's drop: a text that reaches its guard is kept,
+    cut at its last sentence end or whole word (marked), and counted."""
     from mind import cited
 
     seed = Seeder(store)
     his = seed.turn(role="user", source="voice", speaker="Ryan", text="A long day, honestly.")
     day = seed.done()
-    cut = ("The day felt like a " + "long slow walk " * 40)[: cited.CLAIM_CHARS]
-    texture = ("quiet and " * 40)[: cited.TEXTURE_CHARS]
+    cut = ("The day felt like a " + "long slow walk " * 80)[: cited.guard_of(cited.CLAIM_CHARS)]
+    texture = ("quiet and " * 80)[: cited.guard_of(cited.TEXTURE_CHARS)]
     whole = "He said it was a long day."
     gateway = Gateway(lambda _m, _i: empty(
         events=[{"text": cut, "cites": [f"t{his}"]},
@@ -238,9 +240,11 @@ def test_a_text_that_reaches_its_bound_is_dropped_never_stored_cut(store) -> Non
         emotional_texture={"text": texture, "cites": [f"t{his}"]}))
     payload, why, asked = comprehend(store, day, gateway)
     assert payload is not None, why
-    assert payload["events"] == [whole, "It was a Thursday."], payload["events"]
-    assert payload["emotional_texture"] == ""
-    assert asked["dropped"] == {cited.DROP_CUT: 2}, asked
+    first = payload["events"][0]
+    assert first.endswith(cited.CUT_MARK) and cut.startswith(first[:-1].rstrip()), first
+    assert payload["events"][1:] == [whole, "It was a Thursday."], payload["events"]
+    assert payload["emotional_texture"].endswith("quiet and quiet…"), payload
+    assert asked.get("dropped", {}) == {} and asked["texts_cut"] == 2, asked
     #: The bounds hold a whole sentence, and the call's cap is its schema's (942r).
     assert cited.CLAIM_CHARS >= 200 and cited.TEXTURE_CHARS >= 100
     assert becoming.COMPREHEND_CAP == cited.DIGEST_MAX_TOKENS

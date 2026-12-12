@@ -10,9 +10,16 @@ that held in both remakes (planning 12-11):
     today; M lines of talk in the room were not said to me."
 (3) ONE FINAL JOIN over a split day's parts (`join_messages`), so two parts
     cannot both stand ("silent" and "playful" of one day).
-(4) NO CUT-OFF TEXT STORED: every field is bounded so a whole sentence
-    fits, the call's cap is `cap_of` the schema (942r), and a text that
-    still reaches its bound is dropped (`DROP_CUT`), never stored cut.
+(4) NO CUT-OFF TEXT STORED, NONE DROPPED FOR ITS LENGTH (BRIEF 974, after
+    972): each field's size is what the prompt ASKS for (`CITE_RULES`); the
+    schema's bound is a GUARD at `GUARD` times it, the call's cap is `cap_of`
+    that schema (942r), and a text that reaches the guard is KEPT, cut at
+    its last sentence end inside it or failing one at its last whole word
+    with the mark (`mind.common.kept_whole`), counted (`texts_cut`). Before
+    974 the bound WAS the asked size: the constrained reply was stopped at
+    it mid-sentence, and the item was dropped (`DROP_CUT`, 12-11's day
+    summary) or, stopped a few characters short of it, kept mid-line
+    (12-11's texture).
 
 Each item carries `cites`, the tokens of the rows it names (`[t123]` a
 `turns` row, `[m45]` a kept mull row): DATA, kept with the claim and on the
@@ -27,6 +34,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .common import CUT_MARK, GUARD, kept_whole
 from .position import REPLY_INDENT, cap_of
 
 #: The row kinds a token can stand for.
@@ -41,9 +49,9 @@ TURN_TOKEN = "t"
 MULL_TOKEN = "m"
 TOKEN_RE = re.compile(r"(?<![a-z0-9])([tm]\d{1,9})(?![0-9])")
 
-#: (4) The bounds (942r: every structured cap from its schema's bounds),
-#: sized so a whole sentence fits; a text that reaches its bound is dropped
-#: as cut, never stored cut.
+#: (4) The sizes the prompt ASKS for, sized so a whole sentence fits. BRIEF
+#: 974: the schema's bound is `GUARD` times each (942r: the cap from the
+#: schema's bounds, so the ceiling is measured on the guard).
 CLAIM_CHARS = 240
 SUMMARY_CHARS = 400
 TEXTURE_CHARS = 120
@@ -60,11 +68,16 @@ LIST_MAX = {"events": 8, "people": 4, "themes": 3, "reactions": 3, "questions": 
 #: are their own shapes.
 LIST_FIELDS = ("events", "themes", "reactions", "questions", "intentions", "subjects")
 OVERHEARD_FIELD = "overheard"
-#: Each field's length bound: a text that reaches it was cut.
+#: Each field's ASKED size (the prompt's); its schema bound is `guard_of`.
 BOUNDS: dict[str, int] = {"day_summary": SUMMARY_CHARS, "emotional_texture": TEXTURE_CHARS,
                           "subjects": SUBJECT_CHARS, "people": CLAIM_CHARS,
                           OVERHEARD_FIELD: OVERHEARD_CHARS,
                           **{f: CLAIM_CHARS for f in LIST_FIELDS if f != "subjects"}}
+
+
+def guard_of(chars: int) -> int:
+    """BRIEF 974: the schema's bound for a field asked at `chars`."""
+    return GUARD * chars
 
 
 def _cites() -> dict[str, Any]:
@@ -74,7 +87,7 @@ def _cites() -> dict[str, Any]:
 
 def _claim(chars: int) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False,
-            "properties": {"text": {"type": "string", "maxLength": chars},
+            "properties": {"text": {"type": "string", "maxLength": guard_of(chars)},
                            "cites": _cites()},
             "required": ["text", "cites"]}
 
@@ -91,8 +104,8 @@ DIGEST_SCHEMA: dict[str, Any] = {
         "events": _list("events", CLAIM_CHARS),
         "people": {"type": "array", "maxItems": LIST_MAX["people"], "items": {
             "type": "object", "additionalProperties": False,
-            "properties": {"name": {"type": "string", "maxLength": NAME_CHARS},
-                           "note": {"type": "string", "maxLength": CLAIM_CHARS},
+            "properties": {"name": {"type": "string", "maxLength": guard_of(NAME_CHARS)},
+                           "note": {"type": "string", "maxLength": guard_of(CLAIM_CHARS)},
                            "cites": _cites()},
             "required": ["name", "note", "cites"]}},
         "emotional_texture": _claim(TEXTURE_CHARS),
@@ -107,8 +120,17 @@ DIGEST_SCHEMA: dict[str, Any] = {
                  "reactions", "questions", "intentions", "subjects", "overheard"],
 }
 
-#: (4) The comprehend call's and the join call's cap, from the bounds.
+#: (4) The comprehend call's and the join call's cap, from the bounds (BRIEF
+#: 974: the guards, so a reply written to them all still closes its JSON).
 DIGEST_MAX_TOKENS = cap_of(DIGEST_SCHEMA, indent=REPLY_INDENT)
+
+#: BRIEF 974: the sizes as the prompt asks them.
+SIZES_RULE = (
+    f"Sizes: `day_summary` up to {SUMMARY_CHARS} characters, `emotional_texture` up to"
+    f" {TEXTURE_CHARS} characters, each event, person's note, theme, reaction,"
+    f" question and intention up to {CLAIM_CHARS} characters, a subject up to"
+    f" {SUBJECT_CHARS}, an overheard item up to {OVERHEARD_CHARS}, a name up to"
+    f" {NAME_CHARS}.")
 
 #: The rules the comprehend prompt carries beside s4.3's (`digest.PROMPT_RULES`).
 CITE_RULES: tuple[str, ...] = (
@@ -118,8 +140,7 @@ CITE_RULES: tuple[str, ...] = (
     "Lines under 'Overheard in the room' were not said to you: they go only in"
     " `overheard`, a few short items, and never in people, the feel, intentions"
     " or anything said of him. A name heard only there is not a person of his.",
-    "Write each item as a whole sentence well inside its length; an item cut"
-    " off at its length is thrown away.",
+    "Write each item as whole sentences inside its size. " + SIZES_RULE,
     "The day is what was said to you and what you did and thought; when he said"
     " only a few things to you, say so.",
 )
@@ -131,11 +152,13 @@ JOIN_SYSTEM = (
     " keys, keeping only what those items say and their tokens in `cites`."
     " Where the parts disagree (one part quiet, another lively), write one"
     " account that holds both in the day's order; never two verdicts side by"
-    " side. Overheard items stay in `overheard` only. Write each item as a whole"
-    " sentence well inside its length."
+    " side. Overheard items stay in `overheard` only. Write each item as whole"
+    " sentences inside its size. " + SIZES_RULE
 )
 
-#: (4) Why an item fell, as the dry run lists it: the only drop.
+#: (4) Why an item fell before BRIEF 974, as old digest rows and 952's dry
+#: run name it. Nothing is dropped for its length now (`texts_cut` counts the
+#: texts kept cut); kept so those rows still read.
 DROP_CUT = "reached its length bound (cut)"
 
 
@@ -172,9 +195,13 @@ def _text(item: Any, key: str = "text") -> str:
     return ""
 
 
-def _reached(item: Any, key: str, bound: int) -> bool:
-    """(4) The text as written reached its bound, so the bound cut it."""
-    return isinstance(item, Mapping) and len(str(item.get(key) or "")) >= bound
+def _kept(item: Any, key: str, asked: int) -> tuple[str, bool]:
+    """(4) BRIEF 974: the text as written, kept whole to its guard; one that
+    REACHED the guard was stopped there and is cut at its last sentence end
+    (else its last whole word, marked). `(text, cut)`."""
+    raw = str(item.get(key) or "") if isinstance(item, Mapping) else ""
+    guard = guard_of(asked)
+    return kept_whole(raw, chars=guard, reached=len(raw) >= guard)
 
 
 def _items(value: Any) -> list[Any]:
@@ -204,26 +231,24 @@ def check(reply: Mapping[str, Any]) -> dict[str, Any]:
     """`reply` (the schema's shape) as the digest's plain fields plus
     `claims` (each `{field, text, cites}`, a person's with `name`) and
     `overheard` (each `{text, cites}`): the overheard section is read ONLY
-    from its own field (1). The one drop is (4): a text that reached its
-    bound; `dropped` counts it, `dropped_claims` lists each verbatim."""
+    from its own field (1). BRIEF 974: nothing is dropped for its length; a
+    text that reached its guard is kept cut at a sentence or word end and
+    counted in `texts_cut`. `dropped`/`dropped_claims` stay (empty) for the
+    shape the digest row and 952's dry run read."""
     reply = reply if isinstance(reply, Mapping) else {}
     claims: list[dict[str, Any]] = []
     overheard: list[dict[str, Any]] = []
-    dropped_claims: list[dict[str, Any]] = []
+    cut = 0
 
-    def cut(field: str, text: str, item: Any, name: str = "") -> None:
-        row: dict[str, Any] = {"field": field, "text": text, "reason": DROP_CUT,
-                               "cites_given": _cites_of(item.get("cites"))}
-        if name:
-            row["name"] = name
-        dropped_claims.append(row)
+    def kept(item: Any, key: str, asked: int) -> str:
+        nonlocal cut
+        text, was_cut = _kept(item, key, asked)
+        cut += int(was_cut and bool(text))
+        return text
 
     def add(field: str, item: Any) -> None:
-        text = _text(item)
+        text = kept(item, "text", BOUNDS[field])
         if not text:
-            return
-        if _reached(item, "text", BOUNDS[field]):
-            cut(field, text, item)
             return
         if not any(c["field"] == field and c["text"] == text for c in claims):
             claims.append({"field": field, "text": text, "cites": _cites_of(item.get("cites"))})
@@ -234,27 +259,23 @@ def check(reply: Mapping[str, Any]) -> dict[str, Any]:
         for item in _items(reply.get(field))[:LIST_MAX[field]]:
             add(field, item)
     for item in _items(reply.get("people"))[:LIST_MAX["people"]]:
-        name, note = _text(item, "name"), _text(item, "note")
+        name = kept(item, "name", NAME_CHARS)
         if not name:
             continue
-        if _reached(item, "note", CLAIM_CHARS) or _reached(item, "name", NAME_CHARS):
-            cut("people", note or name, item, name)
-            continue
+        note = kept(item, "note", CLAIM_CHARS)
         claims.append({"field": "people", "name": name, "text": note or name,
                        "cites": _cites_of(item.get("cites"))})
     for item in _items(reply.get(OVERHEARD_FIELD))[:LIST_MAX[OVERHEARD_FIELD]]:
-        text = _text(item)
+        text = kept(item, "text", OVERHEARD_CHARS)
         if not text:
-            continue
-        if _reached(item, "text", OVERHEARD_CHARS):
-            cut(OVERHEARD_FIELD, text, item)
             continue
         overheard.append({"text": text, "cites": _cites_of(item.get("cites"))})
     out: dict[str, Any] = fields_of(claims)
     out["claims"] = claims
     out[OVERHEARD_FIELD] = overheard
-    out["dropped"] = {DROP_CUT: len(dropped_claims)} if dropped_claims else {}
-    out["dropped_claims"] = dropped_claims
+    out["dropped"] = {}
+    out["dropped_claims"] = []
+    out["texts_cut"] = cut
     return out
 
 
@@ -306,7 +327,8 @@ def with_day_line(checked: dict[str, Any],
 
 
 __all__ = [
-    "BOUNDS", "CITE_RULES", "DIGEST_MAX_TOKENS", "DIGEST_SCHEMA", "DROP_CUT", "KIND_HIS",
-    "KIND_MINE", "KIND_OVERHEARD", "KIND_SAID", "KIND_THOUGHT", "check", "day_line",
-    "fields_of", "join_messages", "row_info", "tokens_in", "with_day_line",
+    "BOUNDS", "CITE_RULES", "CUT_MARK", "DIGEST_MAX_TOKENS", "DIGEST_SCHEMA", "DROP_CUT",
+    "GUARD", "KIND_HIS", "KIND_MINE", "KIND_OVERHEARD", "KIND_SAID", "KIND_THOUGHT",
+    "SIZES_RULE", "check", "day_line", "fields_of", "guard_of", "join_messages", "row_info",
+    "tokens_in", "with_day_line",
 ]

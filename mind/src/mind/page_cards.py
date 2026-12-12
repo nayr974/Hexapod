@@ -35,12 +35,15 @@ from typing import Any
 
 from . import interests, pages
 from .common import (
+    CUT_MARK,
     DEFAULT_TZ,
+    GUARD,
     StoreLike,
     append_ledger,
     epoch,
     half_life_scale,
     iso,
+    kept_whole,
     read_state,
     truncate,
 )
@@ -99,14 +102,11 @@ GIST_WORDS = 15
 #: is counted (`cut` on the run, `card.cut` on the `page_cards.pass` row). The
 #: reply ceiling is measured on the guard (`fullest_card`), so 553's parse
 #: failures do not return.
-GUARD = 2
+#: BRIEF 974: `GUARD`, `CUT_MARK` and `kept_whole` live in `mind.common`, the
+#: one rule this writer and the day's digest (`mind.cited`) both keep text by.
 LINE_GUARD = GUARD * LINE_CHARS
 GIST_GUARD = GUARD * GIST_WORDS
 SUMMARY_GUARD = GUARD * SUMMARY_WORDS
-CUT_MARK = "…"
-#: A sentence's end: its mark, any closing quote or bracket, then a space or
-#: the text's end.
-_SENTENCE_END = re.compile(r"[.!?][\"'’”)\]]*(?=\s|$)")
 #: 3.9 (a): the writer's input bound, in tokens of rows (chars / 4 here:
 #: `mind` has no tokenizer and the bound is a size, not a budget on a turn).
 INPUT_TOKENS = 3000
@@ -1311,40 +1311,6 @@ def _cited(raw: object, by_token: Mapping[str, Any]) -> list[str]:
                 if ref and ref not in out:
                     out.append(ref)
     return out
-
-
-def _sentence_cut(text: str, limit: int) -> str:
-    """The longest head of `text` that ends a sentence inside `limit`
-    characters, "" when none does."""
-    ends = [m.end() for m in _SENTENCE_END.finditer(text) if m.end() <= limit]
-    return text[:ends[-1]] if ends else ""
-
-
-def kept_whole(text: object, *, chars: int | None = None, words: int | None = None
-               ) -> tuple[str, bool]:
-    """BRIEF 972: a writer's text, its whitespace folded, KEPT WHOLE up to
-    `chars` characters or `words` words (the guard); past it, cut at its
-    last sentence end inside the guard, or failing one at its last whole
-    word with `CUT_MARK`. Never mid-word (a single word longer than the
-    guard is the one exception, marked). Returns `(text, cut)`. Pure."""
-    flat = " ".join(str(text or "").split())
-    if words is not None:
-        split = flat.split(" ") if flat else []
-        if len(split) <= words:
-            return flat, False
-        head = " ".join(split[:words])
-        return (_sentence_cut(head, len(head))
-                or head.rstrip(",;:-–— ") + CUT_MARK), True
-    if chars is None or len(flat) <= chars:
-        return flat, False
-    whole = _sentence_cut(flat, chars)
-    if whole:
-        return whole, True
-    room = chars - len(CUT_MARK)
-    head = flat[:room]
-    if flat[room] != " " and " " in head:
-        head = head[:head.rfind(" ")]
-    return head.rstrip(",;:-–— ") + CUT_MARK, True
 
 
 def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],

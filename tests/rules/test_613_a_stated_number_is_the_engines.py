@@ -227,6 +227,12 @@ FIGURES: tuple[Figure, ...] = (
            "kept whole to twice it (972)"),
           ("digest lines", r"into at most \{(?P<expr>[^}]+)\} short lines", "DIGEST_LINES_MAX",
            "page_cards: digest lines kept while fewer than DIGEST_LINES_MAX"))),
+    #: BRIEF 974: the day's digest sizes, as asked; kept whole to twice each.
+    *(Figure(f"digest {const}", "mind/src/mind/cited.py",
+             rf"up to \{{(?P<expr>{const})\}}", (lambda c=const: getattr(_m("mind.cited"), c)),
+             f"cited.check keeps a text whole to guard_of({const}), 2x the asked size (974)")
+      for const in ("SUMMARY_CHARS", "TEXTURE_CHARS", "CLAIM_CHARS", "SUBJECT_CHARS",
+                    "OVERHEARD_CHARS", "NAME_CHARS")),
     # ---- the nightly ---------------------------------------------------
     Figure("episodic lately words", "mind/src/mind/episodic.py",
            r"lately in at most \{(?P<expr>[^}]+)\} words",

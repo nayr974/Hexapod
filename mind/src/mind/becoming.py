@@ -94,6 +94,8 @@ log = logging.getLogger("mind.becoming")
 
 WRITER = "mind.becoming"
 STATE = BECOMING_STATE
+#: BRIEF 974: the state row's key that asks its date's digest again.
+REMAKE_KEY = "remake"
 LEDGER_SOURCE = "becoming"
 
 # --------------------------------------------------------------- constants
@@ -1642,6 +1644,12 @@ def resume_plan(store: StoreLike, target_date: _date, *,
     if saved_date != target_date.isoformat():
         return {"action": "comprehend", "why": "no digest for this target date",
                 "missing": names}
+    #: BRIEF 974: a catch-up's mark (`tools/catch_up_974_digest.py --apply`,
+    #: the old row kept as a version first) asks this day's digest again by
+    #: the leg's own route; the fresh row it writes carries no mark.
+    if str(row.get(REMAKE_KEY) or "") == target_date.isoformat():
+        return {"action": "comprehend", "why": f"marked {REMAKE_KEY} for this date",
+                "missing": names}
     saved = row.get("digest")
     if not missing:
         return {"action": "skip", "why": "every wanted faculty is stamped", "missing": []}
@@ -2027,6 +2035,9 @@ def _checked(payload: Mapping[str, Any], asked: dict[str, Any]) -> dict[str, Any
     asked.setdefault("dropped_claims", []).extend(out.pop("dropped_claims", None) or ())
     for why, n in (out.pop("dropped", None) or {}).items():
         asked.setdefault("dropped", {})[why] = asked.get("dropped", {}).get(why, 0) + n
+    #: BRIEF 974: the texts kept cut at their guard, every call's (a part's
+    #: and the join's), counted on the digest row.
+    asked["texts_cut"] = int(asked.get("texts_cut") or 0) + int(out.pop("texts_cut", 0) or 0)
     return out
 
 
@@ -2069,7 +2080,7 @@ def join_digests(parts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def _asked_fields(asked: Mapping[str, Any]) -> dict[str, Any]:
     """What the outcome and the ledger row say of how the digest was asked."""
     return {k: asked[k] for k in ("max_tokens", "parts", "planned", "chars", "cut", "calls",
-                                  "joined", "dropped")
+                                  "joined", "dropped", "texts_cut")
             if k in asked}
 
 
