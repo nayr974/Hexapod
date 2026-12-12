@@ -7024,6 +7024,12 @@ class Brain:
         if not session:
             return
         self._overheard_open.pop(session, None)
+        #: BRIEF 949 (design 3.3 (3)): THE EXCHANGE CLOSED: his reply's line is
+        #: voiced (`audio.end` wrote `spoken`), so the miner reads it now
+        #: (`MindLoop.taste_at_close`, `BRAIN_MIND_TASTE_AT_CLOSE`). Before
+        #: 900b's check: a NULL row now `spoken` renders the same bytes and
+        #: is returned there, and this is the write that matters here.
+        self._taste_close_on(row, session)
         #: BRIEF 900b: THE SAME ROW AGAIN IS NOT A REPLY LANDING. The reply's
         #: `audio.end` writes its `speech_outcome` (`Store.set_speech_outcome`),
         #: which fires this hook on the row already sealed and warmed at its
@@ -7044,6 +7050,23 @@ class Brain:
             self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
         except RuntimeError:  # pragma: no cover - the loop closed under us
             return
+
+    def _taste_close_on(self, row: Mapping[str, Any], session: str) -> bool:
+        """BRIEF 949: hand a voiced reply row of the mind's session to the
+        miner at the exchange's close, on the loop. Reads nothing (invariant
+        22: this hook runs on whoever wrote). Never raises."""
+        mind = self.mind
+        try:
+            if (mind is None or self._history_loop is None
+                    or str(row.get("speech_outcome") or "") != "spoken"
+                    or session != str(getattr(getattr(mind, "config", None), "session_id",
+                                              ""))
+                    or not callable(getattr(mind, "taste_at_close", None))):
+                return False
+            self._history_loop.call_soon_threadsafe(mind.taste_at_close)
+            return True
+        except Exception:  # noqa: BLE001 - a close never costs the turn
+            return False
 
     @staticmethod
     def _said_key(row: Mapping[str, Any]) -> tuple[bool, bool]:
@@ -7870,6 +7893,11 @@ class Brain:
         appraiser = getattr(self, "exchange_appraisal", None)
         if appraiser is not None:
             appraiser.on_onset()
+        #: BRIEF 949: and the miner at the exchange's close, while it asks.
+        mind = getattr(self, "mind", None)
+        if mind is not None and callable(getattr(mind, "taste_on_onset", None)):
+            with contextlib.suppress(Exception):
+                mind.taste_on_onset()
         #: BRIEF 645: and the early judgement and every lookup it started.
         late = getattr(self, "late_context", None)
         if late is not None:

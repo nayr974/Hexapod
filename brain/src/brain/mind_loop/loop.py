@@ -330,6 +330,11 @@ class MindConfig:
     #: "never advances the cursor", so it is off until the slice that wires
     #: Tier B's consumers.
     taste_verdicts: bool = False
+    #: BRIEF 949 (design 3.3 (3)): `BRAIN_MIND_TASTE_AT_CLOSE`, the miner also
+    #: runs when an exchange closes (his reply voiced), a call his voice
+    #: cancels; the quarter-hour scan stays as the sweep. Needs the miner
+    #: (`taste_verdicts`). Default on: it lands whatever the 949 bars say.
+    taste_at_close: bool = True
     #: TASK 136 D2: `BRAIN_SOCIAL_MOMENT`, read here as well as in the brain's own
     #: `Config` because THIS object is what `attach` consults and a knob read in
     #: one place and acted on in another is how `BRAIN_PREFIX_BLOCK` came to be
@@ -572,6 +577,7 @@ class MindConfig:
             intent_tier=get("BRAIN_MIND_INTENT_TIER", "b") or "b",
             intent_enabled=flag("BRAIN_MIND_INTENT", cls.intent_enabled),
             taste_verdicts=flag("BRAIN_MIND_TASTE_VERDICTS", cls.taste_verdicts),
+            taste_at_close=flag("BRAIN_MIND_TASTE_AT_CLOSE", cls.taste_at_close),
             yield_enabled=flag("BRAIN_MIND_YIELD", cls.yield_enabled),
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
             presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
@@ -834,6 +840,15 @@ class MindLoop:
         self._taste_classifier: Any = None
         #: BRIEF 930: the origin judgement, built beside the classifier.
         self._taste_origin: Any = None
+        #: BRIEF 949 (design 3.3 (3)): the miner at the exchange's close. One
+        #: scan at a time, the cron's and the close's (`_taste_one`); the
+        #: close's task, and whether it is asking (only then may his voice
+        #: cancel it: the reads and writes are each one guarded thread step).
+        self._taste_one: asyncio.Lock | None = None
+        self._taste_close_task: asyncio.Task[Any] | None = None
+        self._taste_asking = False
+        self.taste_close_counts: dict[str, int] = {"started": 0, "cancelled_onset": 0,
+                                                   "joined": 0}
         self.clock = clock or time.time
         #: BRIEF 513: the own-hand task runs in flight, by task id, so a spin
         #: never starts a second reading of one task while the first runs.
@@ -1172,30 +1187,89 @@ class MindLoop:
         them. A cancelled scan writes nothing: the cursor stays and the lines
         are the next fire's.
         """
+        if self._taste_one is None:
+            self._taste_one = asyncio.Lock()
+        #: BRIEF 949: one scan at a time (the cron's sweep and the close's),
+        #: so two never read the same cursor and mint a line twice.
+        async with self._taste_one:
+            return await self._tick_taste_once()
+
+    async def _tick_taste_once(self) -> dict[str, Any]:
         classifier = self._verdict_classifier(asyncio.get_running_loop())
         now = self.now()
         async with self._lock:
             plan, objects = await asyncio.to_thread(self._taste_begin, classifier)
         if classifier is not None and plan["rows"] is not None:
             until = time.monotonic() + self._taste_scan_s()
-            for row, text in taste_engine.lines(plan):
-                if time.monotonic() >= until:
-                    break
-                try:
-                    verdict = await classifier.ajudge(text, plan["candidates"])
-                    #: BRIEF 930 (a): a verdict that would be written is
-                    #: judged for its origin first; caught is not written.
-                    origin = None
-                    judge = self._taste_origin
-                    if judge is not None and taste_engine.accept_verdict(verdict, primed=()):
-                        origin = await judge.ajudge(row, text, verdict)
-                except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
-                    taste_engine.failed(plan)
-                    break
-                taste_engine.judged(plan, row, text, verdict, now=now, origin=origin)
+            self._taste_asking = True
+            try:
+                for row, text in taste_engine.lines(plan):
+                    if time.monotonic() >= until:
+                        break
+                    try:
+                        verdict = await classifier.ajudge(text, plan["candidates"])
+                        #: BRIEF 930 (a): a verdict that would be written is
+                        #: judged for its origin first; caught is not written.
+                        origin = None
+                        judge = self._taste_origin
+                        if judge is not None and taste_engine.accept_verdict(verdict,
+                                                                             primed=()):
+                            origin = await judge.ajudge(row, text, verdict)
+                    except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+                        taste_engine.failed(plan)
+                        break
+                    taste_engine.judged(plan, row, text, verdict, now=now, origin=origin)
+            finally:
+                self._taste_asking = False
         async with self._lock:
             return await asyncio.to_thread(self._taste_finish, now, plan, objects,
                                            classifier)
+
+    def taste_at_close(self) -> bool:
+        """BRIEF 949 (design 3.3 (3)): AN EXCHANGE CLOSED (his reply voiced):
+        the miner runs now, not on the quarter hour, so a first tease is a
+        held taste within the minute. Its asks are Tier A ambient calls that
+        wait out a reply (`taste_verdict.gateway_ask_async`), and his voice
+        cancels the scan while it asks (`taste_on_onset`): a cancelled scan
+        writes nothing and its lines are the next close's or the sweep's.
+        One at a time: a close while one runs is joined to it (the running
+        scan or the next one takes the line). Synchronous, never raises; True
+        when a scan was started. Off with `BRAIN_MIND_TASTE_AT_CLOSE` or the
+        miner's own switch."""
+        try:
+            if not (self.config.taste_at_close and self.config.taste_verdicts):
+                return False
+            task = self._taste_close_task
+            if task is not None and not task.done():
+                self.taste_close_counts["joined"] += 1
+                return False
+            self._taste_close_task = asyncio.get_running_loop().create_task(
+                self._taste_close())
+            self.taste_close_counts["started"] += 1
+            return True
+        except Exception:  # noqa: BLE001 - a close never costs the turn
+            log.warning("mind: the miner at the exchange's close was not started",
+                        exc_info=True)
+            return False
+
+    async def _taste_close(self) -> dict[str, Any] | None:
+        try:
+            return await self.tick_taste()
+        except asyncio.CancelledError:
+            return None
+        except Exception:  # noqa: BLE001 - the sweep takes the lines up
+            log.warning("mind: the miner at the exchange's close failed", exc_info=True)
+            return None
+
+    def taste_on_onset(self) -> bool:
+        """BRIEF 949: his speech onset cancels the close's scan WHILE IT ASKS
+        (never inside its guarded reads or writes). True when cancelled."""
+        task = self._taste_close_task
+        if task is None or task.done() or not self._taste_asking:
+            return False
+        task.cancel()
+        self.taste_close_counts["cancelled_onset"] += 1
+        return True
 
     def _taste_scan_s(self) -> float:
         """BRIEF 759 (b): how long the scan asks: `TASTE_SCAN_SHARE` of the
