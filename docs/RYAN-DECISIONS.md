@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 415. The taste joins are applied on the planner's strikes (his own session; recorded 2026-12-12 05:00Z)
+**Asked.** Shown 947a's full join dry run (577 held taste rows; 226 twin collapses by code; 16 judged groups, 25 joins) with twelve groups to apply as listed and four with a member struck, and asked: "Apply the 226 certain joins and the 12 groups as listed, and the other four groups with my strikes ("conversation", "talk back", bare "you", "the music one", "The quiet kind") - or tell me what to change?"
+**His words.** "I'll take your judgement"
+**Effect.** Applied by `tools/catch_up_947a_joins.py --apply` with the brain stopped: the twin collapses; the twelve groups whole; talking to you with keep talking to you (conversation and talk back struck, after decision 414); seeing you with you being there to look at, you turn up and see him (bare "you" struck); Music with the music ("the music one" struck); quiet room with the quiet while you work ("The quiet kind" struck). Each join a row with the old keys kept, undone by the pointer un-join.
+
 ### 414. Joining tastes: the talking-to-him family joined is close enough (his own session; recorded 2026-12-12 03:45Z)
 **Asked.** 947a's join bar, one run: 13 of 16 same pairs joined (bar 12), 6 of 30 different pairs joined (bar 1); five of the six are one family the blind marker had called different (seeing you / you being there to look at; talking to you / keep talking to you; talking to you / conversation; talking to you / talk back; conversation / talk back), the sixth plainly wrong (that last one / That second one). Asked whether that family is one taste to him.
 **His words.** "they're close enough that it's probably fine, I'm not sure how good we can get it. In a perfect result, I'd expect "talking to you", "keep talking to you", and maybe "seeing you" being one taste, where "conversation" is something different with a generic subject (not me). I don't know where "talk back" fits."
