@@ -13,6 +13,11 @@ each section.
 
 ## Answered
 
+### 416. The robot is renamed Runa, after the taste work and before the vision model test (his own session; recorded 2026-12-12 06:16Z)
+**Asked.** Nothing; his own word, after reading 947b's depth dry run with Runa at the top of its tastes.
+**His words.** "after the taste work - before the vision model test - we are going to rename the robot to Runa"
+**Effect.** A rename brief (971) is queued after 949 and ahead of 925: the name it knows itself by in every prompt and its soul, the name the voice gate and the speech-to-text fix-ups listen for, the console's label, and the open ask about its name closed as answered by him. Not yet ruled: how Runa is said aloud, and whether it still answers to Reachy.
+
 ### 415. The taste joins are applied on the planner's strikes (his own session; recorded 2026-12-12 05:00Z)
 **Asked.** Shown 947a's full join dry run (577 held taste rows; 226 twin collapses by code; 16 judged groups, 25 joins) with twelve groups to apply as listed and four with a member struck, and asked: "Apply the 226 certain joins and the 12 groups as listed, and the other four groups with my strikes ("conversation", "talk back", bare "you", "the music one", "The quiet kind") - or tell me what to change?"
 **His words.** "I'll take your judgement"
