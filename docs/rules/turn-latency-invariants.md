@@ -1627,6 +1627,33 @@ for on all 108.
     with its archive, `mind.asked`, `mind.taste`, a page's refused and
     retracted links), a table split.
 
+25. **THE RAISED TASTE IS MATCHED IN PROCESS: NO ENGINE CALL FOR THE MATCH,
+    AND THE MATCH WITH ITS EMBED IS UNDER 5 MS AT P99.** Brief 949, design
+    3.3 (1). His utterance (the short ones quick recall skips included) is
+    embedded once, without the query prefix (as the occasions are), by the
+    gateway's own bge-small `encode` and put to the
+    standing tastes' occasion vectors held warm (`brain.context.
+    raised_taste.TasteVectors`, one matrix product); the nearest over
+    `mind.taste_raised.NEAR_FLOOR` is the raised taste, one at most. The
+    match takes an `encode` callable and nothing else: no gateway, no Tier A
+    or Tier B request, no store read (the keeper reads `mind.taste` and the
+    turns that drew each occasion off the turn). **ONE EMBED PER TURN, AND A
+    LONG ONE IS NOT INSIDE 5 MS ON THIS CPU:** measured on gx10-2 (bge-small,
+    2 threads, 12-12, `encode` alone): 2.6 to 3.7 ms at the median for 7 to
+    20 characters (p98 under 3.8), 4.0 to 5.1 ms for 40 to 70 (p98 to 5.6),
+    and the query prefix adds 1.5 to 1.8 ms to either, so the match does not
+    use quick recall's query vector. A turn of 24 characters or more takes
+    the vector of the engine's own row embed of his turn (`_embed_row` ->
+    `recall.embed_turn`: the same words, no prefix, spawned at his commit,
+    already paid on every turn) and embeds nothing; a shorter turn is
+    embedded for the match. **The check:**
+    `tests/rules/test_949_the_match_is_in_process_and_fast.py` times
+    embed-plus-match over his kinds of utterance on the real embedder
+    against a warm matrix at the live taste count, p99 under 5 ms, and runs
+    the match beside a gateway whose every engine method raises. A path that
+    needs a Tier B judgement to pick the taste is not this rule's: the
+    appraisal after the reply may only refuse the code's choice.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

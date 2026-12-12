@@ -91,6 +91,8 @@ DEADLINE_S = 6.0
 #: `{"landed": "disliked", "strength": 2, "cause": "<six words>", "feeling":
 #: "affectionate"}` is under 40 tokens; twice that is the margin.
 MAX_TOKENS = 80
+#: BRIEF 949: `"raised": "yes", "on_raised": "no"` is about 15 more.
+MAX_TOKENS_RAISED = 100
 #: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 
 #: Exchanges one appraisal covers at most (a run of aborts piles them up);
@@ -130,19 +132,38 @@ SYSTEM = (
 )
 
 
-def schema() -> dict[str, Any]:
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["landed", "strength", "cause", "feeling"],
-        "properties": {
-            "landed": {"type": "string", "enum": list(mood_engine.LANDED)},
-            "strength": {"type": "integer", "minimum": 0,
-                         "maximum": mood_engine.EXCHANGE_STRENGTH_MAX},
-            "cause": {"type": "string"},
-            "feeling": {"type": "string", "enum": ["", *mood_engine.EMOTION_TAGS]},
-        },
+#: BRIEF 949 (design 3.3 (4)): the two fields the schema gains when a raised
+#: taste is handed over. They can only REFUSE it: `raised` no (the thing was
+#: not in fact the subject) and `on_raised` no (the exchange did not land on
+#: it); they never choose or widen a taste.
+RAISED = "raised"
+ON_RAISED = "on_raised"
+YES, NO = "yes", "no"
+RAISED_ASK = (
+    "The robot's own match found a thing it has a taste for in what the person "
+    "said (named below as the raised taste). Also answer:\n"
+    "- raised: yes if that thing was in fact the subject of what the person "
+    "said, else no.\n"
+    "- on_raised: yes if how the exchange landed (liked or disliked) was about "
+    "that thing, else no."
+)
+
+
+def schema(raised: bool = False) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        "landed": {"type": "string", "enum": list(mood_engine.LANDED)},
+        "strength": {"type": "integer", "minimum": 0,
+                     "maximum": mood_engine.EXCHANGE_STRENGTH_MAX},
+        "cause": {"type": "string"},
+        "feeling": {"type": "string", "enum": ["", *mood_engine.EMOTION_TAGS]},
     }
+    required = ["landed", "strength", "cause", "feeling"]
+    if raised:
+        props[RAISED] = {"type": "string", "enum": [YES, NO]}
+        props[ON_RAISED] = {"type": "string", "enum": [YES, NO]}
+        required += [RAISED, ON_RAISED]
+    return {"type": "object", "additionalProperties": False, "required": required,
+            "properties": props}
 
 
 # ------------------------------------------------------------ the exchange
@@ -159,6 +180,18 @@ class Exchange:
     run_id: str
     #: He spoke again before the reply finished (the run did not end FINAL).
     cut_off: bool = False
+    #: BRIEF 949: the taste his turn raised, chosen by code at the turn
+    #: (`mind.taste_raised.Raised.as_row`: key, label, felt, L), or None.
+    raised: Any = None
+
+
+def raised_of(batch: Sequence[Exchange]) -> dict[str, Any] | None:
+    """BRIEF 949: the raised taste an appraisal is handed: the newest
+    exchange's of the batch that has one."""
+    for ex in reversed(list(batch)):
+        if isinstance(ex.raised, dict) and ex.raised.get("key"):
+            return ex.raised
+    return None
 
 
 def who_key(who: str | None) -> str:
@@ -180,13 +213,28 @@ class Verdict:
     strength: int
     cause: str
     feeling: str
+    #: BRIEF 949: the appraisal's yes to the raised taste (False when none was
+    #: handed, or its answer is anything but yes: it can only refuse).
+    raised: bool = False
+    on_raised: bool = False
 
 
-def validate(reply: Any) -> Verdict | None:
+def validate(reply: Any, *, raised: bool = False) -> Verdict | None:
     """The answer, or None for one that is not an answer. A liked or disliked
-    of strength 0 is nothing."""
+    of strength 0 is nothing. BRIEF 949: with a raised taste handed, its two
+    fields read yes only as the literal yes; `on_raised` needs `raised`."""
     if not isinstance(reply, dict):
         return None
+    if raised:
+        got = validate(reply)
+        if got is None:
+            return None
+        is_raised = reply.get(RAISED) == YES
+        from dataclasses import replace
+
+        return replace(got, raised=is_raised,
+                       on_raised=is_raised and reply.get(ON_RAISED) == YES
+                       and got.landed != mood_engine.LANDED_NOTHING)
     landed = reply.get("landed")
     strength = reply.get("strength")
     feeling = reply.get("feeling", "")
@@ -265,6 +313,12 @@ def user_message(store: Any, batch: Sequence[Exchange], *, now: float) -> str:
         lines.append(warmth)
     standing = standing_causes(mood, who_key(batch[-1].who), now)
     lines.append("Standing causes: " + ("; ".join(standing) if standing else "none"))
+    raised = raised_of(batch)
+    if raised is not None:
+        felt = as_float(raised.get("felt"))
+        lines.append(f"Raised taste: {raised.get('label')} (it "
+                     f"{'likes' if felt > 0 else 'dislikes'} it, felt {felt:+.2f})")
+        lines.append(RAISED_ASK)
     lines.append("")
     lines.append("The exchange:" if len(batch) == 1
                  else f"The last {len(batch)} exchanges, oldest first, judged as one:")
@@ -312,7 +366,7 @@ class ExchangeAppraiser:
     # -- the two entries --------------------------------------------------
 
     def exchange(self, *, heard: str, said: str, who: str | None, run_id: str,
-                 session_id: str, final: bool) -> bool:
+                 session_id: str, final: bool, raised: Any = None) -> bool:
         """The reply's last token: one exchange is complete. True when it was
         taken. A FINAL reply starts the appraisal of every pending exchange;
         one he cut off waits for his next."""
@@ -325,7 +379,9 @@ class ExchangeAppraiser:
                 return False
             self.pending.append(Exchange(heard=str(heard), said=speech.strip(), tags=emotions,
                                          who=str(who or ""), run_id=str(run_id),
-                                         cut_off=not final))
+                                         cut_off=not final,
+                                         raised=dict(raised) if isinstance(raised, dict)
+                                         else None))
             del self.pending[:-PENDING_MAX]
             self.counters["exchanges"] += 1
             if self.task is not None and not self.task.done():
@@ -416,7 +472,8 @@ class ExchangeAppraiser:
             messages=[{"role": "system", "content": SYSTEM},
                       {"role": "user",
                        "content": user_message(self.store, batch, now=self.now())}],
-            schema=schema(), schema_name="exchange_appraisal", max_tokens=MAX_TOKENS,
+            schema=schema(raised_of(batch) is not None), schema_name="exchange_appraisal",
+            max_tokens=MAX_TOKENS_RAISED if raised_of(batch) is not None else MAX_TOKENS,
             **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
 
@@ -426,10 +483,14 @@ class ExchangeAppraiser:
               ms: int = 0) -> dict[str, Any]:
         """One appraisal: the push, the episode, and its ledger row."""
         now = self.now()
-        verdict = None if error else validate(reply)
+        handed = raised_of(batch)
+        verdict = None if error else validate(reply, raised=handed is not None)
         row: dict[str, Any] = {
             "event": LEDGER_EVENT, "ts": now, "run_ids": [ex.run_id for ex in batch],
             "covers": len(batch), "ms": ms, "tier": TIER}
+        scale = 1.0
+        if handed is not None:
+            row["raised_taste"] = str(handed.get("key"))
         if verdict is None:
             self.counters[FAILED] += 1
             row.update(outcome=FAILED, error=error or "not an answer")
@@ -439,11 +500,28 @@ class ExchangeAppraiser:
         row.update(outcome=APPRAISED, landed=verdict.landed, strength=verdict.strength,
                    feeling=verdict.feeling)
         cause = f"{who_key(batch[-1].who)}:{verdict.cause}"
+        if handed is not None:
+            from mind import taste_raised
+
+            row.update({RAISED: verdict.raised, ON_RAISED: verdict.on_raised})
+            if verdict.on_raised:
+                #: Design 3.3 (4): today's push scaled by 1 + g·L; the cause
+                #: records the taste id (the row's `raised_taste`).
+                scale = taste_raised.scale(as_float(handed.get("L")))
+                row["scale"] = round(scale, 4)
+            if verdict.raised:
+                #: Design 3.3 (5): freshness rises only when raised is yes.
+                try:
+                    row["fresher"] = bool(taste_raised.confirm_raised(
+                        self.store, str(handed.get("key")), now))
+                except Exception:  # noqa: BLE001 - F unmoved never costs the push
+                    log.warning("exchange: the raised taste's freshness was not moved",
+                                exc_info=True)
         #: `exchange_row` is the one judge of "moves nothing": a `nothing`
         #: reads and writes no row there.
         applied = mood_engine.exchange_row(
             self.store, now, landed=verdict.landed, strength=verdict.strength, cause=cause,
-            feeling=verdict.feeling, nuance=verdict.cause, tz=self.tz)
+            feeling=verdict.feeling, nuance=verdict.cause, tz=self.tz, scale=scale)
         if verdict.landed == mood_engine.LANDED_NOTHING:
             self.counters["nothing"] += 1
         else:
@@ -466,7 +544,8 @@ class ExchangeAppraiser:
 
 
 __all__ = [
-    "CONSUMER", "LEDGER_EVENT", "LEDGER_SOURCE", "SYSTEM", "TIER", "Exchange",
-    "ExchangeAppraiser", "Verdict", "cause_words", "schema", "standing_causes",
+    "CONSUMER", "LEDGER_EVENT", "LEDGER_SOURCE", "ON_RAISED", "RAISED", "SYSTEM", "TIER",
+    "Exchange", "ExchangeAppraiser", "Verdict", "cause_words", "raised_of", "schema",
+    "standing_causes",
     "user_message", "validate", "who_key",
 ]

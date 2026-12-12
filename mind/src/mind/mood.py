@@ -1507,8 +1507,21 @@ def _room_add(cur: float, d: float, slow: float, lo: float, hi: float) -> float:
     return cur
 
 
+def raised_mult(mult: float, scale: float) -> float:
+    """BRIEF 949 (design 3.3 (4)): the multiplier of a push that landed on a
+    raised taste, `mult` times `scale` (`1 + g·L`), held under `MULT_MAX` by
+    its shape: exactly `mult` at `scale` 1, about `mult · scale` while the
+    extra is small, approaching `MULT_MAX` and never reaching it, so one
+    exchange stays under `EXCHANGE_MOVE_MAX` whatever the taste."""
+    extra = mult * (max(1.0, float(scale)) - 1.0)
+    room = MULT_MAX - mult
+    if extra <= 0.0 or room <= 0.0:
+        return mult
+    return mult + room * (1.0 - math.exp(-extra / room))
+
+
 def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
-         tz: str = DEFAULT_TZ) -> dict[str, Any]:
+         tz: str = DEFAULT_TZ, scale: float = 1.0) -> dict[str, Any]:
     """BRIEF 627: one push of the FAST layer, for `cause`, with momentum.
 
     The cause is `"<who>:<what>"` -- the person (or the faculty, when none)
@@ -1544,13 +1557,18 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     others = sum(abs(as_float(held.get("t"))) for key, held in traces.items()
                  if key != cause and as_float(held.get("t")) * sign > 0)
     mult = trace_mult(own + TRACE_CROSS_W * others)  # BRIEF 948: bounded by shape
+    #: BRIEF 949: a push that landed on a raised taste, scaled by `1 + g·L`
+    #: inside the same bound (`raised_mult`). The trace below is banked from
+    #: the UNSCALED strength `s` times the share that landed, so the scaling
+    #: and the repeat multiplier do not compound.
+    applied_mult = raised_mult(mult, scale) if scale != 1.0 else mult
     applied_dv = applied_da = 0.0
     if s > 0:
         sv, sa = slow_layer(state)
         fv0 = as_float(state.get("fast_valence"))
         fa0 = as_float(state.get("fast_arousal"))
-        state["fast_valence"] = _room_add(fv0, dv * mult, sv, V_FLOOR, V_CEIL)
-        state["fast_arousal"] = _room_add(fa0, da * mult, sa, A_FLOOR, A_CEIL)
+        state["fast_valence"] = _room_add(fv0, dv * applied_mult, sv, V_FLOOR, V_CEIL)
+        state["fast_arousal"] = _room_add(fa0, da * applied_mult, sa, A_FLOOR, A_CEIL)
         applied_dv = state["fast_valence"] - fv0
         applied_da = state["fast_arousal"] - fa0
         #: BRIEF 847: the trace moves by the push's strength times the share
@@ -1558,7 +1576,8 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
         #: valence is 0) -- all of it with room, none at the ceiling or the
         #: floor -- so a push the cap absorbed banks nothing, and a trace
         #: cannot grow while the state has no room its way.
-        asked, took = (dv * mult, applied_dv) if dv != 0 else (da * mult, applied_da)
+        asked, took = ((dv * applied_mult, applied_dv) if dv != 0
+                       else (da * applied_mult, applied_da))
         t = renew_trace(t, s * (min(1.0, abs(took / asked)) if asked else 0.0), sign)
     if abs(t) >= TRACE_FLOOR:
         traces[cause] = {"t": t, "at": now}
@@ -1569,8 +1588,11 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     state["fast_last"] = {"dv": applied_dv, "da": applied_da, "at": now, "cause": cause,
                           "mult": round(mult, 4)}
     derive(state, now, tz=tz)
-    return {"cause": cause, "dv": applied_dv, "da": applied_da, "trace": t,
-            "asked_dv": dv, "asked_da": da, "mult": mult}
+    out = {"cause": cause, "dv": applied_dv, "da": applied_da, "trace": t,
+           "asked_dv": dv, "asked_da": da, "mult": mult}
+    if scale != 1.0:
+        out.update(scale=float(scale), applied_mult=applied_mult)
+    return out
 
 
 def episode_push(state: dict[str, Any], tag: str, intensity: float, *, cause: str,
@@ -1679,7 +1701,7 @@ def exchange_push(landed: str, strength: int) -> tuple[float, float] | None:
 @row_writer
 def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
                  cause: str, feeling: str = "", nuance: str = "",
-                 tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+                 tz: str = DEFAULT_TZ, scale: float = 1.0) -> dict[str, Any] | None:
     """BRIEF 628: one appraisal applied to the mood row -- a `push` for its
     cause, so the same cause repeated meets the momentum, and the episode it
     names, if any, raised WITHOUT its own fast push (`feed_fast=False`): the
@@ -1695,7 +1717,8 @@ def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
     if feeling in EMOTION_TAGS:
         raise_episode(state, feeling, EXCHANGE_EPISODE_PER_STRENGTH * int(strength), now=now,
                       nuance=nuance or None, source=EXCHANGE_SOURCE, feed_fast=False, tz=tz)
-    applied = push(state, dvda[0], dvda[1], cause=cause, now=now, tz=tz)
+    #: BRIEF 949: `scale` is `1 + g·L` when the exchange landed on a raised taste.
+    applied = push(state, dvda[0], dvda[1], cause=cause, now=now, tz=tz, scale=scale)
     state["updated_at"] = now
     save_with_moves(store, state, now)  # BRIEF 552, 847
     return applied
