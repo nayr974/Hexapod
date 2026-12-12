@@ -220,9 +220,11 @@ FIGURES: tuple[Figure, ...] = (
           ("not_about rulings", r"not_about: [^{]*at most \{(?P<expr>[^}]+)\}", "NOT_ABOUT_MAX",
            "page_cards: the first NOT_ABOUT_MAX rulings are read"),
           ("gist words", r"gist: one line of at most \{(?P<expr>[^}]+)\} words", "GIST_WORDS",
-           "page_cards._words(gist, GIST_WORDS)"),
+           "page_cards.kept_whole(gist, words=GIST_GUARD): the asked size, kept "
+           "whole to twice it (972)"),
           ("summary words", r"summary: at most \{(?P<expr>[^}]+)\} words", "SUMMARY_WORDS",
-           "page_cards._words(summary, SUMMARY_WORDS)"),
+           "page_cards.kept_whole(summary, words=SUMMARY_GUARD): the asked size, "
+           "kept whole to twice it (972)"),
           ("digest lines", r"into at most \{(?P<expr>[^}]+)\} short lines", "DIGEST_LINES_MAX",
            "page_cards: digest lines kept while fewer than DIGEST_LINES_MAX"))),
     # ---- the nightly ---------------------------------------------------

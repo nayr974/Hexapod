@@ -86,6 +86,27 @@ UNSURE_MAX = 3
 LINE_CHARS = 200
 SUMMARY_WORDS = 40
 GIST_WORDS = 15
+#: **BRIEF 972: THE SIZES ARE WHAT THE WRITER IS ASKED FOR, NOT WHERE CODE
+#: CUTS.** Ryan's report from the Runa page (12-12): the gist read "Runa is a
+#: name candidate I proposed, which Ryan is warming up to but has" (exactly
+#: `GIST_WORDS`) and a known line ended "...Old Norse for 'secret lore' and
+#: Japanese for" (at `LINE_CHARS`): the reply was hard-cut mid-sentence by
+#: code, and the cut text is what the console and the robot's own context
+#: read. Now a gist, a summary and a line (the digest's too) are KEPT WHOLE up
+#: to a GUARD of `GUARD` times the asked size; past the guard the text is cut
+#: at its last sentence end inside it, or failing one at its last whole word
+#: with `CUT_MARK` (`kept_whole`), never mid-word and never silently: each cut
+#: is counted (`cut` on the run, `card.cut` on the `page_cards.pass` row). The
+#: reply ceiling is measured on the guard (`fullest_card`), so 553's parse
+#: failures do not return.
+GUARD = 2
+LINE_GUARD = GUARD * LINE_CHARS
+GIST_GUARD = GUARD * GIST_WORDS
+SUMMARY_GUARD = GUARD * SUMMARY_WORDS
+CUT_MARK = "…"
+#: A sentence's end: its mark, any closing quote or bracket, then a space or
+#: the text's end.
+_SENTENCE_END = re.compile(r"[.!?][\"'’”)\]]*(?=\s|$)")
 #: 3.9 (a): the writer's input bound, in tokens of rows (chars / 4 here:
 #: `mind` has no tokenizer and the bound is a size, not a budget on a turn).
 INPUT_TOKENS = 3000
@@ -99,7 +120,8 @@ SHORT_KNOWN = 4
 #: SHORT, against a 500-token ceiling a card of 3.3's sizes passes twice
 #: over. The ceiling is now MEASURED off the fullest reply the bounds allow
 #: (`fullest_card`: every line at `LINE_CHARS`, the summary and the gist at
-#: their word bounds, every list full), in this module's own tokens
+#: their word bounds, every list full; BRIEF 972: each at its GUARD, the
+#: longest code keeps whole), in this module's own tokens
 #: (`_tokens`, chars / 4, the input bound's measure). Two things 3.3 does not
 #: bound are sized here, and say so: the refs a line cites (`REFS_SIZED`)
 #: and how many rows one write rules `not_about` (BRIEF 572: the rows the
@@ -1161,7 +1183,7 @@ def apply_digest(page: dict[str, Any], reply: Mapping[str, Any], plan: Mapping[s
     under = {f"r{n}": [str(r) for r in (row.get("refs") or ())]
              for n, row in enumerate(span, 1)}
     lines: list[dict[str, Any]] = []
-    refused = 0
+    refused = cut = 0
     for item in reply.get("lines") or ():
         if not isinstance(item, Mapping) or not str(item.get("text") or "").strip():
             continue
@@ -1170,10 +1192,12 @@ def apply_digest(page: dict[str, Any], reply: Mapping[str, Any], plan: Mapping[s
             refused += 1
             continue
         if len(lines) < DIGEST_LINES_MAX:
-            lines.append({"text": truncate(" ".join(str(item["text"]).split()), LINE_CHARS),
-                          "refs": refs})
+            #: BRIEF 972: kept whole to the guard, as a card's line.
+            text, was_cut = kept_whole(item["text"], chars=LINE_GUARD)
+            cut += int(was_cut)
+            lines.append({"text": text, "refs": refs})
     if not lines:
-        return {"lines": 0, "refused": refused}
+        return {"lines": 0, "refused": refused, "cut": 0}
     days = sorted(d for d in (_day(row.get("when")) for row in span) if d)
     replaced = set(plan.get("replaces") or ())
     old = _digests(page)
@@ -1196,7 +1220,7 @@ def apply_digest(page: dict[str, Any], reply: Mapping[str, Any], plan: Mapping[s
         digest["stale"] = False
     page["digests"] = [*old, made]
     page["digest_seq"] = seq
-    return {"lines": len(lines), "refused": refused}
+    return {"lines": len(lines), "refused": refused, "cut": cut}
 
 
 # ------------------------------------------------------- what the call sees
@@ -1289,8 +1313,38 @@ def _cited(raw: object, by_token: Mapping[str, Any]) -> list[str]:
     return out
 
 
-def _words(text: object, limit: int) -> str:
-    return " ".join(" ".join(str(text or "").split()).split()[:limit])
+def _sentence_cut(text: str, limit: int) -> str:
+    """The longest head of `text` that ends a sentence inside `limit`
+    characters, "" when none does."""
+    ends = [m.end() for m in _SENTENCE_END.finditer(text) if m.end() <= limit]
+    return text[:ends[-1]] if ends else ""
+
+
+def kept_whole(text: object, *, chars: int | None = None, words: int | None = None
+               ) -> tuple[str, bool]:
+    """BRIEF 972: a writer's text, its whitespace folded, KEPT WHOLE up to
+    `chars` characters or `words` words (the guard); past it, cut at its
+    last sentence end inside the guard, or failing one at its last whole
+    word with `CUT_MARK`. Never mid-word (a single word longer than the
+    guard is the one exception, marked). Returns `(text, cut)`. Pure."""
+    flat = " ".join(str(text or "").split())
+    if words is not None:
+        split = flat.split(" ") if flat else []
+        if len(split) <= words:
+            return flat, False
+        head = " ".join(split[:words])
+        return (_sentence_cut(head, len(head))
+                or head.rstrip(",;:-–— ") + CUT_MARK), True
+    if chars is None or len(flat) <= chars:
+        return flat, False
+    whole = _sentence_cut(flat, chars)
+    if whole:
+        return whole, True
+    room = chars - len(CUT_MARK)
+    head = flat[:room]
+    if flat[room] != " " and " " in head:
+        head = head[:head.rfind(" ")]
+    return head.rstrip(",;:-–— ") + CUT_MARK, True
 
 
 def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
@@ -1387,7 +1441,14 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
     [(n, text, why)], "gist": why, "summary": why}`. Pure."""
     by_token = _by_token(page, shown)
     counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
-              "summary_refused": 0, "unsure_refused": 0}
+              "summary_refused": 0, "unsure_refused": 0, "cut": 0}
+
+    def whole(raw: object, **guard: int) -> str:
+        #: BRIEF 972: kept whole to the guard; a cut past it is counted.
+        text, cut = kept_whole(raw, **guard)
+        counts["cut"] += int(cut)
+        return text
+
     notes: dict[str, Any] = {"lines": [], "gist": "", "summary": "", "gone": [],
                              "gist_gone": False, "summary_gone": False,
                              #: BRIEF 607: the numbers of the lines kept, and the
@@ -1403,7 +1464,7 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
             continue
         written.append(n)
         refs = _cited(item.get("refs"), by_token)
-        text = truncate(" ".join(str(item["text"]).split()), LINE_CHARS)
+        text = whole(item["text"], chars=LINE_GUARD)
         if not refs:
             counts["lines_uncited"] += 1
             notes["lines"].append((n, text, _line_why(page, item.get("refs"), refs, by_token)))
@@ -1445,7 +1506,8 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
     for member in ("gist", "summary"):
         notes[f"{member}_absent"] = [n for n in named(reply.get(f"{member}_from"))
                                      if n not in written]
-    gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
+    gist = whole(reply.get("gist"), words=GIST_GUARD)
+    gist_from = rests_on(reply.get("gist_from"))
     why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known), written,
                     gone)
     if gist and gist.endswith("?"):
@@ -1455,7 +1517,7 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
         notes["gist"] = why
         notes["gist_gone"] = why.endswith(_LEFT_THE_PAGE)
         gist, gist_from = "", []
-    summary = _words(reply.get("summary"), SUMMARY_WORDS)
+    summary = whole(reply.get("summary"), words=SUMMARY_GUARD)
     summary_from = rests_on(reply.get("summary_from"))
     why = _from_why("summary", named(reply.get("summary_from")), summary_from, bool(known),
                     written, gone)
@@ -1471,14 +1533,13 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
             counts["unsure_refused"] += 1
             continue
         if len(unsure) < UNSURE_MAX:
-            unsure.append({"text": truncate(" ".join(str(item["text"]).split()), LINE_CHARS),
-                           "refs": refs})
+            unsure.append({"text": whole(item["text"], chars=LINE_GUARD), "refs": refs})
     #: BRIEF 726: a gap line he denied the premise of is retired; the writer
     #: never writes it back.
     gone = retired_ids(page)
-    missing = [truncate(" ".join(str(m).split()), LINE_CHARS)
-               for m in (reply.get("missing") or ()) if str(m or "").strip()
-               and kid(" ".join(str(m).split())) not in gone][:MISSING_MAX]
+    missing = [whole(m, chars=LINE_GUARD)
+               for m in [m for m in (reply.get("missing") or ()) if str(m or "").strip()
+                         and kid(" ".join(str(m).split())) not in gone][:MISSING_MAX]]
     return ({"gist": gist, "gist_from": gist_from, "summary": summary,
              "summary_from": summary_from, "known": known, "missing": missing,
              "unsure": unsure}, counts, notes)
@@ -2269,7 +2330,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: failed tonight again (553: a failed page goes first the NEXT night).
     window_end = getattr(digest, "window_end", None)
     prior = _prior_pass(digest)
-    tried = {str(k).split("#", 1)[0] for k in (prior.get("failed") or {})}
+    prior_card = prior.get("card") if isinstance(prior.get("card"), Mapping) else {}
+    tried ={str(k).split("#", 1)[0] for k in (prior.get("failed") or {})}
     out: dict[str, Any] = {"ok": True, "date": day, "due": 0,
                            "calls": int(prior.get("calls") or 0),
                            "written": list(dict.fromkeys(prior.get("written") or ())),
@@ -2284,8 +2346,25 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                            "due_ids": [],
                            #: BRIEF 955: the pages distilled without a card.
                            "digested": list(dict.fromkeys(prior.get("digested") or ())),
-                           "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
+                           "held_ids": list(dict.fromkeys(prior.get("held_ids") or ())),
+                           #: BRIEF 972: the texts cut past their guard, cards'
+                           #: (`cut`) and digests' lines (`digest_cut`), with the
+                           #: pages they were on, carried over the window's passes.
+                           "card": {"cut": int(prior_card.get("cut") or 0),
+                                    "digest_cut": int(prior_card.get("digest_cut") or 0),
+                                    "cut_ids": list(dict.fromkeys(
+                                        prior_card.get("cut_ids") or ()))}}
     stop = ""
+
+    def cut_tally(run: Mapping[str, Any] | None, pid: str, member: str) -> None:
+        n = int((run or {}).get("cut") or 0) if isinstance(run, Mapping) else 0
+        if n:
+            out["card"][member] += n
+            if pid not in out["card"]["cut_ids"]:
+                out["card"]["cut_ids"].append(pid)
+            log.info("page_cards: page %s: %d text(s) past the guard cut at a sentence or "
+                     "word end (%s)", pid, n, member)
+
     deferred = False
     turned = False
 
@@ -2399,7 +2478,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             else:
                 #: BRIEF 547: applied to the page AS IT IS NOW, in a guarded
                 #: writer (the draft saved the page it read before the call).
-                write_digest(store, pid, made, plan, now=now, day=day)
+                cut_tally(write_digest(store, pid, made, plan, now=now, day=day), pid,
+                          "digest_cut")
             page = pages.load_page(store, pid)
             if page is None or not wants_card(page, now):
                 continue
@@ -2479,6 +2559,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 due.append(pid)
         elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
+        if run is not None and not run.get("refused"):
+            cut_tally(run, pid, "cut")
     #: BRIEF 955: a carded page still over its bound and not due a card has
     #: its next span distilled, once a night (`digested` is carried over the
     #: window's passes), WITHOUT its card being cut again: 547's progress
@@ -2517,7 +2599,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 stop = why
                 deferred = deferred or why == HELD_WHY or bool(deferrable_why({"why": why}))
             continue
-        write_digest(store, pid, made, plan, now=now, day=day)
+        cut_tally(write_digest(store, pid, made, plan, now=now, day=day), pid, "digest_cut")
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.
@@ -2943,7 +3025,8 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
 
 
 def _full_line() -> str:
-    return ("word " * LINE_CHARS)[:LINE_CHARS]
+    """BRIEF 972: a line at its guard, the longest code keeps whole."""
+    return ("word " * LINE_GUARD)[:LINE_GUARD]
 
 
 def _cited_full() -> dict[str, Any]:
@@ -2961,8 +3044,9 @@ def fullest_card(rulings: int = 0, *, sent: int = 0) -> dict[str, Any]:
     holding one item per row `sent`, up to its cap."""
     every = list(range(1, KNOWN_MAX + 1))
     card: dict[str, Any] = {
-        "gist": _words_full(GIST_WORDS), "gist_from": every,
-        "summary": _words_full(SUMMARY_WORDS), "summary_from": every,
+        #: BRIEF 972: the gist, the summary and every line at their guard.
+        "gist": _words_full(GIST_GUARD), "gist_from": every,
+        "summary": _words_full(SUMMARY_GUARD), "summary_from": every,
         "known": [_cited_full() for _ in range(KNOWN_MAX)],
         "missing": [_full_line() for _ in range(MISSING_MAX)],
         "unsure": [_cited_full() for _ in range(UNSURE_MAX)]}
@@ -2993,7 +3077,8 @@ def card_ceiling(page: Mapping[str, Any] | None = None, *, sent: int = 0) -> int
 
 def digest_ceiling() -> int:
     """BRIEF 553: the digest call's `max_tokens`: `DIGEST_LINES_MAX` lines at
-    `LINE_CHARS`, each citing `REFS_SIZED` rows (572: in the model's tokens)."""
+    `LINE_GUARD` (972: the longest kept whole), each citing `REFS_SIZED`
+    rows (572: in the model's tokens)."""
     return reply_tokens(json.dumps({"lines": [_cited_full() for _ in range(DIGEST_LINES_MAX)]}))
 
 
@@ -3500,6 +3585,7 @@ __all__ = [
     "card_failed", "digest_ceiling", "fullest_card", "retry_note",
     "FIXED_FIELDS", "NOT_ABOUT_ITEM", "NOT_ABOUT_MAX", "PER_ROW_FIELDS",
     "REPLY_CHARS_PER_TOKEN", "reply_tokens",
+    "CUT_MARK", "GIST_GUARD", "GUARD", "LINE_GUARD", "SUMMARY_GUARD", "kept_whole",
     "EMPTY_CARD", "card_refused", "empty_card",
     "ROWS_GONE", "not_a_card",
     "OVERHEARD_CHARS", "OVERHEARD_CUT", "OVERHEARD_FIELD", "OVERHEARD_FORM",
