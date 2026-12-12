@@ -2,6 +2,16 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.35 (brief 966, 2026-12-12) -- BOTH ANTENNAS RUN.
+
+  Decision 413 (Ryan: "both antennas should run") ends decision 236: the new
+  antenna servos are fitted and answer. `BODY_RIGHT_ANTENNA` unset now means
+  ON: the right antenna is driven like the left, its torque is never
+  released, and every target's right slot carries the voices' own right
+  target, not `sdk.RIGHT_ANTENNA_HOLD_RAD`. `BODY_RIGHT_ANTENNA=0` still
+  takes it offline exactly as 0.8.23 did. Antenna order in every target is
+  (left, right): `CH_ANT_LEFT` then `CH_ANT_RIGHT`.
+
 0.8.34 (brief 894, 2026-12-07) -- THE BODY RUNS WITHOUT ITS ANTENNAS.
 
   Ryan runs the robot with both antennas out while they are replaced. The
@@ -478,4 +488,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.34"
+__version__ = "0.8.35"

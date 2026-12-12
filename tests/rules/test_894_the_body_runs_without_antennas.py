@@ -194,7 +194,8 @@ def test_with_the_setting_true_todays_behaviour_holds(tmp_path, monkeypatch) -> 
 
     monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
     sink = Sink()
-    app = _shell(sink, {}, tmp_path)
+    # brief 966: decision 236's release is now only the explicit off-switch's
+    app = _shell(sink, {"BODY_RIGHT_ANTENNA": "0"}, tmp_path)
     app._assert_start_state()
     assert sink.releases() == [], "the body starts with the antennas absent"
 

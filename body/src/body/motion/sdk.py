@@ -272,9 +272,10 @@ START_POSE_ANTENNAS: list[float] = [0.0, 0.0]
 
 #: BRIEF 629b, decision 236 (Ryan: "the right antenna is not moving at all.
 #: Let's take it offline for now"; the daemon logs `Motor 'right_antenna'
-#: hardware errors: ['Overheating Error']` once a second). The setting that
-#: brings it back, read by `shell/config.py` as `right_antenna_enabled`:
-#: `BODY_RIGHT_ANTENNA=1`. Unset, the antenna is OFFLINE.
+#: hardware errors: ['Overheating Error']` once a second). BRIEF 966,
+#: decision 413 ended that ("both antennas should run"): the setting, read by
+#: `shell/config.py` as `right_antenna_enabled`, is now an OFF switch --
+#: unset, the antenna is ONLINE; `BODY_RIGHT_ANTENNA=0` takes it offline.
 RIGHT_ANTENNA_SETTING = "BODY_RIGHT_ANTENNA"
 #: The motor's name as the SDK spells it (`ReachyMini.disable_motors` takes
 #: names from `assets/config/hardware_config.yaml`: id 17 on this robot).
@@ -391,7 +392,7 @@ def assert_start_pose(
     goto_s: float | None = None,
     sleep: Any = None,
     monotonic: Any = None,
-    right_antenna_online: bool = False,
+    right_antenna_online: bool = True,
     antennas_present: bool = True,
 ) -> dict:
     """Enable the motors and command the neutral pose, once, fail-soft.

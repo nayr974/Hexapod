@@ -8,7 +8,9 @@ What was true: every behaviour that moves the antennas -- 629's mood posture,
 the gestures, the doze and wake, the start pose -- drove the right antenna as
 well as the left, and nothing released its torque.
 
-Now, with `BODY_RIGHT_ANTENNA` at its default (off):
+Brief 966 (decision 413, "both antennas should run") flipped the default to
+ON (`test_966_both_antennas_run.py`); what follows is what
+`BODY_RIGHT_ANTENNA=0` still gives:
 
   * its torque is released by the body's own code, for that motor alone
     (`ReachyMini.disable_motors(ids=["right_antenna"])`), at app start AFTER
@@ -19,7 +21,8 @@ Now, with `BODY_RIGHT_ANTENNA` at its default (off):
     (`set_target`/`goto_target` refuse a 1-element `antennas`), so "never
     addressed" is "never given a new value" -- while the left moves;
   * nothing errors or logs a fault for the missing antenna;
-  * `BODY_RIGHT_ANTENNA=1` drives it again and releases nothing.
+  * `BODY_RIGHT_ANTENNA=1` (and, since 966, unset) drives it and releases
+    nothing.
 
 Fake sinks only; the manager is ticked by hand on its own timebase and the
 sender's pending pose is drained inline, so no thread is raced.
@@ -38,6 +41,9 @@ TICK_S = 0.02
 #: The left must visibly move in each behaviour (radians, peak to peak).
 LEFT_MOVES_RAD = 0.03
 RIGHT_MOTOR = "right_antenna"
+#: Brief 966 (decision 413): unset is ON now; the offline behaviour below is
+#: what the explicit off-switch still gives.
+OFF = {"BODY_RIGHT_ANTENNA": "0"}
 
 
 class Sink:
@@ -128,17 +134,20 @@ def _spread(values) -> float:
 # ---------------------------------------------------------------------------
 
 
-def test_the_setting_defaults_to_offline_and_one_key_brings_it_back(tmp_path) -> None:
+def test_the_setting_defaults_to_online_and_one_key_takes_it_offline(tmp_path) -> None:
+    # brief 966, decision 413: the default flipped to ON
     absent = str(tmp_path / "absent.env")
-    assert configmod.load({}, env_file=absent).right_antenna_enabled is False
-    assert configmod.Config().right_antenna_enabled is False
+    assert configmod.load({}, env_file=absent).right_antenna_enabled is True
+    assert configmod.Config().right_antenna_enabled is True
+    off = configmod.load(OFF, env_file=absent)
+    assert off.right_antenna_enabled is False
     on = configmod.load({"BODY_RIGHT_ANTENNA": "1"}, env_file=absent)
     assert on.right_antenna_enabled is True
     # read through `pick`, so the robot's `.env` can set it (the daemon does
     # not pass the process environment)
     env = tmp_path / "robot.env"
-    env.write_text("BODY_RIGHT_ANTENNA=1\n")
-    assert configmod.load({}, env_file=str(env)).right_antenna_enabled is True
+    env.write_text("BODY_RIGHT_ANTENNA=0\n")
+    assert configmod.load({}, env_file=str(env)).right_antenna_enabled is False
 
 
 def test_no_behaviour_gives_the_right_antenna_a_new_target_and_the_left_moves(
@@ -146,7 +155,7 @@ def test_no_behaviour_gives_the_right_antenna_a_new_target_and_the_left_moves(
 ) -> None:
     monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
     sink = Sink()
-    app = _shell(sink, {}, tmp_path)
+    app = _shell(sink, OFF, tmp_path)
     app._assert_start_state()
     start = [c for c in sink.calls if c[0] == "goto_target"]
     assert len(start) == 1
@@ -166,7 +175,7 @@ def test_the_torque_is_released_for_the_right_antenna_alone_at_start(
 ) -> None:
     monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
     sink = Sink()
-    app = _shell(sink, {}, tmp_path)
+    app = _shell(sink, OFF, tmp_path)
     app._assert_start_state()
     names = [c[0] for c in sink.calls]
     assert sink.releases() == [("disable_motors", [RIGHT_MOTOR])]
@@ -182,7 +191,7 @@ def test_the_torque_is_released_for_the_right_antenna_alone_at_start(
 
 def test_the_release_is_reissued_after_the_daemon_comes_back(tmp_path) -> None:
     sink = Sink()
-    app = _shell(sink, {}, tmp_path)
+    app = _shell(sink, OFF, tmp_path)
     mgr = app.motion
     t = _drive(mgr, 0.5)
     assert sink.releases() == [], "a healthy send is not a reconnect"
@@ -214,7 +223,7 @@ def test_nothing_is_logged_as_a_fault_for_the_missing_antenna(
 ) -> None:
     monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
     sink = Sink()
-    app = _shell(sink, {}, tmp_path)
+    app = _shell(sink, OFF, tmp_path)
     with caplog.at_level(logging.DEBUG):
         app._assert_start_state()
         _behaviours(app.motion)
@@ -230,7 +239,7 @@ def test_a_refused_release_is_a_status_field_and_the_body_carries_on(
 ) -> None:
     monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
     sink = RefusingSink()
-    app = _shell(sink, {}, tmp_path)
+    app = _shell(sink, OFF, tmp_path)
     with caplog.at_level(logging.DEBUG):
         app._assert_start_state()
         behaviours = _behaviours(app.motion)

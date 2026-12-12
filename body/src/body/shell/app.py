@@ -1456,7 +1456,8 @@ class BodyShell:
 
           1. `set_automatic_body_yaw(True)` -- the IK's spill flag, asserted
              rather than inherited (`motion/sdk.py AUTOMATIC_BODY_YAW`).
-          2. `enable_motors()`, then (brief 629b, `BODY_RIGHT_ANTENNA` off)
+          2. `enable_motors()`, then (brief 629b, only with
+             `BODY_RIGHT_ANTENNA=0`; unset is on since brief 966)
              `disable_motors(ids=["right_antenna"])` -- after, because the
              global enable re-enables every motor.
           3. `goto_target(neutral head, antennas [0, 0], body_yaw 0.0,

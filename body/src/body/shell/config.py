@@ -364,14 +364,15 @@ class Config:
     #: `docs/rules/body-motion.md` section 16 asks for on every brain-driven
     #: behaviour.
     motion_enabled: bool = True
-    #: `BODY_RIGHT_ANTENNA`. BRIEF 629b, decision 236 (Ryan: "the right
-    #: antenna is not moving at all. Let's take it offline for now"). OFF by
-    #: default: the body releases that motor's torque at start and after a
-    #: daemon reconnect and gives it no new target (`motion/sdk.py`
-    #: `RIGHT_ANTENNA_HOLD_RAD`); the left antenna and the head move as
-    #: before. `BODY_RIGHT_ANTENNA=1` in the robot's `.env` brings it back
-    #: when it is fixed. Read through `pick`, `BODY_MOTION`'s reason.
-    right_antenna_enabled: bool = False
+    #: `BODY_RIGHT_ANTENNA`. ON by default since brief 966, decision 413
+    #: (Ryan, 12-12: "both antennas should run"; the new servos are fitted
+    #: and answer): the right antenna is driven like the left, torque on, its
+    #: target slot the voices' own. `BODY_RIGHT_ANTENNA=0` in the robot's
+    #: `.env` still takes it offline as brief 629b / decision 236 did: the
+    #: body releases that motor's torque at start and after a daemon
+    #: reconnect and gives it no new target (`motion/sdk.py`
+    #: `RIGHT_ANTENNA_HOLD_RAD`). Read through `pick`, `BODY_MOTION`'s reason.
+    right_antenna_enabled: bool = True
     #: `BODY_ANTENNAS_PRESENT`. BRIEF 894: whether the antennas are fitted at
     #: all. OFF by default (he runs the robot without them while they are
     #: replaced): no torque release at start or at a reconnect, and no antenna
