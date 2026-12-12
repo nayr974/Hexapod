@@ -1,0 +1,44 @@
+{
+ "live (Tier B gist)": {
+  "people": [
+   117,
+   120
+  ],
+  "doing": [
+   49,
+   58
+  ],
+  "interruptible": [
+   92,
+   120
+  ]
+ },
+ "mirage (form)": {
+  "people": [
+   59,
+   120
+  ],
+  "doing": [
+   0,
+   58
+  ],
+  "interruptible": [
+   74,
+   120
+  ]
+ },
+ "mirage SECONDARY (best non-abstain / describe count)": {
+  "people": [
+   97,
+   120
+  ],
+  "doing": [
+   3,
+   58
+  ],
+  "interruptible": [
+   74,
+   120
+  ]
+ }
+}

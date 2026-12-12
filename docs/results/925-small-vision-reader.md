@@ -10,9 +10,10 @@ people 0, interruptible 0.7, and activity left blank. That holds on all 120
 yardstick frames and on 11 dark ones. Its default `describe()` does see people:
 it lists a "man" or "person" on 56 of the 60 frames where the live reader counts
 one. It is fast on CPU, about 0.44 s per frame on one core for both calls, and it
-uses 190 MB. **Scoring against his labels is OWED.** That read is a store read on
-gx10-1 that this builder may not make. The parent's commands are at the end. The
-label-free numbers below do not depend on it.
+uses 190 MB. **Against his labels** (all 120 labelled, frame mismatches 0;
+the parent's read, "Score" below): live people 117/120, doing 49/58,
+interruptible 92/120; mirage's form 59/120, 0/58, 74/120. Every one of mirage's
+hits is an empty room or a "free" label, the one answer it always gives.
 
 ## What it is, and what was read before any run
 
@@ -115,7 +116,21 @@ From `bench/925/raw/fetch.txt`, `package_read.txt` and `engine_read.txt`:
 - **Nothing in describe() answers activity or interruptible.**
 - **It is cheap:** 0.44 s per frame on one CPU core, 190 MB, no GPU. It could run every few seconds beside the live units. But on these answers it would not replace the minute gist.
 
-## Owed: the label read (the parent, on gx10-1), then the score
+## Score against his labels (the parent, 2026-12-12, `bench/925/raw/score925.txt`)
+
+Sample frozen 2026-12-05T22:24:01Z, version 2: 120 items, 120 labelled, frame mismatches 0.
+
+| arm | people | doing | interruptible |
+|---|---|---|---|
+| live (Tier B gist) | 117/120 (98%) | 49/58 (84%) | 92/120 (77%) |
+| mirage (form) | 59/120 (49%) | 0/58 (0%) | 74/120 (62%) |
+| mirage secondary (describe count) | 97/120 (81%) | 3/58 (5%) | 74/120 (62%) |
+
+- **By label value:** mirage's form gets people=0 59/59 and people=1 0/61; interruptible free 74/82, occupied 0/31, partly 0/7.
+- **Empty room** (his people=0, n=59): live 0 on 58, mirage form on 59, describe count on 43.
+- **Disagreements:** live right and mirage wrong on 62 items; mirage right and live wrong on 17, all on interruptible, where live said occupied or partly and he said free. Ten each way are verbatim in the file.
+
+## The label read and score commands (as run)
 
 ```
 # on gx10-2, from /home/ryan/build/wt-925 (store mode=ro; prints clips' three labels + mid frame name only)
